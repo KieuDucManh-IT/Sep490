@@ -59,6 +59,7 @@ import { calculateHaversineDistanceKm, formatDistanceLabel } from '../../utils/g
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
 import { getProductReviews, checkReviewEligibility } from '../../services/reviewApi';
 import ProductReviewModal from '../../components/customer/ProductReviewModal';
+import { isJewelry } from '../../components/stylist/stylistUtils';
 import '../../styles/ProductDetail.css';
 
 const SIZE_CHART_ROWS = [
@@ -479,6 +480,14 @@ export default function ProductDetailPage() {
     currentPrice > 0 &&
     Number.isFinite(depositAmount) &&
     depositAmount >= 0;
+
+  // Kiểm tra sản phẩm có hỗ trợ thử đồ AI không (aiTryOn !== false và không phải trang sức)
+  const canTryOn = Boolean(
+    product &&
+      product.aiTryOn !== false &&
+      product.aiTryOn !== 'false' &&
+      !isJewelry(product)
+  );
 
   // Date boundaries (today .. +60 days)
   const todayStr = useMemo(() => formatLocalDate(new Date()), []);
@@ -1096,37 +1105,39 @@ export default function ProductDetailPage() {
           )}
 
           {/* AI Virtual Try-On Pills under Gallery */}
-          <div className="pdetail-tryon-dual-row">
-            <button
-              type="button"
-              className="pdetail-btn-tryon-photo"
-              onClick={() =>
-                navigate(`/try-on/photo?productId=${encodeURIComponent(product._id || product.productCode)}`)
-              }
-              title="Ướm thử trang phục lên ảnh cá nhân hoặc người mẫu chuẩn"
-            >
-              <ImageIcon size={14} />
-              <span>Thử đồ bằng ảnh (AI)</span>
-            </button>
+          {canTryOn && (
+            <div className="pdetail-tryon-dual-row">
+              <button
+                type="button"
+                className="pdetail-btn-tryon-photo"
+                onClick={() =>
+                  navigate(`/try-on/photo?productId=${encodeURIComponent(product._id || product.productCode)}`)
+                }
+                title="Ướm thử trang phục lên ảnh cá nhân hoặc người mẫu chuẩn"
+              >
+                <ImageIcon size={14} />
+                <span>Thử đồ bằng ảnh (AI)</span>
+              </button>
 
-            <button
-              type="button"
-              className="pdetail-btn-tryon-video"
-              onClick={() =>
-                navigate(
-                  `/try-on/webcam?${new URLSearchParams({
-                    product: product._id || product.productCode,
-                    image: images[selectedImgIndex] || images[0] || '',
-                    color: selectedColor,
-                  }).toString()}`
-                )
-              }
-              title="Thử đồ thời gian thực trực tiếp qua Webcam"
-            >
-              <Camera size={14} />
-              <span>Thử đồ qua video</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                className="pdetail-btn-tryon-video"
+                onClick={() =>
+                  navigate(
+                    `/try-on/webcam?${new URLSearchParams({
+                      product: product._id || product.productCode,
+                      image: images[selectedImgIndex] || images[0] || '',
+                      color: selectedColor,
+                    }).toString()}`
+                  )
+                }
+                title="Thử đồ thời gian thực trực tiếp qua Webcam"
+              >
+                <Camera size={14} />
+                <span>Thử đồ qua video</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN: 5-Step Booking Flow */}

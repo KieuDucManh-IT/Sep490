@@ -2,9 +2,13 @@ export const currency = new Intl.NumberFormat('vi-VN');
 
 export const isJewelry = (item) => {
   if (!item) return false;
-  const text = `${item.name || ''} ${
-    Array.isArray(item.category) ? item.category.join(' ') : item.category || ''
-  }`.toLowerCase();
+  const catNames = Array.isArray(item.categoryId)
+    ? item.categoryId.map((c) => (typeof c === 'object' ? c?.name : c)).join(' ')
+    : '';
+  const catField = Array.isArray(item.category)
+    ? item.category.map((c) => (typeof c === 'object' ? c?.name : c)).join(' ')
+    : item.category || '';
+  const text = `${item.name || ''} ${item.categoryName || ''} ${catNames} ${catField}`.toLowerCase();
   return /nhẫn|nhan|bông tai|bong tai|khuyên|khuyen|vòng|vong|dây chuyền|day chuyen|lắc|lac|trang sức|trang suc|jewelry|earring|necklace|ring|bracelet/.test(
     text
   );

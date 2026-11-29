@@ -43,7 +43,10 @@ export default function ProtectedRoute({ children, allowedRoles = [], allowAdmin
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
-    const rawRole = String(user.Role || user.role || "").trim().toUpperCase();
+    let rawRole = String(user.Role || user.role || "").trim().toUpperCase();
+    if (rawRole === "SHOPOWNER" || rawRole === "SHOP-OWNER") {
+      rawRole = "SHOP_OWNER";
+    }
     const normalizedAllowed = allowedRoles.map((r) => String(r).trim().toUpperCase());
     const hasPermission = (allowAdmin && rawRole === "ADMIN") || normalizedAllowed.includes(rawRole);
 

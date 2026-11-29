@@ -517,8 +517,8 @@ export default function AdminAccountsPage() {
       dob: user.dob && user.dob !== '—' ? user.dob : '15/08/2000',
       gender: user.gender || 'Nữ',
       avatar: user.avatar || '',
-      role: ['shopOwner', 'branch_manager', 'warehouse_manager', 'warehouseManager', 'warehouse_staff', 'warehousestaff'].includes(user.role)
-        ? (user.role === 'warehouseManager' ? 'warehouse_manager' : (user.role === 'warehousestaff' ? 'warehouse_staff' : user.role))
+      role: ['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner', 'branch_manager', 'warehouse_manager', 'warehouseManager', 'warehouse_staff', 'warehousestaff'].includes(user.role)
+        ? (user.role === 'warehouseManager' ? 'warehouse_manager' : (user.role === 'warehousestaff' ? 'warehouse_staff' : (['shopOwner', 'shop_owner', 'owner', 'SHOP_OWNER'].includes(user.role) ? 'SHOP_OWNER' : user.role)))
         : 'warehouse_staff',
       shopId: (user.role === 'branch_manager') ? (user.shopId || '') : '',
       status: user.status || 'ACTIVE'
@@ -626,7 +626,7 @@ export default function AdminAccountsPage() {
           shopId: isBranchMgr ? (editForm.shopId || '') : '',
           shopName: isBranchMgr
             ? (shops.find(s => String(s._id) === String(editForm.shopId))?.name || (editForm.shopId ? prev.shopName : ''))
-            : (editForm.role === 'shopOwner' ? 'Tất cả chi nhánh' : ''),
+            : (['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(editForm.role) ? 'Tất cả chi nhánh' : ''),
           shopCity: isBranchMgr
             ? (shops.find(s => String(s._id) === String(editForm.shopId))?.city || (editForm.shopId ? prev.shopCity : ''))
             : '',

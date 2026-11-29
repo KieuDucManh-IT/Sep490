@@ -170,7 +170,7 @@ export default function AdminAddAccountModal({
                       }}
                     >
                       <option value="">Chọn vai trò nhân viên</option>
-                      <option value="shopOwner">Chủ cửa hàng (shopOwner) - Quản lý toàn chuỗi</option>
+                      <option value="SHOP_OWNER">Chủ cửa hàng (SHOP_OWNER) - Quản lý toàn chuỗi</option>
                       <option value="branch_manager">Quản lý chi nhánh (branch_manager) - Phụ trách cơ sở</option>
                       <option value="warehouse_manager">Quản lý kho (warehouse_manager)</option>
                       <option value="warehouse_staff">Nhân viên kho (warehouse_staff)</option>

@@ -53,7 +53,7 @@ export default function AdminAccountFilters({
         >
           <option value="ALL">Tất cả vai trò</option>
           <option value="customer">Khách hàng (customer)</option>
-          <option value="shopOwner">Chủ cửa hàng (shopOwner)</option>
+          <option value="SHOP_OWNER">Chủ cửa hàng (SHOP_OWNER)</option>
           <option value="branch_manager">Quản lý chi nhánh (branch_manager)</option>
           <option value="warehouse_manager">Quản lý kho (warehouse_manager)</option>
           <option value="warehouse_staff">Nhân viên kho (warehouse_staff)</option>

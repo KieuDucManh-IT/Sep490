@@ -19,7 +19,7 @@ export default function useTransfers(mode) {
   const [query, setQuery] = useState({ page: 1, limit: 10, status: '', search: '' });
   const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState(null);
-  const [context, setContext] = useState({ storages: [], staff: [], branchId: '' });
+  const [context, setContext] = useState({ storages: [], staff: [], branchId: '', branchName: '' });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +49,7 @@ export default function useTransfers(mode) {
       }
       if (isWarehouse) return { staff: await stockTransferService.listStaff() };
       const branch = await stockTransferService.getBranchContext();
-      return { branchId: branch.selectedBranch?.inventoryLocation ? idOf(branch.selectedBranch._id) : '' };
+      return { branchId: branch.selectedBranch?.inventoryLocation ? idOf(branch.selectedBranch._id) : '', branchName: branch.selectedBranch?.name || '' };
     };
     loadContext()
       .then((value) => { if (active) setContext((old) => ({ ...old, ...value })); })

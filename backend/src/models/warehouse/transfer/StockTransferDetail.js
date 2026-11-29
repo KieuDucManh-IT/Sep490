@@ -10,6 +10,8 @@ const stockTransferDetailSchema = new mongoose.Schema({
     itemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem' }],
   }],
   itemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem' }],
+  // TASK-019: phiếu trả chi nhánh — món đang `unavailable` (cần xử lý) lúc tạo phiếu, tập con của itemIds.
+  needsServiceItemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem' }],
   receivedItemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem' }],
   damagedItemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem' }],
   putawayAllocations: [{

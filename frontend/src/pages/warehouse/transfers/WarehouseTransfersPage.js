@@ -34,7 +34,8 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
   const [showCreate, setShowCreate] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
 
-  const toggleCreate = () => { setShowCreate((value) => !value); transfers.closeTransfer(); };
+  const openCreate = () => { transfers.clearMessages(); transfers.closeTransfer(); setShowCreate(true); };
+  const closeCreate = () => { setShowCreate(false); transfers.setError(''); };
   const openRow = (id) => {
     setShowCreate(false);
     transfers.clearMessages();
@@ -45,7 +46,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
     setShowCancel(false);
   };
 
-  const createButton = isBranch && <button className="wm-primary-button" type="button" onClick={toggleCreate}>+ Tạo yêu cầu</button>;
+  const createButton = isBranch && <button className="wm-primary-button" type="button" onClick={openCreate}>+ Tạo yêu cầu</button>;
 
   return <div className="shop-dashboard-layout">
     {isBranch ? <BranchSidebar /> : <WarehouseSidebar mode={isStaff ? 'staff' : 'manager'} />}
@@ -54,15 +55,17 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
       <div className="wm-stock-tabs">
         <Link className="active" to={text.path}><ArrowLeftRight size={16} />{text.tab}</Link>
       </div>
-      {!selected && error && <div className="wm-error">{error}</div>}
+      {!selected && !showCreate && error && <div className="wm-error">{error}</div>}
       {!selected && notice && <div className="wm-success">{notice}</div>}
 
-      {showCreate && isBranch && <CreateRequestForm
+      {isBranch && <CreateRequestForm
+        show={showCreate}
         branchId={context.branchId}
+        branchName={context.branchName}
         busy={busy}
+        error={error}
         onAction={transfers.runAction}
-        onError={transfers.setError}
-        onClose={() => setShowCreate(false)}
+        onClose={closeCreate}
       />}
 
       <TransferListTable
@@ -79,7 +82,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
         onOpen={openRow}
       />
 
-      {selected && <TransferDetailModal
+      {selected && !showCreate && <TransferDetailModal
         mode={mode}
         transfer={selected}
         staff={context.staff}

@@ -7,6 +7,8 @@ const branchReturnService = {
   listStaff: async () => (await api.get('/warehouse/returns/staff')).data || [],
   get: async (id) => (await api.get(`/warehouse/returns/${id}`)).data,
   create: async (payload) => (await api.post('/warehouse/returns', payload)).data,
+  /** TASK-019: chi nhánh báo một món đang sẵn sàng là cần xử lý (bắt buộc lý do). */
+  markNeedsService: async (itemId, reason) => (await api.post(`/warehouse/returns/items/${itemId}/needs-service`, { reason })).data,
   decide: async (id, payload) => (await api.post(`/warehouse/returns/${id}/decision`, payload)).data,
   dispatch: async (id) => (await api.post(`/warehouse/returns/${id}/dispatch`)).data,
   // TASK-016 D2: bắt buộc lý do; chỉ hủy được khi requested / approved.

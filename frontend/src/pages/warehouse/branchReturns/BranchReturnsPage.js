@@ -12,7 +12,7 @@ import BranchReturnCreateForm from './BranchReturnCreateForm';
 import BranchReturnDetailModal from './BranchReturnDetailModal';
 import useBranchReturns from './useBranchReturns';
 import {
-  buildCreatePayload, buildDecisionItems, buildPutawayItems, buildReceiptItems, emptyReturnLine, validateCreateLines,
+  buildCreatePayload, buildPutawayItems, buildReceiptItems, validateCreateLines,
 } from './branchReturnHelpers';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
@@ -87,7 +87,7 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
   const returns = useBranchReturns(mode);
   const { role, list, selected, form, act } = returns;
   const [showCreate, setShowCreate] = useState(false);
-  const [lines, setLines] = useState([emptyReturnLine()]);
+  const [lines, setLines] = useState([]);
   const [confirm, setConfirm] = useState('');
 
   // Quản lý chi nhánh đổi chi nhánh trên thanh điều hướng: đóng form / phiếu đang mở và tải lại
@@ -99,15 +99,14 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
     const onBranchChanged = () => {
       setShowCreate(false);
       setSelected(null);
-      setLines([emptyReturnLine()]);
+      setLines([]);
       reloadList();
     };
     window.addEventListener('vestora_branch_changed', onBranchChanged);
     return () => window.removeEventListener('vestora_branch_changed', onBranchChanged);
   }, [role.isBranch, setSelected, reloadList]);
 
-  const create = async (event) => {
-    event.preventDefault();
+  const create = async () => {
     const message = validateCreateLines(returns.branchId, lines);
     if (message) {
       returns.setError(message);
@@ -117,7 +116,7 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
     const ok = await act(() => branchReturnService.create(payload), 'Đã gửi yêu cầu trả hàng về kho tổng.');
     if (!ok) return;
     setShowCreate(false);
-    setLines([emptyReturnLine()]);
+    setLines([]);
   };
 
   const decideRequest = (decision) => {
@@ -125,10 +124,10 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
       returns.setError('Chọn nhân viên kho phụ trách nhận hàng.');
       return Promise.resolve(false);
     }
-    const payload = { decision, assignedStaffId: form.assignedStaffId, items: buildDecisionItems(selected, form.approval) };
+    const payload = { decision, assignedStaffId: decision === 'approve' ? form.assignedStaffId : undefined };
     const message = decision === 'approve'
-      ? 'Đã duyệt và khóa số lượng hàng trả tại chi nhánh.'
-      : 'Đã từ chối yêu cầu trả hàng.';
+      ? 'Đã duyệt phiếu trả hàng.'
+      : 'Đã từ chối yêu cầu trả hàng; món đang giữ tại chi nhánh đã được mở lại.';
     return act(() => branchReturnService.decide(selected._id, payload), message);
   };
 
@@ -159,9 +158,14 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
     setConfirm('');
   };
 
-  const toggleCreate = () => {
-    setShowCreate((value) => !value);
+  const openCreate = () => {
+    returns.setError('');
     setSelected(null);
+    setShowCreate(true);
+  };
+  const closeCreate = () => {
+    returns.setError('');
+    setShowCreate(false);
   };
 
   const emptyTitle = role.isBranch && !returns.branchId
@@ -174,20 +178,22 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
       <PageHeader
         eyebrow={role.isBranch ? 'CHI NHÁNH / ĐIỀU CHUYỂN' : 'KHO TỔNG / HÀNG TRẢ VỀ'}
         title={PAGE_TITLES[mode] || PAGE_TITLES.branch}
-        actions={role.isBranch && <Button variant="dark" onClick={toggleCreate}>+ Tạo phiếu trả</Button>}
+        actions={role.isBranch && <Button variant="dark" onClick={openCreate}>+ Tạo phiếu trả</Button>}
       />
-      {pageError && !selected && <div className="wm-error">{pageError}</div>}
+      {pageError && !selected && !showCreate && <div className="wm-error">{pageError}</div>}
       {returns.notice && <div className="wm-success">{returns.notice}</div>}
 
-      {showCreate && role.isBranch && (
+      {role.isBranch && (
         <BranchReturnCreateForm
+          show={showCreate}
           activeBranch={returns.activeBranch}
           branchId={returns.branchId}
           lines={lines}
           setLines={setLines}
           busy={returns.busy}
+          error={returns.error}
           onSubmit={create}
-          onCancel={() => setShowCreate(false)}
+          onCancel={closeCreate}
         />
       )}
 
@@ -209,7 +215,7 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
         )}
       </section>
 
-      {selected && !confirm && (
+      {selected && !confirm && !showCreate && (
         <BranchReturnDetailModal
           transfer={selected}
           role={role}
@@ -224,7 +230,7 @@ export default function BranchReturnsPage({ mode = 'branch' }) {
       <ConfirmModal
         show={confirm === 'rejectRequest'}
         title={`Từ chối yêu cầu trả ${selected?.transferCode || ''}`}
-        body="Chi nhánh sẽ không gửi hàng về kho tổng theo phiếu này."
+        body="Chi nhánh sẽ không gửi hàng về kho tổng theo phiếu này; món đang giữ được mở lại."
         confirmText="Từ chối"
         variant="danger"
         onHide={() => setConfirm('')}

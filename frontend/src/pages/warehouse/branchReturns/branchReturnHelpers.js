@@ -6,7 +6,14 @@
 import { defaultReceipt } from '../../../components/warehouse/itemSelectionRules';
 import { idOf } from '../shared/slipHelpers';
 
-export const emptyReturnLine = () => ({ variantId: '', quantityRequested: 1 });
+/** Dòng mới của phiếu trả (TASK-019): biến thể + món tại chi nhánh; `itemIds` là món đã tick. */
+export const emptyReturnLine = (variantId, variant = null) => ({
+  variantId, variant, items: [], itemIds: [], loading: false, error: '',
+});
+
+export const toggleReturnItem = (line, itemId, checked) => ({
+  itemIds: checked ? [...new Set([...line.itemIds, itemId])] : line.itemIds.filter((id) => id !== itemId),
+});
 
 /** Số lượng hàng tốt cần xếp kệ của một dòng (thực nhận - hỏng). */
 export const acceptedQuantity = (line) => Math.max(0, (line.quantityReceived || 0) - (line.quantityDamaged || 0));
@@ -16,33 +23,35 @@ export const sumQuantity = (rows = []) => rows.reduce((sum, row) => sum + Number
 /** Kiểm tra phiếu trả trước khi gửi; trả message lỗi hoặc ''. */
 export function validateCreateLines(branchId, lines) {
   if (!branchId) return 'Chọn chi nhánh hiện tại trên thanh điều hướng trước khi tạo phiếu.';
-  const validLines = lines.filter((line) => line.variantId
-    && Number.isInteger(Number(line.quantityRequested))
-    && Number(line.quantityRequested) > 0);
-  if (validLines.length !== lines.length) return 'Chọn đủ biến thể và nhập số lượng nguyên lớn hơn 0 cho từng dòng.';
-  const variantIds = validLines.map((line) => line.variantId);
-  if (new Set(variantIds).size !== variantIds.length) return 'Mỗi biến thể chỉ được xuất hiện một lần trong phiếu trả.';
+  if (!lines.length) return 'Hãy thêm ít nhất một mặt hàng cần trả.';
+  if (lines.some((line) => !line.itemIds.length)) return 'Chọn ít nhất một món cho mỗi mặt hàng cần trả.';
   return '';
 }
 
 export const buildCreatePayload = (branchId, lines) => ({
   branchId,
-  items: lines.map(({ variantId, quantityRequested }) => ({ variantId, quantityRequested: Number(quantityRequested) })),
+  items: lines.map(({ variantId, itemIds }) => ({ variantId, itemIds })),
 });
 
-/** Số lượng duyệt mặc định = số đã duyệt trước đó hoặc số yêu cầu. */
-export const initialApproval = (transfer) => Object.fromEntries((transfer.items || [])
-  .map((line) => [line._id, String(line.quantityApproved ?? line.quantityRequested)]));
+/** Tách món của dòng: món sẵn sàng và món cần xử lý (theo lúc chi nhánh tạo phiếu). */
+export function splitNeedsService(line) {
+  const needsService = new Set((line.needsServiceItemIds || []).map(idOf));
+  const items = line.itemIds || [];
+  return { ready: items.filter((item) => !needsService.has(idOf(item))), needsService: items.filter((item) => needsService.has(idOf(item))) };
+}
 
-/** Kết quả nhận mặc định: giữ kết quả đã ghi, chưa có thì mọi món đã gửi là "nhận tốt". */
-export const initialReceipt = (transfer) => Object.fromEntries((transfer.items || []).map((line) => [
-  line._id,
-  defaultReceipt({
-    shippedIds: (line.itemIds || []).map(idOf),
-    receivedIds: (line.receivedItemIds || []).map(idOf),
-    damagedIds: (line.damagedItemIds || []).map(idOf),
-  }),
-]));
+/**
+ * Kết quả nhận mặc định: giữ kết quả đã ghi; chưa có thì mọi món đã gửi là "Đạt",
+ * riêng món cần xử lý được tick sẵn "Cần xử lý" (nhân viên đổi lại được).
+ */
+export const initialReceipt = (transfer) => Object.fromEntries((transfer.items || []).map((line) => {
+  const receivedIds = (line.receivedItemIds || []).map(idOf);
+  const entry = defaultReceipt({
+    shippedIds: (line.itemIds || []).map(idOf), receivedIds, damagedIds: (line.damagedItemIds || []).map(idOf),
+  });
+  if (!receivedIds.length) entry.damagedItemIds = splitNeedsService(line).needsService.map(idOf);
+  return [line._id, entry];
+}));
 
 /** Phân bổ kệ đã lưu, nếu chưa có thì một dòng trống chứa toàn bộ hàng tốt. */
 export const initialAllocations = (transfer) => Object.fromEntries((transfer.items || []).map((line) => {
@@ -55,11 +64,6 @@ export const initialAllocations = (transfer) => Object.fromEntries((transfer.ite
   if (saved.length) return [line._id, saved];
   if (accepted) return [line._id, [{ storageId: '', quantity: String(accepted), itemIds: [] }]];
   return [line._id, []];
-}));
-
-export const buildDecisionItems = (transfer, approval) => (transfer.items || []).map((line) => ({
-  detailId: line._id,
-  quantityApproved: Number(approval[line._id] ?? line.quantityRequested),
 }));
 
 /** Kết quả nhận: số nhận / hỏng = số món đã đánh dấu. */

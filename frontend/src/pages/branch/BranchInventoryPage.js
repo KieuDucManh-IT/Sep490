@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import BranchSidebar from '../../components/BranchSidebar';
 import InventorySerialsModal from '../../components/InventorySerialsModal';
+import { ConfirmModal } from '../../components/warehouse';
+import branchReturnService from '../../services/warehouse/branchReturnService';
 import inventoryReportService from '../../services/warehouse/inventoryReportService';
 import '../../styles/WarehouseManager.css';
 
@@ -18,6 +20,9 @@ export default function BranchInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [serialDetail, setSerialDetail] = useState(null);
+  // Món đang báo "cần xử lý" (TASK-019); tạm ẩn danh sách món khi mở hộp nhập lý do.
+  const [serviceItem, setServiceItem] = useState(null);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +51,13 @@ export default function BranchInventoryPage() {
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
 
+  const confirmNeedsService = async (reason) => {
+    await branchReturnService.markNeedsService(serviceItem._id, reason);
+    setNotice(`Đã báo món ${serviceItem.itemCode} cần xử lý. Hãy tạo phiếu trả để gửi về kho tổng.`);
+    setServiceItem(null);
+    await load();
+  };
+
   const cards = [
     ['Tổng tồn tại chi nhánh', report.summary.totalOnHand],
     ['Có thể sử dụng', report.summary.totalAvailable],
@@ -62,6 +74,7 @@ export default function BranchInventoryPage() {
         <button type="button" className="wm-primary-button wm-refresh-button" onClick={load} disabled={loading}><RefreshCw size={15} />Làm mới</button>
       </header>
       {error && <div className="wm-error">{error}</div>}
+      {notice && <div className="wm-success">{notice}</div>}
       <section className="wm-report-cards">{cards.map(([label, value, warn]) => <article className="wm-report-card" key={label}><span>{label}</span><strong style={warn ? overdueStyle : undefined}>{number(value)}</strong><small>cái</small></article>)}</section>
       <section className="wm-panel wm-list-panel">
         <div className="wm-list-toolbar">
@@ -78,7 +91,18 @@ export default function BranchInventoryPage() {
         </table></div>
         <div className="wm-pagination"><span>{filtered.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered.length)} / ${filtered.length}` : '0 kết quả'}</span><div><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</button><span>Trang {page} / {pages}</span><button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sau</button></div></div>
       </section>
-      {serialDetail && <InventorySerialsModal item={serialDetail} onClose={() => setSerialDetail(null)} />}
+      {serialDetail && !serviceItem && <InventorySerialsModal item={serialDetail} onClose={() => setSerialDetail(null)}
+        onNeedsService={(serial) => { setNotice(''); setServiceItem(serial); }} />}
+      {serviceItem && <ConfirmModal
+        title={`Báo món ${serviceItem.itemCode} cần xử lý`}
+        body="Món sẽ không cho thuê / bán được và chờ trả về kho tổng. Không bỏ đánh dấu được tại chi nhánh."
+        confirmText="Báo cần xử lý"
+        variant="danger"
+        reasonMode="required"
+        reasonLabel="Lý do (tối đa 500 ký tự)"
+        onHide={() => setServiceItem(null)}
+        onConfirm={confirmNeedsService}
+      />}
     </main>
   </div>;
 }

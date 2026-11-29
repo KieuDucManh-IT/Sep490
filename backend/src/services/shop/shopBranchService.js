@@ -93,7 +93,9 @@ export const listShopApplications = async ({
   }
 
   if (city && city.trim() && city.trim().toUpperCase() !== 'ALL') {
-    filter.city = { $regex: city.trim(), $options: 'i' };
+    const normalizedCity = city.trim().replace(/^(thành phố|tỉnh|tp\.?)\s+/i, '').trim() || city.trim();
+    const escapedCity = normalizedCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.city = { $regex: escapedCity, $options: 'i' };
   }
 
   if (search && search.trim()) {
@@ -416,6 +418,49 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
   };
 };
 
+const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) => {
+  const hasProv = source.provinceId !== undefined && source.provinceId !== null && source.provinceId !== '';
+  const hasWard = source.wardCode !== undefined && source.wardCode !== null && source.wardCode !== '';
+  if (hasProv !== hasWard) {
+    throw validationError('Cần cung cấp đồng bộ cả Tỉnh/Thành (provinceId) và Phường/Xã (wardCode) GHN.', 400);
+  }
+  const hasExplicitBoolNew =
+    source.isNewAddress === true ||
+    source.isNewAddress === false ||
+    source.isNewAddress === 'true' ||
+    source.isNewAddress === 'false';
+  const parsedIsNew = source.isNewAddress === true || source.isNewAddress === 'true';
+
+  if (hasProv && hasWard) {
+    const numProv = Number(source.provinceId);
+    const isV3 = hasExplicitBoolNew ? parsedIsNew : numProv >= 1000000;
+    if (!isV3 && numProv >= 1000000) {
+      throw validationError('Mã Tỉnh/Thành GHN v3 yêu cầu isNewAddress: true.', 400);
+    }
+    if (isV3 && numProv < 1000000) {
+      throw validationError('Mã Tỉnh/Thành v2 không thể đi kèm isNewAddress: true.', 400);
+    }
+    target.provinceId = numProv;
+    target.wardCode = String(source.wardCode);
+    if (isV3) {
+      target.districtId = null;
+    } else if (source.districtId !== undefined) {
+      target.districtId = source.districtId != null ? Number(source.districtId) : null;
+    }
+    target.isNewAddress = isV3;
+    return;
+  }
+  if (parsedIsNew) {
+    throw validationError('Mã Tỉnh/Thành và Phường/Xã GHN v3 không được để trống khi isNewAddress: true.', 400);
+  }
+  if (addressChanged) {
+    target.provinceId = null;
+    target.districtId = null;
+    target.wardCode = null;
+    target.isNewAddress = false;
+  }
+};
+
 /**
  * Cập nhật địa chỉ và tọa độ vị trí của chi nhánh
  */
@@ -441,10 +486,7 @@ export const updateBranchAddress = async (shopId, validatedData, currentUser) =>
   shop.ward = validatedData.ward;
   shop.latitude = validatedData.latitude;
   shop.longitude = validatedData.longitude;
-  // Xóa cache mã địa giới GHN cũ để hệ thống tự phân giải lại theo địa chỉ mới
-  shop.provinceId = null;
-  shop.districtId = null;
-  shop.wardCode = null;
+  applyShopGhnLocationFields(shop, validatedData, true);
 
   if (validatedData.phone) {
     shop.phone = validatedData.phone;
@@ -501,11 +543,10 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
   if (validated.ward !== undefined) shop.ward = validated.ward;
   if (validated.latitude !== undefined) shop.latitude = validated.latitude;
   if (validated.longitude !== undefined) shop.longitude = validated.longitude;
-  if (addressChanged) {
-    shop.provinceId = null;
-    shop.districtId = null;
-    shop.wardCode = null;
-  }
+  const ghnMetaTouched =
+    validated.provinceId !== undefined ||
+    validated.wardCode !== undefined;
+  applyShopGhnLocationFields(shop, validated, addressChanged || ghnMetaTouched);
   if (validated.imageUrl !== undefined) shop.imageUrl = validated.imageUrl;
   if (validated.bannerUrl !== undefined) shop.bannerUrl = validated.bannerUrl;
   if (validated.openingHours !== undefined) shop.openingHours = validated.openingHours;
@@ -609,6 +650,7 @@ export const createNewBranch = async (validated, currentUser) => {
     openingHours: validated.openingHours,
     status: 'ACTIVE',
   });
+  applyShopGhnLocationFields(newBranch, validated, true);
 
   await newBranch.save();
 

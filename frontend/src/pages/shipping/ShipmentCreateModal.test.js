@@ -303,6 +303,11 @@ describe('ShipmentCreateModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Kiểm tra cước phí/i }));
     expect(await screen.findByText(/35\.000 VND/i)).toBeTruthy();
+    expect(shippingApi.calculateShippingFeeApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toAddress: 'Dia chi cu',
+      })
+    );
 
     // Đổi chiều dài -> xóa feeResult cũ
     const lengthInput = screen.getByLabelText(/Chiều dài \(cm\)/i);
@@ -426,6 +431,96 @@ describe('ShipmentCreateModal', () => {
     fireEvent.submit(form);
     expect(await screen.findByText(/Vui lòng đợi \(\d+s\)/i)).toBeTruthy();
     unmount();
+  });
+
+  it('xóa bảng cước cũ khi sửa địa chỉ nhận hàng hoặc khi gọi Kiểm tra cước phí gặp lỗi 400/429', async () => {
+    shippingApi.getGHNNewProvincesApi.mockResolvedValue({
+      data: [{ _id: '1000000', name: 'Thành phố Hà Nội' }],
+    });
+    shippingApi.getGHNNewWardsApi.mockResolvedValue({
+      data: [{ _id: '1003414', name: 'Xã Hạ Bằng' }],
+    });
+    const orderV3 = {
+      ...sampleOrder,
+      shippingAddress: {
+        ...sampleOrder.shippingAddress,
+        ward: 'Xã Hạ Bằng',
+        wardCode: '1003414',
+        provinceId: 1000000,
+        isNewAddress: true,
+        street: '12',
+      },
+    };
+    const errWard400 = new Error('Không tra cứu được cước phí cho Phường/Xã nhận hàng trên hệ thống GHN.');
+    errWard400.status = 400;
+
+    let resolveDelayedFee;
+    shippingApi.calculateShippingFeeApi
+      .mockResolvedValueOnce({ success: true, data: { total_fee: 45000 } })
+      .mockRejectedValueOnce(errWard400)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveDelayedFee = resolve; }));
+
+    render(
+      <ShipmentCreateModal
+        show
+        order={orderV3}
+        orderType="sale"
+        onClose={jest.fn()}
+        onSuccess={jest.fn()}
+      />
+    );
+    expect(await screen.findByText('Xã Hạ Bằng')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra cước phí/i }));
+    expect(await screen.findByText(/45\.000/)).toBeTruthy();
+
+    // Sửa số nhà -> cước ước tính cũ biến mất
+    const addrInput = screen.getByLabelText(/Số nhà, tên đường chi tiết/i);
+    fireEvent.change(addrInput, { target: { value: '12B' } });
+    expect(screen.queryByText(/45\.000/)).toBeNull();
+
+    // Nếu API cước lỗi 400 -> hiển thị thông báo lỗi sạch, không hiện cước cũ
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra cước phí/i }));
+    expect(await screen.findByText(/Không tra cứu được cước phí cho Phường\/Xã nhận hàng/i)).toBeTruthy();
+    expect(screen.queryByText(/45\.000/)).toBeNull();
+
+    // Đang tính cước mà sửa số nhà -> mở khóa nút Kiểm tra cước phí ngay & bỏ qua response cũ khi resolve muộn
+    const feeBtn = screen.getByRole('button', { name: /Kiểm tra cước phí/i });
+    fireEvent.click(feeBtn);
+    await waitFor(() => expect(feeBtn.disabled).toBe(true));
+
+    fireEvent.change(addrInput, { target: { value: '12C' } });
+    expect(screen.getByRole('button', { name: /Kiểm tra cước phí/i }).disabled).toBe(false);
+
+    await act(async () => {
+      resolveDelayedFee?.({ success: true, data: { total_fee: 99000 } });
+    });
+    expect(screen.queryByText(/99\.000/)).toBeNull();
+  });
+
+  it('ẩn log kỹ thuật GHN nếu API Kiểm tra cước phí trả chuỗi thô hoặc timeout', async () => {
+    shippingApi.getGHNNewProvincesApi.mockResolvedValue({
+      data: [{ _id: '1000000', name: 'Thành phố Hà Nội' }],
+    });
+    shippingApi.calculateShippingFeeApi.mockRejectedValueOnce({
+      status: 400,
+      message: 'Lỗi gọi API: inside_warehouse_route_by_address - Post "https://hub-stg-api.ghn.dev/hms/v2/route-by-address": context deadline exceeded',
+    });
+
+    render(
+      <ShipmentCreateModal
+        show
+        order={sampleOrder}
+        orderType="sale"
+        onClose={jest.fn()}
+        onSuccess={jest.fn()}
+      />
+    );
+    expect(await screen.findByText('Phường Cầu Giấy')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra cước phí/i }));
+    expect(await screen.findByText(/phản hồi chậm/i)).toBeTruthy();
+    expect(screen.queryByText(/hub-stg-api\.ghn\.dev/i)).toBeNull();
   });
 });
 

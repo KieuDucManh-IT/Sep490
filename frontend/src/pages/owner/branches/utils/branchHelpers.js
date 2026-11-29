@@ -14,12 +14,12 @@ export function cleanName(rawText) {
   }
 
   // Chuyển về chữ thường
-  const lowerText = rawText.toLowerCase();
+  const lowerText = rawText.toLowerCase().replace(/đ/g, 'd');
 
   // Bỏ dấu tiếng Việt
   const normalizedText = lowerText
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+    .replace(/[\u0300-\u036f]/g, '');
 
   // Xóa các tiền tố hành chính phổ biến
   const withoutPrefix = normalizedText.replace(
@@ -150,4 +150,145 @@ export function validateBranchForm(formData) {
   }
 
   return errors;
+}
+
+export function isV3ProvinceId(id) {
+  const num = Number(id);
+  return Number.isInteger(num) && num >= 1000000;
+}
+
+/**
+ * So khớp Tỉnh/Thành hoặc Phường/Xã theo tên đã chuẩn hóa: ưu tiên exact trước substring.
+ */
+export function findBestAdminMatch(list, targetName) {
+  if (!Array.isArray(list) || list.length === 0 || !targetName) return null;
+  const cleanTarget = cleanName(targetName);
+  if (!cleanTarget) return null;
+
+  const isExact = (item) => {
+    if (cleanName(item?.name) === cleanTarget) return true;
+    return (
+      Array.isArray(item?.extension_names) &&
+      item.extension_names.some((ext) => cleanName(ext) === cleanTarget)
+    );
+  };
+  const isPartial = (item) => {
+    const cleanItem = cleanName(item?.name);
+    if (cleanItem && (cleanTarget.includes(cleanItem) || cleanItem.includes(cleanTarget))) {
+      return true;
+    }
+    return (
+      Array.isArray(item?.extension_names) &&
+      item.extension_names.some((ext) => {
+        const cleanExt = cleanName(ext);
+        return cleanExt && (cleanTarget.includes(cleanExt) || cleanExt.includes(cleanTarget));
+      })
+    );
+  };
+
+  return list.find(isExact) || list.find(isPartial) || null;
+}
+
+export function extractV3ProvinceId(opt) {
+  if (!opt || opt._isFallback) return null;
+  const raw = opt.provinceId ?? opt._id ?? opt.code;
+  return isV3ProvinceId(raw) ? Number(raw) : null;
+}
+
+export function buildGeoLocationState(prev, matchedProv, street = '') {
+  const nextProvId = extractV3ProvinceId(matchedProv);
+  const sameV3Province = Boolean(
+    nextProvId &&
+      Number(prev?.provinceId) === nextProvId &&
+      prev?.city === matchedProv?.name
+  );
+  return {
+    city: matchedProv?.name || '',
+    provinceId: nextProvId,
+    ward: sameV3Province ? (prev?.ward || '') : '',
+    wardCode: sameV3Province ? (prev?.wardCode || null) : null,
+    isNewAddress: sameV3Province ? Boolean(prev?.isNewAddress) : false,
+    ...(street && !prev?.address ? { address: street } : {}),
+  };
+}
+
+export function buildWardSelectionState(wardName, wardOpt) {
+  if (!wardName) return { ward: '', wardCode: null, isNewAddress: false };
+  const rawCode =
+    !wardOpt?._isFallback && (wardOpt?.wardCode || wardOpt?._id || (/^\d{5,}$/.test(String(wardOpt?.code || '')) ? wardOpt.code : null));
+  return {
+    ward: wardName,
+    wardCode: rawCode ? String(rawCode) : null,
+    isNewAddress: Boolean(rawCode),
+  };
+}
+
+export function buildShopGhnSubmitFields(formData, { locationTouched = true } = {}) {
+  const pId = Number(formData?.provinceId);
+  if (!isV3ProvinceId(pId)) return {};
+  const wCode = String(formData?.wardCode || '').trim();
+  if (!wCode || !/^\d+$/.test(wCode)) {
+    return locationTouched ? { provinceId: null, wardCode: null, isNewAddress: false } : {};
+  }
+  return { provinceId: pId, wardCode: wCode, isNewAddress: true };
+}
+
+export function buildReconciledShopBaseline(shop, resolved) {
+  if (!shop) return null;
+  const shopHasV3 = isV3ProvinceId(shop.provinceId) && Boolean(shop.wardCode && String(shop.wardCode).trim());
+  if (shopHasV3) {
+    return {
+      shopId: shop._id,
+      city: resolved?.city || shop.city || '',
+      ward: resolved?.ward || shop.ward || '',
+      provinceId: Number(shop.provinceId),
+      wardCode: String(shop.wardCode).trim(),
+      isNewAddress: true,
+    };
+  }
+  if (resolved && isV3ProvinceId(resolved.provinceId) && resolved.wardCode) {
+    return {
+      shopId: shop._id,
+      city: resolved.city,
+      ward: resolved.ward,
+      provinceId: Number(resolved.provinceId),
+      wardCode: String(resolved.wardCode),
+      isNewAddress: true,
+    };
+  }
+  return {
+    shopId: shop._id,
+    city: shop.city || '',
+    ward: shop.ward || '',
+    provinceId: shop.provinceId ?? null,
+    wardCode: shop.wardCode || null,
+    isNewAddress: Boolean(shop.isNewAddress),
+  };
+}
+
+/**
+ * Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và lấy sẵn danh sách Phường/Xã.
+ */
+export async function resolveGhnLocationForShop(city, ward, provinces, fetchWardsByProvince) {
+  if (!Array.isArray(provinces) || provinces.length === 0 || !city || !fetchWardsByProvince) {
+    return null;
+  }
+  const matchedProv = findBestAdminMatch(provinces, city);
+  const provId = extractV3ProvinceId(matchedProv);
+  if (!matchedProv || matchedProv._isFallback || !provId) return null;
+
+  const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
+  const matchedWard = ward && Array.isArray(wardList) && wardList.length > 0
+    ? findBestAdminMatch(wardList, ward)
+    : null;
+
+  const wardCode = matchedWard?.wardCode ? String(matchedWard.wardCode) : null;
+  return {
+    city: matchedProv.name,
+    provinceId: provId,
+    ward: matchedWard ? matchedWard.name : (ward || ''),
+    wardCode,
+    isNewAddress: Boolean(provId && wardCode),
+    wardList: Array.isArray(wardList) ? wardList : [],
+  };
 }

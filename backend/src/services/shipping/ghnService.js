@@ -52,6 +52,10 @@ export const getNewProvinces = async () => {
 
   const data = await ghnRequest('/shiip/public-api/v3/master-data/province/all', {
     params: { offset: 0, limit: 200 },
+    timeoutMs: 15000,
+  }).catch((err) => {
+    if (Array.isArray(cachedNewProvinces) && cachedNewProvinces.length > 0) return { code: 200, data: cachedNewProvinces };
+    throw err;
   });
   if (data?.code === 200 && Array.isArray(data.data)) {
     const list = data.data
@@ -75,15 +79,21 @@ export const getNewWards = async (provinceId) => {
   const limit = 200;
   const maxPages = 10;
   const allItems = [];
-  for (let page = 0; page < maxPages; page += 1) {
-    const data = await ghnRequest('/shiip/public-api/v3/master-data/ward/all-by-province-id', {
-      params: { province_id: pId, offset: page * limit, limit },
-    });
-    if (data?.code !== 200 || !Array.isArray(data.data)) {
-      throw new Error(data?.message || 'Không thể tải danh sách Phường/Xã mới từ GHN');
+  try {
+    for (let page = 0; page < maxPages; page += 1) {
+      const data = await ghnRequest('/shiip/public-api/v3/master-data/ward/all-by-province-id', {
+        params: { province_id: pId, offset: page * limit, limit },
+        timeoutMs: 15000,
+      });
+      if (data?.code !== 200 || !Array.isArray(data.data)) {
+        throw new Error(data?.message || 'Không thể tải danh sách Phường/Xã mới từ GHN');
+      }
+      allItems.push(...data.data);
+      if (data.data.length < limit) break;
     }
-    allItems.push(...data.data);
-    if (data.data.length < limit) break;
+  } catch (err) {
+    if (Array.isArray(cached?.data) && cached.data.length > 0) return cached.data;
+    throw err;
   }
 
   const list = allItems
@@ -103,7 +113,12 @@ export const getProvinces = async () => {
     return cachedProvinces;
   }
 
-  const data = await ghnRequest('/shiip/public-api/master-data/province');
+  const data = await ghnRequest('/shiip/public-api/master-data/province', {
+    timeoutMs: 15000,
+  }).catch((err) => {
+    if (Array.isArray(cachedProvinces) && cachedProvinces.length > 0) return { code: 200, data: cachedProvinces };
+    throw err;
+  });
   if (data?.code === 200 && Array.isArray(data.data)) {
     // Loại bỏ các tỉnh test / rác trên GHN Sandbox (Hà Nội 02, Test - Alert...)
     const KNOWN_DIRTY_IDS = new Set([2002, 298]);
@@ -150,6 +165,10 @@ export const getDistricts = async (provinceId) => {
   const data = await ghnRequest('/shiip/public-api/master-data/district', {
     method: 'POST',
     data: { province_id: pId },
+    timeoutMs: 15000,
+  }).catch((err) => {
+    if (Array.isArray(cached?.data) && cached.data.length > 0) return { code: 200, data: cached.data };
+    throw err;
   });
 
   if (data?.code === 200 && Array.isArray(data.data)) {
@@ -177,6 +196,10 @@ export const getWards = async (districtId) => {
   const data = await ghnRequest('/shiip/public-api/master-data/ward', {
     method: 'POST',
     data: { district_id: dId },
+    timeoutMs: 15000,
+  }).catch((err) => {
+    if (Array.isArray(cached?.data) && cached.data.length > 0) return { code: 200, data: cached.data };
+    throw err;
   });
 
   if (data?.code === 200 && Array.isArray(data.data)) {
@@ -241,6 +264,103 @@ export const getWardsByProvince = async (provinceId) => {
   return flattenedWards;
 };
 
+const GHN_RATE_LIMIT_RULE = {
+  match: (msg) => msg.includes('too many request') || msg.includes('is processing'),
+  message: 'GHN đang xử lý yêu cầu cho đơn hàng này, vui lòng đợi 3-5 giây rồi thử lại.',
+  // GHN đôi khi bọc lỗi "Too many request"/"is processing" trong HTTP 400; chuẩn hóa về 429 để UI kích hoạt cooldown
+  status: 429,
+  fallbackStatus: 429,
+  code: 'GHN_RATE_LIMIT',
+};
+
+const GHN_GATEWAY_TIMEOUT_RULE = {
+  // GHN Sandbox đôi lúc bọc timeout microservice nội bộ (vd: hub-stg-api.ghn.dev/hms/v2/route-by-address) trong HTTP 400
+  match: (msg) =>
+    msg.includes('context deadline exceeded') ||
+    msg.includes('client.timeout exceeded') ||
+    msg.includes('inside warehouse route by address') ||
+    msg.includes('awaiting headers') ||
+    msg.includes('timeout exceeded') ||
+    msg.includes('timed out') ||
+    msg.includes('gateway timeout') ||
+    msg.includes('bad gateway') ||
+    msg.includes('service unavailable') ||
+    msg.includes('connection refused') ||
+    msg.includes('dial tcp'),
+  message: 'Hệ thống giao nhận GHN đang phản hồi chậm (timeout), vui lòng đợi vài giây rồi thử lại.',
+  status: 504,
+  fallbackStatus: 504,
+  code: 'GHN_TIMEOUT',
+};
+
+const GHN_TECHNICAL_FALLBACK_RULE = {
+  match: (msg, _code, rawMsg) =>
+    msg.includes('lỗi gọi api:') ||
+    msg.includes('rpc error') ||
+    msg.includes('hms/v2') ||
+    msg.includes('corev2 ') ||
+    /https?:\/\//i.test(rawMsg),
+  message:
+    'Hệ thống vận chuyển GHN đang tạm gián đoạn khi xử lý yêu cầu, vui lòng kiểm tra lại địa chỉ hoặc thử lại sau vài giây.',
+  status: 502,
+  fallbackStatus: 502,
+  code: 'GHN_UPSTREAM_ERROR',
+};
+
+const GHN_FEE_ERRORS = [
+  GHN_RATE_LIMIT_RULE,
+  GHN_GATEWAY_TIMEOUT_RULE,
+  {
+    match: (msg, code) =>
+      code === 'SEND_WARD_IS_INVALID' ||
+      msg.includes('to ward not found') ||
+      msg.includes('ward is invalid'),
+    message:
+      'Không tra cứu được cước phí cho Phường/Xã nhận hàng trên hệ thống GHN. Vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn rồi thử lại.',
+    fallbackStatus: 400,
+  },
+  GHN_TECHNICAL_FALLBACK_RULE,
+];
+
+const GHN_CREATE_ERRORS = [
+  GHN_RATE_LIMIT_RULE,
+  GHN_GATEWAY_TIMEOUT_RULE,
+  {
+    match: (msg, code) => code === 'TO_ADDRESS_CONFLICT' || msg.includes('to address conflict'),
+    message: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn, hoặc thử gửi lại sau vài giây.',
+    fallbackStatus: 400,
+  },
+  {
+    match: (msg, code) => code === 'FROM_ADDRESS_CONFLICT' || msg.includes('from address conflict'),
+    message: 'Địa chỉ lấy hàng bị xung đột trên GHN (From address conflict): vui lòng kiểm tra lại địa chỉ chi tiết và Phường/Xã lấy hàng, hoặc thử lại sau vài giây.',
+    fallbackStatus: 400,
+  },
+  GHN_TECHNICAL_FALLBACK_RULE,
+];
+
+const mapGhnErrorByTable = (err, rules) => {
+  if (!err || err.code === 'GHN_TIMEOUT' || err.code === 'GHN_UPSTREAM_ERROR') return err;
+  const rawMsg = String(err.message || '');
+  const msg = rawMsg.toLowerCase().replace(/_/g, ' ');
+  const code = String(err.data?.code_message || '').toUpperCase();
+  const matched = rules.find((entry) => entry.match(msg, code, rawMsg));
+  if (!matched) return err;
+  if (matched.code === 'GHN_TIMEOUT' || matched.code === 'GHN_UPSTREAM_ERROR') {
+    console.error('[GHN API Normalized Error]', err.statusCode || err.status, rawMsg);
+  }
+  const rawStatus = Number(err.statusCode || err.status);
+  const resolvedStatus = matched.status ?? (rawStatus >= 400 ? rawStatus : matched.fallbackStatus);
+  return Object.assign(new Error(matched.message), {
+    status: resolvedStatus,
+    statusCode: resolvedStatus,
+    ...(matched.code ? { code: matched.code } : {}),
+    data: err.data,
+  });
+};
+
+export const mapGhnFeeError = (err) => mapGhnErrorByTable(err, GHN_FEE_ERRORS);
+export const mapGhnCreateError = (err) => mapGhnErrorByTable(err, GHN_CREATE_ERRORS);
+
 /**
  * Tính cước phí vận chuyển thực tế qua GHN API
  */
@@ -248,23 +368,63 @@ export const calculateShippingFee = async ({
   shopId,
   fromDistrictId,
   fromWardCode,
+  fromWardIdV2,
+  fromAddressV2,
+  isNewFromAddress = false,
   toDistrictId,
   toWardCode,
+  toWardIdV2,
+  toAddressV2,
+  isNewToAddress = false,
   weight = 500,
   length = 30,
   width = 20,
   height = 10,
   insuranceValue = 0,
 }) => {
-  if (!fromDistrictId) throw new Error('Thiếu thông tin Quận/Huyện gửi hàng.');
-  if (!toDistrictId) throw new Error('Thiếu thông tin Quận/Huyện nhận hàng.');
+  const effFromWardIdV2 = Number(
+    fromWardIdV2 || (isNewFromAddress && /^\d+$/.test(String(fromWardCode || '').trim()) ? fromWardCode : 0)
+  );
+  const useNewFrom = Boolean(
+    isNewFromAddress && Number.isInteger(effFromWardIdV2) && effFromWardIdV2 > 0 && String(fromAddressV2 || '').trim()
+  );
+
+  const effToWardIdV2 = Number(
+    toWardIdV2 || (isNewToAddress && /^\d+$/.test(String(toWardCode || '').trim()) ? toWardCode : 0)
+  );
+  const useNewTo = Boolean(
+    isNewToAddress && Number.isInteger(effToWardIdV2) && effToWardIdV2 > 0 && String(toAddressV2 || '').trim()
+  );
+
+  if (!useNewFrom && !fromDistrictId) {
+    throw fail('Thiếu thông tin Quận/Huyện gửi hàng.', 400);
+  }
+  if (!useNewTo && !toDistrictId) {
+    throw fail('Thiếu thông tin Quận/Huyện nhận hàng.', 400);
+  }
 
   const payload = {
     service_type_id: 2, // Dịch vụ Chuẩn/Nhanh của GHN
-    from_district_id: Number(fromDistrictId),
-    from_ward_code: String(fromWardCode || ''),
-    to_district_id: Number(toDistrictId),
-    to_ward_code: String(toWardCode || ''),
+    ...(useNewFrom
+      ? {
+          is_new_from_address: true,
+          from_ward_id_v2: effFromWardIdV2,
+          from_address_v2: String(fromAddressV2).trim(),
+        }
+      : {
+          from_district_id: Number(fromDistrictId),
+          from_ward_code: String(fromWardCode || ''),
+        }),
+    ...(useNewTo
+      ? {
+          is_new_to_address: true,
+          to_ward_id_v2: effToWardIdV2,
+          to_address_v2: String(toAddressV2).trim(),
+        }
+      : {
+          to_district_id: Number(toDistrictId),
+          to_ward_code: String(toWardCode || ''),
+        }),
     weight: Number(weight) || 500,
     length: Number(length) || 30,
     width: Number(width) || 20,
@@ -272,11 +432,17 @@ export const calculateShippingFee = async ({
     insurance_value: Math.max(0, Math.min(5000000, Number(insuranceValue) || 0)),
   };
 
-  const res = await ghnRequest('/shiip/public-api/v2/shipping-order/fee', {
-    method: 'POST',
-    ...(shopId ? { shopId: Number(shopId) } : {}),
-    data: payload,
-  });
+  let res;
+  try {
+    res = await ghnRequest('/shiip/public-api/v2/shipping-order/fee', {
+      method: 'POST',
+      ...(shopId ? { shopId: Number(shopId) } : {}),
+      data: payload,
+      timeoutMs: 15000,
+    });
+  } catch (err) {
+    throw mapGhnFeeError(err);
+  }
 
   if (res?.code === 200 && res.data) {
     const expectedDate = new Date();
@@ -291,38 +457,7 @@ export const calculateShippingFee = async ({
     };
   }
 
-  throw new Error(res?.message || 'Không thể tính phí vận chuyển từ GHN');
-};
-
-const GHN_CREATE_ERRORS = [
-  {
-    match: (msg) => msg.includes('too many request') || msg.includes('is processing'),
-    message: 'GHN đang xử lý yêu cầu cho đơn hàng này, vui lòng đợi 3-5 giây rồi thử lại.',
-    fallbackStatus: 429,
-  },
-  {
-    match: (msg, code) => code === 'TO_ADDRESS_CONFLICT' || msg.includes('to address conflict'),
-    message: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn, hoặc thử gửi lại sau vài giây.',
-    fallbackStatus: 400,
-  },
-  {
-    match: (msg, code) => code === 'FROM_ADDRESS_CONFLICT' || msg.includes('from address conflict'),
-    message: 'Địa chỉ lấy hàng bị xung đột trên GHN (From address conflict): vui lòng kiểm tra lại địa chỉ chi tiết và Phường/Xã lấy hàng, hoặc thử lại sau vài giây.',
-    fallbackStatus: 400,
-  },
-];
-
-export const mapGhnCreateError = (err) => {
-  if (!err || err.code === 'GHN_TIMEOUT') return err;
-  const msg = String(err.message || '').toLowerCase().replace(/_/g, ' ');
-  const code = String(err.data?.code_message || '').toUpperCase();
-  const matched = GHN_CREATE_ERRORS.find((entry) => entry.match(msg, code));
-  if (!matched) return err;
-  const rawStatus = Number(err.statusCode || err.status);
-  return Object.assign(new Error(matched.message), {
-    status: rawStatus >= 400 ? rawStatus : matched.fallbackStatus,
-    data: err.data,
-  });
+  throw fail(res?.message || 'Không thể tính phí vận chuyển từ GHN', 400);
 };
 
 /**
@@ -337,8 +472,10 @@ const normGeoToken = (str) =>
     .toLowerCase()
     .trim();
 
-const appendNewAddressSuffix = (rawAddress, wardName, provinceName) => {
-  const addr = String(rawAddress || '').trim();
+export const appendNewAddressSuffix = (rawAddress, wardName, provinceName) => {
+  const raw = String(rawAddress || '').trim();
+  // GHN v3 parser trả `to ward not found` / `TO_ADDRESS_CONFLICT` tại xã ngoại thành nếu địa chỉ chỉ là số nhà trần (vd: "12")
+  const addr = /^\d+[a-zA-Z0-9/-]*$/.test(raw) ? `Số ${raw}` : raw;
   const cleanAddr = normGeoToken(addr);
   const parts = [addr];
   const cleanWard = normGeoToken(wardName).replace(/^(phuong|xa|thi tran)\s+/i, '');
@@ -388,21 +525,21 @@ export const createGHNOrder = async (orderPayload) => {
   } = orderPayload;
 
   // Kiểm tra dữ liệu bắt buộc từ MongoDB Atlas, không fallback giá trị ảo
-  if (!fromName) throw new Error('Thiếu tên cửa hàng gửi hàng.');
-  if (!fromPhone) throw new Error('Thiếu số điện thoại cửa hàng gửi hàng.');
-  if (!fromAddress) throw new Error('Thiếu địa chỉ cửa hàng gửi hàng.');
+  if (!fromName) throw fail('Thiếu tên cửa hàng gửi hàng.', 400);
+  if (!fromPhone) throw fail('Thiếu số điện thoại cửa hàng gửi hàng.', 400);
+  if (!fromAddress) throw fail('Thiếu địa chỉ cửa hàng gửi hàng.', 400);
   const useNewFromAddress = Boolean(isNewFromAddress || (!fromDistrictId && fromProvinceName && fromWardName));
   if (useNewFromAddress) {
-    if (!fromProvinceName) throw new Error('Thiếu Tỉnh/Thành phố mới của người gửi.');
-    if (!fromWardName) throw new Error('Thiếu Phường/Xã mới của người gửi.');
+    if (!fromProvinceName) throw fail('Thiếu Tỉnh/Thành phố mới của người gửi.', 400);
+    if (!fromWardName) throw fail('Thiếu Phường/Xã mới của người gửi.', 400);
   } else {
-    if (!fromDistrictId) throw new Error('Thiếu thông tin Quận/Huyện của cửa hàng gửi hàng.');
-    if (!fromWardCode) throw new Error('Thiếu thông tin Phường/Xã của cửa hàng gửi hàng.');
+    if (!fromDistrictId) throw fail('Thiếu thông tin Quận/Huyện của cửa hàng gửi hàng.', 400);
+    if (!fromWardCode) throw fail('Thiếu thông tin Phường/Xã của cửa hàng gửi hàng.', 400);
   }
 
-  if (!toName) throw new Error('Thiếu họ tên người nhận.');
-  if (!toPhone) throw new Error('Thiếu số điện thoại người nhận.');
-  if (!toAddress) throw new Error('Thiếu địa chỉ giao hàng.');
+  if (!toName) throw fail('Thiếu họ tên người nhận.', 400);
+  if (!toPhone) throw fail('Thiếu số điện thoại người nhận.', 400);
+  if (!toAddress) throw fail('Thiếu địa chỉ giao hàng.', 400);
   const useNewToAddress = Boolean(isNewToAddress || (!toDistrictId && toProvinceName && toWardName));
   if (useNewToAddress) {
     if (!toProvinceName) throw fail('Thiếu Tỉnh/Thành phố mới của người nhận.', 400);
@@ -411,8 +548,8 @@ export const createGHNOrder = async (orderPayload) => {
       throw fail('Thiếu tên Phường/Xã mới hợp lệ của người nhận.', 400);
     }
   } else {
-    if (!toDistrictId) throw new Error('Thiếu Quận/Huyện người nhận.');
-    if (!toWardCode) throw new Error('Thiếu Phường/Xã người nhận.');
+    if (!toDistrictId) throw fail('Thiếu Quận/Huyện người nhận.', 400);
+    if (!toWardCode) throw fail('Thiếu Phường/Xã người nhận.', 400);
   }
 
   const totalItemQty = items.length
@@ -446,8 +583,13 @@ export const createGHNOrder = async (orderPayload) => {
     : String(fromAddress || '').trim();
 
   const returnUseReceiver = Number(paymentTypeId) === 2;
-  const effReturnDistrict = returnDistrictId || (returnUseReceiver ? toDistrictId : fromDistrictId);
-  const effReturnWard = returnWardCode || (returnUseReceiver ? toWardCode : fromWardCode);
+  const returnTargetIsV3 = Boolean(returnUseReceiver ? useNewToAddress : useNewFromAddress);
+  const effReturnDistrict = returnTargetIsV3
+    ? undefined
+    : (returnDistrictId || (returnUseReceiver ? toDistrictId : fromDistrictId));
+  const effReturnWard = returnTargetIsV3
+    ? undefined
+    : (returnWardCode || (returnUseReceiver ? toWardCode : fromWardCode));
 
   const payload = {
     payment_type_id: Number(paymentTypeId) || 1, // 1: Người gửi trả cước, 2: Người nhận (Shop) trả cước
@@ -505,7 +647,7 @@ export const createGHNOrder = async (orderPayload) => {
       method: 'POST',
       shopId: shopId ? Number(shopId) : undefined,
       data: payload,
-      timeoutMs: 25000,
+      timeoutMs: 40000,
     });
   } catch (err) {
     throw mapGhnCreateError(err);

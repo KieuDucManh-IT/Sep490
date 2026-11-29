@@ -5,7 +5,16 @@ import {
   reverseGeocodeApi,
   uploadShopImageApi,
 } from '../../../../services/shopApi';
-import { cleanName, getProvinceCoords } from '../../../owner/branches/utils/branchHelpers';
+import {
+  getProvinceCoords,
+  findBestAdminMatch,
+  extractV3ProvinceId,
+  buildGeoLocationState,
+  buildWardSelectionState,
+  buildShopGhnSubmitFields,
+  buildReconciledShopBaseline,
+  resolveGhnLocationForShop,
+} from '../../../owner/branches/utils/branchHelpers';
 import { PROVINCE_DEFAULT_COORDS, FALLBACK_PROVINCES } from '../../../owner/branches/utils/branchConstants';
 import { useProvincesWards } from '../../../owner/branches/hooks/useProvincesWards';
 import {
@@ -26,6 +35,10 @@ export function useBranchSettingsForm() {
   const [formErrors, setFormErrors] = useState({});
 
   const [formData, setFormData] = useState(INITIAL_SETTINGS_FORM_DATA);
+  const userTouchedLocationRef = useRef(false);
+  const lastReconciledKeyRef = useRef('');
+  const reconciledBaselineRef = useRef(null);
+  const selfSyncingRef = useRef(false);
 
   const {
     provinces,
@@ -62,11 +75,16 @@ export function useBranchSettingsForm() {
         }
       }
     } catch {}
-    window.dispatchEvent(
-      new CustomEvent('vestora_branch_changed', {
-        detail: { branch: updatedShop, branchId: updatedShop._id },
-      })
-    );
+    selfSyncingRef.current = true;
+    try {
+      window.dispatchEvent(
+        new CustomEvent('vestora_branch_changed', {
+          detail: { branch: updatedShop, branchId: updatedShop._id, source: 'branch_settings_form' },
+        })
+      );
+    } finally {
+      selfSyncingRef.current = false;
+    }
   }, []);
 
   const fetchAssignedBranch = useCallback(
@@ -75,6 +93,9 @@ export function useBranchSettingsForm() {
         setLoading(true);
         const res = await getAssignedBranchApi(targetBranchId);
         if (res?.success && res.data) {
+          userTouchedLocationRef.current = false;
+          lastReconciledKeyRef.current = '';
+          reconciledBaselineRef.current = null;
           setShop(res.data);
           setFormData(shopToFormData(res.data));
         } else {
@@ -96,6 +117,7 @@ export function useBranchSettingsForm() {
 
   useEffect(() => {
     const handleBranchChanged = (e) => {
+      if (selfSyncingRef.current || e.detail?.source === 'branch_settings_form') return;
       fetchAssignedBranch(e.detail?.branchId);
     };
     window.addEventListener('vestora_branch_changed', handleBranchChanged);
@@ -103,30 +125,32 @@ export function useBranchSettingsForm() {
   }, [fetchAssignedBranch]);
 
   useEffect(() => {
-    if (!provinces.length || !formData.city) return;
+    if (!shop?._id || !provinces.length || !shop.city) return;
+    const key = `${shop._id}:${shop.city}:${shop.ward || ''}:${shop.provinceId ?? ''}:${shop.wardCode || ''}:${Boolean(shop.isNewAddress)}:${provinces.length}`;
+    if (lastReconciledKeyRef.current === key) return;
 
-    const cleanCity = cleanName(formData.city);
-    const matchedProv = provinces.find((p) => {
-      const pClean = cleanName(p.name);
-      return pClean === cleanCity || cleanCity.includes(pClean) || pClean.includes(cleanCity);
+    let cancelled = false;
+    resolveGhnLocationForShop(shop.city, shop.ward, provinces, fetchWardsByProvince).then((resolved) => {
+      if (cancelled) return;
+      lastReconciledKeyRef.current = key;
+      const baseline = buildReconciledShopBaseline(shop, resolved);
+      if (!baseline) return;
+      reconciledBaselineRef.current = baseline;
+      if (userTouchedLocationRef.current) return;
+
+      setFormData((prev) => ({
+        ...prev,
+        city: baseline.city,
+        ward: baseline.ward,
+        provinceId: baseline.provinceId,
+        wardCode: baseline.wardCode,
+        isNewAddress: baseline.isNewAddress,
+      }));
     });
-
-    if (matchedProv) {
-      fetchWardsByProvince(matchedProv.name, matchedProv).then((wardList) => {
-        if (formData.ward && wardList?.length > 0) {
-          const cleanTarget = cleanName(formData.ward);
-          const matched = wardList.find((w) => {
-            const wClean = cleanName(w.name);
-            return wClean === cleanTarget || cleanTarget.includes(wClean) || wClean.includes(cleanTarget);
-          });
-          if (matched && matched.name !== formData.ward) {
-            setFormData((prev) => ({ ...prev, ward: matched.name }));
-          }
-        }
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provinces, shop]);
+    return () => {
+      cancelled = true;
+    };
+  }, [provinces, shop, fetchWardsByProvince]);
 
   const handleFieldChange = useCallback((fieldName, value) => {
     setFormData((prev) => ({ ...prev, [fieldName]: value }));
@@ -136,14 +160,19 @@ export function useBranchSettingsForm() {
   const handleProvinceChange = useCallback(
     (cityName, opt) => {
       const provName = cityName || opt?.value || opt?.label || opt?.name || '';
+      const nextProvId = extractV3ProvinceId(opt) ?? extractV3ProvinceId(findBestAdminMatch(provinces, provName));
       const fallbackCoords = getProvinceCoords(provName);
+      userTouchedLocationRef.current = true;
 
       setFormErrors((prev) => (prev.city ? { ...prev, city: '' } : prev));
 
       setFormData((prev) => ({
         ...prev,
         city: provName,
+        provinceId: nextProvId,
         ward: '',
+        wardCode: null,
+        isNewAddress: false,
         ...((!prev.latitude || !prev.longitude) && fallbackCoords
           ? {
               latitude: fallbackCoords.lat.toFixed(6),
@@ -154,11 +183,15 @@ export function useBranchSettingsForm() {
 
       fetchWardsByProvince(provName, opt);
     },
-    [fetchWardsByProvince]
+    [provinces, fetchWardsByProvince]
   );
 
-  const handleWardChange = useCallback((wardName) => {
-    setFormData((prev) => ({ ...prev, ward: wardName || '' }));
+  const handleWardChange = useCallback((wardName, opt) => {
+    userTouchedLocationRef.current = true;
+    setFormData((prev) => ({
+      ...prev,
+      ...buildWardSelectionState(wardName || opt?.value || opt?.label || opt?.name || '', opt),
+    }));
   }, []);
 
   const handleMapLocationChange = useCallback((coords) => {
@@ -179,18 +212,14 @@ export function useBranchSettingsForm() {
       const { city, ward: geoWard, street } = geoData || {};
       if (!city) return false;
 
-      const cleanCityTarget = cleanName(city);
       const currentProvinces = provinces.length > 0 ? provinces : FALLBACK_PROVINCES;
-      const matchedProv = currentProvinces.find((p) => {
-        const pClean = cleanName(p.name);
-        return pClean === cleanCityTarget || cleanCityTarget.includes(pClean) || pClean.includes(cleanCityTarget);
-      });
+      const matchedProv = findBestAdminMatch(currentProvinces, city);
       if (!matchedProv) return false;
 
+      userTouchedLocationRef.current = true;
       setFormData((prev) => ({
         ...prev,
-        city: matchedProv.name,
-        ...(street ? { address: street } : {}),
+        ...buildGeoLocationState(prev, matchedProv, street),
       }));
       setFormErrors((prev) => ({
         ...prev,
@@ -200,15 +229,14 @@ export function useBranchSettingsForm() {
       }));
 
       const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
-      if (geoWard && wardList?.length > 0) {
-        const cleanWardTarget = cleanName(geoWard);
-        const matchedWard = wardList.find((w) => {
-          const wClean = cleanName(w.name);
-          return wClean === cleanWardTarget || cleanWardTarget.includes(wClean) || wClean.includes(cleanWardTarget);
-        });
-        if (matchedWard) {
-          setFormData((prev) => ({ ...prev, ward: matchedWard.name }));
-        }
+      const matchedWard = geoWard && wardList?.length > 0
+        ? findBestAdminMatch(wardList, geoWard)
+        : null;
+      if (matchedWard) {
+        setFormData((prev) => ({
+          ...prev,
+          ...buildWardSelectionState(matchedWard.name, matchedWard),
+        }));
       }
       showToast(successMsg || `Đã đồng bộ địa chỉ: ${matchedProv.name}!`, 'success');
       return true;
@@ -353,13 +381,23 @@ export function useBranchSettingsForm() {
   const isDirty = useMemo(() => {
     if (!shop) return false;
     const initial = shopToFormData(shop);
+    const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
+      ? reconciledBaselineRef.current
+      : {
+          city: initial.city,
+          ward: initial.ward,
+          provinceId: initial.provinceId,
+          wardCode: initial.wardCode,
+        };
     return (
       (formData.name || '').trim() !== initial.name.trim() ||
       (formData.description || '').trim() !== initial.description.trim() ||
       (formData.phone || '').trim() !== initial.phone.trim() ||
       (formData.address || '').trim() !== initial.address.trim() ||
-      (formData.city || '').trim() !== initial.city.trim() ||
-      (formData.ward || '').trim() !== initial.ward.trim() ||
+      (formData.city || '').trim() !== (locBaseline.city || '').trim() ||
+      (formData.ward || '').trim() !== (locBaseline.ward || '').trim() ||
+      Number(formData.provinceId || 0) !== Number(locBaseline.provinceId || 0) ||
+      String(formData.wardCode || '') !== String(locBaseline.wardCode || '') ||
       String(formData.latitude || '') !== initial.latitude ||
       String(formData.longitude || '') !== initial.longitude ||
       (formData.bannerUrl || '') !== initial.bannerUrl ||
@@ -383,7 +421,7 @@ export function useBranchSettingsForm() {
   const handleSubmit = useCallback(
     async (e) => {
       if (e) e.preventDefault();
-      if (!shop) return;
+      if (!shop || saving) return;
 
       if (uploadingAvatar || uploadingBanner) {
         showToast('Đang tải ảnh lên hệ thống, vui lòng chờ trong giây lát...', 'warning');
@@ -428,13 +466,20 @@ export function useBranchSettingsForm() {
           bannerUrl: (formData.bannerUrl || '').trim(),
           openingHours: (formData.openingHours || '').trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
           status: formData.isOpen ? 'ACTIVE' : 'SUSPENDED',
+          ...buildShopGhnSubmitFields(formData, { locationTouched: userTouchedLocationRef.current }),
         };
 
         const res = await updateShopInfoApi(shop._id, payload);
         if (res?.success && res.data) {
-          setShop(res.data);
+          userTouchedLocationRef.current = false;
+          const saved = res.data;
+          const nextBaseline = buildReconciledShopBaseline(saved, null);
+          lastReconciledKeyRef.current = `${saved._id}:${saved.city || ''}:${saved.ward || ''}:${saved.provinceId ?? ''}:${saved.wardCode || ''}:${Boolean(saved.isNewAddress)}:${provinces.length}`;
+          reconciledBaselineRef.current = nextBaseline;
+          setShop(saved);
+          setFormData(shopToFormData(saved));
           setFormErrors({});
-          syncBranchStorage(res.data);
+          syncBranchStorage(saved);
           showToast('Cập nhật thông tin chi nhánh thành công!', 'success');
         } else {
           throw new Error(res?.message || 'Không thể lưu thông tin');
@@ -445,16 +490,33 @@ export function useBranchSettingsForm() {
         setSaving(false);
       }
     },
-    [formData, shop, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
+    [formData, shop, saving, provinces.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
   );
 
   const handleReset = useCallback(() => {
     if (shop) {
-      setFormData(shopToFormData(shop));
+      userTouchedLocationRef.current = false;
+      const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
+        ? reconciledBaselineRef.current
+        : null;
+      setFormData({
+        ...shopToFormData(shop),
+        ...(locBaseline ? {
+          city: locBaseline.city,
+          ward: locBaseline.ward,
+          provinceId: locBaseline.provinceId,
+          wardCode: locBaseline.wardCode,
+          isNewAddress: locBaseline.isNewAddress,
+        } : {}),
+      });
+      const resetCity = locBaseline?.city || shop.city;
+      if (resetCity && fetchWardsByProvince) {
+        fetchWardsByProvince(resetCity);
+      }
       setFormErrors({});
       showToast('Đã hoàn tác các thay đổi chưa lưu.', 'info');
     }
-  }, [shop, showToast]);
+  }, [shop, fetchWardsByProvince, showToast]);
 
   return {
     shop,

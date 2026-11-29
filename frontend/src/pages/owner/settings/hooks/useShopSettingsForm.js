@@ -6,10 +6,37 @@ import {
   reverseGeocodeApi,
   uploadShopImageApi,
 } from '../../../../services/shopApi';
-import { cleanName, getProvinceCoords } from '../../branches/utils/branchHelpers';
-import { PROVINCE_DEFAULT_COORDS } from '../../branches/utils/branchConstants';
+import {
+  getProvinceCoords,
+  findBestAdminMatch,
+  extractV3ProvinceId,
+  buildGeoLocationState,
+  buildWardSelectionState,
+  buildShopGhnSubmitFields,
+  buildReconciledShopBaseline,
+  resolveGhnLocationForShop,
+} from '../../branches/utils/branchHelpers';
+import { PROVINCE_DEFAULT_COORDS, FALLBACK_PROVINCES } from '../../branches/utils/branchConstants';
 import { useProvincesWards } from '../../branches/hooks/useProvincesWards';
 import { INITIAL_SETTINGS_FORM_DATA, validateShopSettingsForm } from '../utils/settingsHelpers';
+
+const shopToForm = (s) => ({
+  name: s?.name || '',
+  description: s?.description || '',
+  phone: s?.phone || '',
+  address: s?.address || '',
+  city: s?.city || '',
+  ward: s?.ward || '',
+  provinceId: s?.provinceId ?? null,
+  wardCode: s?.wardCode || null,
+  isNewAddress: Boolean(s?.isNewAddress),
+  latitude: s?.latitude != null ? String(s.latitude) : '',
+  longitude: s?.longitude != null ? String(s.longitude) : '',
+  bannerUrl: s?.bannerUrl || '',
+  imageUrl: s?.imageUrl || '',
+  openingHours: s?.openingHours || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
+  isOpen: s?.status === 'ACTIVE',
+});
 
 export function useShopSettingsForm() {
   const { user } = useAuth();
@@ -24,8 +51,10 @@ export function useShopSettingsForm() {
   const [formErrors, setFormErrors] = useState({});
 
   const [formData, setFormData] = useState(INITIAL_SETTINGS_FORM_DATA);
+  const userTouchedLocationRef = useRef(false);
+  const lastReconciledKeyRef = useRef('');
+  const reconciledBaselineRef = useRef(null);
 
-  // Provinces and Wards cascade hook
   const {
     provinces,
     wards,
@@ -52,22 +81,11 @@ export function useShopSettingsForm() {
       const ownerId = user?._id || user?.id || user?.UserId || null;
       const res = await getMyShopApi(ownerId);
       if (res && res.success && res.data) {
-        const s = res.data;
-        setShop(s);
-        setFormData({
-          name: s.name || '',
-          description: s.description || '',
-          phone: s.phone || '',
-          address: s.address || '',
-          city: s.city || '',
-          ward: s.ward || '',
-          latitude: s.latitude != null ? String(s.latitude) : '',
-          longitude: s.longitude != null ? String(s.longitude) : '',
-          bannerUrl: s.bannerUrl || '',
-          imageUrl: s.imageUrl || '',
-          openingHours: s.openingHours || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
-          isOpen: s.status === 'ACTIVE',
-        });
+        userTouchedLocationRef.current = false;
+        lastReconciledKeyRef.current = '';
+        reconciledBaselineRef.current = null;
+        setShop(res.data);
+        setFormData(shopToForm(res.data));
       } else {
         showToast('Chưa tìm thấy hồ sơ gian hàng liên kết với tài khoản này.', 'warning');
       }
@@ -82,83 +100,116 @@ export function useShopSettingsForm() {
     fetchMyShop();
   }, [fetchMyShop]);
 
-  // 2. Khớp và tải phường/xã khi tỉnh thành của cửa hàng đã sẵn sàng
+  // 2. Tự động đối soát và nâng cấp mã GHN v3 khi Shop đã tải xong (giữ sạch isDirty ban đầu)
   useEffect(() => {
-    if (!provinces.length || !formData.city) return;
+    if (!shop?._id || !provinces.length || !shop.city) return;
+    const key = `${shop._id}:${shop.city}:${shop.ward || ''}:${shop.provinceId ?? ''}:${shop.wardCode || ''}:${Boolean(shop.isNewAddress)}:${provinces.length}`;
+    if (lastReconciledKeyRef.current === key) return;
 
-    const cleanCity = cleanName(formData.city);
-    const matchedProv = provinces.find((p) => {
-      const pClean = cleanName(p.name);
-      return pClean === cleanCity || cleanCity.includes(pClean) || pClean.includes(cleanCity);
+    let cancelled = false;
+    resolveGhnLocationForShop(shop.city, shop.ward, provinces, fetchWardsByProvince).then((resolved) => {
+      if (cancelled) return;
+      lastReconciledKeyRef.current = key;
+      const baseline = buildReconciledShopBaseline(shop, resolved);
+      if (!baseline) return;
+      reconciledBaselineRef.current = baseline;
+      if (userTouchedLocationRef.current) return;
+
+      setFormData((prev) => ({
+        ...prev,
+        city: baseline.city,
+        ward: baseline.ward,
+        provinceId: baseline.provinceId,
+        wardCode: baseline.wardCode,
+        isNewAddress: baseline.isNewAddress,
+      }));
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [provinces, shop, fetchWardsByProvince]);
 
-    if (matchedProv) {
-      fetchWardsByProvince(matchedProv.name, matchedProv).then((wardList) => {
-        if (formData.ward && wardList && wardList.length > 0) {
-          const cleanTarget = cleanName(formData.ward);
-          const matchedWard = wardList.find((w) => {
-            const wClean = cleanName(w.name);
-            return wClean === cleanTarget || cleanTarget.includes(wClean) || wClean.includes(cleanTarget);
-          });
-          if (matchedWard && matchedWard.name !== formData.ward) {
-            setFormData((prev) => ({ ...prev, ward: matchedWard.name }));
-          }
-        }
-      });
-    }
-  }, [provinces, shop, formData.city, formData.ward, fetchWardsByProvince]);
-
-  // 3. Thay đổi giá trị trường dữ liệu thông thường
   const handleFieldChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     setFormErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
   }, []);
 
-  // 4. Chọn Tỉnh / Thành phố mới
   const handleProvinceChange = useCallback(
     (cityName, opt) => {
       const provName = cityName || opt?.value || opt?.label || opt?.name || '';
+      const nextProvId = extractV3ProvinceId(opt) ?? extractV3ProvinceId(findBestAdminMatch(provinces, provName));
+      userTouchedLocationRef.current = true;
       setFormErrors((prev) => (prev.city ? { ...prev, city: '' } : prev));
 
       const fallbackCoords = getProvinceCoords(provName);
-
       setFormData((prev) => ({
         ...prev,
         city: provName,
+        provinceId: nextProvId,
         ward: '',
+        wardCode: null,
+        isNewAddress: false,
         ...((!prev.latitude || !prev.longitude) && fallbackCoords
-          ? {
-              latitude: fallbackCoords.lat.toFixed(6),
-              longitude: fallbackCoords.lng.toFixed(6),
-            }
+          ? { latitude: fallbackCoords.lat.toFixed(6), longitude: fallbackCoords.lng.toFixed(6) }
           : {}),
       }));
 
       fetchWardsByProvince(provName, opt);
     },
-    [fetchWardsByProvince]
+    [provinces, fetchWardsByProvince]
   );
 
-  // 5. Chọn Phường / Xã mới
   const handleWardChange = useCallback((wardName, opt) => {
     const selectedWard = wardName || opt?.value || opt?.label || opt?.name || '';
+    userTouchedLocationRef.current = true;
     setFormData((prev) => ({
       ...prev,
-      ward: selectedWard,
+      ...buildWardSelectionState(selectedWard, opt),
     }));
   }, []);
 
-  // 6. Cập nhật vị trí ghim bản đồ Leaflet
   const handleMapLocationChange = useCallback(({ latitude, longitude }) => {
     setFormData((prev) => ({
       ...prev,
-      latitude,
-      longitude,
+      latitude: latitude != null ? String(latitude) : '',
+      longitude: longitude != null ? String(longitude) : '',
     }));
     setFormErrors((prev) => (prev.coordinates ? { ...prev, coordinates: '' } : prev));
   }, []);
 
-  // 7. Đồng bộ địa chỉ hành chính từ tọa độ ghim bản đồ
+  const applyGeoMatch = useCallback(
+    async (geoData) => {
+      const { city: geoCity, ward: geoWard, street } = geoData || {};
+      const currentProvinces = provinces.length > 0 ? provinces : FALLBACK_PROVINCES;
+      const matchedProv = geoCity ? findBestAdminMatch(currentProvinces, geoCity) : null;
+      if (!matchedProv) return null;
+
+      userTouchedLocationRef.current = true;
+      setFormData((prev) => ({
+        ...prev,
+        ...buildGeoLocationState(prev, matchedProv, street),
+      }));
+      setFormErrors((prev) => ({
+        ...prev,
+        city: '',
+        ...(street ? { address: '' } : {}),
+      }));
+
+      const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
+      const matchedWard = geoWard && Array.isArray(wardList) && wardList.length > 0
+        ? findBestAdminMatch(wardList, geoWard)
+        : null;
+      if (matchedWard) {
+        setFormData((prev) => ({
+          ...prev,
+          ...buildWardSelectionState(matchedWard.name, matchedWard),
+        }));
+      }
+      return matchedProv;
+    },
+    [provinces, fetchWardsByProvince]
+  );
+
   const handleSyncAddressFromPin = useCallback(async () => {
     const lat = parseFloat(formData.latitude);
     const lng = parseFloat(formData.longitude);
@@ -171,43 +222,10 @@ export function useShopSettingsForm() {
     try {
       const geoRes = await reverseGeocodeApi(lat, lng);
       if (geoRes?.success && geoRes.data) {
-        const { city: geoCity, ward: geoWard, street } = geoRes.data;
-        if (geoCity && provinces.length > 0) {
-          const cleanCityTarget = cleanName(geoCity);
-          const matchedProv = provinces.find((p) => {
-            const pClean = cleanName(p.name);
-            return pClean === cleanCityTarget || cleanCityTarget.includes(pClean) || pClean.includes(cleanCityTarget);
-          });
-
-          if (matchedProv) {
-            setFormData((prev) => ({
-              ...prev,
-              city: matchedProv.name,
-              ...(street && !prev.address ? { address: street } : {}),
-            }));
-            setFormErrors((prev) => ({
-              ...prev,
-              city: '',
-              ...(street ? { address: '' } : {}),
-            }));
-
-            const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
-            if (geoWard && wardList && wardList.length > 0) {
-              const cleanWardTarget = cleanName(geoWard);
-              const matchedWard = wardList.find((w) => {
-                const wClean = cleanName(w.name);
-                return wClean === cleanWardTarget || cleanWardTarget.includes(wClean) || wClean.includes(cleanWardTarget);
-              });
-              if (matchedWard) {
-                setFormData((prev) => ({
-                  ...prev,
-                  ward: matchedWard.name,
-                }));
-              }
-            }
-            showToast(`Đã đồng bộ địa chỉ theo ghim: ${matchedProv.name}!`, 'success');
-            return;
-          }
+        const matchedProv = await applyGeoMatch(geoRes.data);
+        if (matchedProv) {
+          showToast(`Đã đồng bộ địa chỉ theo ghim: ${matchedProv.name}!`, 'success');
+          return;
         }
         showToast('Đã đối soát tọa độ vị trí ghim thành công.', 'success');
       } else {
@@ -218,9 +236,8 @@ export function useShopSettingsForm() {
     } finally {
       setIsSyncingAddress(false);
     }
-  }, [formData.latitude, formData.longitude, provinces, fetchWardsByProvince, showToast]);
+  }, [formData.latitude, formData.longitude, applyGeoMatch, showToast]);
 
-  // 8. Lấy tọa độ GPS từ thiết bị đang sử dụng
   const handleGetDeviceLocation = useCallback(() => {
     if (typeof window !== 'undefined' && !window.isSecureContext && window.location.hostname !== 'localhost') {
       const fallback = getProvinceCoords(formData.city) || PROVINCE_DEFAULT_COORDS['Hồ Chí Minh'];
@@ -259,44 +276,11 @@ export function useShopSettingsForm() {
 
           const geoRes = await reverseGeocodeApi(lat, lng);
           if (geoRes?.success && geoRes.data) {
-            const { city: geoCity, ward: geoWard, street } = geoRes.data;
-            if (geoCity && provinces.length > 0) {
-              const cleanCityTarget = cleanName(geoCity);
-              const matchedProv = provinces.find((p) => {
-                const pClean = cleanName(p.name);
-                return pClean === cleanCityTarget || cleanCityTarget.includes(pClean) || pClean.includes(cleanCityTarget);
-              });
-
-              if (matchedProv) {
-                setFormData((prev) => ({
-                  ...prev,
-                  city: matchedProv.name,
-                  ...(street && !prev.address ? { address: street } : {}),
-                }));
-                setFormErrors((prev) => ({
-                  ...prev,
-                  coordinates: '',
-                  city: '',
-                  ...(street ? { address: '' } : {}),
-                }));
-
-                const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
-                if (geoWard && wardList && wardList.length > 0) {
-                  const cleanWardTarget = cleanName(geoWard);
-                  const matchedWard = wardList.find((w) => {
-                    const wClean = cleanName(w.name);
-                    return wClean === cleanWardTarget || cleanWardTarget.includes(wClean) || wClean.includes(cleanWardTarget);
-                  });
-                  if (matchedWard) {
-                    setFormData((prev) => ({
-                      ...prev,
-                      ward: matchedWard.name,
-                    }));
-                  }
-                }
-                showToast(`Đã lấy vị trí GPS & nhận diện: ${matchedProv.name}!`, 'success');
-                return;
-              }
+            const matchedProv = await applyGeoMatch(geoRes.data);
+            if (matchedProv) {
+              setFormErrors((prev) => ({ ...prev, coordinates: '' }));
+              showToast(`Đã lấy vị trí GPS & nhận diện: ${matchedProv.name}!`, 'success');
+              return;
             }
           }
           showToast('Đã lấy tọa độ GPS từ thiết bị thành công!', 'success');
@@ -323,9 +307,8 @@ export function useShopSettingsForm() {
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
-  }, [formData.city, provinces, fetchWardsByProvince, showToast]);
+  }, [formData.city, applyGeoMatch, showToast]);
 
-  // 9. Tải ảnh Logo hoặc Banner lên máy chủ
   const handleUploadImageFile = useCallback(
     async (e, imageType) => {
       const file = e.target.files && e.target.files[0];
@@ -386,16 +369,25 @@ export function useShopSettingsForm() {
     [shop, showToast]
   );
 
-  // 10. Kiểm tra xem form có dữ liệu thay đổi chưa lưu (isDirty)
   const isDirty = useMemo(() => {
     if (!shop) return false;
+    const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
+      ? reconciledBaselineRef.current
+      : {
+          city: shop.city || '',
+          ward: shop.ward || '',
+          provinceId: shop.provinceId ?? null,
+          wardCode: shop.wardCode || null,
+        };
     return (
       (formData.name || '').trim() !== (shop.name || '').trim() ||
       (formData.description || '').trim() !== (shop.description || '').trim() ||
       (formData.phone || '').trim() !== (shop.phone || '').trim() ||
       (formData.address || '').trim() !== (shop.address || '').trim() ||
-      (formData.city || '').trim() !== (shop.city || '').trim() ||
-      (formData.ward || '').trim() !== (shop.ward || '').trim() ||
+      (formData.city || '').trim() !== (locBaseline.city || '').trim() ||
+      (formData.ward || '').trim() !== (locBaseline.ward || '').trim() ||
+      Number(formData.provinceId || 0) !== Number(locBaseline.provinceId || 0) ||
+      String(formData.wardCode || '') !== String(locBaseline.wardCode || '') ||
       String(formData.latitude || '') !== String(shop.latitude != null ? shop.latitude : '') ||
       String(formData.longitude || '') !== String(shop.longitude != null ? shop.longitude : '') ||
       (formData.bannerUrl || '') !== (shop.bannerUrl || '') ||
@@ -405,7 +397,6 @@ export function useShopSettingsForm() {
     );
   }, [formData, shop]);
 
-  // Cảnh báo người dùng khi thoát trang nếu có thay đổi chưa lưu
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
@@ -417,33 +408,35 @@ export function useShopSettingsForm() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
-  // 11. Hoàn tác lại trạng thái ban đầu của cửa hàng
   const handleReset = useCallback(() => {
     if (shop) {
+      userTouchedLocationRef.current = false;
+      const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
+        ? reconciledBaselineRef.current
+        : null;
       setFormData({
-        name: shop.name || '',
-        description: shop.description || '',
-        phone: shop.phone || '',
-        address: shop.address || '',
-        city: shop.city || '',
-        ward: shop.ward || '',
-        latitude: shop.latitude != null ? String(shop.latitude) : '',
-        longitude: shop.longitude != null ? String(shop.longitude) : '',
-        bannerUrl: shop.bannerUrl || '',
-        imageUrl: shop.imageUrl || '',
-        openingHours: shop.openingHours || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
-        isOpen: shop.status === 'ACTIVE',
+        ...shopToForm(shop),
+        ...(locBaseline ? {
+          city: locBaseline.city,
+          ward: locBaseline.ward,
+          provinceId: locBaseline.provinceId,
+          wardCode: locBaseline.wardCode,
+          isNewAddress: locBaseline.isNewAddress,
+        } : {}),
       });
+      const resetCity = locBaseline?.city || shop.city;
+      if (resetCity && fetchWardsByProvince) {
+        fetchWardsByProvince(resetCity);
+      }
       setFormErrors({});
       showToast('Đã hoàn tác các thay đổi chưa lưu.', 'info');
     }
-  }, [shop, showToast]);
+  }, [shop, fetchWardsByProvince, showToast]);
 
-  // 12. Gửi dữ liệu cập nhật cửa hàng lên Backend
   const handleSubmit = useCallback(
     async (e) => {
       if (e) e.preventDefault();
-      if (!shop) return;
+      if (!shop || saving) return;
 
       if (uploadingAvatar || uploadingBanner) {
         showToast('Đang tải ảnh lên hệ thống, vui lòng chờ trong giây lát...', 'warning');
@@ -485,11 +478,19 @@ export function useShopSettingsForm() {
           bannerUrl: (formData.bannerUrl || '').trim(),
           openingHours: (formData.openingHours || '').trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
           status: formData.isOpen ? 'ACTIVE' : 'SUSPENDED',
+          ...buildShopGhnSubmitFields(formData, { locationTouched: userTouchedLocationRef.current }),
         };
 
         const res = await updateShopInfoApi(shop._id, payload);
-        if (res && res.success) {
-          setShop(res.data);
+        if (res && res.success && res.data) {
+          userTouchedLocationRef.current = false;
+          const saved = res.data;
+          const nextBaseline = buildReconciledShopBaseline(saved, null);
+          lastReconciledKeyRef.current = `${saved._id}:${saved.city || ''}:${saved.ward || ''}:${saved.provinceId ?? ''}:${saved.wardCode || ''}:${Boolean(saved.isNewAddress)}:${provinces.length}`;
+          reconciledBaselineRef.current = nextBaseline;
+          setShop(saved);
+          setFormData(shopToForm(saved));
+          setFormErrors({});
           showToast('Cập nhật thông tin cửa hàng thành công!', 'success');
         } else {
           throw new Error(res?.message || 'Không thể lưu thông tin');
@@ -500,7 +501,7 @@ export function useShopSettingsForm() {
         setSaving(false);
       }
     },
-    [shop, uploadingAvatar, uploadingBanner, formData, showToast]
+    [shop, saving, uploadingAvatar, uploadingBanner, formData, provinces.length, showToast]
   );
 
   return {

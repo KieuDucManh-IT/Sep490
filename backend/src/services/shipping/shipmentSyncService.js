@@ -1,9 +1,9 @@
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
-import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import * as ghnService from './ghnService.js';
 import { mapGhnStatus } from './ghnStatusMapper.js';
 import { recordSalesDelivery } from '../sale&rental/salesOrderService.js';
+import { activateRentalDeliveryIfEligible } from './shipmentHelpers.js';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -135,22 +135,8 @@ export const syncSingleShipmentFromGHN = async (trackingCodeOrShipment, force = 
         shipment.deliveredAt = shipment.deliveredAt || actionTime;
         if (shipment.orderType === 'sale') {
           await recordSalesDelivery(shipment, actionTime);
-        } else if (shipment.orderType === 'rental') {
-          if (shipment.shipmentType === 'outbound') {
-            const rental = await RentalOrder.findOne({ _id: shipment.orderId });
-            // Chỉ kích hoạt chu kỳ thuê một lần khi bưu tá giao thành công thực tế
-            if (rental && !rental.actualDeliveryDate && rental.rentalStatus !== 'renting') {
-              const durationMs = rental.dueDate && rental.startDate
-                ? Math.max(86400000, new Date(rental.dueDate).getTime() - new Date(rental.startDate).getTime())
-                : 3 * 86400000;
-              rental.rentalStatus = 'renting';
-              rental.actualDeliveryDate = actionTime;
-              rental.actualPickupDate = actionTime;
-              rental.startDate = actionTime;
-              rental.dueDate = new Date(actionTime.getTime() + durationMs);
-              await rental.save();
-            }
-          }
+        } else if (shipment.orderType === 'rental' && shipment.shipmentType === 'outbound') {
+          await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
         }
       } else if (mapped.internalStatus === 'shipped' && !shipment.shippedAt) {
         shipment.shippedAt = actionTime;

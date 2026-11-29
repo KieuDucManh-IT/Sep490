@@ -18,6 +18,7 @@ import {
   formatDate,
   autoMatchProvince,
   extractOrderAddressInfo,
+  formatShippingError,
 } from './shippingUtils';
 import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -66,6 +67,13 @@ export default function ShipmentCreateModal({
   const [outOfScopeWarning, setOutOfScopeWarning] = useState('');
   const autoMatchedRef = useRef(false);
   const submittingRef = useRef(false);
+  const feeReqSeqRef = useRef(0);
+
+  const clearFeeResult = () => {
+    feeReqSeqRef.current += 1;
+    setCalculatingFee(false);
+    setFeeResult(null);
+  };
 
   const clearError = () => {
     if (errorMsg) setErrorMsg('');
@@ -85,6 +93,7 @@ export default function ShipmentCreateModal({
     if (!show || !order) {
       autoMatchedRef.current = false;
       submittingRef.current = false;
+      clearFeeResult();
       setOutOfScopeWarning('');
       resetDivisions();
       return;
@@ -126,7 +135,7 @@ export default function ShipmentCreateModal({
       }
     }
     setCustomCod(String(defaultCod));
-    setFeeResult(null);
+    clearFeeResult();
     setErrorMsg('');
     setCooldown(0);
     autoMatchedRef.current = false;
@@ -173,14 +182,14 @@ export default function ShipmentCreateModal({
   }, [show, order, initialShipment, orderType, provinces, handleProvinceChange]);
 
   const onProvinceSelect = (val) => {
-    setFeeResult(null);
+    clearFeeResult();
     setOutOfScopeWarning('');
     clearError();
     handleProvinceChange(val);
   };
 
   const onWardSelect = (val) => {
-    setFeeResult(null);
+    clearFeeResult();
     clearError();
     handleWardChange(val);
   };
@@ -195,6 +204,16 @@ export default function ShipmentCreateModal({
     return '';
   };
 
+  const getSelectedLocationMeta = () => {
+    const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(toProvinceId));
+    const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(toWardCode));
+    return {
+      provName: selectedProv?.name || selectedProv?.ProvinceName || '',
+      wardName: selectedWard?.WardName || selectedWard?.name || selectedWard?.label || '',
+      isNewAddress: Number(toProvinceId) >= 1000000,
+    };
+  };
+
   // 5. Tính trước phí ship (Hỗ trợ GHN v3)
   const handleCalculateFee = async () => {
     if (!toProvinceId || !toWardCode) {
@@ -207,13 +226,11 @@ export default function ShipmentCreateModal({
       return;
     }
     setErrorMsg('');
+    const reqSeq = ++feeReqSeqRef.current;
+    setFeeResult(null);
     setCalculatingFee(true);
     try {
-      const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(toProvinceId));
-      const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(toWardCode));
-      const provName = selectedProv?.name || selectedProv?.ProvinceName || '';
-      const wardName = selectedWard?.WardName || selectedWard?.name || selectedWard?.label || '';
-      const isNewAddress = Number(toProvinceId) >= 1000000 || Boolean(order?.shippingAddress?.isNewAddress);
+      const { provName, wardName, isNewAddress } = getSelectedLocationMeta();
 
       const res = await calculateShippingFeeApi({
         orderType,
@@ -221,6 +238,7 @@ export default function ShipmentCreateModal({
         toProvinceId: Number(toProvinceId),
         toDistrictId: toDistrictId ? Number(toDistrictId) : undefined,
         toWardCode: String(toWardCode || ''),
+        toAddress: String(toAddress || '').trim(),
         toProvinceName: provName,
         toWardName: wardName,
         isNewToAddress: isNewAddress,
@@ -230,33 +248,27 @@ export default function ShipmentCreateModal({
         height: Number(height),
       });
 
+      if (reqSeq !== feeReqSeqRef.current) return;
       if (res?.success && res.data) {
         setFeeResult(res.data);
       } else {
-        setErrorMsg(res?.message || 'Không thể tính phí vận chuyển.');
+        setFeeResult(null);
+        const { msg } = formatShippingError(
+          { message: res?.message, status: res?.status, code: res?.code },
+          { defaultMessage: 'Không thể tính phí vận chuyển.' }
+        );
+        setErrorMsg(msg);
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Lỗi khi tính cước phí GHN.');
+      if (reqSeq !== feeReqSeqRef.current) return;
+      setFeeResult(null);
+      const { msg } = formatShippingError(err, { defaultMessage: 'Lỗi khi tính cước phí GHN.' });
+      setErrorMsg(msg);
     } finally {
-      setCalculatingFee(false);
+      if (reqSeq === feeReqSeqRef.current) {
+        setCalculatingFee(false);
+      }
     }
-  };
-
-  const formatSubmitError = (err) => {
-    const raw = String(err?.message || err || '');
-    if (err?.code === 'GHN_TIMEOUT' || err?.status === 504) {
-      return {
-        msg: 'Cổng GHN phản hồi quá chậm (timeout), vui lòng đợi vài giây rồi kiểm tra lại trước khi gửi lại.',
-        needCooldown: true,
-      };
-    }
-    if (err?.status === 429 || raw.toLowerCase().includes('too many request') || raw.toLowerCase().includes('is processing')) {
-      return {
-        msg: 'GHN đang xử lý tạo đơn cho mã này, vui lòng đợi vài giây rồi thử lại.',
-        needCooldown: true,
-      };
-    }
-    return { msg: raw || 'Tạo vận đơn thất bại.', needCooldown: false };
   };
 
   // 6. Gửi tạo đơn sang GHN
@@ -301,11 +313,7 @@ export default function ShipmentCreateModal({
     setSubmitting(true);
     setErrorMsg('');
     try {
-      const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(toProvinceId));
-      const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(toWardCode));
-      const provName = selectedProv?.name || selectedProv?.ProvinceName || '';
-      const wardName = selectedWard?.WardName || selectedWard?.name || selectedWard?.label || '';
-      const isNewAddress = Number(toProvinceId) >= 1000000 || Boolean(order?.shippingAddress?.isNewAddress);
+      const { provName, wardName, isNewAddress } = getSelectedLocationMeta();
 
       const payload = {
         orderType,
@@ -332,10 +340,15 @@ export default function ShipmentCreateModal({
         if (onSuccess) onSuccess(res.data);
         onClose();
       } else {
-        setErrorMsg(res?.message || 'Tạo vận đơn thất bại.');
+        const { msg, needCooldown } = formatShippingError(
+          { message: res?.message, status: res?.status, code: res?.code },
+          { defaultMessage: 'Tạo vận đơn thất bại.' }
+        );
+        setErrorMsg(msg);
+        if (needCooldown) setCooldown(5);
       }
     } catch (err) {
-      const { msg, needCooldown } = formatSubmitError(err);
+      const { msg, needCooldown } = formatShippingError(err, { defaultMessage: 'Tạo vận đơn thất bại.' });
       setErrorMsg(msg);
       if (needCooldown) setCooldown(5);
     } finally {
@@ -525,7 +538,7 @@ export default function ShipmentCreateModal({
                       type="text"
                       className="form-control form-control-sm"
                       value={toAddress}
-                      onChange={(e) => { setToAddress(e.target.value); clearError(); }}
+                      onChange={(e) => { setToAddress(e.target.value); clearFeeResult(); clearError(); }}
                       placeholder="VD: Số 24, Ngõ 105 Đường Cầu Giấy"
                       required
                     />
@@ -550,7 +563,7 @@ export default function ShipmentCreateModal({
                       value={weight}
                       onChange={(e) => {
                         setWeight(e.target.value);
-                        setFeeResult(null);
+                        clearFeeResult();
                         clearError();
                       }}
                       required
@@ -565,7 +578,7 @@ export default function ShipmentCreateModal({
                         aria-label="Chiều dài (cm)"
                         className="form-control text-center p-1"
                         value={length}
-                        onChange={(e) => { setLength(e.target.value); setFeeResult(null); clearError(); }}
+                        onChange={(e) => { setLength(e.target.value); clearFeeResult(); clearError(); }}
                       />
                       <span className="input-group-text px-1">x</span>
                       <input
@@ -574,7 +587,7 @@ export default function ShipmentCreateModal({
                         aria-label="Chiều rộng (cm)"
                         className="form-control text-center p-1"
                         value={width}
-                        onChange={(e) => { setWidth(e.target.value); setFeeResult(null); clearError(); }}
+                        onChange={(e) => { setWidth(e.target.value); clearFeeResult(); clearError(); }}
                       />
                       <span className="input-group-text px-1">x</span>
                       <input
@@ -583,7 +596,7 @@ export default function ShipmentCreateModal({
                         aria-label="Chiều cao (cm)"
                         className="form-control text-center p-1"
                         value={height}
-                        onChange={(e) => { setHeight(e.target.value); setFeeResult(null); clearError(); }}
+                        onChange={(e) => { setHeight(e.target.value); clearFeeResult(); clearError(); }}
                       />
                     </div>
                   </div>

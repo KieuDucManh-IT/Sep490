@@ -17,6 +17,7 @@ import { createReturnShipmentApi } from '../../services/shippingApi';
 import {
   autoMatchProvince,
   extractOrderAddressInfo,
+  formatShippingError,
 } from './shippingUtils';
 import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -190,14 +191,6 @@ export default function ShipmentReturnModal({
     }
   }, [show, order, initialShipment, provinces, handleProvinceChange]);
 
-  const formatErrorText = (msg) => {
-    const raw = String(msg || '');
-    if (raw.toLowerCase().includes('too many request') || raw.toLowerCase().includes('is processing')) {
-      return 'GHN đang xử lý tạo đơn cho mã này, vui lòng đợi vài giây rồi thử lại.';
-    }
-    return raw;
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting || cooldown > 0) return;
@@ -283,12 +276,27 @@ export default function ShipmentReturnModal({
         if (onSuccess) onSuccess(res.data);
         onClose();
       } else {
-        setErrorMsg(formatErrorText(res?.message || 'Tạo yêu cầu thu hồi thất bại.'));
-        setCooldown(5);
+        const { msg, needCooldown } = formatShippingError(
+          { message: res?.message, status: res?.status, code: res?.code },
+          {
+            isCustomer,
+            defaultMessage: isCustomer
+              ? 'Không thể gửi yêu cầu lúc này, quý khách vui lòng thử lại sau ít phút.'
+              : 'Tạo yêu cầu thu hồi thất bại.',
+          }
+        );
+        setErrorMsg(msg);
+        if (needCooldown) setCooldown(5);
       }
     } catch (err) {
-      setErrorMsg(formatErrorText(err.message || 'Lỗi khi kết nối hệ thống GHN.'));
-      setCooldown(5);
+      const { msg, needCooldown } = formatShippingError(err, {
+        isCustomer,
+        defaultMessage: isCustomer
+          ? 'Không thể kết nối tới đơn vị vận chuyển lúc này, quý khách vui lòng thử lại sau ít phút.'
+          : 'Lỗi khi kết nối hệ thống GHN.',
+      });
+      setErrorMsg(msg);
+      if (needCooldown) setCooldown(5);
     } finally {
       setSubmitting(false);
     }

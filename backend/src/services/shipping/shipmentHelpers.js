@@ -4,10 +4,16 @@ import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
+import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
+import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
+import { StockMovement } from '../../models/warehouse/inventory/StockMovement.js';
 import { resolveLocationScope } from '../order/orderMonitoringService.js';
 import { resolveGpsToGhn } from './storeGpsResolver.js';
+import * as ghnService from './ghnService.js';
 import { Shop } from '../../models/shop/Shop.js';
+import { closeReservations, handoverItems } from '../warehouse/orderStockService.js';
+import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.js';
 
 import { appError as fail } from '../warehouse/shared/errors.js';
 
@@ -79,7 +85,7 @@ export const fetchOrderAndValidateScope = async (user, orderType, orderId) => {
       select: 'name code address type shopId phone provinceId districtId wardCode ghnShopId',
       populate: {
         path: 'shopId',
-        select: 'name code address phone managerId provinceId districtId wardCode ghnShopId city ward latitude longitude',
+        select: 'name code address phone managerId provinceId districtId wardCode isNewAddress ghnShopId city ward latitude longitude',
       },
     })
     .lean();
@@ -150,9 +156,12 @@ export const resolveBranchShippingInfo = async (order) => {
         ...shop,
         phone: shop?.phone || fallbackShop.phone,
         address: shop?.address || fallbackShop.address,
+        city: shop?.city || fallbackShop.city,
+        ward: shop?.ward || fallbackShop.ward,
         provinceId: shop?.provinceId || fallbackShop.provinceId,
         districtId: shop?.districtId || fallbackShop.districtId,
         wardCode: shop?.wardCode || fallbackShop.wardCode,
+        isNewAddress: shop?.isNewAddress ?? fallbackShop.isNewAddress,
         ghnShopId: shop?.ghnShopId || fallbackShop.ghnShopId,
       };
     }
@@ -177,15 +186,57 @@ export const resolveBranchShippingInfo = async (order) => {
   let wardCode = shop.wardCode || loc.wardCode;
   const ghnShopId = shop.ghnShopId || loc.ghnShopId || null;
 
-  // Nếu chi nhánh chưa có ID địa giới GHN trong MongoDB, tự động tra cứu từ GHN API theo địa chỉ/tọa độ
-  if (!districtId || !wardCode) {
+  const trimmedWardCode = wardCode ? String(wardCode).trim() : '';
+  const hasV3Candidate = Boolean(
+    trimmedWardCode &&
+    (shop.isNewAddress || (Number(provinceId) >= 1000000 && /^\d+$/.test(trimmedWardCode)))
+  );
+
+  // Fast-path GHN v3 (chỉ bypass resolveGpsToGhn khi đủ cả tên Tỉnh & Phường/Xã hợp lệ)
+  if (hasV3Candidate) {
+    let resolvedProvName = String(shop.city || '').trim();
+    let resolvedWardName = String(shop.ward || '').trim();
+    if (!resolvedProvName && Number(provinceId) >= 1000000) {
+      try {
+        const provs = await ghnService.getNewProvinces();
+        const foundProv = Array.isArray(provs) && provs.find((p) => Number(p._id) === Number(provinceId));
+        if (foundProv?.name) resolvedProvName = foundProv.name;
+      } catch {}
+    }
+    if ((!resolvedWardName || resolvedWardName === trimmedWardCode) && Number(provinceId) > 0 && /^\d+$/.test(trimmedWardCode)) {
+      try {
+        const wards = await ghnService.getNewWards(provinceId);
+        const foundWard = Array.isArray(wards) && wards.find((w) => String(w._id) === trimmedWardCode);
+        if (foundWard?.name) resolvedWardName = foundWard.name;
+      } catch {}
+    }
+    if (resolvedProvName && resolvedWardName) {
+      return {
+        name,
+        phone,
+        address,
+        latitude: latitude ? Number(latitude) : null,
+        longitude: longitude ? Number(longitude) : null,
+        provinceId: provinceId ? Number(provinceId) : undefined,
+        districtId: undefined,
+        wardCode: trimmedWardCode,
+        provinceName: resolvedProvName,
+        wardName: resolvedWardName,
+        isNewAddress: true,
+        ghnShopId: ghnShopId ? Number(ghnShopId) : undefined,
+      };
+    }
+  }
+
+  // Nếu chi nhánh chưa có ID địa giới GHN v2 trong MongoDB, tự động tra cứu từ GHN API theo địa chỉ/tọa độ
+  if (!districtId || !wardCode || hasV3Candidate) {
     const resolvedGhn = await resolveGpsToGhn(latitude, longitude, {
       city: shop.city,
       ward: shop.ward,
       address,
       provinceId,
-      districtId,
-      wardCode,
+      districtId: hasV3Candidate ? undefined : districtId,
+      wardCode: hasV3Candidate ? undefined : wardCode,
     });
     provinceId = resolvedGhn.provinceId;
     districtId = resolvedGhn.districtId;
@@ -193,7 +244,8 @@ export const resolveBranchShippingInfo = async (order) => {
 
     const numDistrictId = Number(districtId);
     const numProvinceId = Number(provinceId);
-    if (persistShopId && Number.isFinite(numDistrictId) && numDistrictId > 0 && wardCode) {
+    // Chỉ lưu fallback v2 khi Shop chưa dùng GHN v3 để tránh ghi đè wardCode v3 bằng mã v2 khi mất kết nối tạm thời.
+    if (persistShopId && !hasV3Candidate && Number.isFinite(numDistrictId) && numDistrictId > 0 && wardCode) {
       Shop.updateOne(
         { _id: persistShopId },
         {
@@ -222,6 +274,9 @@ export const resolveBranchShippingInfo = async (order) => {
     provinceId: Number(provinceId),
     districtId: Number(districtId),
     wardCode: String(wardCode),
+    provinceName: shop.city || '',
+    wardName: shop.ward || '',
+    isNewAddress: false,
     ghnShopId: ghnShopId ? Number(ghnShopId) : undefined,
   };
 };
@@ -377,5 +432,159 @@ export const saveShipmentRecord = async ({
     return created;
   }
   return await OrderShipment.create(doc);
+};
+
+const runLeanInSession = async (query, selectFields = '', session = null) => {
+  if (!query) return [];
+  let q = session && typeof query.session === 'function' ? query.session(session) : query;
+  if (selectFields && typeof q.select === 'function') q = q.select(selectFields);
+  return typeof q.lean === 'function' ? await q.lean() : await q;
+};
+
+const runRentalDeliveryTxn = async (workFn) => {
+  const session = await mongoose.startSession();
+  try {
+    if (typeof session.withTransaction === 'function' && mongoose.connection?.readyState === 1) {
+      return await session.withTransaction(
+        () => workFn(session),
+        { readPreference: 'primary', readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } }
+      );
+    }
+    session.startTransaction?.();
+    try {
+      const out = await workFn(session);
+      await session.commitTransaction?.();
+      return out;
+    } catch (err) {
+      if (typeof session.inTransaction !== 'function' || session.inTransaction()) {
+        await session.abortTransaction?.().catch(() => {});
+      }
+      throw err;
+    }
+  } finally {
+    await session.endSession?.();
+  }
+};
+
+/**
+ * Kích hoạt trạng thái đang thuê và bàn giao hiện vật kho (nếu đơn đã gán mã kho) khi GHN giao thành công.
+ * Dùng chung cho webhook/manual delivery và auto-sync; chạy trọn vẹn trong transaction để chống split-brain & lệch tồn.
+ */
+export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new Date()) => {
+  const precheck = await RentalOrder.findOne({ _id: orderId });
+  if (!precheck || precheck.actualDeliveryDate || precheck.rentalStatus !== 'confirmed') {
+    return null;
+  }
+
+  const durationMs = precheck.dueDate && precheck.startDate
+    ? Math.max(86400000, new Date(precheck.dueDate).getTime() - new Date(precheck.startDate).getTime())
+    : 3 * 86400000;
+  const deliveryDate = new Date(actionTime);
+  const nextDueDate = new Date(deliveryDate.getTime() + durationMs);
+  const deliveryUpdate = {
+    rentalStatus: 'renting',
+    actualDeliveryDate: deliveryDate,
+    actualPickupDate: deliveryDate,
+    startDate: deliveryDate,
+    dueDate: nextDueDate,
+  };
+
+  const activated = await runRentalDeliveryTxn(async (session) => {
+    const claimed = await RentalOrder.updateOne(
+      { _id: precheck._id, rentalStatus: 'confirmed', actualDeliveryDate: null },
+      { $set: deliveryUpdate },
+      { session }
+    );
+    if ((claimed?.matchedCount ?? claimed?.modifiedCount ?? 0) !== 1) {
+      return null;
+    }
+
+    const details = await runLeanInSession(
+      RentalOrderDetail.find({ rentalOrderId: precheck._id }),
+      '_id variantId',
+      session
+    );
+    const detailIds = Array.isArray(details) ? details.map((d) => d._id).filter(Boolean) : [];
+
+    const assignedItems = detailIds.length
+      ? await runLeanInSession(
+          RentalOrderItem.find({ rentalOrderDetailId: { $in: detailIds }, status: 'assigned' }),
+          '',
+          session
+        )
+      : [];
+
+    if (!Array.isArray(assignedItems) || assignedItems.length === 0) {
+      return deliveryUpdate;
+    }
+
+    const itemIds = assignedItems.map((a) => a.itemId).filter(Boolean);
+    const invQuery = InventoryItem.find({ _id: { $in: itemIds } });
+    const invItems = itemIds.length
+      ? await (typeof invQuery?.session === 'function' ? invQuery.session(session) : invQuery)
+      : [];
+    if (invItems.length !== itemIds.length) {
+      throw fail('Một hoặc nhiều hiện vật đã gán không còn tồn tại trong kho.', 409);
+    }
+    for (const item of invItems) {
+      if (item.status !== 'reserved' || String(item.locationId) !== String(precheck.locationId)) {
+        throw fail(
+          `Hiện vật [${item.itemCode || item._id}] không còn ở trạng thái giữ cho đơn (hiện tại: ${item.status}).`,
+          409
+        );
+      }
+    }
+
+    await RentalOrderItem.updateMany(
+      { _id: { $in: assignedItems.map((a) => a._id) }, status: 'assigned' },
+      { $set: { status: 'handed_over', handedOverAt: deliveryDate } },
+      { session }
+    );
+
+    const reservedByVariant = await closeReservations({ orderId: precheck._id, orderType: 'rental' }, 'consumed', session);
+    await handoverItems({ locationId: precheck.locationId, items: invItems, reservedByVariant }, session);
+
+    const invById = new Map(invItems.map((item) => [String(item._id), item]));
+    const operatorId = precheck.createdBy || precheck.customerId;
+    const movementDocs = [];
+    for (const assigned of assignedItems) {
+      const invItem = invById.get(String(assigned.itemId));
+      if (!invItem || !operatorId) continue;
+      movementDocs.push({
+        variantId: invItem.variantId,
+        itemId: invItem._id,
+        locationId: precheck.locationId,
+        storageId: null,
+        movementType: 'rental_out',
+        quantityChange: -1,
+        referenceType: 'rental_order',
+        referenceId: precheck._id,
+        createdBy: operatorId,
+      });
+    }
+    if (movementDocs.length > 0) {
+      await StockMovement.insertMany(movementDocs, { session });
+    }
+
+    return deliveryUpdate;
+  });
+
+  if (activated) {
+    try {
+      const populatedDetails = await RentalOrderDetail.find({ rentalOrderId: precheck._id })
+        .populate({ path: 'variantId', select: 'productId' })
+        .lean();
+      const productIds = [...new Set(
+        (populatedDetails || [])
+          .map((d) => d.variantId?.productId && String(d.variantId.productId))
+          .filter(Boolean)
+      )];
+      if (productIds.length > 0) {
+        refreshOutOfStockStatus(productIds).catch(() => {});
+      }
+    } catch {}
+  }
+
+  return activated;
 };
 

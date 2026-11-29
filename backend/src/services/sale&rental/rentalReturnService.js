@@ -21,6 +21,7 @@ import {
   returnItems,
   closeReservations,
   releaseReserved,
+  syncRentalHoldAfterReturn,
   aggregateLines,
   withStatus,
 } from '../warehouse/orderStockService.js';
@@ -420,6 +421,17 @@ export const createReturnReceiptAndSettle = async ({
       }).session(session);
 
     const isFinalReceipt = remainingHandedOverCount === 0;
+
+    if (isFinalReceipt) {
+      await syncRentalHoldAfterReturn(
+        {
+          orderId: order._id,
+          locationId: order.locationId,
+          variantIds: invItems.map((it) => it.variantId),
+        },
+        session,
+      );
+    }
 
     // 4. Quyết toán tiền cọc trong Ví nội bộ.
     if (

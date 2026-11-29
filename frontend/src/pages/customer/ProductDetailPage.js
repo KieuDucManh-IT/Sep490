@@ -1,6 +1,20 @@
-import { activeVariants, matchVariant, variantStock, variantPricing, selectionImages, variantSelectable } from '../../services/cart/productSelection';
-import { formatLocalDate, parseDateOnly, calculateRentalDays } from '../../services/cart/cartCalculations';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  activeVariants,
+  matchVariant,
+  variantStock,
+  variantPricing,
+  selectionImages,
+  variantSelectable,
+} from '../../services/cart/productSelection';
+import {
+  formatLocalDate,
+  parseDateOnly,
+  calculateRentalDays,
+  validateRentalDates,
+  calculateRentalLineTotals,
+  calculateSaleLineTotals,
+} from '../../services/cart/cartCalculations';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Loader2,
@@ -20,6 +34,7 @@ import {
   MapPin,
   Navigation,
   ChevronDown,
+  ChevronUp,
   Check,
   ShoppingBag,
   ShoppingCart,
@@ -28,8 +43,8 @@ import {
   FileText,
   Sparkles,
   Calculator,
-  X,
   Package,
+  X,
   Image as ImageIcon,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
@@ -46,23 +61,47 @@ import { getProductReviews, checkReviewEligibility } from '../../services/review
 import ProductReviewModal from '../../components/customer/ProductReviewModal';
 import '../../styles/ProductDetail.css';
 
+const SIZE_CHART_ROWS = [
+  { size: 'XS', chest: '78 - 82', waist: '58 - 62', hips: '84 - 88', height: '1m50 - 1m58' },
+  { size: 'S', chest: '82 - 86', waist: '62 - 66', hips: '88 - 92', height: '1m55 - 1m62' },
+  { size: 'M', chest: '86 - 90', waist: '66 - 70', hips: '92 - 96', height: '1m58 - 1m68' },
+  { size: 'L', chest: '90 - 94', waist: '70 - 76', hips: '96 - 100', height: '1m62 - 1m72' },
+  { size: 'XL', chest: '94 - 100', waist: '76 - 82', hips: '100 - 106', height: '1m65 - 1m75' },
+];
+
+const DURATION_OPTIONS = [
+  { label: '1 ngày', days: 1 },
+  { label: '3 ngày', days: 3 },
+  { label: '5 ngày', days: 5 },
+  { label: '7 ngày', days: 7 },
+];
+
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  // State Management
+  // Core product & fetch states
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [similarProducts, setSimilarProducts] = useState([]);
 
-  // User Interactive Choices
+  // Date-aware availability synchronization (Rule 2: never show stale stock while checking)
+  const [loadedProductId, setLoadedProductId] = useState('');
+  const [loadedScheduleKey, setLoadedScheduleKey] = useState('');
+  const [availabilityError, setAvailabilityError] = useState(null);
+  const checkSeqRef = useRef(0);
+
+  // User selections (Rule 1: never silently mutate user's explicit selections)
   const [selectedImgIndex, setSelectedImgIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
-  const [rentalDuration, setRentalDuration] = useState(1); // 3, 5, 7 days
+  const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [selectedMode, setSelectedMode] = useState('rental');
   const [quantity, setQuantity] = useState(1);
+
+  const [rentalDuration, setRentalDuration] = useState(1);
   const [startDate, setStartDate] = useState(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -73,17 +112,17 @@ export default function ProductDetailPage() {
     d.setDate(d.getDate() + 2);
     return formatLocalDate(d);
   });
-  const [activeTab, setActiveTab] = useState('desc'); // 'desc' | 'size' | 'policy' | 'reviews'
-  const [showAiModal, setShowAiModal] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [selectedBranchId, setSelectedBranchId] = useState('');
-  const [userLoc, setUserLoc] = useState(() => getUserLocation());
 
-  useEffect(() => {
-    const onLocChange = () => setUserLoc(getUserLocation());
-    window.addEventListener('userLocationChanged', onLocChange);
-    return () => window.removeEventListener('userLocationChanged', onLocChange);
-  }, []);
+  // UI toggles
+  const [showBranchPicker, setShowBranchPicker] = useState(false);
+  const [showBufferHelp, setShowBufferHelp] = useState(false);
+  const [activeTab, setActiveTab] = useState('desc'); // 'desc' | 'policy' | 'reviews'
+  const [showSizeModal, setShowSizeModal] = useState(false);
+  const [sizeModalTab, setSizeModalTab] = useState('chart'); // 'chart' | 'ai'
+  const [toast, setToast] = useState(null);
+  const [userLoc, setUserLoc] = useState(() => getUserLocation());
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [useContainMainImage, setUseContainMainImage] = useState(false);
 
   // AI Measurements Form
   const [aiChest, setAiChest] = useState('');
@@ -91,49 +130,67 @@ export default function ProductDetailPage() {
   const [aiHips, setAiHips] = useState('');
   const [aiSuggestedSize, setAiSuggestedSize] = useState(null);
 
-  // Favorites state
+  // Review data uses the resolved product ID, including routes opened by product code.
+  const reviewProductId = loadedProductId === id ? product?._id : null;
+  const reviewRequestRef = useRef(0);
   const [reviewsList, setReviewsList] = useState([]);
   const [reviewStats, setReviewStats] = useState({ averageRating: 0, totalReviews: 0, starCounts: {} });
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [reviewsError, setReviewsError] = useState(false);
   const [selectedStarFilter, setSelectedStarFilter] = useState(0);
   const [isReviewsLoading, setIsReviewsLoading] = useState(false);
   const [eligibleReviewOrders, setEligibleReviewOrders] = useState([]);
   const [isDetailReviewModalOpen, setIsDetailReviewModalOpen] = useState(false);
+  const reviewProducts = useMemo(() => product ? [product] : [], [product]);
 
   const fetchReviewsData = useCallback(async () => {
-    if (!id) return;
+    const request = ++reviewRequestRef.current;
+    setReviewsList([]);
+    setReviewsLoaded(false);
+    setReviewsError(false);
+    if (!reviewProductId) {
+      setIsReviewsLoading(false);
+      return;
+    }
     setIsReviewsLoading(true);
     try {
-      const res = await getProductReviews(id, selectedStarFilter ? { star: selectedStarFilter } : {});
-      if (res?.data) {
-        setReviewsList(res.data);
-      }
+      const res = await getProductReviews(reviewProductId, selectedStarFilter ? { star: selectedStarFilter } : {});
+      if (request !== reviewRequestRef.current) return;
+      setReviewsList(Array.isArray(res?.data) ? res.data : []);
       if (res?.stats) {
         setReviewStats(res.stats);
+        setReviewsLoaded(true);
       }
     } catch (err) {
-      console.error('Failed to load reviews:', err);
+      if (request === reviewRequestRef.current) setReviewsError(true);
     } finally {
-      setIsReviewsLoading(false);
+      if (request === reviewRequestRef.current) setIsReviewsLoading(false);
     }
-  }, [id, selectedStarFilter]);
+  }, [reviewProductId, selectedStarFilter]);
 
   useEffect(() => {
     fetchReviewsData();
+    return () => { reviewRequestRef.current += 1; };
   }, [fetchReviewsData]);
 
   useEffect(() => {
-    if (user && id) {
-      checkReviewEligibility(id)
+    let active = true;
+    setEligibleReviewOrders([]);
+    setIsDetailReviewModalOpen(false);
+    if (user && reviewProductId) {
+      checkReviewEligibility(reviewProductId)
         .then((res) => {
+          if (!active) return;
           if (res?.canReview && res?.eligibleOrders?.length > 0) {
             setEligibleReviewOrders(res.eligibleOrders);
           } else {
             setEligibleReviewOrders([]);
           }
         })
-        .catch(() => setEligibleReviewOrders([]));
+        .catch(() => { if (active) setEligibleReviewOrders([]); });
     }
-  }, [user, id]);
+    return () => { active = false; };
+  }, [user, reviewProductId]);
   const [favorites, setFavorites] = useState(() => {
     try {
       const saved = localStorage.getItem('vestora_favorites');
@@ -143,10 +200,72 @@ export default function ProductDetailPage() {
     }
   });
 
+  useEffect(() => {
+    const onLocChange = () => setUserLoc(getUserLocation());
+    window.addEventListener('userLocationChanged', onLocChange);
+    return () => window.removeEventListener('userLocationChanged', onLocChange);
+  }, []);
+
+  // Hide mobile sticky bar when input/select is focused or virtual keyboard shrinks viewport
+  useEffect(() => {
+    const isFormEl = (el) => {
+      if (!el || !el.tagName) return false;
+      const tag = el.tagName.toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
+    const handleFocusIn = (e) => {
+      if (isFormEl(e.target)) {
+        setIsKeyboardOpen(true);
+      }
+    };
+
+    const handleFocusOut = () => {
+      setTimeout(() => {
+        if (!isFormEl(document.activeElement)) {
+          setIsKeyboardOpen(false);
+        }
+      }, 60);
+    };
+
+    const handleViewportResize = () => {
+      if (window.visualViewport && window.innerHeight) {
+        const diff = window.innerHeight - window.visualViewport.height;
+        if (diff > 150) {
+          setIsKeyboardOpen(true);
+        } else if (!isFormEl(document.activeElement)) {
+          setIsKeyboardOpen(false);
+        }
+      }
+    };
+
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResize);
+    }
+
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', handleViewportResize);
+      }
+    };
+  }, []);
+
+  const toastTimerRef = useRef(null);
   const showToast = (message) => {
     setToast(message);
-    setTimeout(() => setToast(null), 3000);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // 1. Fetch Product Detail from Backend
   useEffect(() => {
@@ -154,16 +273,16 @@ export default function ProductDetailPage() {
     setLoading(true);
     setErrorMsg(null);
     setProduct(null);
+    setLoadedProductId('');
+    setLoadedScheduleKey('');
+    setAvailabilityError(null);
 
     const loadProduct = async () => {
       try {
         let currentItem = null;
-
         if (id) {
           const res = await productService.getProductById(id);
-          if (res && res.success && res.data) {
-            currentItem = res.data;
-          } else if (res && res.data) {
+          if (res && res.data) {
             currentItem = res.data;
           }
         }
@@ -171,12 +290,14 @@ export default function ProductDetailPage() {
         if (isMounted) {
           if (currentItem) {
             setProduct(currentItem);
+            setLoadedProductId(id);
             const firstVariant = activeVariants(currentItem)[0];
             setSelectedSize(firstVariant?.size || '');
             setSelectedColor(firstVariant?.color || '');
             setSelectedBranchId('');
             setQuantity(1);
             setSelectedImgIndex(0);
+            setShowBranchPicker(false);
           } else {
             setErrorMsg('Không tìm thấy thông tin sản phẩm trên máy chủ.');
           }
@@ -205,7 +326,6 @@ export default function ProductDetailPage() {
       .getProducts({ limit: 5 })
       .then((res) => {
         if (isMounted && res?.data) {
-          // Lọc bỏ sản phẩm hiện tại nếu trùng
           const filtered = res.data.filter((p) => String(p._id) !== String(id));
           setSimilarProducts(filtered.slice(0, 5));
         }
@@ -219,8 +339,8 @@ export default function ProductDetailPage() {
 
   // Format currency
   const formatVND = (amount) => {
-    if (!amount) return '0đ';
-    return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
+    if (!Number.isFinite(Number(amount)) || Number(amount) === 0) return '0đ';
+    return new Intl.NumberFormat('vi-VN').format(Number(amount)) + 'đ';
   };
 
   // Toggle Favorite
@@ -236,21 +356,23 @@ export default function ProductDetailPage() {
     try {
       localStorage.setItem('vestora_favorites', JSON.stringify(updated));
       window.dispatchEvent(new Event('favoritesUpdated'));
-    } catch { }
+    } catch {}
     showToast(isFavorited ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào yêu thích!');
   };
 
-  // Normalized product details
+  // Gallery images for selected color
   const images = useMemo(() => {
     return selectionImages(product, selectedSize, selectedColor);
   }, [product, selectedSize, selectedColor]);
 
-  // Thư viện ảnh đổi theo màu: không để chỉ số ảnh vượt độ dài thư viện mới (TASK-007).
   useEffect(() => {
-    if (selectedImgIndex >= images.length && selectedImgIndex !== 0) setSelectedImgIndex(0);
+    if (selectedImgIndex >= images.length && selectedImgIndex !== 0) {
+      setSelectedImgIndex(0);
+    }
+    setUseContainMainImage(false);
   }, [images, selectedImgIndex]);
 
-  // Phân loại tag sản phẩm: 'sale' | 'rental' | 'both'
+  // Product transaction tag: 'sale' | 'rental' | 'both'
   const productTag = useMemo(() => {
     if (!product) return 'rental';
     if (product.tag === 'both') return 'both';
@@ -258,8 +380,8 @@ export default function ProductDetailPage() {
     if (product.tag === 'rental') return 'rental';
     const hasRental = Boolean(
       Number(product.rentalPricePerDay) > 0 ||
-      Number(product.rentalPricePer3Days) > 0 ||
-      Boolean(product.rentalPricing)
+        Number(product.rentalPricePer3Days) > 0 ||
+        Boolean(product.rentalPricing)
     );
     const hasSale = Boolean(Number(product.salePrice) > 0);
     if (hasRental && hasSale) return 'both';
@@ -269,9 +391,6 @@ export default function ProductDetailPage() {
 
   const canRent = productTag === 'rental' || productTag === 'both';
   const canBuy = productTag === 'sale' || productTag === 'both';
-
-  // Mode giao dịch được chọn: 'rental' hoặc 'sale'
-  const [selectedMode, setSelectedMode] = useState('rental');
 
   useEffect(() => {
     if (!product) return;
@@ -284,98 +403,158 @@ export default function ProductDetailPage() {
 
   const isRental = selectedMode === 'rental';
 
-  const matchedVariant = useMemo(() => matchVariant(product, selectedSize, selectedColor), [product, selectedSize, selectedColor]);
+  // Rental date validation & schedule key
+  const dateRangeStatus = useMemo(() => {
+    if (!isRental) return { isValid: true, rentalDays: 0 };
+    return validateRentalDates(startDate, dueDate);
+  }, [isRental, startDate, dueDate]);
+
+  const currentScheduleKey = isRental && id ? `${id}|${startDate}|${dueDate}` : '';
+  const isCheckingAvailability = Boolean(
+    product &&
+      isRental &&
+      dateRangeStatus.isValid &&
+      loadedScheduleKey !== currentScheduleKey &&
+      !availabilityError
+  );
+
+  // Date-aware inventory refresh (Rule 2: sequence guard prevents stale race condition)
+  useEffect(() => {
+    if (!id || !isRental || !product?._id || loadedProductId !== id) return;
+    if (!dateRangeStatus.isValid) return;
+
+    const targetKey = `${id}|${startDate}|${dueDate}`;
+    if (loadedScheduleKey === targetKey) return;
+
+    let cancelled = false;
+    const seq = ++checkSeqRef.current;
+    setAvailabilityError(null);
+
+    productService
+      .getProductById(id, { startDate, dueDate })
+      .then((res) => {
+        if (cancelled || seq !== checkSeqRef.current) return;
+        const fresh = res?.data;
+        if (!fresh) {
+          setAvailabilityError('Không nhận được dữ liệu lịch trống từ máy chủ.');
+          return;
+        }
+        setProduct((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            branches: fresh.branches ?? prev.branches,
+            variantAvailability: fresh.variantAvailability ?? prev.variantAvailability,
+            quantity: fresh.quantity ?? prev.quantity,
+            quantityAvailable: fresh.quantityAvailable ?? prev.quantityAvailable,
+            quantityOnHand: fresh.quantityOnHand ?? prev.quantityOnHand,
+            inStock: fresh.inStock ?? prev.inStock,
+            rentalSchedule: fresh.rentalSchedule ?? prev.rentalSchedule,
+          };
+        });
+        setLoadedScheduleKey(targetKey);
+        setAvailabilityError(null);
+      })
+      .catch(() => {
+        if (cancelled || seq !== checkSeqRef.current) return;
+        setAvailabilityError('Không thể kiểm tra tồn kho theo lịch lúc này. Vui lòng thử lại.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isRental, startDate, dueDate, product?._id, loadedProductId, loadedScheduleKey, dateRangeStatus.isValid]);
+
+  // Matched variant & pricing
+  const matchedVariant = useMemo(
+    () => matchVariant(product, selectedSize, selectedColor),
+    [product, selectedSize, selectedColor]
+  );
   const pricing = variantPricing(product, matchedVariant);
   const rentalPricePerDay = pricing.rentalPricePerDay;
   const currentPrice = isRental ? rentalPricePerDay : pricing.salePrice;
   const depositAmount = isRental ? pricing.deposit : 0;
-  const hasValidPrice = Number.isFinite(currentPrice) && currentPrice > 0 && Number.isFinite(depositAmount) && depositAmount >= 0;
+  const hasValidPrice =
+    Number.isFinite(currentPrice) &&
+    currentPrice > 0 &&
+    Number.isFinite(depositAmount) &&
+    depositAmount >= 0;
 
-  // Giới hạn ngày nhận đồ: Chặn ngày quá khứ, tối đa trước 60 ngày
-  const todayStr = useMemo(() => {
-    const today = new Date();
-    return formatLocalDate(today);
+  // Date boundaries (today .. +60 days)
+  const todayStr = useMemo(() => formatLocalDate(new Date()), []);
+  const tomorrowStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return formatLocalDate(d);
   }, []);
-
   const maxDateStr = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 60);
     return formatLocalDate(d);
   }, []);
 
-  // Format ngày nhận đồ
   const startDateFormatted = useMemo(() => {
-    if (!startDate) return '';
     const date = parseDateOnly(startDate);
-    return date.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    if (!date) return '';
+    return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }, [startDate]);
 
-  // Calculate End Date
   const endDateFormatted = useMemo(() => {
-    const target = dueDate || (() => {
-      if (!startDate) return '';
-      const date = parseDateOnly(startDate);
-      date.setDate(date.getDate() + (rentalDuration || 1));
-      return formatLocalDate(date);
-    })();
-    if (!target) return '';
-    const date = new Date(target);
-    return date.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  }, [dueDate, startDate, rentalDuration]);
+    const date = parseDateOnly(dueDate);
+    if (!date) return '';
+    return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }, [dueDate]);
 
-  // Đổi ngày nhận đồ: tự động dời ngày trả đồ tương ứng
   const handleStartDateChange = (newStart) => {
+    if (isRental && newStart !== startDate) {
+      setAvailabilityError(null);
+    }
     setStartDate(newStart);
     if (newStart) {
       const d = parseDateOnly(newStart);
-      d.setDate(d.getDate() + (rentalDuration || 1));
-      setDueDate(formatLocalDate(d));
+      if (d) {
+        d.setDate(d.getDate() + (rentalDuration || 1));
+        setDueDate(formatLocalDate(d));
+      }
     }
   };
 
-  // Đổi ngày trả đồ (Thuê đến ngày bao nhiêu): tự động tính số ngày thuê
   const handleDueDateChange = (newDue) => {
+    if (isRental && newDue !== dueDate) {
+      setAvailabilityError(null);
+    }
     setDueDate(newDue);
     if (startDate && newDue) {
       const diffDays = calculateRentalDays(startDate, newDue);
-      setRentalDuration(diffDays);
+      if (diffDays > 0) setRentalDuration(diffDays);
     }
   };
 
-  // Phím tắt chọn thời hạn thuê
   const handleSelectDuration = (days) => {
     setRentalDuration(days);
     if (startDate) {
       const d = parseDateOnly(startDate);
-      d.setDate(d.getDate() + days);
-      setDueDate(formatLocalDate(d));
+      if (d) {
+        d.setDate(d.getDate() + days);
+        const nextDue = formatLocalDate(d);
+        if (isRental && nextDue !== dueDate) {
+          setAvailabilityError(null);
+        }
+        setDueDate(nextDue);
+      }
     }
   };
 
-  // Phím tắt chọn nhanh ngày nhận
-  const setQuickDate = (daysAhead) => {
+  const setQuickStartDate = (daysAhead) => {
     const d = new Date();
     d.setDate(d.getDate() + daysAhead);
     const newStart = formatLocalDate(d);
-    setStartDate(newStart);
-    const end = parseDateOnly(newStart);
-    end.setDate(end.getDate() + (rentalDuration || 1));
-    setDueDate(formatLocalDate(end));
+    handleStartDateChange(newStart);
   };
 
-  // Sắp xếp chi nhánh ưu tiên theo khoảng cách gần vị trí người dùng nhất (bỏ kho tổng)
+  // Sorted branches by distance (excluding central warehouses)
   const sortedBranches = useMemo(() => {
     let rawBranches = Array.isArray(product?.branches) ? product.branches : [];
-
-    // Bỏ kho tổng, chỉ lấy ở các chi nhánh (store / showroom)
     rawBranches = rawBranches.filter((b) => {
       const name = String(b.name || '').toLowerCase();
       const type = String(b.type || '').toLowerCase();
@@ -440,29 +619,18 @@ export default function ProductDetailPage() {
         distanceKm = calculateHaversineDistanceKm(userLoc.latitude, userLoc.longitude, lat, lng);
       }
 
-      return {
-        ...b,
-        distanceKm,
-      };
+      return { ...b, distanceKm };
     });
 
-    // Ưu tiên chi nhánh gần với vị trí của người dùng nhất
     return withDistance.sort((a, b) => {
       if (a.distanceKm == null && b.distanceKm == null) return 0;
       if (a.distanceKm == null) return 1;
       if (b.distanceKm == null) return -1;
       return a.distanceKm - b.distanceKm;
     });
-  }, [
-    product?.branches,
-    product?.branchAddress,
-    product?.branchName,
-    product?.quantity,
-    product?.shopId,
-    userLoc,
-  ]);
+  }, [product?.branches, userLoc]);
 
-  // Tự động chọn chi nhánh gần nhất khi danh sách chi nhánh sẵn sàng
+  // Initial branch selection ONLY when nothing selected yet (Rule 1: never overwrite user's choice)
   useEffect(() => {
     if (sortedBranches.length > 0 && !selectedBranchId) {
       setSelectedBranchId(String(sortedBranches[0].locationId || sortedBranches[0].name));
@@ -477,36 +645,121 @@ export default function ProductDetailPage() {
     );
   }, [sortedBranches, selectedBranchId]);
 
-  // TASK-011: nút màu/size mờ khi biến thể có nhưng khả dụng = 0 tại chi nhánh đang chọn (số từ InventoryBalance).
+  // Color & Size options
   const branchLocationId = currentSelectedBranch?.locationId || '';
-  const colorOptions = [...new Set(activeVariants(product).map(v => v.color || ''))].map(name => ({
-    name,
-    available: activeVariants(product).some(v => String(v.color || '').trim().toLowerCase() === String(name).trim().toLowerCase() && variantSelectable(product, v, branchLocationId)),
-  }));
-  const sizeOptions = [...new Set(activeVariants(product).filter(v => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()).map(v => v.size || ''))].map(name => ({
-    name, available: variantSelectable(product, matchVariant(product, name, selectedColor), branchLocationId),
-  }));
-  const availableStock = variantStock(currentSelectedBranch, matchedVariant?._id);
-  const isOutOfStock = availableStock === null || availableStock <= 0;
-  const canAdd = Boolean(matchedVariant && currentSelectedBranch?.locationId && !isOutOfStock && hasValidPrice);
+  const colorOptions = useMemo(() => {
+    const variants = activeVariants(product);
+    return [...new Set(variants.map((v) => v.color || ''))].map((name) => ({
+      name,
+      available: variants.some(
+        (v) =>
+          String(v.color || '').trim().toLowerCase() === String(name).trim().toLowerCase() &&
+          variantSelectable(product, v, branchLocationId)
+      ),
+    }));
+  }, [product, branchLocationId]);
 
-  // Handle Add to Cart
+  const sizeOptions = useMemo(() => {
+    const variants = activeVariants(product);
+    const matchingColor = variants.filter(
+      (v) => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()
+    );
+    return [...new Set(matchingColor.map((v) => v.size || ''))].map((name) => ({
+      name,
+      available: variantSelectable(product, matchVariant(product, name, selectedColor), branchLocationId),
+    }));
+  }, [product, selectedColor, branchLocationId]);
+
+  // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
+  const handleSelectColor = (color) => {
+    setSelectedColor(color);
+    setSelectedImgIndex(0);
+  };
+
+  const handleSelectSize = (sizeName) => {
+    setSelectedSize(sizeName);
+    setSelectedImgIndex(0);
+  };
+
+  // Stock for current branch + variant (only valid when NOT checking availability)
+  const rawBranchStock = variantStock(currentSelectedBranch, matchedVariant?._id);
+  const availableStock = isCheckingAvailability ? null : rawBranchStock;
+  const isOutOfStock = !isCheckingAvailability && (availableStock === null || availableStock <= 0);
+  const isQtyExceedingStock =
+    !isCheckingAvailability && availableStock !== null && availableStock > 0 && quantity > availableStock;
+
+  // Alternative branches with stock for the same variant & dates (Rule 1: suggest, never auto-switch)
+  const alternativeBranches = useMemo(() => {
+    if (isCheckingAvailability || !matchedVariant?._id || !sortedBranches.length) return [];
+    const currentKey = String(currentSelectedBranch?.locationId || currentSelectedBranch?.name || '');
+    return sortedBranches.filter((b) => {
+      const bKey = String(b.locationId || b.name);
+      if (bKey === currentKey) return false;
+      const qty = variantStock(b, matchedVariant._id);
+      return qty !== null && qty > 0;
+    });
+  }, [isCheckingAvailability, matchedVariant?._id, sortedBranches, currentSelectedBranch]);
+
+  // Rule 5: Authoritative line totals multiplied by quantity using matched variant pricing
+  const rentalTotals = useMemo(() => {
+    if (!isRental || !matchedVariant || !hasValidPrice) {
+      return { lineRentalFee: 0, lineDeposit: 0, lineTotal: 0 };
+    }
+    return calculateRentalLineTotals(rentalPricePerDay, depositAmount, rentalDuration, quantity);
+  }, [isRental, matchedVariant, hasValidPrice, rentalPricePerDay, depositAmount, rentalDuration, quantity]);
+
+  const saleTotals = useMemo(() => {
+    if (isRental || !matchedVariant || !hasValidPrice) {
+      return { lineTotal: 0, lineRentalFee: 0, lineDeposit: 0 };
+    }
+    return calculateSaleLineTotals(currentPrice, quantity);
+  }, [isRental, matchedVariant, hasValidPrice, currentPrice, quantity]);
+
+  const subtotalAmount = isRental
+    ? rentalTotals.lineRentalFee + rentalTotals.lineDeposit
+    : saleTotals.lineTotal;
+
+  // Rule 2: CTA stays locked while checking availability, on availability error, or invalid dates
+  const canAdd = Boolean(
+    !isCheckingAvailability &&
+      !availabilityError &&
+      (!isRental || dateRangeStatus.isValid) &&
+      matchedVariant &&
+      currentSelectedBranch?.locationId &&
+      !isOutOfStock &&
+      !isQtyExceedingStock &&
+      quantity >= 1 &&
+      hasValidPrice
+  );
+
+  // Retry handler if availability fetch failed
+  const handleRetryAvailability = () => {
+    setAvailabilityError(null);
+    setLoadedScheduleKey('');
+  };
+
+  // Add to cart
   const handleAddToCart = () => {
     if (!product) return false;
     try {
+      if (isCheckingAvailability) {
+        showToast('Đang kiểm tra lịch trống, vui lòng đợi trong giây lát.');
+        return false;
+      }
+
       if (!canAdd) {
-        showToast('Vui lòng chọn biến thể, chi nhánh có hàng và giá hợp lệ.', 'warning');
+        showToast('Vui lòng kiểm tra biến thể, chi nhánh còn hàng và lịch thuê hợp lệ.');
         return false;
       }
 
       if (!matchedVariant || !matchedVariant._id || !isValidObjectId(matchedVariant._id)) {
-        showToast('Vui lòng chọn đầy đủ kích thước và màu sắc khả dụng.', 'warning');
+        showToast('Vui lòng chọn đầy đủ kích thước và màu sắc khả dụng.');
         return false;
       }
 
       const qtyToAdd = Math.max(1, Number(quantity) || 1);
       if (qtyToAdd > availableStock) {
-        showToast(`Số lượng chọn vượt quá số lượng còn lại trong kho (${availableStock} sản phẩm).`, 'warning');
+        showToast(`Số lượng chọn vượt quá số lượng còn lại (${availableStock} sản phẩm).`);
         return false;
       }
 
@@ -514,8 +767,10 @@ export default function ProductDetailPage() {
       let calculatedDueDate = '';
       if (isRentalItem && startDate) {
         const d = parseDateOnly(startDate);
-        d.setDate(d.getDate() + (rentalDuration || 1));
-        calculatedDueDate = formatLocalDate(d);
+        if (d) {
+          d.setDate(d.getDate() + (rentalDuration || 1));
+          calculatedDueDate = formatLocalDate(d);
+        }
       }
 
       const resolvedVariantId = String(matchedVariant._id);
@@ -542,34 +797,33 @@ export default function ProductDetailPage() {
         rentalPricePerDay: isRentalItem ? rentalPricePerDay : 0,
         depositAmount: isRentalItem ? depositAmount : 0,
         startDate: isRentalItem ? startDate : '',
-        dueDate: isRentalItem ? (dueDate || calculatedDueDate) : '',
-        rentalDays: isRentalItem ? (rentalDuration || 1) : 0,
+        dueDate: isRentalItem ? dueDate || calculatedDueDate : '',
+        rentalDays: isRentalItem ? rentalDuration || 1 : 0,
         salePrice: !isRentalItem ? currentPrice : 0,
         selectedBranch: validBranchLocationId
           ? {
-            locationId: validBranchLocationId,
-            name: currentSelectedBranch?.name || 'Chi nhánh',
-            address: currentSelectedBranch?.address || '',
-          }
+              locationId: validBranchLocationId,
+              name: currentSelectedBranch?.name || 'Chi nhánh',
+              address: currentSelectedBranch?.address || '',
+            }
           : null,
       };
 
       const result = useCartStore.getState().addItem(cartItem);
       if (result && !result.success) {
-        showToast(result.errorMessage || result.error || 'Không thể thêm sản phẩm vào giỏ hàng.', 'error');
+        showToast(result.errorMessage || result.error || 'Không thể thêm sản phẩm vào giỏ hàng.');
         return false;
       }
 
       useCartStore.getState().openCart();
-      showToast('Đã thêm sản phẩm vào giỏ hàng thành công!', 'success');
+      showToast('Đã thêm sản phẩm vào giỏ hàng thành công!');
       return true;
     } catch {
-      showToast('Đã xảy ra lỗi khi thêm vào giỏ hàng!', 'error');
+      showToast('Đã xảy ra lỗi khi thêm vào giỏ hàng!');
       return false;
     }
   };
 
-  // Handle Rent / Buy Now
   const handleRentNow = () => {
     const success = handleAddToCart();
     if (success) {
@@ -577,10 +831,9 @@ export default function ProductDetailPage() {
     }
   };
 
-  // Handle Chat with Shop (Brand Manager)
   const handleChatWithShop = async () => {
     if (!user) {
-      showToast('Vui lòng đăng nhập để nhắn tin tư vấn với Shop!', 'info');
+      showToast('Vui lòng đăng nhập để nhắn tin tư vấn với Shop!');
       navigate(`/login?returnUrl=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
@@ -589,7 +842,7 @@ export default function ProductDetailPage() {
       const branchLabel = currentSelectedBranch?.name
         ? `cơ sở ${currentSelectedBranch.name}`
         : 'Shop';
-      showToast(`Đang kết nối với ${branchLabel}...`, 'info');
+      showToast(`Đang kết nối với ${branchLabel}...`);
       let targetShopId = null;
       if (currentSelectedBranch?.shopId) {
         targetShopId =
@@ -614,16 +867,16 @@ export default function ProductDetailPage() {
       if (res?.conversation?._id) {
         navigate(`/chat/${res.conversation._id}`);
       } else {
-        showToast('Không thể tạo cuộc trò chuyện với Shop. Vui lòng thử lại sau!', 'error');
+        showToast('Không thể tạo cuộc trò chuyện với Shop. Vui lòng thử lại sau!');
       }
     } catch (err) {
       console.error('Lỗi mở chat tư vấn:', err);
       if (err.response?.status === 401 || err.status === 401) {
-        showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!', 'error');
+        showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!');
         navigate(`/login?returnUrl=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
-      showToast(err.message || 'Không thể kết nối tư vấn với Shop', 'error');
+      showToast(err.message || 'Không thể kết nối tư vấn với Shop');
     }
   };
 
@@ -647,16 +900,33 @@ export default function ProductDetailPage() {
     else recommended = 'XL';
 
     setAiSuggestedSize(recommended);
-    setSelectedSize(recommended);
+    const existsInColor = sizeOptions.some((s) => s.name === recommended);
+    if (existsInColor) {
+      setSelectedSize(recommended);
+    }
   };
+
+  // Real reviews data (no fake hardcoded defaults)
+  const reviewsCount = Number(reviewsLoaded ? reviewStats.totalReviews : product?.reviewsCount || 0);
+  const displayRating = Number(reviewsLoaded ? reviewStats.averageRating : product?.rating || 0);
+  const hasRealRating = reviewsCount > 0 && displayRating > 0;
+
+  // Primary CTA label
+  const primaryCtaLabel = isCheckingAvailability
+    ? 'Đang kiểm tra...'
+    : isOutOfStock
+      ? 'Hết hàng'
+      : isRental
+        ? 'Thuê ngay'
+        : 'Mua ngay';
 
   if (loading) {
     return (
       <div className="product-detail-page-container">
         <Navbar />
-        <div style={{ maxWidth: '1280px', margin: '60px auto', padding: '0 32px', textAlign: 'center' }}>
-          <Loader2 size={36} color="#C5A880" style={{ animation: 'spin 1s linear infinite', margin: '0 auto 16px auto', display: 'block' }} />
-          <p style={{ color: '#71717a' }}>Đang nạp thông tin chi tiết sản phẩm từ máy chủ...</p>
+        <div className="pdetail-loading-box">
+          <Loader2 size={36} className="pdetail-loading-spinner" />
+          <p>Đang nạp thông tin chi tiết sản phẩm từ máy chủ...</p>
         </div>
         <Footer />
       </div>
@@ -667,11 +937,13 @@ export default function ProductDetailPage() {
     return (
       <div className="product-detail-page-container">
         <Navbar />
-        <div style={{ maxWidth: '600px', margin: '60px auto', padding: '40px 24px', textAlign: 'center', background: '#fafafa', borderRadius: '16px' }}>
-          <AlertTriangle size={40} color="#dc2626" style={{ margin: '0 auto 16px auto', display: 'block' }} />
-          <h2 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Không tìm thấy sản phẩm</h2>
-          <p style={{ color: '#71717a', marginBottom: '24px' }}>{errorMsg || 'Sản phẩm có thể đã ngừng cung cấp hoặc không tồn tại.'}</p>
-          <Link to="/catalog" className="pdetail-btn-rent-now" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 28px' }}>
+        <div className="pdetail-error-box">
+          <AlertTriangle size={40} className="pdetail-error-icon" />
+          <h2 className="pdetail-error-title">Không tìm thấy sản phẩm</h2>
+          <p className="pdetail-error-text">
+            {errorMsg || 'Sản phẩm có thể đã ngừng cung cấp hoặc không tồn tại.'}
+          </p>
+          <Link to="/catalog" className="pdetail-btn-rent-now pdetail-error-back-btn">
             <ArrowLeft size={16} /> Quay lại bộ sưu tập
           </Link>
         </div>
@@ -686,32 +958,15 @@ export default function ProductDetailPage() {
 
       {/* Toast Alert */}
       {toast && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '24px',
-            right: '24px',
-            background: '#18181b',
-            color: '#ffffff',
-            padding: '12px 22px',
-            borderRadius: '999px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-            zIndex: 10000,
-            fontSize: '13.5px',
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
+        <div className="pdetail-toast" role="status" aria-live="polite">
           <CheckCircle2 size={16} color="#22c55e" />
-          {toast}
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* 1. Breadcrumb Bar */}
+      {/* 1. Breadcrumb */}
       <div className="pdetail-breadcrumb-bar">
-        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Link to="/">
           <Home size={14} /> Trang chủ
         </Link>
         <span className="pdetail-breadcrumb-separator">&gt;</span>
@@ -720,17 +975,20 @@ export default function ProductDetailPage() {
         </Link>
         <span className="pdetail-breadcrumb-separator">&gt;</span>
         <span className="pdetail-breadcrumb-current">
-          {product.categoryName || (Array.isArray(product.category) ? product.category[0] : 'Đầm dạ hội')}
+          {product.categoryName || (Array.isArray(product.category) ? product.category[0] : 'Trang phục')}
         </span>
       </div>
 
-      {/* 2. Main 2-Column Product Layout */}
+      {/* 2. Main 2-Column Layout */}
       <div className="pdetail-main-layout">
-        {/* LEFT COLUMN: Gallery */}
+        {/* LEFT COLUMN: Sticky Gallery + Try-On Pills */}
         <div className="pdetail-gallery-column">
           <div className="pdetail-main-stage">
-            {/* Top-Left Badge */}
-            <div className={`pdetail-badge-top-left badge-${productTag === 'sale' ? 'sale' : productTag === 'both' ? 'both' : 'rental'}`}>
+            <div
+              className={`pdetail-badge-top-left badge-${
+                productTag === 'sale' ? 'sale' : productTag === 'both' ? 'both' : 'rental'
+              }`}
+            >
               {productTag === 'sale' ? (
                 <ShoppingBag size={13} color="#b45309" />
               ) : (
@@ -745,33 +1003,57 @@ export default function ProductDetailPage() {
               </span>
             </div>
 
-            {/* Top-Right Favorite Button */}
             <button
+              type="button"
               className={`pdetail-heart-top-right ${isFavorited ? 'favorited' : ''}`}
               onClick={toggleFavorite}
               title={isFavorited ? 'Bỏ thích' : 'Yêu thích'}
               aria-label="Thêm vào yêu thích"
             >
-              <Heart size={18} fill={isFavorited ? '#e11d48' : 'none'} color={isFavorited ? '#e11d48' : '#171717'} />
+              <Heart
+                size={18}
+                fill={isFavorited ? '#e11d48' : 'none'}
+                color={isFavorited ? '#e11d48' : '#171717'}
+              />
             </button>
 
-            {/* Bottom-Right Counter */}
             <div className="pdetail-counter-bottom-right">
               {images.length > 0 ? `${selectedImgIndex + 1}/${images.length}` : '1/1'}
             </div>
 
-            {/* Main Stage Image */}
             {images.length > 0 && images[selectedImgIndex] ? (
-              <img
-                src={images[selectedImgIndex]}
-                alt={product.name}
-                className="pdetail-main-image"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  const fallback = e.target.parentElement.querySelector('.pdetail-no-image-box');
-                  if (fallback) fallback.style.display = 'flex';
-                }}
-              />
+              <>
+                {useContainMainImage && (
+                  <img
+                    src={images[selectedImgIndex]}
+                    alt=""
+                    aria-hidden="true"
+                    className="pdetail-stage-backdrop"
+                  />
+                )}
+                <img
+                  src={images[selectedImgIndex]}
+                  alt={product.name}
+                  className={`pdetail-main-image ${useContainMainImage ? 'is-contain' : ''}`}
+                  onLoad={(e) => {
+                    const { naturalWidth, naturalHeight } = e.currentTarget;
+                    if (
+                      naturalWidth > 0 &&
+                      naturalHeight > 0 &&
+                      (naturalWidth < 360 || naturalHeight < 420 || naturalWidth / naturalHeight > 1.35)
+                    ) {
+                      setUseContainMainImage(true);
+                    } else {
+                      setUseContainMainImage(false);
+                    }
+                  }}
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    const fallback = e.target.parentElement?.querySelector('.pdetail-no-image-box');
+                    if (fallback) fallback.style.display = 'flex';
+                  }}
+                />
+              </>
             ) : null}
 
             <div
@@ -783,106 +1065,107 @@ export default function ProductDetailPage() {
             </div>
           </div>
 
-          {/* Thumbnails Reel (4 thumbnails) */}
-          <div className="pdetail-thumbnails-row">
-            {images.slice(0, 4).map((imgUrl, idx) => (
-              <div
-                key={idx}
-                className={`pdetail-thumb-item ${selectedImgIndex === idx ? 'active' : ''}`}
-                onClick={() => setSelectedImgIndex(idx)}
-              >
-                {imgUrl ? (
-                  <img src={imgUrl} alt={`Góc nhìn ${idx + 1}`} />
-                ) : (
-                  <div className="pdetail-thumb-placeholder">
-                    <Sparkles size={14} color="#C5A880" />
-                  </div>
-                )}
-              </div>
-            ))}
+          {/* Scrollable Thumbnails (all images) */}
+          {images.length > 1 && (
+            <div className="pdetail-thumbnails-row">
+              {images.map((imgUrl, idx) => (
+                <div
+                  key={idx}
+                  className={`pdetail-thumb-item ${selectedImgIndex === idx ? 'active' : ''}`}
+                  onClick={() => setSelectedImgIndex(idx)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedImgIndex(idx);
+                    }
+                  }}
+                  aria-label={`Xem ảnh ${idx + 1}`}
+                >
+                  {imgUrl ? (
+                    <img src={imgUrl} alt={`Góc nhìn ${idx + 1}`} />
+                  ) : (
+                    <div className="pdetail-thumb-placeholder">
+                      <Sparkles size={14} color="#C5A880" />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* AI Virtual Try-On Pills under Gallery */}
+          <div className="pdetail-tryon-dual-row">
+            <button
+              type="button"
+              className="pdetail-btn-tryon-photo"
+              onClick={() =>
+                navigate(`/try-on/photo?productId=${encodeURIComponent(product._id || product.productCode)}`)
+              }
+              title="Ướm thử trang phục lên ảnh cá nhân hoặc người mẫu chuẩn"
+            >
+              <ImageIcon size={14} />
+              <span>Thử đồ bằng ảnh (AI)</span>
+            </button>
+
+            <button
+              type="button"
+              className="pdetail-btn-tryon-video"
+              onClick={() =>
+                navigate(
+                  `/try-on/webcam?${new URLSearchParams({
+                    product: product._id || product.productCode,
+                    image: images[selectedImgIndex] || images[0] || '',
+                    color: selectedColor,
+                  }).toString()}`
+                )
+              }
+              title="Thử đồ thời gian thực trực tiếp qua Webcam"
+            >
+              <Camera size={14} />
+              <span>Thử đồ qua video</span>
+            </button>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Info & Booking Modules */}
+        {/* RIGHT COLUMN: 5-Step Booking Flow */}
         <div className="pdetail-info-column">
-          {/* Product Title */}
+          {/* Step 1: Identity & Price */}
           <h1 className="pdetail-title">{product.name}</h1>
 
-          {/* Meta Line */}
           <div className="pdetail-meta-row">
-            <span>SKU: {product.sku || product.productCode || 'VST-DH-001'}</span>
+            <span>SKU: {matchedVariant?.sku || product.sku || product.productCode || 'Đang cập nhật'}</span>
             <span className="pdetail-meta-divider">|</span>
-            <div className="pdetail-meta-rating">
-              <Star
-                size={14}
-                fill={(reviewStats.totalReviews > 0 ? reviewStats.averageRating : 0) > 0 ? '#F59E0B' : 'transparent'}
-                color="#F59E0B"
-              />
-              <span>{reviewStats.totalReviews > 0 ? reviewStats.averageRating : 0}</span>
-              <span style={{ color: '#71717a', fontWeight: 400 }}>
-                ({reviewStats.totalReviews || 0} đánh giá)
-              </span>
-            </div>
+            {hasRealRating ? (
+              <div className="pdetail-meta-rating">
+                <Star size={14} fill="#F59E0B" color="#F59E0B" />
+                <span>{displayRating.toFixed(1)}</span>
+                <span className="pdetail-reviews-count">({reviewsCount} đánh giá)</span>
+              </div>
+            ) : (
+              <span>Chưa có đánh giá</span>
+            )}
           </div>
 
-          {/* Transaction Mode Switcher when product supports both Renting & Buying */}
           {canRent && canBuy && (
-            <div
-              className="pdetail-mode-switch"
-              style={{
-                display: 'flex',
-                gap: '8px',
-                background: '#F4F4F5',
-                padding: '4px',
-                borderRadius: '10px',
-                marginBottom: '16px',
-                border: '1px solid #E4E4E7',
-              }}
-            >
+            <div className="pdetail-mode-switch" role="tablist" aria-label="Hình thức giao dịch">
               <button
                 type="button"
+                role="tab"
+                aria-selected={selectedMode === 'rental'}
                 onClick={() => setSelectedMode('rental')}
-                style={{
-                  flex: 1,
-                  padding: '9px 12px',
-                  border: 'none',
-                  borderRadius: '7px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  background: selectedMode === 'rental' ? '#171717' : 'transparent',
-                  color: selectedMode === 'rental' ? '#FAF9F6' : '#71717A',
-                  boxShadow: selectedMode === 'rental' ? '0 2px 6px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s ease',
-                }}
+                className={`pdetail-mode-btn ${selectedMode === 'rental' ? 'active' : ''}`}
               >
                 <Sparkles size={14} color={selectedMode === 'rental' ? '#C5A880' : 'currentColor'} />
                 <span>Cho thuê</span>
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={selectedMode === 'sale'}
                 onClick={() => setSelectedMode('sale')}
-                style={{
-                  flex: 1,
-                  padding: '9px 12px',
-                  border: 'none',
-                  borderRadius: '7px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  background: selectedMode === 'sale' ? '#171717' : 'transparent',
-                  color: selectedMode === 'sale' ? '#FAF9F6' : '#71717A',
-                  boxShadow: selectedMode === 'sale' ? '0 2px 6px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s ease',
-                }}
+                className={`pdetail-mode-btn ${selectedMode === 'sale' ? 'active' : ''}`}
               >
                 <ShoppingBag size={14} color={selectedMode === 'sale' ? '#C5A880' : 'currentColor'} />
                 <span>Mua sản phẩm</span>
@@ -890,7 +1173,6 @@ export default function ProductDetailPage() {
             </div>
           )}
 
-          {/* Pricing Box - Tuyệt đối không còn hiển thị số 0 dư thừa */}
           <div className="pdetail-pricing-box">
             <div className="pdetail-pricing-main-row">
               <div className="pdetail-price-left">
@@ -898,53 +1180,68 @@ export default function ProductDetailPage() {
                 {isRental ? (
                   <span className="pdetail-price-unit">/ ngày</span>
                 ) : (
-                  <span className="pdetail-price-unit" style={{ color: '#059669', fontWeight: 600 }}>
-                    (Giá sở hữu)
-                  </span>
+                  <span className="pdetail-price-unit">(Giá sở hữu)</span>
                 )}
               </div>
 
-              {isRental && depositAmount > 0 ? (
+              {isRental && depositAmount > 0 && (
                 <div className="pdetail-deposit-right">
                   <ShieldCheck size={14} color="#C5A880" />
-                  <span>Đặt cọc hoàn trả:</span>
+                  <span>Cọc hoàn trả:</span>
                   <span className="pdetail-deposit-amount">{formatVND(depositAmount)}</span>
                 </div>
-              ) : null}
+              )}
             </div>
 
             <div className="pdetail-pricing-note">
               {isRental ? (
-                <Info size={14} color="#a1a1aa" style={{ flexShrink: 0 }} />
+                <Info size={14} color="#a1a1aa" />
               ) : (
-                <Award size={14} color="#059669" style={{ flexShrink: 0 }} />
+                <Award size={14} color="#059669" />
               )}
               <span>
                 {isRental
-                  ? 'Tiền cọc được hoàn trả 100% sau khi bạn trả đồ và hệ thống kiểm tra tình trạng sản phẩm.'
-                  : 'Sản phẩm mua bán chính hãng, kiểm định IFAB, bảo vệ quyền lợi người mua 100%.'}
+                  ? 'Tiền cọc được hoàn trả 100% sau khi trả đồ và kiểm tra tình trạng sản phẩm.'
+                  : 'Sản phẩm chính hãng đã kiểm định chất lượng, được đồng kiểm khi nhận hàng.'}
               </span>
             </div>
           </div>
 
+          {/* Step 2: Color & Size */}
           <div className="pdetail-section-group">
-            <span className="pdetail-section-title">Chọn màu sắc</span>
+            <span className="pdetail-section-title">
+              Màu sắc: <strong>{selectedColor || 'Mặc định'}</strong>
+            </span>
             <div className="pdetail-size-buttons-row">
-              {colorOptions.map(({ name: color, available }) => <button key={color} type="button"
-                disabled={!available}
-                title={available ? `Chọn màu ${color || 'Mặc định'}` : 'Hết hàng'}
-                className={`pdetail-size-btn ${selectedColor === color ? 'active' : ''}`}
-                onClick={() => { setSelectedColor(color); setSelectedSize(''); setQuantity(1); setSelectedImgIndex(0); }}>{color || 'Mặc định'}</button>)}
+              {colorOptions.map(({ name: color, available }) => (
+                <button
+                  key={color}
+                  type="button"
+                  disabled={!available}
+                  title={available ? `Chọn màu ${color || 'Mặc định'}` : 'Hết hàng'}
+                  className={`pdetail-size-btn ${selectedColor === color ? 'active' : ''}`}
+                  onClick={() => handleSelectColor(color)}
+                >
+                  {color || 'Mặc định'}
+                </button>
+              ))}
             </div>
           </div>
-          {/* Size Selection */}
+
           <div className="pdetail-section-group">
             <div className="pdetail-section-header">
               <span className="pdetail-section-title">
-                <Sparkles size={14} color="#C5A880" /> Chọn kích thước (Size)
+                <Sparkles size={14} color="#C5A880" /> Kích thước (Size)
               </span>
-              <button className="pdetail-ai-size-btn" onClick={() => setShowAiModal(true)}>
-                <Ruler size={13} /> Gợi ý chọn size theo số đo &gt;
+              <button
+                type="button"
+                className="pdetail-ai-size-btn"
+                onClick={() => {
+                  setSizeModalTab('chart');
+                  setShowSizeModal(true);
+                }}
+              >
+                <Ruler size={13} /> Bảng size &amp; Gợi ý số đo
               </button>
             </div>
 
@@ -952,593 +1249,485 @@ export default function ProductDetailPage() {
               {sizeOptions.map((sz) => (
                 <button
                   key={sz.name}
+                  type="button"
                   disabled={!sz.available}
                   className={`pdetail-size-btn ${selectedSize === sz.name ? 'active' : ''}`}
-                  onClick={() => { setSelectedSize(sz.name); setQuantity(1); setSelectedImgIndex(0); }}
+                  onClick={() => handleSelectSize(sz.name)}
                   title={sz.available ? `Chọn size ${sz.name}` : 'Hết hàng'}
                 >
                   {sz.name}
                 </button>
               ))}
             </div>
+
+            {selectedColor && selectedSize && !matchedVariant && (
+              <div className="pdetail-availability-warning" role="alert">
+                <AlertTriangle size={15} />
+                <span>
+                  Màu <strong>{selectedColor}</strong> không có kích thước <strong>{selectedSize}</strong>. Vui lòng chọn kích thước khác.
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Quantity & Delivery */}
-          <div className="pdetail-qty-date-container">
-            <div className="pdetail-qty-date-row">
-              {/* Stepper */}
-              <div className="pdetail-stepper">
+          {/* Step 3: Compact Branch (expandable) */}
+          {sortedBranches.length > 0 && (
+            <div className="pdetail-section-group">
+              <div className="pdetail-branch-compact">
+                <MapPin size={15} color="#C5A880" />
+                <span>Nhận tại:</span>
+                <span className="pdetail-branch-compact-name" title={currentSelectedBranch?.name}>
+                  {currentSelectedBranch?.name}
+                </span>
+                {currentSelectedBranch?.distanceKm != null && (
+                  <span className="pdetail-branch-compact-distance">
+                    (~{formatDistanceLabel(currentSelectedBranch.distanceKm)})
+                  </span>
+                )}
                 <button
-                  className="pdetail-stepper-btn"
-                  disabled={quantity <= 1 || isOutOfStock}
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Giảm số lượng"
+                  type="button"
+                  className="pdetail-branch-change-btn"
+                  aria-expanded={showBranchPicker}
+                  onClick={() => setShowBranchPicker((prev) => !prev)}
                 >
-                  -
-                </button>
-                <span className="pdetail-stepper-value">{isOutOfStock ? 0 : quantity}</span>
-                <button
-                  className="pdetail-stepper-btn"
-                  disabled={quantity >= Math.min(99, availableStock ?? 0) || isOutOfStock}
-                  onClick={() => setQuantity((q) => Math.min(99, availableStock, q + 1))}
-                  aria-label="Tăng số lượng"
-                >
-                  +
+                  {showBranchPicker ? 'Thu gọn' : 'Đổi chi nhánh'}
+                  {showBranchPicker ? (
+                    <ChevronUp size={13} style={{ verticalAlign: 'middle', marginLeft: 2 }} />
+                  ) : (
+                    <ChevronDown size={13} style={{ verticalAlign: 'middle', marginLeft: 2 }} />
+                  )}
                 </button>
               </div>
 
-              {/* Delivery / Date Picker Input */}
-              {isRental ? (
-                <div className="pdetail-shipping-badge" style={{ color: '#9c7148', borderColor: '#E5E0D8' }}>
-                  <Calendar size={14} color="#9c7148" />
-                  <span>Chọn ngày thuê ở lịch bên dưới</span>
+              {showBranchPicker && (
+                <div className="pdetail-branch-expanded">
+                  <div className="pdetail-branch-expanded-header">
+                    <label htmlFor="pdetail-branch-select" className="pdetail-branch-label">
+                      <MapPin size={14} color="#C5A880" />
+                      <span>Chọn chi nhánh ({sortedBranches.length})</span>
+                    </label>
+                    {userLoc?.shortCity && sortedBranches.length > 1 && (
+                      <span className="pdetail-branch-distance-pill">
+                        <Navigation size={11} />
+                        Gần {userLoc.shortCity}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="pdetail-branch-select-wrap">
+                    <select
+                      id="pdetail-branch-select"
+                      value={selectedBranchId || ''}
+                      onChange={(e) => setSelectedBranchId(e.target.value)}
+                    >
+                      {sortedBranches.map((b) => {
+                        const distText =
+                          b.distanceKm != null ? ` (~${formatDistanceLabel(b.distanceKm)})` : '';
+                        const bQty = isCheckingAvailability
+                          ? '...'
+                          : variantStock(b, matchedVariant?._id) ?? 'chưa xác định';
+                        return (
+                          <option
+                            key={b.locationId || b.name}
+                            value={String(b.locationId || b.name)}
+                          >
+                            {b.name} — Còn {bQty} cái{distText}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <ChevronDown size={14} className="pdetail-branch-select-icon" />
+                  </div>
+
+                  {currentSelectedBranch && (
+                    <div className="pdetail-branch-detail-card">
+                      <div className="pdetail-branch-detail-card-header">
+                        <strong className="pdetail-branch-detail-card-name">
+                          {currentSelectedBranch.name}
+                        </strong>
+                      </div>
+                      <div className="pdetail-branch-detail-card-address">
+                        <MapPin size={13} />
+                        <span>{currentSelectedBranch.address || 'Địa chỉ đang cập nhật'}</span>
+                      </div>
+                      <div className="pdetail-branch-detail-footer">
+                        {currentSelectedBranch.distanceKm != null && (
+                          <span className="pdetail-branch-detail-card-distance">
+                            <Navigation size={12} />
+                            Cách bạn {formatDistanceLabel(currentSelectedBranch.distanceKm)}
+                          </span>
+                        )}
+                        <Link
+                          to={`/shops?productId=${encodeURIComponent(product._id || '')}&variantId=${encodeURIComponent(matchedVariant?._id || '')}${isRental ? `&startDate=${encodeURIComponent(startDate)}&dueDate=${encodeURIComponent(dueDate)}` : ''}`}
+                          className="pdetail-branch-map-link"
+                        >
+                          Xem bản đồ chi nhánh
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Step 4: Rental Dates (only in rental mode) */}
+          {isRental && (
+            <div className="pdetail-rental-dates-wrapper">
+              <div className="pdetail-rental-dates-header">
+                <div className="pdetail-rental-dates-title">
+                  <Calendar size={15} color="#C5A880" />
+                  <span>Thời gian thuê trang phục</span>
+                </div>
+                <span className="pdetail-rental-dates-badge">{rentalDuration} ngày thuê</span>
+              </div>
+
+              {/* Start Date & Return Date (always visible side-by-side) */}
+              <div className="pdetail-dates-grid">
+                <div>
+                  <label htmlFor="pdetail-start-date">Ngày nhận trang phục</label>
+                  <input
+                    id="pdetail-start-date"
+                    type="date"
+                    className="pdetail-date-picker-input"
+                    value={startDate}
+                    min={todayStr}
+                    max={maxDateStr}
+                    onChange={(e) => handleStartDateChange(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pdetail-due-date" className="pdetail-due-label">
+                    Ngày trả trang phục
+                  </label>
+                  <input
+                    id="pdetail-due-date"
+                    type="date"
+                    className="pdetail-date-picker-input pdetail-due-input"
+                    value={dueDate}
+                    min={startDate || todayStr}
+                    onChange={(e) => handleDueDateChange(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Quick pickup date links */}
+              <div className="pdetail-quick-date-chips">
+                <span className="pdetail-quick-date-label">Nhận nhanh:</span>
+                <button
+                  type="button"
+                  onClick={() => setQuickStartDate(0)}
+                  className={`pdetail-quick-date-btn ${startDate === todayStr ? 'active' : ''}`}
+                >
+                  Hôm nay
+                </button>
+                <span className="pdetail-quick-date-dot">•</span>
+                <button
+                  type="button"
+                  onClick={() => setQuickStartDate(1)}
+                  className={`pdetail-quick-date-btn ${startDate === tomorrowStr ? 'active' : ''}`}
+                >
+                  Ngày mai
+                </button>
+                <span className="pdetail-quick-date-dot">•</span>
+                <button
+                  type="button"
+                  onClick={() => setQuickStartDate(3)}
+                  className={`pdetail-quick-date-btn`}
+                >
+                  3 ngày tới
+                </button>
+              </div>
+
+              {/* Duration Chips */}
+              <div className="pdetail-duration-chips">
+                <span className="pdetail-duration-chips-label">Gói thuê:</span>
+                {DURATION_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.days}
+                    type="button"
+                    onClick={() => handleSelectDuration(opt.days)}
+                    className={`pdetail-duration-chip ${rentalDuration === opt.days ? 'active' : ''}`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Clean selected date range summary */}
+              <div className="pdetail-rental-summary-line">
+                <span className="pdetail-rental-summary-dates">
+                  Nhận <strong>{startDateFormatted || '—'}</strong>
+                </span>
+                <ArrowRight size={13} className="pdetail-rental-summary-arrow" />
+                <span className="pdetail-return-date-pill">
+                  Trả <strong>{endDateFormatted || '—'}</strong>
+                </span>
+                <span className="pdetail-rental-summary-duration">{rentalDuration} ngày thuê</span>
+              </div>
+
+              {/* Date validation error */}
+              {!dateRangeStatus.isValid && (
+                <div className="pdetail-availability-warning" role="alert" style={{ marginTop: 10 }}>
+                  <AlertTriangle size={15} />
+                  <span>{dateRangeStatus.errorMessage}</span>
+                </div>
+              )}
+
+              {/* Rule 4: Mobile-friendly expandable buffer help */}
+              <div className="pdetail-buffer-help" style={{ marginTop: 10 }}>
+                <div className="pdetail-buffer-help-summary">
+                  <Info size={14} color="#a1a1aa" />
+                  <span>
+                    Số lượng đã tính thời gian chuẩn bị giữa các lượt thuê. Bạn chỉ trả tiền cho thời gian thuê.{' '}
+                    <button
+                      type="button"
+                      className="pdetail-buffer-help-toggle"
+                      aria-expanded={showBufferHelp}
+                      onClick={() => setShowBufferHelp((prev) => !prev)}
+                    >
+                      {showBufferHelp ? 'Thu gọn' : 'Tìm hiểu'}
+                    </button>
+                  </span>
+                </div>
+
+                {showBufferHelp && (
+                  <div className="pdetail-buffer-help-detail">
+                    Để đảm bảo mỗi bộ trang phục luôn sạch thơm và đạt chuẩn trước khi giao, hệ thống tự động giữ tối đa 5 ngày đệm sau mỗi lượt trả để giặt hấp, khử khuẩn UV và kiểm tra đường may. Bạn chỉ chọn ngày sử dụng thực tế và không phải trả thêm phí cho khoảng thời gian chuẩn bị này.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Quantity (Always visible - Rule 3) + Single Authoritative Availability Status (Rule 2) */}
+          <div className="pdetail-qty-date-container">
+            <div className="pdetail-qty-date-row">
+              <div className="pdetail-stepper-wrap">
+                <span className="pdetail-stepper-label">Số lượng:</span>
+                <div className="pdetail-stepper">
+                  <button
+                    type="button"
+                    className="pdetail-stepper-btn"
+                    disabled={quantity <= 1 || isCheckingAvailability}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Giảm số lượng"
+                  >
+                    -
+                  </button>
+                  <span className="pdetail-stepper-value">{quantity}</span>
+                  <button
+                    type="button"
+                    className="pdetail-stepper-btn"
+                    disabled={
+                      isCheckingAvailability ||
+                      isOutOfStock ||
+                      quantity >= Math.min(99, availableStock ?? 0)
+                    }
+                    onClick={() => setQuantity((q) => Math.min(99, availableStock ?? 1, q + 1))}
+                    aria-label="Tăng số lượng"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {isCheckingAvailability ? (
+                <div className="pdetail-checking-overlay" role="status" aria-live="polite">
+                  <Loader2 size={14} />
+                  <span>Đang kiểm tra lịch trống...</span>
                 </div>
               ) : (
+                <div
+                  className={`pdetail-stock-indicator ${
+                    isOutOfStock || availabilityError ? 'out-of-stock' : ''
+                  }`}
+                >
+                  <span
+                    className={`pdetail-stock-dot ${
+                      isOutOfStock || availabilityError ? 'out-of-stock' : ''
+                    }`}
+                  />
+                  <span>
+                    {availabilityError
+                      ? 'Không kiểm tra được tồn kho'
+                      : availableStock === null
+                        ? 'Chưa xác định tồn kho'
+                        : !isOutOfStock
+                          ? `Còn hàng (${availableStock} sản phẩm)`
+                          : 'Hết hàng'}
+                  </span>
+                </div>
+              )}
+
+              {!isRental && (
                 <div className="pdetail-shipping-badge">
                   <Truck size={14} />
                   <span>Giao hàng toàn quốc (1 - 3 ngày)</span>
                 </div>
               )}
-
-              {/* Stock Indicator */}
-              <div className="pdetail-stock-indicator">
-                <span className={`pdetail-stock-dot ${isOutOfStock ? 'out-of-stock' : ''}`}></span>
-                <span>
-                  {availableStock === null ? 'Chưa xác định tồn kho' : !isOutOfStock
-                    ? `Còn hàng (${availableStock} sản phẩm)`
-                    : 'Hết hàng'}
-                </span>
-              </div>
             </div>
 
-            {/* Quick date select chips (Chỉ cho thuê) */}
-            {/* Chi nhánh có sẵn hàng (Dạng Select dropdown, ưu tiên gần nhất) */}
-            {sortedBranches.length > 0 && (
-              <div
-                className="pdetail-branch-select-box"
-                style={{
-                  marginTop: '14px',
-                  marginBottom: '16px',
-                  padding: '14px 16px',
-                  background: '#f8fafc',
-                  borderRadius: '12px',
-                  border: '1px solid #e2e8f0',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '8px',
-                    gap: '8px',
-                  }}
-                >
-                  <label
-                    htmlFor="pdetail-branch-select"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontWeight: '600',
-                      color: '#1e293b',
-                      fontSize: '13.5px',
-                    }}
+            {availabilityError && (
+              <div className="pdetail-availability-warning" role="alert">
+                <AlertTriangle size={15} />
+                <div className="pdetail-availability-warning-body">
+                  <span>{availabilityError}</span>
+                  <button
+                    type="button"
+                    className="pdetail-branch-alt-btn"
+                    onClick={handleRetryAvailability}
+                    style={{ alignSelf: 'flex-start' }}
                   >
-                    <MapPin size={15} color="#e11d48" />
-                    <span>Chi nhánh có sẵn hàng ({sortedBranches.length}):</span>
-                  </label>
-                  {userLoc?.shortCity && sortedBranches.length > 1 && (
-                    <span
-                      style={{
-                        fontSize: '11.5px',
-                        color: '#0284c7',
-                        background: '#e0f2fe',
-                        padding: '2px 8px',
-                        borderRadius: '999px',
-                        fontWeight: '500',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Navigation size={12} style={{ marginRight: '4px' }} />
-                      Ưu tiên theo khoảng cách ({userLoc.shortCity})
-                    </span>
-                  )}
+                    Kiểm tra lại
+                  </button>
                 </div>
-
-                {/* Dropdown Select */}
-                <div style={{ position: 'relative', marginBottom: '10px' }}>
-                  <select
-                    id="pdetail-branch-select"
-                    value={selectedBranchId || ''}
-                    onChange={(e) => setSelectedBranchId(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 36px 10px 12px',
-                      borderRadius: '8px',
-                      border: '1.5px solid #cbd5e1',
-                      background: '#ffffff',
-                      fontSize: '13.5px',
-                      fontWeight: '500',
-                      color: '#0f172a',
-                      appearance: 'none',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    }}
-                  >
-                    {sortedBranches.map((b) => {
-                      const distText =
-                        b.distanceKm != null
-                          ? ` (~${formatDistanceLabel(b.distanceKm)})`
-                          : '';
-                      return (
-                        <option
-                          key={b.locationId || b.name}
-                          value={String(b.locationId || b.name)}
-                        >
-                          {b.name} — Còn {variantStock(b, matchedVariant?._id) ?? 'chưa xác định'} cái{distText}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    style={{
-                      position: 'absolute',
-                      right: '14px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      pointerEvents: 'none',
-                      color: '#64748b',
-                    }}
-                  />
-                </div>
-
-                {/* Chi tiết chi nhánh đang chọn */}
-                {currentSelectedBranch && (
-                  <div
-                    style={{
-                      background: '#ffffff',
-                      borderRadius: '8px',
-                      padding: '10px 12px',
-                      border: '1px solid #e2e8f0',
-                      fontSize: '12.5px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '4px',
-                      }}
-                    >
-                      <strong style={{ color: '#0f172a', fontSize: '13px' }}>
-                        {currentSelectedBranch.name}
-                      </strong>
-                      <span
-                        style={{
-                          color: '#059669',
-                          fontWeight: '700',
-                          background: '#ecfdf5',
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          fontSize: '11.5px',
-                        }}
-                      >
-                        Sẵn có {availableStock ?? 'chưa xác định'} cái
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        color: '#64748b',
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '6px',
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      <MapPin
-                        size={13}
-                        style={{ color: '#94a3b8', marginTop: '2px', flexShrink: 0 }}
-                      />
-                      <span>{currentSelectedBranch.address || 'Địa chỉ đang cập nhật'}</span>
-                    </div>
-                    {currentSelectedBranch.distanceKm != null && (
-                      <div
-                        style={{
-                          marginTop: '6px',
-                          color: '#0369a1',
-                          fontSize: '11.5px',
-                          fontWeight: '500',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        <Navigation size={12} />
-                        <span>
-                          Khoảng cách: <strong>{formatDistanceLabel(currentSelectedBranch.distanceKm)}</strong>
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             )}
-            {isRental ? (
-              <div
-                className="pdetail-rental-dates-wrapper"
-                style={{
-                  marginTop: '16px',
-                  marginBottom: '16px',
-                  background: '#FBF9F5',
-                  border: '1px solid #E5E0D8',
-                  borderRadius: '12px',
-                  padding: '16px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '14px',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontWeight: 700,
-                      fontSize: '13.5px',
-                      color: '#171717',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    <Calendar size={15} color="#C5A880" />
-                    <span>Thời gian thuê trang phục</span>
-                  </div>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: '#C5A880',
-                      background: 'rgba(197, 168, 128, 0.15)',
-                      padding: '3px 10px',
-                      borderRadius: '12px',
-                    }}
-                  >
-                    {rentalDuration} ngày thuê
-                  </span>
-                </div>
 
-                {/* 2 Ô chọn ngày: Ngày nhận đồ & Thuê đến ngày (Ngày trả) */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                    gap: '12px',
-                    marginBottom: '14px',
-                  }}
-                >
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '11.5px',
-                        fontWeight: 600,
-                        color: '#64748B',
-                        marginBottom: '5px',
-                      }}
-                    >
-                      Ngày nhận trang phục:
-                    </label>
-                    <input
-                      type="date"
-                      className="pdetail-date-picker-input"
-                      value={startDate}
-                      min={todayStr}
-                      max={maxDateStr}
-                      onChange={(e) => handleStartDateChange(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #CBD5E1',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: '#1E293B',
-                        background: '#FFFFFF',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        color: '#C5A880',
-                        marginBottom: '5px',
-                      }}
-                    >
-                      Thuê đến ngày (Ngày trả đồ):
-                    </label>
-                    <input
-                      type="date"
-                      className="pdetail-date-picker-input"
-                      value={dueDate}
-                      min={startDate || todayStr}
-                      onChange={(e) => handleDueDateChange(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1.5px solid #C5A880',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        color: '#171717',
-                        background: '#FFFFFF',
-                        outline: 'none',
-                        boxShadow: '0 1px 3px rgba(197, 168, 128, 0.2)',
-                        boxSizing: 'border-box',
-                      }}
-                    />
+            {/* Rule 1: Warn & suggest alternatives when selected branch is OOS — NEVER silently switch */}
+            {!isCheckingAvailability &&
+              !availabilityError &&
+              (!isRental || dateRangeStatus.isValid) &&
+              matchedVariant &&
+              currentSelectedBranch &&
+              isOutOfStock && (
+                <div className="pdetail-availability-warning" role="alert">
+                  <AlertTriangle size={15} />
+                  <div className="pdetail-availability-warning-body">
+                    <span>
+                      Chi nhánh <strong>{currentSelectedBranch.name}</strong> hiện hết hàng cho{' '}
+                      {isRental ? 'khoảng ngày và ' : ''}lựa chọn này.
+                    </span>
+                    {alternativeBranches.length > 0 ? (
+                      <div className="pdetail-branch-alt-list">
+                        {alternativeBranches.slice(0, 3).map((b) => {
+                          const qty = variantStock(b, matchedVariant._id);
+                          const dist =
+                            b.distanceKm != null ? ` (~${formatDistanceLabel(b.distanceKm)})` : '';
+                          return (
+                            <div key={b.locationId || b.name} className="pdetail-branch-alt-item">
+                              <span>
+                                <strong>{b.name}</strong>
+                                {dist} — Còn {qty} sản phẩm
+                              </span>
+                              <button
+                                type="button"
+                                className="pdetail-branch-alt-btn"
+                                onClick={() => setSelectedBranchId(String(b.locationId || b.name))}
+                              >
+                                Chọn chi nhánh này
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span>
+                        {isRental
+                          ? 'Gợi ý: Bạn có thể thử chọn khoảng ngày thuê khác hoặc đổi size/màu khác.'
+                          : 'Gợi ý: Bạn có thể thử chọn size hoặc màu khác.'}
+                      </span>
+                    )}
                   </div>
                 </div>
+              )}
 
-                {/* Chọn nhanh thời gian thuê */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    marginBottom: '14px',
-                  }}
-                >
-                  <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 500 }}>
-                    Chọn nhanh:
-                  </span>
-                  {[
-                    { label: '1 Ngày', days: 1 },
-                    { label: '3 Ngày (Ưa chuộng)', days: 3 },
-                    { label: '5 Ngày', days: 5 },
-                    { label: '7 Ngày (Tuần lễ)', days: 7 },
-                  ].map((chip) => (
-                    <button
-                      key={chip.days}
-                      type="button"
-                      onClick={() => handleSelectDuration(chip.days)}
-                      style={{
-                        padding: '4px 11px',
-                        borderRadius: '16px',
-                        fontSize: '11.5px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border:
-                          rentalDuration === chip.days
-                            ? '1.5px solid #C5A880'
-                            : '1px solid #CBD5E1',
-                        background: rentalDuration === chip.days ? '#171717' : '#FFFFFF',
-                        color: rentalDuration === chip.days ? '#C5A880' : '#475569',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Gợi ý ngày nhận */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    marginBottom: '14px',
-                    fontSize: '11.5px',
-                  }}
-                >
-                  <span style={{ color: '#64748B', fontWeight: 500 }}>Gợi ý nhận đồ:</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuickDate(0)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: startDate === todayStr ? '#C5A880' : '#64748B',
-                      textDecoration: 'underline',
-                      cursor: 'pointer',
-                      padding: 0,
-                      fontWeight: startDate === todayStr ? 700 : 500,
-                    }}
-                  >
-                    Hôm nay (Giao gấp 2h)
-                  </button>
-                  <span style={{ color: '#CBD5E1' }}>•</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuickDate(1)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#64748B',
-                      textDecoration: 'underline',
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
-                  >
-                    Ngày mai
-                  </button>
-                  <span style={{ color: '#CBD5E1' }}>•</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuickDate(3)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#64748B',
-                      textDecoration: 'underline',
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
-                  >
-                    Cuối tuần này
-                  </button>
-                </div>
-
-                {/* Rental Timeline hiển thị ngày nhận & ngày trả */}
-                <div className="pdetail-rental-timeline">
-                  <div className="pdetail-timeline-item">
-                    <Truck size={16} color="#C5A880" />
-                    <div>
-                      <span className="timeline-title">Ngày nhận đồ:</span>
-                      <strong>{startDateFormatted}</strong>
-                    </div>
-                  </div>
-                  <div className="pdetail-timeline-divider">
-                    <span>{rentalDuration} ngày</span>
-                    <ArrowRight size={13} />
-                  </div>
-                  <div className="pdetail-timeline-item">
-                    <Package size={16} color="#171717" />
-                    <div>
-                      <span className="timeline-title">Ngày trả đồ:</span>
-                      <strong>{endDateFormatted}</strong>
-                    </div>
-                  </div>
-                  <div className="pdetail-timeline-status">
-                    <CheckCircle2 size={13} color="#059669" />
-                    <span>Lịch trống sẵn sàng</span>
-                  </div>
-                </div>
-
-                {/* Tạm tính chi phí */}
-                <div
-                  style={{
-                    marginTop: '12px',
-                    paddingTop: '10px',
-                    borderTop: '1px dashed #E2E8F0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: '12px',
-                    color: '#64748B',
-                  }}
-                >
-                  <span>Tạm tính phí thuê ({rentalDuration} ngày):</span>
-                  <strong style={{ fontSize: '14px', color: '#171717', fontWeight: 700 }}>
-                    {formatVND(rentalPricePerDay * rentalDuration)}
-                  </strong>
-                </div>
+            {isQtyExceedingStock && (
+              <div className="pdetail-availability-warning" role="alert">
+                <AlertTriangle size={15} />
+                <span>
+                  Số lượng bạn chọn ({quantity}) vượt quá số lượng khả dụng ({availableStock}). Vui lòng giảm số lượng để tiếp tục.
+                </span>
               </div>
-            ) : null}
+            )}
           </div>
 
-          {/* AI Virtual Try-On Dual Buttons: Ảnh & Video - Chỉ hiển thị khi sản phẩm hỗ trợ thử đồ AI */}
-          {product.aiTryOn !== false && (
-            <div className="pdetail-tryon-dual-row">
-              <button
-                type="button"
-                className="pdetail-btn-tryon-photo"
-                onClick={() =>
-                  navigate(
-                    `/try-on/photo?productId=${encodeURIComponent(
-                      product._id || product.productCode
-                    )}`
-                  )
-                }
-                title="Ướm thử trang phục lên ảnh cá nhân hoặc người mẫu chuẩn"
-              >
-                <ImageIcon size={16} />
-                <span>Thử đồ bằng ảnh (AI)</span>
-              </button>
+          {/* Step 5: Clear Summary & Action Buttons */}
+          <div className="pdetail-order-summary">
+            {!matchedVariant ? (
+              <div className="pdetail-order-summary-row">
+                <span className="pdetail-order-summary-label">
+                  Vui lòng chọn màu sắc và kích thước khả dụng để xem tạm tính.
+                </span>
+              </div>
+            ) : isRental ? (
+              <>
+                <div className="pdetail-order-summary-row">
+                  <span className="pdetail-order-summary-label">
+                    Phí thuê ({rentalDuration} ngày × {quantity} bộ):
+                  </span>
+                  <span className="pdetail-order-summary-value">
+                    {formatVND(rentalTotals.lineRentalFee)}
+                  </span>
+                </div>
+                {depositAmount > 0 && (
+                  <div className="pdetail-order-summary-row">
+                    <span className="pdetail-order-summary-label">
+                      Cọc hoàn trả ({quantity} bộ):
+                    </span>
+                    <span className="pdetail-order-summary-value deposit">
+                      {formatVND(rentalTotals.lineDeposit)}
+                    </span>
+                  </div>
+                )}
+                <div className="pdetail-order-summary-row total">
+                  <span className="pdetail-order-summary-label">Tổng thanh toán:</span>
+                  <span className="pdetail-order-summary-value">{formatVND(subtotalAmount)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="pdetail-order-summary-row total">
+                <span className="pdetail-order-summary-label">
+                  Tổng tiền hàng ({quantity} bộ):
+                </span>
+                <span className="pdetail-order-summary-value">{formatVND(subtotalAmount)}</span>
+              </div>
+            )}
+          </div>
 
-              <button
-                type="button"
-                className="pdetail-btn-tryon-video"
-                onClick={() =>
-                  navigate(
-                    `/try-on/webcam?${new URLSearchParams({
-                      product: product._id || product.productCode,
-                      image: images[selectedImgIndex] || images[0] || '',
-                      color: selectedColor,
-                    }).toString()}`
-                  )
-                }
-                title="Thử đồ thời gian thực trực tiếp qua Webcam"
-              >
-                <Camera size={16} />
-                <span>Thử đồ qua video</span>
-              </button>
-            </div>
-          )}
-
-          {/* Commercial Action Buttons Row: Thuê ngay & Giỏ hàng */}
+          {/* Commercial CTA Row */}
           <div className="pdetail-actions-row-dual">
             <button
-              className="pdetail-btn-rent-now"
+              type="button"
+              className={`pdetail-btn-rent-now ${!canAdd ? 'pdetail-cta-disabled' : ''}`}
               onClick={handleRentNow}
               disabled={!canAdd}
-              style={{
-                opacity: !canAdd ? 0.55 : 1,
-                cursor: !canAdd ? 'not-allowed' : 'pointer',
-              }}
               title={
-                isOutOfStock
-                  ? 'Sản phẩm hiện đang tạm hết hàng tại chi nhánh này'
-                  : !matchedVariant
-                    ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
-                    : ''
+                isCheckingAvailability
+                  ? 'Đang kiểm tra lịch trống'
+                  : isOutOfStock
+                    ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
+                    : !matchedVariant
+                      ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
+                      : ''
               }
             >
-              {isRental ? <Sparkles size={16} /> : <ShoppingBag size={16} />}
-              <span>{isOutOfStock ? 'Hết hàng' : isRental ? 'Thuê ngay' : 'Mua ngay'}</span>
-              <ArrowRight size={14} />
+              {isCheckingAvailability ? (
+                <Loader2 size={16} className="pdetail-loading-spinner" style={{ margin: 0, color: '#fff' }} />
+              ) : isRental ? (
+                <Sparkles size={16} />
+              ) : (
+                <ShoppingBag size={16} />
+              )}
+              <span>{primaryCtaLabel}</span>
+              {!isCheckingAvailability && <ArrowRight size={14} />}
             </button>
 
             <button
-              className="pdetail-btn-add-cart"
+              type="button"
+              className={`pdetail-btn-add-cart ${!canAdd ? 'pdetail-cta-disabled' : ''}`}
               onClick={handleAddToCart}
               disabled={!canAdd}
-              style={{
-                opacity: !canAdd ? 0.55 : 1,
-                cursor: !canAdd ? 'not-allowed' : 'pointer',
-              }}
               title={
-                isOutOfStock
-                  ? 'Sản phẩm hiện đang tạm hết hàng tại chi nhánh này'
-                  : !matchedVariant
-                    ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
-                    : ''
+                isCheckingAvailability
+                  ? 'Đang kiểm tra lịch trống'
+                  : isOutOfStock
+                    ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
+                    : !matchedVariant
+                      ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
+                      : ''
               }
             >
               <ShoppingCart size={16} />
@@ -1546,441 +1735,338 @@ export default function ProductDetailPage() {
             </button>
           </div>
 
-          {/* Full-width Chat with Shop Button */}
-          <button
-            type="button"
-            className="pdetail-btn-chat-shop"
-            onClick={handleChatWithShop}
-            title={
-              currentSelectedBranch?.name
-                ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
-                : 'Nhắn tin tư vấn với Shop'
-            }
-          >
-            <MessageCircle size={16} />
-            <span>
-              {currentSelectedBranch?.name
-                ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
-                : 'Nhắn tin tư vấn với Shop'}
-            </span>
-          </button>
+          {/* Tertiary Chat Action */}
+          <div>
+            <button
+              type="button"
+              className="pdetail-btn-chat-shop"
+              onClick={handleChatWithShop}
+              title={
+                currentSelectedBranch?.name
+                  ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
+                  : 'Nhắn tin tư vấn với Shop'
+              }
+            >
+              <MessageCircle size={15} />
+              <span>
+                {currentSelectedBranch?.name
+                  ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
+                  : 'Nhắn tin tư vấn với Shop'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 3. Lower Section: Tabs & Content Grid */}
+      {/* 3. Lower Section: 3 Clean Tabs */}
       <div className="pdetail-tabs-section">
-        {/* Tab Headers */}
         <div className="pdetail-tabs-header-bar">
           <button
+            type="button"
             className={`pdetail-tab-btn ${activeTab === 'desc' ? 'active' : ''}`}
             onClick={() => setActiveTab('desc')}
           >
             <FileText size={14} /> Mô tả sản phẩm
           </button>
           <button
-            className={`pdetail-tab-btn ${activeTab === 'size' ? 'active' : ''}`}
-            onClick={() => setActiveTab('size')}
-          >
-            <Ruler size={14} /> Bảng size
-          </button>
-          <button
+            type="button"
             className={`pdetail-tab-btn ${activeTab === 'policy' ? 'active' : ''}`}
             onClick={() => setActiveTab('policy')}
           >
             <ShieldCheck size={14} /> {isRental ? 'Chính sách thuê' : 'Chính sách mua hàng'}
           </button>
           <button
+            type="button"
             className={`pdetail-tab-btn ${activeTab === 'reviews' ? 'active' : ''}`}
             onClick={() => setActiveTab('reviews')}
           >
-            <Star size={14} /> Đánh giá
+            <Star size={14} /> Đánh giá ({reviewsCount})
           </button>
         </div>
 
-        {/* Tab 1 Content: 3 Columns matching mockup */}
-        {activeTab === 'desc' && (
-          <div className="pdetail-tabs-content-grid">
-            {/* Col 1: Mô tả chi tiết */}
+        <div className="pdetail-tabs-content-single">
+          {activeTab === 'desc' && (
             <div className="pdetail-desc-box">
               <p className="pdetail-desc-paragraph">
-                {product.description ||
-                  'Chiếc đầm dạ hội lụa satin cao cấp với thiết kế xếp nếp tinh tế, tôn lên bờ vai và vòng eo quyến rũ, phù hợp cho các buổi tiệc sang trọng, sự kiện quan trọng.'}
+                {product.description || 'Thông tin mô tả chi tiết cho sản phẩm này đang được cập nhật.'}
               </p>
 
               <ul className="pdetail-desc-bullets">
-                <li className="pdetail-bullet-item">
-                  <span className="pdetail-bullet-check">
-                    <Check size={13} color="#059669" />
-                  </span>
-                  <span><strong>Chất liệu:</strong> {product.material || 'Lụa Satin cao cấp'}</span>
-                </li>
-                <li className="pdetail-bullet-item">
-                  <span className="pdetail-bullet-check">
-                    <Check size={13} color="#059669" />
-                  </span>
-                  <span><strong>Màu sắc:</strong> {product.colors && product.colors.length > 0 ? product.colors.join(', ') : 'Đỏ mận sang trọng'}</span>
-                </li>
-                <li className="pdetail-bullet-item">
-                  <span className="pdetail-bullet-check">
-                    <Check size={13} color="#059669" />
-                  </span>
-                  <span><strong>Thiết kế:</strong> Xếp nếp vai, form ôm tôn dáng</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 2: Chính sách thuê / mua hàng */}
-            <div className="pdetail-policy-box">
-              <div className="pdetail-policy-title">
-                <ShieldCheck size={15} color="#C5A880" /> {isRental ? 'Chính sách thuê' : 'Chính sách mua hàng'}
-              </div>
-              <ul className="pdetail-policy-bullets">
-                {isRental ? (
-                  <>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Tiền cọc sẽ được hoàn trả sau khi trả đồ và kiểm tra tình trạng.</span>
-                    </li>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Vui lòng giữ gìn trang phục, tránh làm rách hoặc bám bẩn vĩnh viễn.</span>
-                    </li>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Phí bồi thường nếu làm hỏng hoặc mất đồ theo quy định niêm yết.</span>
-                    </li>
-                  </>
-                ) : (
-                  <>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Cam kết 100% trang phục chính hãng, đã qua kiểm định IFAB.</span>
-                    </li>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Được đồng kiểm trang phục khi nhận hàng trước khi thanh toán.</span>
-                    </li>
-                    <li className="pdetail-policy-item">
-                      <Check size={13} className="pdetail-policy-check" color="#059669" />
-                      <span>Bảo vệ quyền lợi người mua, hoàn tiền 100% nếu sản phẩm không đúng mô tả.</span>
-                    </li>
-                  </>
+                {product.material && (
+                  <li className="pdetail-bullet-item">
+                    <span className="pdetail-bullet-check">
+                      <Check size={12} />
+                    </span>
+                    <span>
+                      <strong>Chất liệu:</strong> {product.material}
+                    </span>
+                  </li>
+                )}
+                {colorOptions.length > 0 && (
+                  <li className="pdetail-bullet-item">
+                    <span className="pdetail-bullet-check">
+                      <Check size={12} />
+                    </span>
+                    <span>
+                      <strong>Màu sắc:</strong> {colorOptions.map((c) => c.name || 'Mặc định').join(', ')}
+                    </span>
+                  </li>
+                )}
+                {product.brand && (
+                  <li className="pdetail-bullet-item">
+                    <span className="pdetail-bullet-check">
+                      <Check size={12} />
+                    </span>
+                    <span>
+                      <strong>Thương hiệu:</strong> {product.brand}
+                    </span>
+                  </li>
                 )}
               </ul>
             </div>
+          )}
 
-            {/* Col 3: Promo Card */}
-            <div className="pdetail-promo-card">
-              <div className="pdetail-promo-content">
-                <div className="pdetail-promo-badge">
-                  <Sparkles size={13} />
-                  <span>Thuê đồ thời trang</span>
-                </div>
-                <h4 className="pdetail-promo-title">Dễ dàng hơn với VESTORA</h4>
-                <p className="pdetail-promo-subtext">Thử ngay hôm nay, tỏa sáng theo cách của bạn!</p>
-                <Link to="/catalog" className="pdetail-promo-link-btn">
-                  Khám phá thêm <ArrowRight size={13} />
-                </Link>
-              </div>
-
-              {/* Decorative Mannequin SVG */}
-              <svg
-                className="pdetail-promo-mannequin-decor"
-                viewBox="0 0 100 150"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M50 15 C45 25 35 30 35 45 C35 60 42 70 42 90 L38 120 L62 120 L58 90 C58 70 65 60 65 45 C65 30 55 25 50 15 Z"
-                  stroke="#c084fc"
-                  strokeWidth="2.5"
-                  fill="none"
-                />
-                <circle cx="50" cy="12" r="5" stroke="#c084fc" strokeWidth="2" />
-                <line x1="50" y1="120" x2="50" y2="145" stroke="#c084fc" strokeWidth="3" />
-                <line x1="35" y1="145" x2="65" y2="145" stroke="#c084fc" strokeWidth="3" />
-                <circle cx="48" cy="38" r="1.5" fill="#c084fc" />
-                <circle cx="52" cy="46" r="1.5" fill="#c084fc" />
-                <circle cx="50" cy="54" r="1.5" fill="#c084fc" />
-              </svg>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Size Chart */}
-        {activeTab === 'size' && (
-          <div style={{ background: '#faf9f7', borderRadius: '14px', padding: '24px', border: '1px solid #ebe8e1' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>Bảng số đo tiêu chuẩn (cm)</h3>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ borderBottom: '2px solid #e4e4e7', color: '#71717a' }}>
-                    <th style={{ padding: '10px 14px' }}>Size</th>
-                    <th style={{ padding: '10px 14px' }}>Vòng Ngực</th>
-                    <th style={{ padding: '10px 14px' }}>Vòng Eo</th>
-                    <th style={{ padding: '10px 14px' }}>Vòng Mông</th>
-                    <th style={{ padding: '10px 14px' }}>Chiều cao gợi ý</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr style={{ borderBottom: '1px solid #e4e4e7' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700 }}>XS</td>
-                    <td style={{ padding: '10px 14px' }}>78 - 82</td>
-                    <td style={{ padding: '10px 14px' }}>58 - 62</td>
-                    <td style={{ padding: '10px 14px' }}>84 - 88</td>
-                    <td style={{ padding: '10px 14px' }}>1m50 - 1m58</td>
-                  </tr>
-                  <tr style={{ borderBottom: '1px solid #e4e4e7' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700 }}>S</td>
-                    <td style={{ padding: '10px 14px' }}>82 - 86</td>
-                    <td style={{ padding: '10px 14px' }}>62 - 66</td>
-                    <td style={{ padding: '10px 14px' }}>88 - 92</td>
-                    <td style={{ padding: '10px 14px' }}>1m55 - 1m62</td>
-                  </tr>
-                  <tr style={{ borderBottom: '1px solid #e4e4e7' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700 }}>M</td>
-                    <td style={{ padding: '10px 14px' }}>86 - 90</td>
-                    <td style={{ padding: '10px 14px' }}>66 - 70</td>
-                    <td style={{ padding: '10px 14px' }}>92 - 96</td>
-                    <td style={{ padding: '10px 14px' }}>1m58 - 1m68</td>
-                  </tr>
-                  <tr style={{ borderBottom: '1px solid #e4e4e7' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700 }}>L</td>
-                    <td style={{ padding: '10px 14px' }}>90 - 94</td>
-                    <td style={{ padding: '10px 14px' }}>70 - 76</td>
-                    <td style={{ padding: '10px 14px' }}>96 - 100</td>
-                    <td style={{ padding: '10px 14px' }}>1m62 - 1m72</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '10px 14px', fontWeight: 700 }}>XL</td>
-                    <td style={{ padding: '10px 14px' }}>94 - 100</td>
-                    <td style={{ padding: '10px 14px' }}>76 - 82</td>
-                    <td style={{ padding: '10px 14px' }}>100 - 106</td>
-                    <td style={{ padding: '10px 14px' }}>1m65 - 1m75</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: Policy */}
-        {activeTab === 'policy' && (
-          <div style={{ background: '#faf9f7', borderRadius: '14px', padding: '24px', border: '1px solid #ebe8e1', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>
-              {isRental ? 'Quy chuẩn giặt hấp & Hoàn trả tiền cọc' : 'Chính sách mua bán & Bảo vệ người mua'}
-            </h3>
-            {isRental ? (
-              <>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  1. <strong>Kiểm duyệt chất lượng:</strong> Mọi trang phục trước khi giao đều được giặt hấp theo tiêu chuẩn y tế, khử trùng bằng tia UV và kiểm tra từng đường kim mũi chỉ.
-                </p>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  2. <strong>Hoàn cọc tự động:</strong> Khi bạn trả đồ về showroom hoặc cho shipper, bộ phận kiểm định sẽ kiểm tra và hoàn lại 100% tiền cọc vào tài khoản của bạn trong vòng 2-4 giờ làm việc.
-                </p>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  3. <strong>Bảo hiểm rủi ro nhỏ:</strong> VESTORA hỗ trợ xử lý miễn phí các vết bẩn sinh hoạt thông thường (vết nước ngọt, bụi đường). Quý khách không cần tự giặt trang phục trước khi trả.
-                </p>
-              </>
-            ) : (
-              <>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  1. <strong>Kiểm định chính hãng 100%:</strong> Sản phẩm được thẩm định nguồn gốc xuất xứ, độ bền vải và đường may bởi chuyên viên thời trang VESTORA.
-                </p>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  2. <strong>Thanh toán tiện lợi & an toàn:</strong> Giao dịch thanh toán trực tuyến nhanh chóng, bảo mật qua cổng PayOS hoặc trừ trực tiếp từ Ví thời trang VESTORA.
-                </p>
-                <p style={{ fontSize: '14px', color: '#52525b', lineHeight: 1.6, margin: 0 }}>
-                  3. <strong>Đồng kiểm & Đổi trả trong 48h:</strong> Quý khách được quyền kiểm tra hàng trước khi nhận, đổi trả hoặc hoàn tiền 100% nếu sản phẩm có lỗi sai khác so với hình ảnh mô tả.
-                </p>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Tab 4: Reviews (Đánh giá thực tế từ khách hàng đã thuê/mua) */}
-        {activeTab === 'reviews' && (
-          <div style={{ background: '#faf9f7', borderRadius: '14px', padding: '24px', border: '1px solid #ebe8e1' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <div style={{ fontSize: '36px', fontWeight: 700, color: '#18181b' }}>
-                  {reviewStats.totalReviews > 0 ? reviewStats.averageRating : 0}
-                </div>
-                <div>
-                  <div style={{ color: '#f59e0b', fontSize: '16px', display: 'flex', gap: '2px' }}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        size={16}
-                        fill={reviewStats.totalReviews > 0 && Math.round(reviewStats.averageRating) >= s ? '#f59e0b' : 'transparent'}
-                        color="#f59e0b"
-                      />
-                    ))}
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#71717a', marginTop: '2px' }}>
-                    Dựa trên {reviewStats.totalReviews || 0} lượt đánh giá thực tế
-                  </div>
-                </div>
-              </div>
-
-              {/* Nút viết đánh giá nếu khách hàng đã từng mua hoặc thuê sản phẩm này */}
-              {eligibleReviewOrders.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setIsDetailReviewModalOpen(true)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    background: '#0f172a',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                  <span>Đánh giá từ đơn hàng của bạn</span>
-                </button>
+          {activeTab === 'policy' && (
+            <div className="pdetail-policy-box">
+              <h3 className="pdetail-policy-title">
+                <ShieldCheck size={16} color="#C5A880" />{' '}
+                {isRental ? 'Quy chuẩn giặt hấp & Hoàn trả tiền cọc' : 'Chính sách mua bán & Bảo vệ người mua'}
+              </h3>
+              {isRental ? (
+                <ul className="pdetail-policy-bullets">
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Kiểm duyệt chất lượng:</strong> Mọi trang phục trước khi giao đều được giặt hấp, khử khuẩn UV và kiểm tra đường may.
+                    </span>
+                  </li>
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Hoàn cọc minh bạch:</strong> Sau khi bạn trả đồ và hoàn tất kiểm tra tình trạng, tiền cọc được hoàn lại 100%.
+                    </span>
+                  </li>
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Không cần tự giặt:</strong> Vui lòng giữ gìn trang phục, tránh làm rách hoặc bám bẩn vĩnh viễn; chi phí giặt hấp đã bao gồm trong gói thuê.
+                    </span>
+                  </li>
+                </ul>
+              ) : (
+                <ul className="pdetail-policy-bullets">
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Kiểm định chất lượng:</strong> Sản phẩm được kiểm tra nguồn gốc, chất liệu và độ hoàn thiện trước khi giao.
+                    </span>
+                  </li>
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Đồng kiểm khi nhận hàng:</strong> Quý khách được quyền kiểm tra sản phẩm trước khi xác nhận hoàn tất giao nhận.
+                    </span>
+                  </li>
+                  <li className="pdetail-policy-item">
+                    <Check size={14} className="pdetail-policy-check" />
+                    <span>
+                      <strong>Hỗ trợ đổi trả:</strong> Hoàn tiền hoặc đổi sản phẩm nếu có lỗi kỹ thuật hoặc sai khác mô tả.
+                    </span>
+                  </li>
+                </ul>
               )}
             </div>
+          )}
 
-            {/* Bộ lọc theo số sao */}
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
-              {[0, 5, 4, 3, 2, 1].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSelectedStarFilter(s)}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '20px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: selectedStarFilter === s ? '1px solid #0f172a' : '1px solid #e4e4e7',
-                    background: selectedStarFilter === s ? '#0f172a' : '#ffffff',
-                    color: selectedStarFilter === s ? '#ffffff' : '#3f3f46',
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  {s === 0 ? 'Tất cả' : `${s} sao (${reviewStats.starCounts?.[s] || 0})`}
-                </button>
-              ))}
-            </div>
+          {/* Reviews (Đánh giá thực tế từ khách hàng đã thuê/mua) */}
+          {activeTab === 'reviews' && (
+            <div style={{ background: '#faf9f7', borderRadius: '14px', padding: '24px', border: '1px solid #ebe8e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ fontSize: '36px', fontWeight: 700, color: '#18181b' }}>
+                    {reviewStats.totalReviews > 0 ? reviewStats.averageRating : 0}
+                  </div>
+                  <div>
+                    <div style={{ color: '#f59e0b', fontSize: '16px', display: 'flex', gap: '2px' }}>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          size={16}
+                          fill={reviewStats.totalReviews > 0 && Math.round(reviewStats.averageRating) >= s ? '#f59e0b' : 'transparent'}
+                          color="#f59e0b"
+                        />
+                      ))}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#71717a', marginTop: '2px' }}>
+                      Dựa trên {reviewStats.totalReviews || 0} lượt đánh giá thực tế
+                    </div>
+                  </div>
+                </div>
 
-            {/* Danh sách Đánh giá */}
-            {isReviewsLoading ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: '#71717a', fontSize: '13px' }}>
-                <Loader2 className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
-                Đang tải đánh giá sản phẩm...
+                {/* Nút viết đánh giá nếu khách hàng đã từng mua hoặc thuê sản phẩm này */}
+                {eligibleReviewOrders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailReviewModalOpen(true)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      background: '#0f172a',
+                      color: '#ffffff',
+                      border: 'none',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
+                    <span>Đánh giá từ đơn hàng của bạn</span>
+                  </button>
+                )}
               </div>
-            ) : reviewsList.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {reviewsList.map((rev) => {
-                  const custName =
-                    rev.customerId?.FullName ||
-                    rev.customerId?.fullName ||
-                    rev.customerId?.name ||
-                    rev.customerId?.Name ||
-                    (rev.customerId?.Email ? rev.customerId.Email.split('@')[0] : null) ||
-                    'Khách hàng VESTORA';
-                  const dateStr = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : '';
 
-                  return (
-                    <div key={rev._id} style={{ borderTop: '1px solid #e4e4e7', paddingTop: '14px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#18181b' }}>{custName}</span>
-                          <span
+              {/* Bộ lọc theo số sao */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+                {[0, 5, 4, 3, 2, 1].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSelectedStarFilter(s)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: '20px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: selectedStarFilter === s ? '1px solid #0f172a' : '1px solid #e4e4e7',
+                      background: selectedStarFilter === s ? '#0f172a' : '#ffffff',
+                      color: selectedStarFilter === s ? '#ffffff' : '#3f3f46',
+                      transition: 'all 0.15s',
+                    }}
+                  >
+                    {s === 0 ? 'Tất cả' : `${s} sao (${reviewStats.starCounts?.[s] || 0})`}
+                  </button>
+                ))}
+              </div>
+
+              {/* Danh sách Đánh giá */}
+              {isReviewsLoading ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#71717a', fontSize: '13px' }}>
+                  <Loader2 className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
+                  Đang tải đánh giá sản phẩm...
+                </div>
+              ) : reviewsError ? (
+                <div role="alert">
+                  Chưa tải được đánh giá. <button type="button" onClick={fetchReviewsData}>Thử lại</button>
+                </div>
+              ) : reviewsList.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {reviewsList.map((rev) => {
+                    const custName =
+                      rev.customerId?.FullName ||
+                      rev.customerId?.fullName ||
+                      rev.customerId?.name ||
+                      rev.customerId?.Name ||
+                      (rev.customerId?.Email ? rev.customerId.Email.split('@')[0] : null) ||
+                      'Khách hàng VESTORA';
+                    const dateStr = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : '';
+
+                    return (
+                      <div key={rev._id} style={{ borderTop: '1px solid #e4e4e7', paddingTop: '14px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#18181b' }}>{custName}</span>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                color: '#059669',
+                                background: '#ecfdf5',
+                                padding: '2px 7px',
+                                borderRadius: '4px',
+                              }}
+                            >
+                              ✓ {rev.orderType === 'rental' ? 'Đã thuê trang phục' : 'Đã mua hàng'}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{dateStr}</span>
+                        </div>
+
+                        <div style={{ color: '#f59e0b', fontSize: '12px', marginBottom: '6px', display: 'flex', gap: '2px' }}>
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              size={13}
+                              fill={rev.rating >= s ? '#f59e0b' : 'transparent'}
+                              color="#f59e0b"
+                            />
+                          ))}
+                        </div>
+
+                        <p style={{ fontSize: '13.5px', color: '#3f3f46', margin: 0, lineHeight: 1.5 }}>
+                          {rev.comment}
+                        </p>
+
+                        {/* Phản hồi từ Showroom */}
+                        {rev.reply?.content && (
+                          <div
                             style={{
-                              fontSize: '11px',
-                              fontWeight: 600,
-                              color: '#059669',
-                              background: '#ecfdf5',
-                              padding: '2px 7px',
-                              borderRadius: '4px',
+                              marginTop: '10px',
+                              padding: '10px 14px',
+                              background: '#f4f4f5',
+                              borderRadius: '8px',
+                              borderLeft: '3px solid #c59b27',
+                              fontSize: '12.5px',
+                              color: '#27272a',
                             }}
                           >
-                            ✓ {rev.orderType === 'rental' ? 'Đã thuê trang phục' : 'Đã mua hàng'}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{dateStr}</span>
-                      </div>
-
-                      <div style={{ color: '#f59e0b', fontSize: '12px', marginBottom: '6px', display: 'flex', gap: '2px' }}>
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star
-                            key={s}
-                            size={13}
-                            fill={rev.rating >= s ? '#f59e0b' : 'transparent'}
-                            color="#f59e0b"
-                          />
-                        ))}
-                      </div>
-
-                      <p style={{ fontSize: '13.5px', color: '#3f3f46', margin: 0, lineHeight: 1.5 }}>
-                        {rev.comment}
-                      </p>
-
-                      {/* Phản hồi từ Showroom */}
-                      {rev.reply?.content && (
-                        <div
-                          style={{
-                            marginTop: '10px',
-                            padding: '10px 14px',
-                            background: '#f4f4f5',
-                            borderRadius: '8px',
-                            borderLeft: '3px solid #c59b27',
-                            fontSize: '12.5px',
-                            color: '#27272a',
-                          }}
-                        >
-                          <div style={{ fontWeight: 700, marginBottom: '2px', color: '#96723d' }}>
-                            Phản hồi từ VESTORA:
+                            <div style={{ fontWeight: 700, marginBottom: '2px', color: '#96723d' }}>
+                              Phản hồi từ VESTORA:
+                            </div>
+                            <div>{rev.reply.content}</div>
                           </div>
-                          <div>{rev.reply.content}</div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '30px 20px', color: '#71717a' }}>
-                <Package size={28} color="#a1a1aa" style={{ margin: '0 auto 8px', display: 'block' }} />
-                <div style={{ fontSize: '14px', fontWeight: 600, color: '#27272a', marginBottom: '4px' }}>
-                  Chưa có đánh giá nào cho sản phẩm này
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div style={{ fontSize: '12.5px' }}>
-                  Chỉ những khách hàng đã thuê hoặc mua sản phẩm thành công mới có thể gửi đánh giá.
+              ) : (
+                <div style={{ textAlign: 'center', padding: '30px 20px', color: '#71717a' }}>
+                  <Package size={28} color="#a1a1aa" style={{ margin: '0 auto 8px', display: 'block' }} />
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#27272a', marginBottom: '4px' }}>
+                    Chưa có đánh giá nào cho sản phẩm này
+                  </div>
+                  <div style={{ fontSize: '12.5px' }}>
+                    Chỉ những khách hàng đã thuê hoặc mua sản phẩm thành công mới có thể gửi đánh giá.
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Modal đánh giá tại trang chi tiết sản phẩm nếu khách có đơn đủ điều kiện */}
-            {isDetailReviewModalOpen && eligibleReviewOrders.length > 0 && (
-              <ProductReviewModal
-                isOpen={isDetailReviewModalOpen}
-                onClose={() => setIsDetailReviewModalOpen(false)}
-                order={{ _id: eligibleReviewOrders[0].orderId, orderCode: eligibleReviewOrders[0].orderCode }}
-                orderType={eligibleReviewOrders[0].orderType}
-                initialProduct={product}
-                allProducts={[product]}
-                onSuccess={() => {
-                  fetchReviewsData();
-                  setEligibleReviewOrders((prev) => prev.slice(1));
-                }}
-              />
-            )}
-          </div>
-        )}
+              {/* Modal đánh giá tại trang chi tiết sản phẩm nếu khách có đơn đủ điều kiện */}
+              {isDetailReviewModalOpen && eligibleReviewOrders.length > 0 && (
+                <ProductReviewModal
+                  isOpen={isDetailReviewModalOpen}
+                  onClose={() => setIsDetailReviewModalOpen(false)}
+                  order={{ _id: eligibleReviewOrders[0].orderId, orderCode: eligibleReviewOrders[0].orderCode }}
+                  orderType={eligibleReviewOrders[0].orderType}
+                  initialProduct={product}
+                  allProducts={reviewProducts}
+                  onSuccess={() => {
+                    fetchReviewsData();
+                    setEligibleReviewOrders((prev) => prev.slice(1));
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+        </div>
       </div>
 
-      {/* 4. Bottom Section: Similar Products */}
+      {/* 4. Similar Products */}
       {similarProducts.length > 0 && (
         <div className="pdetail-similar-section">
           <div className="pdetail-similar-header">
@@ -1994,7 +2080,9 @@ export default function ProductDetailPage() {
 
           <div className="pdetail-similar-grid-5cols">
             {similarProducts.map((item) => {
-              const itemPrice = item.rentalPricePer3Days || (item.rentalPricePerDay ? item.rentalPricePerDay * 3 : item.salePrice || 0);
+              const itemPrice =
+                item.rentalPricePer3Days ||
+                (item.rentalPricePerDay ? item.rentalPricePerDay * 3 : item.salePrice || 0);
               const itemImg = item.images && item.images.length > 0 ? item.images[0] : item.image || '';
 
               return (
@@ -2006,12 +2094,13 @@ export default function ProductDetailPage() {
                 >
                   <div className="card-media-box">
                     <span
-                      className={`product-type-badge ${item.tag === 'sale'
-                        ? 'badge-sale'
-                        : item.tag === 'both'
-                          ? 'badge-both'
-                          : 'badge-rental'
-                        }`}
+                      className={`product-type-badge ${
+                        item.tag === 'sale'
+                          ? 'badge-sale'
+                          : item.tag === 'both'
+                            ? 'badge-both'
+                            : 'badge-rental'
+                      }`}
                       style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }}
                     >
                       {item.tag === 'sale'
@@ -2047,89 +2136,160 @@ export default function ProductDetailPage() {
         </div>
       )}
 
-      {/* 5. AI Size Consultant Modal */}
-      {showAiModal && (
-        <div className="pdetail-modal-overlay" onClick={() => setShowAiModal(false)}>
+      {/* 5. Size Chart + AI Measurement Modal */}
+      {showSizeModal && (
+        <div className="pdetail-modal-overlay" onClick={() => setShowSizeModal(false)}>
           <div className="pdetail-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="pdetail-modal-header">
-              <h3 className="pdetail-modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Ruler size={18} color="#6e3eb3" /> Gợi ý kích cỡ chuẩn theo số đo
+              <h3 className="pdetail-modal-title">
+                <Ruler size={18} color="#C5A880" /> Chọn kích thước phù hợp
               </h3>
-              <button className="pdetail-modal-close-btn" onClick={() => setShowAiModal(false)} aria-label="Đóng">
+              <button
+                type="button"
+                className="pdetail-modal-close-btn"
+                onClick={() => setShowSizeModal(false)}
+                aria-label="Đóng"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <p style={{ fontSize: '13.5px', color: '#71717a', margin: 0, lineHeight: 1.5 }}>
-              Nhập 3 chỉ số cơ thể của bạn (cm) để hệ thống tự động đối chiếu bảng size chuẩn và gợi ý kích cỡ vừa vặn nhất:
-            </p>
-
-            <form onSubmit={handleCalculateAiSize} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="pdetail-input-group">
-                <label>Vòng 1 - Ngực (cm)</label>
-                <input
-                  type="number"
-                  placeholder="Ví dụ: 86"
-                  value={aiChest}
-                  onChange={(e) => setAiChest(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="pdetail-input-group">
-                <label>Vòng 2 - Eo (cm)</label>
-                <input
-                  type="number"
-                  placeholder="Ví dụ: 66"
-                  value={aiWaist}
-                  onChange={(e) => setAiWaist(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="pdetail-input-group">
-                <label>Vòng 3 - Mông (cm)</label>
-                <input
-                  type="number"
-                  placeholder="Ví dụ: 92"
-                  value={aiHips}
-                  onChange={(e) => setAiHips(e.target.value)}
-                  required
-                />
-              </div>
-
-              {aiSuggestedSize && (
-                <div
-                  style={{
-                    background: '#f5f0fb',
-                    border: '1.5px solid #dfd1ef',
-                    borderRadius: '12px',
-                    padding: '12px',
-                    textAlign: 'center',
-                    marginTop: '6px',
-                  }}
-                >
-                  <span style={{ fontSize: '12px', color: '#6e3eb3', fontWeight: 600 }}>KÍCH CỠ GỢI Ý HOÀN HẢO CHO BẠN:</span>
-                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#4a1d96', margin: '4px 0' }}>
-                    SIZE {aiSuggestedSize}
-                  </div>
-                  <span style={{ fontSize: '11.5px', color: '#71717a' }}>
-                    Đã tự động chọn Size {aiSuggestedSize} vào đơn thuê của bạn.
-                  </span>
-                </div>
-              )}
-
+            <div className="pdetail-modal-tabs">
               <button
-                type="submit"
-                className="pdetail-btn-rent-now"
-                style={{ width: '100%', marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                type="button"
+                className={`pdetail-modal-tab-btn ${sizeModalTab === 'chart' ? 'active' : ''}`}
+                onClick={() => setSizeModalTab('chart')}
               >
-                <Calculator size={16} /> Tính kích cỡ phù hợp
+                Bảng size chuẩn (cm)
               </button>
-            </form>
+              <button
+                type="button"
+                className={`pdetail-modal-tab-btn ${sizeModalTab === 'ai' ? 'active' : ''}`}
+                onClick={() => setSizeModalTab('ai')}
+              >
+                Gợi ý theo số đo
+              </button>
+            </div>
+
+            {sizeModalTab === 'chart' ? (
+              <div className="pdetail-size-table-wrap">
+                <table className="pdetail-size-chart-table">
+                  <thead>
+                    <tr>
+                      <th>Size</th>
+                      <th>Ngực</th>
+                      <th>Eo</th>
+                      <th>Mông</th>
+                      <th>Chiều cao</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {SIZE_CHART_ROWS.map((row) => (
+                      <tr key={row.size}>
+                        <td>{row.size}</td>
+                        <td>{row.chest}</td>
+                        <td>{row.waist}</td>
+                        <td>{row.hips}</td>
+                        <td>{row.height}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <>
+                <p className="pdetail-modal-desc">
+                  Nhập 3 chỉ số cơ thể của bạn (cm) để hệ thống gợi ý kích cỡ vừa vặn nhất:
+                </p>
+
+                <form onSubmit={handleCalculateAiSize} className="pdetail-modal-form">
+                  <div className="pdetail-input-group">
+                    <label htmlFor="ai-chest">Vòng 1 - Ngực (cm)</label>
+                    <input
+                      id="ai-chest"
+                      type="number"
+                      placeholder="Ví dụ: 86"
+                      value={aiChest}
+                      onChange={(e) => setAiChest(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="pdetail-input-group">
+                    <label htmlFor="ai-waist">Vòng 2 - Eo (cm)</label>
+                    <input
+                      id="ai-waist"
+                      type="number"
+                      placeholder="Ví dụ: 66"
+                      value={aiWaist}
+                      onChange={(e) => setAiWaist(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="pdetail-input-group">
+                    <label htmlFor="ai-hips">Vòng 3 - Mông (cm)</label>
+                    <input
+                      id="ai-hips"
+                      type="number"
+                      placeholder="Ví dụ: 92"
+                      value={aiHips}
+                      onChange={(e) => setAiHips(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  {aiSuggestedSize && (
+                    <div className="pdetail-ai-result">
+                      <div className="pdetail-ai-result-label">KÍCH CỠ GỢI Ý CHO BẠN</div>
+                      <div className="pdetail-ai-result-size">SIZE {aiSuggestedSize}</div>
+                      <div className="pdetail-ai-result-note">
+                        {sizeOptions.some((s) => s.name === aiSuggestedSize)
+                          ? `Đã chọn Size ${aiSuggestedSize} cho màu ${selectedColor || 'hiện tại'}.`
+                          : `Màu ${selectedColor || 'hiện tại'} không có sẵn Size ${aiSuggestedSize}.`}
+                      </div>
+                    </div>
+                  )}
+
+                  <button type="submit" className="pdetail-btn-rent-now pdetail-modal-submit">
+                    <Calculator size={16} /> Tính kích cỡ phù hợp
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}
+
+      {/* 6. Mobile Sticky Bottom Bar (hidden when modal/keyboard is open) */}
+      <div
+        className={`pdetail-mobile-bottom-bar ${
+          showSizeModal || isKeyboardOpen ? 'hidden-for-keyboard' : ''
+        }`}
+      >
+        <div className="pdetail-mobile-bottom-price">
+          <span className="pdetail-mobile-bottom-price-main">
+            {isCheckingAvailability
+              ? 'Đang kiểm tra...'
+              : matchedVariant
+                ? formatVND(subtotalAmount)
+                : 'Chọn kích thước'}
+          </span>
+          <span className="pdetail-mobile-bottom-price-sub">
+            {isRental ? `${rentalDuration} ngày × ${quantity} bộ` : `${quantity} bộ`}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="pdetail-mobile-bottom-cta"
+          onClick={handleRentNow}
+          disabled={!canAdd}
+        >
+          <span>{primaryCtaLabel}</span>
+          {!isCheckingAvailability && <ArrowRight size={14} />}
+        </button>
+      </div>
 
       <Footer />
     </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getShopsListApi, reverseGeocodeApi } from '../../../../services/shopApi';
 import { getUserLocation, setUserLocation } from '../../../../utils/userLocation';
+import { validateRentalDates } from '../../../../services/cart/cartCalculations';
 import {
   calculateHaversineDistanceKm,
   estimateRoadDistanceKm,
@@ -21,7 +22,7 @@ export const RADIUS_OPTIONS = [
 /**
  * Custom hook managing all shop radar data, GPS sync, distance calculations, and filters
  */
-export function useShopRadarData() {
+export function useShopRadarData(initialQuery = {}) {
   const [userLocation, setLocationState] = useState(getUserLocation);
   const [locating, setLocating] = useState(false);
   const [rawShops, setRawShops] = useState([]);
@@ -33,6 +34,11 @@ export function useShopRadarData() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedStore, setSelectedStore] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+  const [startDate, setStartDate] = useState(initialQuery.startDate || '');
+  const [dueDate, setDueDate] = useState(initialQuery.dueDate || '');
+  const [onlyAvailable, setOnlyAvailable] = useState(Boolean(initialQuery.variantId || initialQuery.productId));
+  const productId = initialQuery.productId || '';
+  const variantId = initialQuery.variantId || '';
 
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
@@ -58,13 +64,20 @@ export function useShopRadarData() {
     return () => window.removeEventListener('userLocationChanged', handleLocationChange);
   }, []);
 
-  // 3. Fetch shops from database
+  // 3. Fetch shops from database (with optional product/variant & rental date-range availability)
   useEffect(() => {
     let isMounted = true;
     async function loadShops() {
       try {
         setLoading(true);
-        const res = await getShopsListApi({ limit: 100 });
+        const params = { limit: 100 };
+        if (productId) params.productId = productId;
+        if (variantId) params.variantId = variantId;
+        if (startDate && dueDate && validateRentalDates(startDate, dueDate).isValid) {
+          params.startDate = startDate;
+          params.dueDate = dueDate;
+        }
+        const res = await getShopsListApi(params);
         if (isMounted && res?.success && Array.isArray(res.data)) {
           setRawShops(res.data);
         }
@@ -78,7 +91,7 @@ export function useShopRadarData() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [productId, variantId, startDate, dueDate]);
 
   // 4. Process shops: Compute distance, road distance, travel time & sort
   const processedShops = useMemo(() => {
@@ -117,6 +130,7 @@ export function useShopRadarData() {
         travelTimeMinutes,
         distanceLabel: formatDistanceLabel(roadDistanceKm),
         travelTimeLabel: formatTravelTimeLabel(travelTimeMinutes),
+        availability: shop.availability || null,
         imageUrl: shop.imageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(shop.name || 'Cửa hàng')}&background=1a1a1a&color=EA580C&size=120`,
       };
     });
@@ -124,6 +138,7 @@ export function useShopRadarData() {
     // Filter by search keyword
     const cleanSearch = debouncedSearch.trim().toLowerCase();
     const filtered = enriched.filter((s) => {
+      if (onlyAvailable && (productId || variantId) && !s.availability?.hasStock) return false;
       if (!cleanSearch) return true;
       return (
         s.name.toLowerCase().includes(cleanSearch) ||
@@ -148,7 +163,7 @@ export function useShopRadarData() {
       if (b.roadDistanceKm != null) return 1;
       return a.name.localeCompare(b.name, 'vi');
     });
-  }, [rawShops, userLocation, debouncedSearch, selectedRadius]);
+  }, [rawShops, userLocation, debouncedSearch, selectedRadius, onlyAvailable, productId, variantId]);
 
   // Set default selected store once loaded or when current selection is filtered out
   useEffect(() => {
@@ -220,6 +235,13 @@ export function useShopRadarData() {
     setSearchTerm,
     selectedStore,
     setSelectedStore,
+    startDate,
+    setStartDate,
+    dueDate,
+    setDueDate,
+    onlyAvailable,
+    setOnlyAvailable,
+    hasProductFilter: Boolean(productId || variantId),
     toastMessage,
     clearToast: () => setToastMessage(null),
   };

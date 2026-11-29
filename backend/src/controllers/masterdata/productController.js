@@ -10,6 +10,12 @@ import { productService } from '../../services/masterdata/productService.js';
 import { createCrudController } from '../../generic/crudController.js';
 import { enrichProductsWithInventory } from '../../services/warehouse/productInventoryHelper.js';
 import { visibleImageRecords, orderedImageUrls, colorImageMap } from '../../services/masterdata/productImageHelper.js';
+import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
+import { RENTAL_TURNAROUND_DAYS } from '../../services/warehouse/rentalScheduleRules.js';
+import { performance } from 'node:perf_hooks';
+import { homeSummaryCache, parseHomeSummaryLimit } from '../../services/masterdata/homeProductSummaryService.js';
+import { loadCatalogProducts } from '../../services/masterdata/catalogProductsService.js';
+import { catalogMetadataCache } from '../../services/masterdata/catalogMetadataService.js';
 
 // Ảnh gửi cho khách: bỏ trường variantId cũ (dữ liệu chưa migrate) và ẩn ảnh của màu không còn biến thể đang bán.
 const customerImageRecords = (records, variants) => visibleImageRecords(
@@ -22,6 +28,26 @@ const customerImageRecords = (records, variants) => visibleImageRecords(
  * Endpoint: GET /api/products
  */
 export const getProducts = async (req, res, next) => {
+  const requestStarted = performance.now();
+  if (req.query.view === 'summary') {
+    const started = performance.now();
+    try {
+      const limit = parseHomeSummaryLimit(req.query);
+      const { payload, cache, timings } = await homeSummaryCache.get(limit);
+      res.set('Cache-Control', 'no-store');
+      res.set('X-Home-Cache', cache);
+      res.set('Server-Timing', [
+        `home;dur=${(performance.now() - started).toFixed(1)}`,
+        ...Object.entries(timings).map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`),
+      ].join(', '));
+      return res.json(payload);
+    } catch (error) {
+      return res.status(error.status === 400 ? 400 : 503).json({
+        success: false,
+        message: error.status === 400 ? error.message : 'Chưa tải được sản phẩm. Vui lòng thử lại.',
+      });
+    }
+  }
   try {
     const {
       search,
@@ -33,10 +59,43 @@ export const getProducts = async (req, res, next) => {
       colors,
       condition,
       aiTryOn,
+      startDate,
+      dueDate,
+      locationId,
+      branchId,
       sort = 'newest',
       page = 1,
       limit = 8,
     } = req.query;
+
+    const cleanStartDate = typeof startDate === 'string' ? startDate.trim() : '';
+    const cleanDueDate = typeof dueDate === 'string' ? dueDate.trim() : '';
+    const hasDateRange = Boolean(cleanStartDate || cleanDueDate);
+    if (hasDateRange) {
+      if (!cleanStartDate || !cleanDueDate) {
+        return res.status(400).json({
+          success: false,
+          code: 'ERR_INVALID_DATES',
+          message: 'Vui lòng cung cấp đầy đủ ngày nhận và ngày trả để lọc theo lịch thuê.',
+        });
+      }
+      const range = validateCalendarRentalRange(cleanStartDate, cleanDueDate);
+      if (!range.valid) {
+        return res.status(400).json({
+          success: false,
+          code: range.code,
+          message: range.message,
+        });
+      }
+    }
+    const targetLocationId = String(locationId || branchId || '').trim();
+    if (targetLocationId && !mongoose.Types.ObjectId.isValid(targetLocationId)) {
+      return res.status(400).json({
+        success: false,
+        code: 'ERR_INVALID_LOCATION',
+        message: 'Mã chi nhánh lọc không hợp lệ.',
+      });
+    }
 
     // Khách chỉ thấy sản phẩm đang bán và đã được Shop Owner định giá (TASK-008).
     const query = customerVisibleProductFilter();
@@ -196,31 +255,44 @@ export const getProducts = async (req, res, next) => {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.max(1, parseInt(limit, 10) || 8);
     const skip = (pageNum - 1) * limitNum;
+    const deferPagingForAvailability = hasDateRange || Boolean(targetLocationId);
+
+    if (req.query.view === 'catalog') {
+      const payload = await loadCatalogProducts({
+        query, sort: sortObj, page: pageNum, limit: Math.min(limitNum, 48),
+        startDate: cleanStartDate, dueDate: cleanDueDate, locationId: targetLocationId, type,
+      });
+      res.set('Cache-Control', 'no-store');
+      res.set('Server-Timing', `catalog;dur=${(performance.now() - requestStarted).toFixed(1)}`);
+      return res.json(payload);
+    }
 
     let products = [];
     let total = 0;
 
     try {
+      const findQuery = Product.find(query)
+        .select('-productType')
+        .populate('categoryId')
+        .populate('shopId')
+        .sort(sortObj);
+      if (!deferPagingForAvailability) {
+        findQuery.skip(skip).limit(limitNum);
+      }
       [products, total] = await Promise.all([
-        Product.find(query)
-          .select('-productType')
-          .populate('categoryId')
-          .populate('shopId')
-          .sort(sortObj)
-          .skip(skip)
-          .limit(limitNum)
-          .lean(),
+        findQuery.lean(),
         Product.countDocuments(query),
       ]);
     } catch (_) {
       // Fallback nếu populate gặp lỗi kết nối
+      const fallbackQuery = Product.find(query)
+        .select('-productType')
+        .sort(sortObj);
+      if (!deferPagingForAvailability) {
+        fallbackQuery.skip(skip).limit(limitNum);
+      }
       [products, total] = await Promise.all([
-        Product.find(query)
-          .select('-productType')
-          .sort(sortObj)
-          .skip(skip)
-          .limit(limitNum)
-          .lean(),
+        fallbackQuery.lean(),
         Product.countDocuments(query),
       ]);
     }
@@ -284,10 +356,14 @@ export const getProducts = async (req, res, next) => {
       variantsByProduct[pid].push(v);
     });
 
-    // Làm giàu dữ liệu tồn kho và địa chỉ chi nhánh từ InventoryBalance (TASK-011: chỉ balance, chỉ chi nhánh)
+    // Làm giàu dữ liệu tồn kho và địa chỉ chi nhánh từ InventoryBalance / lịch thuê theo ngày
     let inventoryEnriched = [];
     try {
-      inventoryEnriched = await enrichProductsWithInventory(products, variants);
+      inventoryEnriched = await enrichProductsWithInventory(
+        products,
+        variants,
+        hasDateRange ? { startDate: cleanStartDate, dueDate: cleanDueDate } : {},
+      );
     } catch (invErr) {
       console.warn('Lỗi enrichProductsWithInventory:', invErr.message);
       inventoryEnriched = products;
@@ -342,6 +418,7 @@ export const getProducts = async (req, res, next) => {
       const quantity = inv.quantity != null ? inv.quantity : 0;
       const quantityOnHand = inv.quantityOnHand != null ? inv.quantityOnHand : 0;
       const quantityAvailable = inv.quantityAvailable != null ? inv.quantityAvailable : 0;
+      const rentalPoolQuantity = inv.rentalPoolQuantity != null ? inv.rentalPoolQuantity : quantityAvailable;
       const branchAddress = inv.branchAddress || '';
       const branchName = inv.branchName || '';
       const branches = inv.branches || [];
@@ -364,6 +441,7 @@ export const getProducts = async (req, res, next) => {
         quantity,
         quantityOnHand,
         quantityAvailable,
+        rentalPoolQuantity,
         branchAddress,
         branchName,
         branches,
@@ -378,38 +456,55 @@ export const getProducts = async (req, res, next) => {
       };
     });
 
-    // TASK-012: Phát hiện sản phẩm hết hàng ở tất cả chi nhánh nhưng chưa được đánh dấu isOutOfStock trong DB
-    const outOfStockToMark = [];
-    enrichedProducts.forEach((item) => {
-      const isZeroStock = Number(item.quantityAvailable ?? 0) <= 0;
-      const isRestockRequested = Boolean(item.restockRequestedAt);
-      if (isZeroStock && !isRestockRequested && item.isOutOfStock !== true) {
-        outOfStockToMark.push(item._id);
+    // TASK-012: Phát hiện sản phẩm hết hàng ở tất cả chi nhánh (chỉ chạy khi kiểm tra tồn toàn cục, không chạy khi lọc theo ngày thuê)
+    // Với sản phẩm có cho thuê: nếu còn hàng có thể lên lịch thuê (rentalPoolQuantity > 0, vd đang có đơn tương lai hoặc đang renting) thì KHÔNG đánh dấu hết hàng.
+    if (!hasDateRange) {
+      const outOfStockToMark = [];
+      enrichedProducts.forEach((item) => {
+        const isSaleOnly = String(item.tag || '').toLowerCase() === 'sale';
+        const hasRentableStock = !isSaleOnly && Number(item.rentalPoolQuantity ?? 0) > 0;
+        const isZeroStock = Number(item.quantityAvailable ?? 0) <= 0 && !hasRentableStock;
+        const isRestockRequested = Boolean(item.restockRequestedAt);
+        if (isZeroStock && !isRestockRequested && item.isOutOfStock !== true) {
+          outOfStockToMark.push(item._id);
+        }
+      });
+      if (outOfStockToMark.length) {
+        Product.updateMany(
+          { _id: { $in: outOfStockToMark } },
+          { $set: { isOutOfStock: true, outOfStockAt: new Date() } }
+        ).catch((err) => console.error('[TASK-012] Auto-update outOfStock error:', err.message));
       }
-    });
-    if (outOfStockToMark.length) {
-      Product.updateMany(
-        { _id: { $in: outOfStockToMark } },
-        { $set: { isOutOfStock: true, outOfStockAt: new Date() } }
-      ).catch((err) => console.error('[TASK-012] Auto-update outOfStock error:', err.message));
     }
 
-    // TASK-012: Ẩn sản phẩm hết hàng ở tất cả chi nhánh, trừ khi có yêu cầu nhập hàng từ Branch Manager (restockRequestedAt)
-    const customerVisibleProducts = enrichedProducts.filter((item) => {
+    // TASK-012 + R3-03: Ẩn sản phẩm hết hàng (hoặc hết hàng trong khoảng ngày / chi nhánh đã chọn)
+    const filteredVisibleProducts = enrichedProducts.filter((item) => {
       if (item.isOutOfStock === true) return false;
+      if (targetLocationId) {
+        const branchRow = (item.branches || []).find((b) => String(b.locationId) === targetLocationId);
+        return Boolean(branchRow && Number(branchRow.quantityAvailable || 0) > 0);
+      }
+      const isSaleOnly = String(item.tag || '').toLowerCase() === 'sale';
+      const allowRentableInTab = type !== 'sale' && !isSaleOnly && Number(item.rentalPoolQuantity ?? 0) > 0;
       const isZeroStock = Number(item.quantityAvailable ?? 0) <= 0;
       const isRestockRequested = Boolean(item.restockRequestedAt);
-      if (isZeroStock && !isRestockRequested) return false;
+      if (hasDateRange) return !isZeroStock;
+      if (isZeroStock && !allowRentableInTab && !isRestockRequested) return false;
       return true;
     });
+
+    const customerVisibleProducts = deferPagingForAvailability
+      ? filteredVisibleProducts.slice(skip, skip + limitNum)
+      : filteredVisibleProducts;
+    const effectiveTotal = deferPagingForAvailability ? filteredVisibleProducts.length : total;
 
     res.json({
       success: true,
       data: customerVisibleProducts,
       pagination: {
-        total,
+        total: effectiveTotal,
         page: pageNum,
-        totalPages: Math.ceil(total / limitNum) || 1,
+        totalPages: Math.ceil(effectiveTotal / limitNum) || 1,
         limit: limitNum,
       },
     });
@@ -436,6 +531,26 @@ export const getProducts = async (req, res, next) => {
 export const getProductById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const cleanStartDate = typeof req.query?.startDate === 'string' ? req.query.startDate.trim() : '';
+    const cleanDueDate = typeof req.query?.dueDate === 'string' ? req.query.dueDate.trim() : '';
+    const hasDateRange = Boolean(cleanStartDate || cleanDueDate);
+    if (hasDateRange) {
+      if (!cleanStartDate || !cleanDueDate) {
+        return res.status(400).json({
+          success: false,
+          code: 'ERR_INVALID_DATES',
+          message: 'Vui lòng cung cấp đầy đủ ngày nhận và ngày trả để kiểm tra tồn theo lịch.',
+        });
+      }
+      const range = validateCalendarRentalRange(cleanStartDate, cleanDueDate);
+      if (!range.valid) {
+        return res.status(400).json({
+          success: false,
+          code: range.code,
+          message: range.message,
+        });
+      }
+    }
     let product = null;
 
     if (mongoose.Types.ObjectId.isValid(id)) {
@@ -486,7 +601,11 @@ export const getProductById = async (req, res, next) => {
 
     let inventoryEnriched = [];
     try {
-      inventoryEnriched = await enrichProductsWithInventory([product], variants);
+      inventoryEnriched = await enrichProductsWithInventory(
+        [product],
+        variants,
+        hasDateRange ? { startDate: cleanStartDate, dueDate: cleanDueDate } : {},
+      );
     } catch (invErr) {
       console.warn('Lỗi enrichProductsWithInventory in getProductById:', invErr.message);
       inventoryEnriched = [product];
@@ -495,13 +614,17 @@ export const getProductById = async (req, res, next) => {
     const quantity = invData.quantity != null ? invData.quantity : 0;
     const quantityOnHand = invData.quantityOnHand != null ? invData.quantityOnHand : 0;
     const quantityAvailable = invData.quantityAvailable != null ? invData.quantityAvailable : 0;
+    const rentalPoolQuantity = invData.rentalPoolQuantity != null ? invData.rentalPoolQuantity : quantityAvailable;
     const branchAddress = invData.branchAddress || '';
     const branchName = invData.branchName || '';
     const branches = invData.branches || [];
     const inv = invData;
 
     // TASK-012: Hết hàng ở tất cả chi nhánh và không có yêu cầu nhập hàng -> ẩn với khách hàng (404)
-    if (quantityAvailable <= 0 && !product.restockRequestedAt) {
+    // Khi khách tra theo khoảng ngày cụ thể (hasDateRange) hoặc sản phẩm cho thuê còn món có thể lên lịch (rentalPoolQuantity > 0), vẫn trả 200.
+    const isSaleOnly = String(product.tag || '').toLowerCase() === 'sale';
+    const hasRentableStock = !isSaleOnly && rentalPoolQuantity > 0;
+    if (!hasDateRange && quantityAvailable <= 0 && !hasRentableStock && !product.restockRequestedAt) {
       Product.updateOne(
         { _id: product._id, isOutOfStock: { $ne: true } },
         { $set: { isOutOfStock: true, outOfStockAt: new Date() } }
@@ -619,10 +742,12 @@ export const getProductById = async (req, res, next) => {
         quantity,
         quantityOnHand,
         quantityAvailable,
+        rentalPoolQuantity,
         branchAddress,
         branchName,
         branches,
         variantAvailability: inv.variantAvailability,
+        ...(hasDateRange ? { rentalSchedule: { startDate: cleanStartDate, dueDate: cleanDueDate, turnaroundDays: RENTAL_TURNAROUND_DAYS } } : {}),
         rating: realRating,
         reviewsCount: realReviewsCount,
         inStock: inv.inStock != null ? inv.inStock : (quantity > 0),
@@ -643,92 +768,8 @@ export const getProductById = async (req, res, next) => {
  */
 export const getFilterMeta = async (req, res, next) => {
   try {
-    const [categories, products, variants] = await Promise.all([
-      Category.find({ status: { $nin: ['inactive', 'INACTIVE'] }, isDeleted: { $ne: true } }).lean(),
-      Product.find(customerVisibleProductFilter())
-        .populate('categoryId')
-        .lean(),
-      ProductVariant.find({ status: { $nin: ['inactive', 'INACTIVE'] }, isDeleted: { $ne: true } }).select('-variantName').lean(),
-    ]);
-    // Chỉ đếm biến thể của sản phẩm khách nhìn thấy (TASK-008).
-    const visibleProductIds = new Set(products.map((p) => String(p._id)));
-    const visibleVariants = variants.filter((v) => visibleProductIds.has(String(v.productId)));
-
-    const categoryCounts = {};
-    categories.forEach((cat) => {
-      if (cat?.name) {
-        categoryCounts[cat.name] = 0;
-      }
-    });
-
-    const sizeCounts = {};
-    const colorCounts = {};
-    const conditionCounts = {};
-
-    products.forEach((p) => {
-      // Đếm theo danh mục
-      const populatedCategories = Array.isArray(p.categoryId) ? p.categoryId : p.categoryId ? [p.categoryId] : [];
-      if (populatedCategories.length) {
-        populatedCategories.forEach((category) => {
-          if (category?.name) categoryCounts[category.name] = (categoryCounts[category.name] || 0) + 1;
-        });
-      } else if (p.category && Array.isArray(p.category)) {
-        p.category.forEach((c) => {
-          if (c) categoryCounts[c] = (categoryCounts[c] || 0) + 1;
-        });
-      }
-
-      // Đếm theo kích cỡ
-      if (Array.isArray(p.sizes)) {
-        p.sizes.forEach((s) => {
-          if (s) {
-            const sz = String(s).toUpperCase();
-            sizeCounts[sz] = (sizeCounts[sz] || 0) + 1;
-          }
-        });
-      }
-
-      // Đếm theo màu sắc
-      if (Array.isArray(p.colors)) {
-        p.colors.forEach((c) => {
-          if (c) {
-            colorCounts[c] = (colorCounts[c] || 0) + 1;
-          }
-        });
-      }
-
-      // Đếm theo tình trạng
-      if (p.condition) {
-        conditionCounts[p.condition] = (conditionCounts[p.condition] || 0) + 1;
-      }
-    });
-
-    // Bổ sung kích cỡ và màu sắc từ bảng ProductVariant
-    visibleVariants.forEach((v) => {
-      if (v.size) {
-        const sz = String(v.size).toUpperCase();
-        sizeCounts[sz] = (sizeCounts[sz] || 0) + 1;
-      }
-      if (v.color) {
-        colorCounts[v.color] = (colorCounts[v.color] || 0) + 1;
-      }
-    });
-
-    res.json({
-      success: true,
-      data: {
-        categories: categories.map((c) => ({
-          _id: c._id,
-          name: c.name,
-          count: categoryCounts[c.name] || 0,
-        })),
-        categoryCounts,
-        sizeCounts,
-        colorCounts,
-        conditionCounts,
-        totalProducts: products.length,
-      },
-    });
+    res.set('Cache-Control', 'no-store');
+    res.json(await catalogMetadataCache.get());
   } catch (error) {
     console.error('Lỗi getFilterMeta:', error);
     res.status(500).json({

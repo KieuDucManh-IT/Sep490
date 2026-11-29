@@ -87,29 +87,35 @@ export const refreshOutOfStockStatus = async (productIds, session = null) => {
     const balanceQuery = InventoryBalance.find({
       variantId: { $in: variantIds },
       locationId: { $in: storeLocationIds.length ? storeLocationIds : [new mongoose.Types.ObjectId()] }, // rỗng → không có chi nhánh nào
-    }).select('variantId quantityOnHand quantityReserved quantityUnavailable');
+    }).select('variantId quantityOnHand quantityReserved quantityUnavailable quantityRenting');
     if (session) balanceQuery.session(session);
     const balances = await balanceQuery.lean();
 
-    // Tính tổng available theo productId
+    // Lấy thông tin restockRequestedAt & tag của các sản phẩm đang xét
+    const productsInScope = await Product.find({ _id: { $in: ids } })
+      .select('_id tag restockRequestedAt')
+      .lean();
+    const restockPendingMap = new Map(productsInScope.map((p) => [String(p._id), Boolean(p.restockRequestedAt)]));
+    const tagMap = new Map(productsInScope.map((p) => [String(p._id), String(p.tag || '').toLowerCase()]));
+
+    // Tính tổng available (và tổng rentable gồm cả renting / giữ lịch tương lai cho hàng thuê) theo productId
     const availableByProduct = new Map(ids.map((id) => [String(id), 0]));
+    const rentableByProduct = new Map(ids.map((id) => [String(id), 0]));
     for (const row of balances) {
       const pid = productByVariant.get(String(row.variantId));
       if (!pid || !availableByProduct.has(pid)) continue;
       availableByProduct.set(pid, availableByProduct.get(pid) + availableOf(row));
+      const physicalRentable = Math.max(0, (row.quantityOnHand || 0) - (row.quantityUnavailable || 0)) + (row.quantityRenting || 0);
+      rentableByProduct.set(pid, rentableByProduct.get(pid) + physicalRentable);
     }
-
-    // Lấy thông tin restockRequestedAt của các sản phẩm đang xét
-    const productsInScope = await Product.find({ _id: { $in: ids } })
-      .select('_id restockRequestedAt')
-      .lean();
-    const restockPendingMap = new Map(productsInScope.map((p) => [String(p._id), Boolean(p.restockRequestedAt)]));
 
     // Phân thành 2 nhóm: hết hàng & còn hàng
     const outOfStockIds = [];
     const inStockIds = [];
     for (const [pid, total] of availableByProduct.entries()) {
-      if (total === 0) {
+      const isSaleOnly = tagMap.get(pid) === 'sale';
+      const effectiveTotal = isSaleOnly ? total : Math.max(total, rentableByProduct.get(pid) || 0);
+      if (effectiveTotal === 0) {
         // Chỉ đánh dấu hết hàng nếu KHÔNG có yêu cầu nhập hàng đang chờ từ Branch Manager
         if (!restockPendingMap.get(pid)) {
           outOfStockIds.push(pid);

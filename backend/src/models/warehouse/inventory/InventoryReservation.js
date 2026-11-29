@@ -6,9 +6,14 @@ const inventoryReservationSchema = new mongoose.Schema({
   orderType: { type: String, required: true, enum: ['sale', 'rental', 'transfer'] },
   orderId: { type: mongoose.Schema.Types.ObjectId, required: true },
   quantity: { type: Number, required: true, min: 1 },
+  startDate: { type: Date, default: null },
+  dueDate: { type: Date, default: null },
+  turnaroundDays: { type: Number, default: 5, min: 0 },
   reservedAt: { type: Date, default: Date.now },
   expiresAt: { type: Date, default: null },
   status: { type: String, default: 'active', enum: ['active', 'consumed', 'released', 'expired'] },
 }, { timestamps: true });
+
+inventoryReservationSchema.index({ locationId: 1, variantId: 1, orderType: 1, status: 1, startDate: 1, dueDate: 1 });
 
 export const InventoryReservation = mongoose.models.InventoryReservation || mongoose.model('InventoryReservation', inventoryReservationSchema);

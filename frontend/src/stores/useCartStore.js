@@ -33,6 +33,7 @@ import {
   calculateRentalLineTotals,
   calculateSaleLineTotals,
   calculateCartSubtotals,
+  parseDateOnly,
 } from '../services/cart/cartCalculations';
 
 /**
@@ -85,11 +86,32 @@ function generateCartItemId(item) {
   return `cart-${prefix}-${item.variantId}-${Date.now()}-${randomSuffix}`;
 }
 
+const RENTAL_TURNAROUND_DAYS = 5;
+const DAY_MS = 86400000;
+const rentalPeriodsOverlap = (a, b) => {
+  const sA = parseDateOnly(a?.startDate);
+  const eA = parseDateOnly(a?.dueDate);
+  const sB = parseDateOnly(b?.startDate);
+  const eB = parseDateOnly(b?.dueDate);
+  if (!sA || !eA || !sB || !eB) return true;
+  const endA = eA.getTime() + RENTAL_TURNAROUND_DAYS * DAY_MS;
+  const endB = eB.getTime() + RENTAL_TURNAROUND_DAYS * DAY_MS;
+  return sA.getTime() <= endB && sB.getTime() <= endA;
+};
+
 const branchId = (item) => String(item.selectedBranch?.locationId || '');
 const sameBranch = (a, b) => isValidObjectId(branchId(a)) && branchId(a) === branchId(b);
 const stockError = (items, input, newQuantity, replacingId = null) => {
   const stock = input.availableStock;
-  const total = items.filter(it => it.cartItemId !== replacingId && it.variantId === input.variantId && sameBranch(it, input))
+  const isRentalInput = input.orderType === ORDER_TYPES.RENTAL && input.startDate && input.dueDate;
+  const total = items
+    .filter((it) => {
+      if (it.cartItemId === replacingId || it.variantId !== input.variantId || !sameBranch(it, input)) return false;
+      if (isRentalInput && it.orderType === ORDER_TYPES.RENTAL) {
+        return rentalPeriodsOverlap(it, input);
+      }
+      return true;
+    })
     .reduce((sum, it) => sum + it.quantity, newQuantity);
   if (typeof stock === 'number' && Number.isFinite(stock) && total > stock) return {
     success: false, errorCode: 'ERR_INSUFFICIENT_STOCK', errorMessage: 'Tổng số lượng trong giỏ vượt tồn khả dụng (' + stock + ' sản phẩm).',
@@ -347,6 +369,7 @@ export const useCartStore = create(
           startDate,
           dueDate,
           rentalDays: validation.rentalDays,
+          availableStock: null,
         });
 
         const updatedItems = [...state.items];

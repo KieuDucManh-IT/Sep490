@@ -13,6 +13,8 @@ import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { StorageLocation } from '../../models/warehouse/location/StorageLocation.js';
 import { StockRelocation } from '../../models/warehouse/transfer/StockRelocation.js';
+import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
+import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { StockRelocationDetail } from '../../models/warehouse/transfer/StockRelocationDetail.js';
 import User from '../../models/system/User.js';
 import { recordStockMovement } from '../warehouse/inventoryLedgerService.js';
@@ -176,6 +178,23 @@ export const getMaintenanceRecord = async (id, user, session) => {
   return withDisposal;
 };
 
+/**
+ * TASK-019: nguồn phiếu giặt/sửa. Lần trả chi nhánh → kho tổng gần nhất (đã hoàn tất) của món ghi món cần xử lý
+ * → nguồn là phiếu trả đó; ngược lại là kiểm tra tại kho.
+ */
+const maintenanceSourceOf = async (itemId, session) => {
+  const details = await StockTransferDetail.find({ receivedItemIds: itemId }).select('transferId damagedItemIds').session(session).lean();
+  const latest = details.length
+    ? await StockTransfer.findOne({
+      _id: { $in: details.map((detail) => detail.transferId) }, direction: 'branch_to_central', status: 'completed',
+    }).sort({ putawayAt: -1, _id: -1 }).select('_id').session(session).lean()
+    : null;
+  const detail = latest && details.find((row) => String(row.transferId) === String(latest._id)
+    && (row.damagedItemIds || []).some((id) => String(id) === String(itemId)));
+  if (!detail) return { sourceType: 'warehouse_inspection', sourceId: null };
+  return { sourceType: 'transfer', sourceId: latest._id };
+};
+
 /** Quản lý tạo phiếu giặt/sửa cho một món và giao nhân viên; món bị khóa ở trạng thái maintenance. */
 export const createMaintenanceRecord = async (user, validated) => {
   requireManager(user, 'Chỉ quản lý kho mới được tạo phiếu giặt/sửa.');
@@ -192,7 +211,7 @@ export const createMaintenanceRecord = async (user, validated) => {
       const [doc] = await ItemMaintenanceRecord.create([{
         itemId: item._id,
         locationId: central._id,
-        sourceType: 'warehouse_inspection',
+        ...await maintenanceSourceOf(item._id, session),
         maintenanceType: validated.maintenanceType,
         issueDescription: validated.issueDescription,
         previousItemStatus: item.status,

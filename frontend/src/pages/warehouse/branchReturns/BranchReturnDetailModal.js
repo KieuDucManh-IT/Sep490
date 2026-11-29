@@ -4,8 +4,9 @@ import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
 import { ItemCodeGroup, StatusBadge } from '../../../components/warehouse';
-import { BRANCH_RETURN_STATUS_LABELS, formatVariantName } from '../../../constants/warehouseLabels';
+import { BRANCH_RETURN_STATUS_LABELS, ITEM_STATUS_LABELS, formatVariantName } from '../../../constants/warehouseLabels';
 import { idOf } from '../shared/slipHelpers';
+import { acceptedQuantity, splitNeedsService } from './branchReturnHelpers';
 import { PutawayCell, ReceiptCell } from './ReturnLineCells';
 
 function StaffAssign({ staff, value, onChange }) {
@@ -20,18 +21,20 @@ function StaffAssign({ staff, value, onChange }) {
   );
 }
 
+/** Tên biến thể và mã món; món chi nhánh đánh dấu cần xử lý tách thành nhóm riêng. */
 function LineName({ line }) {
+  const { ready, needsService } = splitNeedsService(line);
   return (
     <td>
       {formatVariantName(line.variantId)}
-      {line.itemIds?.length > 0 && <ItemCodeGroup label="Mã hàng" items={line.itemIds} />}
+      {ready.length > 0 && <ItemCodeGroup label="Mã hàng" items={ready} />}
+      {needsService.length > 0 && <ItemCodeGroup label={ITEM_STATUS_LABELS.unavailable} items={needsService} />}
     </td>
   );
 }
 
 function ReturnLinesTable({ transfer, role, form }) {
   const status = transfer.status;
-  const approving = role.isManager && status === 'requested';
   const receiving = role.isStaff && status === 'shipped';
   const puttingAway = role.isStaff && status === 'receipt_approved';
   const shelves = form.storages.filter((storage) => idOf(storage.locationId) === idOf(transfer.toLocationId));
@@ -53,13 +56,7 @@ function ReturnLinesTable({ transfer, role, form }) {
             <tr key={line._id}>
               <LineName line={line} />
               <td>{line.quantityRequested}</td>
-              <td>
-                {approving ? (
-                  <input className="wm-count-input" type="number" min="0" max={line.quantityRequested}
-                    value={form.approval[line._id] ?? line.quantityRequested}
-                    onChange={(event) => form.setApprovalFor(line._id, event.target.value)} />
-                ) : line.quantityApproved ?? '—'}
-              </td>
+              <td>{line.quantityApproved ?? '—'}</td>
               <td>{line.quantityShipped || 0}</td>
               <td>
                 <ReceiptCell
@@ -89,12 +86,13 @@ function ReturnLinesTable({ transfer, role, form }) {
 
 function DetailActions({ transfer, role, busy, actions }) {
   const status = transfer.status;
+  const hasAccepted = transfer.items.some((line) => acceptedQuantity(line) > 0);
   return (
     <>
       {role.isManager && status === 'requested' && (
         <>
           <Button variant="outline-danger" disabled={busy} onClick={actions.rejectRequest}>Từ chối</Button>
-          <Button variant="dark" disabled={busy} onClick={actions.approveRequest}>Duyệt và khóa hàng</Button>
+          <Button variant="dark" disabled={busy} onClick={actions.approveRequest}>Duyệt phiếu</Button>
         </>
       )}
       {role.isBranch && status === 'approved' && (
@@ -116,7 +114,7 @@ function DetailActions({ transfer, role, busy, actions }) {
         </>
       )}
       {role.isStaff && status === 'receipt_approved' && (
-        <Button variant="dark" disabled={busy} onClick={actions.submitPutaway}>Hoàn tất xếp kệ</Button>
+        <Button variant="dark" disabled={busy} onClick={actions.submitPutaway}>{hasAccepted ? 'Hoàn tất xếp kệ' : 'Hoàn tất nhập kho'}</Button>
       )}
     </>
   );
@@ -124,7 +122,7 @@ function DetailActions({ transfer, role, busy, actions }) {
 
 /**
  * Chi tiết phiếu trả hàng và thao tác theo vai trò:
- * chủ kho duyệt yêu cầu / duyệt kết quả nhận; chi nhánh gửi hàng hoặc hủy; nhân viên kho nhận và xếp kệ.
+ * chủ kho duyệt hoặc từ chối cả phiếu / duyệt kết quả nhận; chi nhánh gửi hàng hoặc hủy; nhân viên kho nhận và xếp kệ.
  */
 export default function BranchReturnDetailModal({ transfer, role, form, staff, busy, error, actions, onClose }) {
   return (

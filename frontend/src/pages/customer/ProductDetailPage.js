@@ -14,7 +14,7 @@ import {
   calculateRentalLineTotals,
   calculateSaleLineTotals,
 } from '../../services/cart/cartCalculations';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Loader2,
@@ -43,6 +43,7 @@ import {
   FileText,
   Sparkles,
   Calculator,
+  Package,
   X,
   Image as ImageIcon,
 } from 'lucide-react';
@@ -56,6 +57,8 @@ import { ORDER_TYPES } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
 import { calculateHaversineDistanceKm, formatDistanceLabel } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
+import { getProductReviews, checkReviewEligibility } from '../../services/reviewApi';
+import ProductReviewModal from '../../components/customer/ProductReviewModal';
 import '../../styles/ProductDetail.css';
 
 const SIZE_CHART_ROWS = [
@@ -127,7 +130,67 @@ export default function ProductDetailPage() {
   const [aiHips, setAiHips] = useState('');
   const [aiSuggestedSize, setAiSuggestedSize] = useState(null);
 
-  // Favorites state
+  // Review data uses the resolved product ID, including routes opened by product code.
+  const reviewProductId = loadedProductId === id ? product?._id : null;
+  const reviewRequestRef = useRef(0);
+  const [reviewsList, setReviewsList] = useState([]);
+  const [reviewStats, setReviewStats] = useState({ averageRating: 0, totalReviews: 0, starCounts: {} });
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [reviewsError, setReviewsError] = useState(false);
+  const [selectedStarFilter, setSelectedStarFilter] = useState(0);
+  const [isReviewsLoading, setIsReviewsLoading] = useState(false);
+  const [eligibleReviewOrders, setEligibleReviewOrders] = useState([]);
+  const [isDetailReviewModalOpen, setIsDetailReviewModalOpen] = useState(false);
+  const reviewProducts = useMemo(() => product ? [product] : [], [product]);
+
+  const fetchReviewsData = useCallback(async () => {
+    const request = ++reviewRequestRef.current;
+    setReviewsList([]);
+    setReviewsLoaded(false);
+    setReviewsError(false);
+    if (!reviewProductId) {
+      setIsReviewsLoading(false);
+      return;
+    }
+    setIsReviewsLoading(true);
+    try {
+      const res = await getProductReviews(reviewProductId, selectedStarFilter ? { star: selectedStarFilter } : {});
+      if (request !== reviewRequestRef.current) return;
+      setReviewsList(Array.isArray(res?.data) ? res.data : []);
+      if (res?.stats) {
+        setReviewStats(res.stats);
+        setReviewsLoaded(true);
+      }
+    } catch (err) {
+      if (request === reviewRequestRef.current) setReviewsError(true);
+    } finally {
+      if (request === reviewRequestRef.current) setIsReviewsLoading(false);
+    }
+  }, [reviewProductId, selectedStarFilter]);
+
+  useEffect(() => {
+    fetchReviewsData();
+    return () => { reviewRequestRef.current += 1; };
+  }, [fetchReviewsData]);
+
+  useEffect(() => {
+    let active = true;
+    setEligibleReviewOrders([]);
+    setIsDetailReviewModalOpen(false);
+    if (user && reviewProductId) {
+      checkReviewEligibility(reviewProductId)
+        .then((res) => {
+          if (!active) return;
+          if (res?.canReview && res?.eligibleOrders?.length > 0) {
+            setEligibleReviewOrders(res.eligibleOrders);
+          } else {
+            setEligibleReviewOrders([]);
+          }
+        })
+        .catch(() => { if (active) setEligibleReviewOrders([]); });
+    }
+    return () => { active = false; };
+  }, [user, reviewProductId]);
   const [favorites, setFavorites] = useState(() => {
     try {
       const saved = localStorage.getItem('vestora_favorites');
@@ -844,9 +907,9 @@ export default function ProductDetailPage() {
   };
 
   // Real reviews data (no fake hardcoded defaults)
-  const productReviews = Array.isArray(product?.reviews) ? product.reviews : [];
-  const hasRealRating = typeof product?.rating === 'number' && product.rating > 0;
-  const reviewsCount = Number(product?.reviewsCount || productReviews.length || 0);
+  const reviewsCount = Number(reviewsLoaded ? reviewStats.totalReviews : product?.reviewsCount || 0);
+  const displayRating = Number(reviewsLoaded ? reviewStats.averageRating : product?.rating || 0);
+  const hasRealRating = reviewsCount > 0 && displayRating > 0;
 
   // Primary CTA label
   const primaryCtaLabel = isCheckingAvailability
@@ -1077,7 +1140,7 @@ export default function ProductDetailPage() {
             {hasRealRating ? (
               <div className="pdetail-meta-rating">
                 <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                <span>{product.rating.toFixed(1)}</span>
+                <span>{displayRating.toFixed(1)}</span>
                 <span className="pdetail-reviews-count">({reviewsCount} đánh giá)</span>
               </div>
             ) : (
@@ -1815,57 +1878,191 @@ export default function ProductDetailPage() {
             </div>
           )}
 
+          {/* Reviews (Đánh giá thực tế từ khách hàng đã thuê/mua) */}
           {activeTab === 'reviews' && (
-            <div>
-              {hasRealRating && (
-                <div className="pdetail-reviews-summary">
-                  <div className="pdetail-reviews-score">{product.rating.toFixed(1)}</div>
+            <div style={{ background: '#faf9f7', borderRadius: '14px', padding: '24px', border: '1px solid #ebe8e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ fontSize: '36px', fontWeight: 700, color: '#18181b' }}>
+                    {reviewStats.totalReviews > 0 ? reviewStats.averageRating : 0}
+                  </div>
                   <div>
-                    <div className="pdetail-reviews-stars">
-                      {Array.from({ length: 5 }).map((_, idx) => (
+                    <div style={{ color: '#f59e0b', fontSize: '16px', display: 'flex', gap: '2px' }}>
+                      {[1, 2, 3, 4, 5].map((s) => (
                         <Star
-                          key={idx}
+                          key={s}
                           size={16}
-                          fill={idx < Math.round(product.rating) ? '#f59e0b' : 'none'}
+                          fill={reviewStats.totalReviews > 0 && Math.round(reviewStats.averageRating) >= s ? '#f59e0b' : 'transparent'}
                           color="#f59e0b"
                         />
                       ))}
                     </div>
-                    <div className="pdetail-reviews-count">Dựa trên {reviewsCount} lượt đánh giá</div>
+                    <div style={{ fontSize: '12.5px', color: '#71717a', marginTop: '2px' }}>
+                      Dựa trên {reviewStats.totalReviews || 0} lượt đánh giá thực tế
+                    </div>
+                  </div>
+                </div>
+
+                {/* Nút viết đánh giá nếu khách hàng đã từng mua hoặc thuê sản phẩm này */}
+                {eligibleReviewOrders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailReviewModalOpen(true)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      background: '#0f172a',
+                      color: '#ffffff',
+                      border: 'none',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
+                    <span>Đánh giá từ đơn hàng của bạn</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Bộ lọc theo số sao */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+                {[0, 5, 4, 3, 2, 1].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSelectedStarFilter(s)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: '20px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: selectedStarFilter === s ? '1px solid #0f172a' : '1px solid #e4e4e7',
+                      background: selectedStarFilter === s ? '#0f172a' : '#ffffff',
+                      color: selectedStarFilter === s ? '#ffffff' : '#3f3f46',
+                      transition: 'all 0.15s',
+                    }}
+                  >
+                    {s === 0 ? 'Tất cả' : `${s} sao (${reviewStats.starCounts?.[s] || 0})`}
+                  </button>
+                ))}
+              </div>
+
+              {/* Danh sách Đánh giá */}
+              {isReviewsLoading ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#71717a', fontSize: '13px' }}>
+                  <Loader2 className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
+                  Đang tải đánh giá sản phẩm...
+                </div>
+              ) : reviewsError ? (
+                <div role="alert">
+                  Chưa tải được đánh giá. <button type="button" onClick={fetchReviewsData}>Thử lại</button>
+                </div>
+              ) : reviewsList.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {reviewsList.map((rev) => {
+                    const custName =
+                      rev.customerId?.FullName ||
+                      rev.customerId?.fullName ||
+                      rev.customerId?.name ||
+                      rev.customerId?.Name ||
+                      (rev.customerId?.Email ? rev.customerId.Email.split('@')[0] : null) ||
+                      'Khách hàng VESTORA';
+                    const dateStr = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : '';
+
+                    return (
+                      <div key={rev._id} style={{ borderTop: '1px solid #e4e4e7', paddingTop: '14px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#18181b' }}>{custName}</span>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                color: '#059669',
+                                background: '#ecfdf5',
+                                padding: '2px 7px',
+                                borderRadius: '4px',
+                              }}
+                            >
+                              ✓ {rev.orderType === 'rental' ? 'Đã thuê trang phục' : 'Đã mua hàng'}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{dateStr}</span>
+                        </div>
+
+                        <div style={{ color: '#f59e0b', fontSize: '12px', marginBottom: '6px', display: 'flex', gap: '2px' }}>
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              size={13}
+                              fill={rev.rating >= s ? '#f59e0b' : 'transparent'}
+                              color="#f59e0b"
+                            />
+                          ))}
+                        </div>
+
+                        <p style={{ fontSize: '13.5px', color: '#3f3f46', margin: 0, lineHeight: 1.5 }}>
+                          {rev.comment}
+                        </p>
+
+                        {/* Phản hồi từ Showroom */}
+                        {rev.reply?.content && (
+                          <div
+                            style={{
+                              marginTop: '10px',
+                              padding: '10px 14px',
+                              background: '#f4f4f5',
+                              borderRadius: '8px',
+                              borderLeft: '3px solid #c59b27',
+                              fontSize: '12.5px',
+                              color: '#27272a',
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, marginBottom: '2px', color: '#96723d' }}>
+                              Phản hồi từ VESTORA:
+                            </div>
+                            <div>{rev.reply.content}</div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', padding: '30px 20px', color: '#71717a' }}>
+                  <Package size={28} color="#a1a1aa" style={{ margin: '0 auto 8px', display: 'block' }} />
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#27272a', marginBottom: '4px' }}>
+                    Chưa có đánh giá nào cho sản phẩm này
+                  </div>
+                  <div style={{ fontSize: '12.5px' }}>
+                    Chỉ những khách hàng đã thuê hoặc mua sản phẩm thành công mới có thể gửi đánh giá.
                   </div>
                 </div>
               )}
 
-              {productReviews.length > 0 ? (
-                <div className="pdetail-policy-bullets">
-                  {productReviews.map((rev, idx) => (
-                    <div key={rev._id || idx} className="pdetail-review-item">
-                      <div className="pdetail-review-header">
-                        <span className="pdetail-review-author">{rev.authorName || 'Khách hàng'}</span>
-                        {rev.createdAt && (
-                          <span className="pdetail-review-date">
-                            {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
-                          </span>
-                        )}
-                      </div>
-                      {typeof rev.rating === 'number' && (
-                        <div className="pdetail-review-stars">
-                          {Array.from({ length: rev.rating }).map((_, sIdx) => (
-                            <Star key={sIdx} size={13} fill="#f59e0b" color="#f59e0b" />
-                          ))}
-                        </div>
-                      )}
-                      <p className="pdetail-review-text">{rev.comment}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="pdetail-reviews-empty">
-                  Chưa có đánh giá nào cho sản phẩm này.
-                </div>
+              {/* Modal đánh giá tại trang chi tiết sản phẩm nếu khách có đơn đủ điều kiện */}
+              {isDetailReviewModalOpen && eligibleReviewOrders.length > 0 && (
+                <ProductReviewModal
+                  isOpen={isDetailReviewModalOpen}
+                  onClose={() => setIsDetailReviewModalOpen(false)}
+                  order={{ _id: eligibleReviewOrders[0].orderId, orderCode: eligibleReviewOrders[0].orderCode }}
+                  orderType={eligibleReviewOrders[0].orderType}
+                  initialProduct={product}
+                  allProducts={reviewProducts}
+                  onSuccess={() => {
+                    fetchReviewsData();
+                    setEligibleReviewOrders((prev) => prev.slice(1));
+                  }}
+                />
               )}
             </div>
           )}
+
         </div>
       </div>
 

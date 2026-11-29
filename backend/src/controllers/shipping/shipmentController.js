@@ -3,16 +3,33 @@ import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { syncSingleShipmentFromGHN } from '../../services/shipping/shipmentSyncService.js';
+import { fetchOrderAndValidateScope } from '../../services/shipping/shipmentHelpers.js';
 import * as shipmentService from '../../services/shipping/shipmentService.js';
 import * as ghnService from '../../services/shipping/ghnService.js';
 import { uploadToCloudinary } from '../../config/cloudinary.js';
+import { notifyCustomerOnShipmentStatusChange } from '../../services/shipping/shipmentNotificationHelper.js';
 
 const handleError = (error, res, next) => {
-  const status = error.statusCode || error.status || 400;
-  return res.status(status).json({
+  const rawStatus = Number(error?.statusCode || error?.status);
+  const isOperational =
+    Number.isInteger(rawStatus) &&
+    ((rawStatus >= 400 && rawStatus < 500) || rawStatus === 502 || rawStatus === 504);
+
+  if (!isOperational || error?.code === 11000 || error?.name === 'ValidationError') {
+    if (typeof next === 'function') {
+      return next(error);
+    }
+    return res.status(500).json({
+      success: false,
+      message: 'Có lỗi phía server. Vui lòng thử lại',
+      code: null,
+    });
+  }
+
+  return res.status(rawStatus).json({
     success: false,
     message: error.message || 'Lỗi xử lý vận đơn',
-    errorData: error.data || null,
+    code: typeof error.code === 'string' ? error.code : null,
   });
 };
 
@@ -57,6 +74,11 @@ export const createReturnHandler = async (req, res, next) => {
 export const cancelShipmentHandler = async (req, res, next) => {
   try {
     const result = await shipmentService.cancelShipment(req.user, req.params.id, req.body.reason);
+    if (result) {
+      notifyCustomerOnShipmentStatusChange(result, 'cancelled', {
+        reason: req.body?.reason,
+      }).catch((err) => console.error('[Notification] Lỗi thông báo hủy vận đơn:', err.message));
+    }
     return res.json({
       success: true,
       message: 'Đã hủy vận đơn thành công',
@@ -82,8 +104,45 @@ export const getShipmentsByOrderHandler = async (req, res, next) => {
 
 export const getPrintTokenHandler = async (req, res, next) => {
   try {
-    const { trackingCode } = req.params;
-    const result = await ghnService.generatePrintToken(trackingCode);
+    const userRole = String(req.user?.Role || req.user?.role || '').toLowerCase().replace(/[\s_-]/g, '');
+    if (!['branchmanager', 'shopowner', 'owner', 'admin'].includes(userRole)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn không có quyền in phiếu vận đơn GHN.',
+      });
+    }
+
+    const cleanCode = String(req.params?.trackingCode || '').trim();
+    if (!cleanCode) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã vận đơn không được để trống.',
+      });
+    }
+
+    const shipment = await OrderShipment.findOne({ trackingCode: cleanCode }).lean();
+    if (!shipment) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy bản ghi vận đơn.',
+      });
+    }
+
+    if (
+      shipment.isSimulated ||
+      /^(SHP|TRK)-/i.test(shipment.trackingCode || '') ||
+      shipment.shipmentType === 'return' ||
+      !['preparing', 'shipped'].includes(shipment.shipmentStatus)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Chỉ hỗ trợ in phiếu A5 cho vận đơn GHN chiều đi đang chờ lấy hoặc đang giao.',
+      });
+    }
+
+    const order = await fetchOrderAndValidateScope(req.user, shipment.orderType, shipment.orderId);
+    const branchShopId = order?.locationId?.shopId?.ghnShopId || order?.locationId?.ghnShopId || undefined;
+    const result = await ghnService.generatePrintToken(cleanCode, branchShopId);
     return res.json({
       success: true,
       data: result,
@@ -179,6 +238,12 @@ export const ghnWebhookHandler = async (req, res, next) => {
       client_id: payload.client_id || payload.ClientID,
     };
     const result = await shipmentService.processGHNWebhook(normalized, secretKey);
+    if (result?.success && result?.shipment) {
+      notifyCustomerOnShipmentStatusChange(result.shipment, result.shipment.shipmentStatus, {
+        ghnStatus: normalized.status,
+        reason: normalized.reason,
+      }).catch((err) => console.error('[Notification] Lỗi thông báo webhook GHN:', err.message));
+    }
     return res.json({
       success: true,
       data: result,
@@ -193,6 +258,11 @@ export const updateManualStatusHandler = async (req, res, next) => {
     const { id } = req.params;
     const { newStatus, reason } = req.body || {};
     const result = await shipmentService.updateManualShipmentStatus(req.user, id, newStatus, reason);
+    if (result) {
+      notifyCustomerOnShipmentStatusChange(result, newStatus, {
+        reason,
+      }).catch((err) => console.error('[Notification] Lỗi thông báo cập nhật vận đơn thủ công:', err.message));
+    }
     return res.json({
       success: true,
       message: `Cập nhật trạng thái vận đơn thành công: [${newStatus}]`,
@@ -264,6 +334,15 @@ export const simulateGhnHandler = async (req, res, next) => {
         message: result?.message || 'Mô phỏng GHN thất bại',
       });
     }
+
+    if (result.shipment) {
+      notifyCustomerOnShipmentStatusChange(result.shipment, result.shipment.shipmentStatus, {
+        ghnStatus,
+        reason: failReason || reason,
+        failReason,
+      }).catch((err) => console.error('[Notification] Lỗi thông báo mô phỏng GHN:', err.message));
+    }
+
     return res.json({
       success: true,
       message: `Mô phỏng GHN [${ghnStatus}] hoàn tất`,

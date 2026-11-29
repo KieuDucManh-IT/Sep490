@@ -35,13 +35,67 @@ export default function ProductReviewModal({
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
+  const getProductId = (prod) => {
+    if (!prod) return '';
+    return (
+      prod.productId?._id ||
+      (typeof prod.productId === 'string' ? prod.productId : null) ||
+      prod.variantId?.productId?._id ||
+      (typeof prod.variantId?.productId === 'string' ? prod.variantId?.productId : null) ||
+      (prod._id && !prod.variantId ? prod._id : null) ||
+      prod.variantId?._id ||
+      prod._id ||
+      ''
+    );
+  };
+
+  const getProductKey = (prod, idx = 0) => {
+    if (!prod) return String(idx);
+    return (
+      prod._id ||
+      prod.productId?._id ||
+      prod.variantId?._id ||
+      getProductId(prod) ||
+      String(idx)
+    );
+  };
+
+  const getProductImage = (prod) => {
+    if (!prod) return '';
+    const p = prod.variantId?.productId || prod.productId || prod;
+    const v = prod.variantId || {};
+    return (
+      p.thumbnail ||
+      p.thumbnailImage ||
+      p.images?.[0] ||
+      p.image ||
+      v.thumbnail ||
+      v.images?.[0] ||
+      prod.thumbnail ||
+      prod.image ||
+      ''
+    );
+  };
+
+  const getProductName = (prod) => {
+    if (!prod) return 'Trang phục VESTORA';
+    return (
+      prod.productName ||
+      prod.variantId?.productId?.name ||
+      prod.productId?.name ||
+      prod.name ||
+      prod.variantId?.name ||
+      'Trang phục VESTORA'
+    );
+  };
+
   // Initialize reviewsData whenever productsToReview change
   useEffect(() => {
     if (productsToReview.length > 0) {
       const initial = {};
-      productsToReview.forEach((prod) => {
-        const id = prod._id || prod.productId?._id || prod.productId;
-        initial[id] = {
+      productsToReview.forEach((prod, idx) => {
+        const key = getProductKey(prod, idx);
+        initial[key] = {
           rating: 5,
           comment: '',
         };
@@ -50,11 +104,8 @@ export default function ProductReviewModal({
 
       // If initialProduct is provided, select it
       if (initialProduct) {
-        const targetId = initialProduct._id || initialProduct.productId?._id || initialProduct.productId;
-        const idx = productsToReview.findIndex((p) => {
-          const pid = p._id || p.productId?._id || p.productId;
-          return pid === targetId;
-        });
+        const targetKey = getProductKey(initialProduct, 0);
+        const idx = productsToReview.findIndex((p, i) => getProductKey(p, i) === targetKey);
         if (idx !== -1) setSelectedIndex(idx);
       } else {
         setSelectedIndex(0);
@@ -67,14 +118,15 @@ export default function ProductReviewModal({
   if (!isOpen || productsToReview.length === 0) return null;
 
   const currentProduct = productsToReview[selectedIndex];
-  const currentProdId = currentProduct?._id || currentProduct?.productId?._id || currentProduct?.productId;
-  const currentProdData = reviewsData[currentProdId] || { rating: 5, comment: '' };
+  const currentKey = getProductKey(currentProduct, selectedIndex);
+  const currentProdId = getProductId(currentProduct);
+  const currentProdData = reviewsData[currentKey] || { rating: 5, comment: '' };
 
   const handleRatingChange = (score) => {
     setReviewsData((prev) => ({
       ...prev,
-      [currentProdId]: {
-        ...prev[currentProdId],
+      [currentKey]: {
+        ...prev[currentKey],
         rating: score,
       },
     }));
@@ -83,21 +135,11 @@ export default function ProductReviewModal({
   const handleCommentChange = (text) => {
     setReviewsData((prev) => ({
       ...prev,
-      [currentProdId]: {
-        ...prev[currentProdId],
+      [currentKey]: {
+        ...prev[currentKey],
         comment: text,
       },
     }));
-  };
-
-  const getProductImage = (prod) => {
-    const raw = prod.productId || prod;
-    return raw?.thumbnail || raw?.images?.[0] || raw?.image || '/placeholder-dress.jpg';
-  };
-
-  const getProductName = (prod) => {
-    const raw = prod.productId || prod;
-    return raw?.name || prod.productName || 'Trang phục VESTORA';
   };
 
   // Submit for the currently selected product
@@ -145,9 +187,11 @@ export default function ProductReviewModal({
     setErrorMessage('');
     const batchList = [];
 
-    for (const prod of productsToReview) {
-      const pid = prod._id || prod.productId?._id || prod.productId;
-      const data = reviewsData[pid] || { rating: 5, comment: '' };
+    for (let i = 0; i < productsToReview.length; i++) {
+      const prod = productsToReview[i];
+      const key = getProductKey(prod, i);
+      const pid = getProductId(prod);
+      const data = reviewsData[key] || { rating: 5, comment: '' };
 
       if (!data.comment.trim()) {
         setErrorMessage(`Vui lòng nhập nhận xét cho "${getProductName(prod)}".`);
@@ -201,11 +245,12 @@ export default function ProductReviewModal({
         {productsToReview.length > 1 && (
           <div className="v-review-product-tabs">
             {productsToReview.map((prod, idx) => {
-              const pid = prod._id || prod.productId?._id || prod.productId;
-              const hasFilled = (reviewsData[pid]?.comment || '').trim().length > 0;
+              const key = getProductKey(prod, idx);
+              const hasFilled = (reviewsData[key]?.comment || '').trim().length > 0;
+              const imgUrl = getProductImage(prod);
               return (
                 <button
-                  key={pid || idx}
+                  key={key || idx}
                   type="button"
                   className={`v-review-tab-item ${selectedIndex === idx ? 'active' : ''}`}
                   onClick={() => {
@@ -214,7 +259,30 @@ export default function ProductReviewModal({
                     setSuccessMessage('');
                   }}
                 >
-                  <img src={getProductImage(prod)} alt="" className="v-review-tab-thumb" />
+                  {imgUrl ? (
+                    <img
+                      src={imgUrl}
+                      alt=""
+                      className="v-review-tab-thumb"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '4px',
+                        background: '#f5f5f4',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Package size={14} color="#78716c" />
+                    </div>
+                  )}
                   <span className="v-review-tab-label">
                     Món {idx + 1}
                     {hasFilled && <span className="v-review-done-dot">✓</span>}
@@ -227,7 +295,33 @@ export default function ProductReviewModal({
 
         {/* Selected Product Banner */}
         <div className="v-review-product-banner">
-          <img src={getProductImage(currentProduct)} alt="" className="v-review-product-img" />
+          {getProductImage(currentProduct) ? (
+            <img
+              src={getProductImage(currentProduct)}
+              alt={getProductName(currentProduct)}
+              className="v-review-product-img"
+              onError={(e) => {
+                e.target.style.display = 'none';
+              }}
+            />
+          ) : (
+            <div
+              className="v-review-product-img-fallback"
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '8px',
+                background: '#f5f5f4',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#78716c',
+                flexShrink: 0,
+              }}
+            >
+              <Package size={28} />
+            </div>
+          )}
           <div className="v-review-product-info">
             <h4 className="v-review-product-heading">{getProductName(currentProduct)}</h4>
             <div className="v-review-badge-verified">

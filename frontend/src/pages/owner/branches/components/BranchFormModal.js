@@ -25,6 +25,7 @@ export default function BranchFormModal({
   formErrors,
   onFieldChange,
   onProvinceChange,
+  onWardChange,
   onMapLocationChange,
   onSyncAddressFromPin,
   onGetDeviceLocation,
@@ -108,6 +109,9 @@ export default function BranchFormModal({
     value: p.name,
     label: p.name,
     code: p.code,
+    _id: p._id,
+    provinceId: p.provinceId ?? p._id,
+    _isFallback: Boolean(p._isFallback),
   }));
 
   return (
@@ -281,9 +285,11 @@ export default function BranchFormModal({
                       value: w.name,
                       label: w.name,
                       code: w.code,
+                      _id: w._id,
+                      wardCode: w.wardCode ?? String(w._id || w.code || ''),
                     }))}
                     value={formData.ward}
-                    onChange={(val) => onFieldChange('ward', val)}
+                    onChange={(val, opt) => (onWardChange ? onWardChange(val, opt) : onFieldChange('ward', val))}
                     placeholder={loadingWards ? 'Đang nạp danh sách phường/xã...' : 'Chọn Phường / Xã...'}
                     disabled={loadingWards || wards.length === 0}
                   />

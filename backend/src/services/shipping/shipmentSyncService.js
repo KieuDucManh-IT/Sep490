@@ -1,12 +1,9 @@
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
-import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import * as ghnService from './ghnService.js';
 import { mapGhnStatus } from './ghnStatusMapper.js';
 import { recordSalesDelivery } from '../sale&rental/salesOrderService.js';
-import {
-  ensureRentalInventory,
-} from '../sale&rental/rentalOrderService.js';
+import { activateRentalDeliveryIfEligible } from './shipmentHelpers.js';
 
 const delay = (ms) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -223,70 +220,17 @@ export const syncSingleShipmentFromGHN = async (
           shipment.deliveredAt || actionTime;
 
         if (shipment.orderType === 'sale') {
-          await recordSalesDelivery(
-            shipment,
-            actionTime
-          );
-        } else if (shipment.orderType === 'rental') {
-          if (shipment.shipmentType === 'outbound') {
-            await ensureRentalInventory(
-              shipment.orderId,
-              {
-                dispatch: true,
-                deliveredAt: actionTime,
-              }
-            );
-          }
+          await recordSalesDelivery(shipment, actionTime);
+        } else if (shipment.orderType === 'rental' && shipment.shipmentType === 'outbound') {
+          await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
         }
       } else if (
         mapped.internalStatus === 'shipped' &&
         !shipment.shippedAt
       ) {
         shipment.shippedAt = actionTime;
-      } else if (
-        mapped.internalStatus === 'cancelled'
-      ) {
-        shipment.cancelledAt =
-          shipment.cancelledAt || actionTime;
-
-        // Đồng bộ hủy vận đơn giao đi sang đơn hàng.
-        if (shipment.shipmentType === 'outbound') {
-          if (shipment.orderType === 'rental') {
-            await RentalOrder.findOneAndUpdate(
-              {
-                _id: shipment.orderId,
-                rentalStatus: {
-                  $in: ['confirmed', 'draft'],
-                },
-              },
-              {
-                $set: {
-                  rentalStatus: 'cancelled',
-                },
-              }
-            );
-          } else if (shipment.orderType === 'sale') {
-            await SalesOrder.findOneAndUpdate(
-              {
-                _id: shipment.orderId,
-                orderStatus: {
-                  $in: [
-                    'confirmed',
-                    'draft',
-                    'processing',
-                    'shipped',
-                  ],
-                },
-              },
-              {
-                $set: {
-                  orderStatus: 'cancelled',
-                  cancelledAt: actionTime,
-                },
-              }
-            );
-          }
-        }
+      } else if (mapped.internalStatus === 'cancelled') {
+        shipment.cancelledAt = shipment.cancelledAt || actionTime;
       }
     }
 

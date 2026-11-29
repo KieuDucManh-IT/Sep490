@@ -1881,7 +1881,13 @@ export default function ProductDetailPage() {
             ) : reviewsList.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {reviewsList.map((rev) => {
-                  const custName = rev.customerId?.fullName || rev.customerId?.name || 'Khách hàng VESTORA';
+                  const custName =
+                    rev.customerId?.FullName ||
+                    rev.customerId?.fullName ||
+                    rev.customerId?.name ||
+                    rev.customerId?.Name ||
+                    (rev.customerId?.Email ? rev.customerId.Email.split('@')[0] : null) ||
+                    'Khách hàng VESTORA';
                   const dateStr = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : '';
 
                   return (

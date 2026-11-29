@@ -72,7 +72,6 @@ export async function syncAllProductRatings() {
       { _id: { $nin: reviewedProductIds } },
       { $set: { rating: 0, reviewsCount: 0 } }
     );
-    console.log('[Reviews] Synchronized all product ratings with real backend reviews.');
   } catch (err) {
     console.warn('[Reviews] Failed to sync product ratings:', err.message);
   }
@@ -85,6 +84,7 @@ async function verifyOrderEligibility(orderId, orderType, productId, customerId)
   let order = null;
   let shopId = null;
   let productFound = false;
+  let resolvedProductId = null;
 
   if (orderType === 'sale') {
     order = await SalesOrder.findById(orderId).populate('locationId');
@@ -108,11 +108,21 @@ async function verifyOrderEligibility(orderId, orderType, productId, customerId)
     shopId = order.locationId?.shopId || null;
 
     // Check if productId is in SalesOrderDetails
-    const details = await SalesOrderDetail.find({ salesOrderId: order._id }).populate('variantId');
+    const details = await SalesOrderDetail.find({ salesOrderId: order._id }).populate({
+      path: 'variantId',
+      populate: { path: 'productId' },
+    });
     for (const d of details) {
       const vProdId = d.variantId?.productId?._id || d.variantId?.productId;
-      if (vProdId && String(vProdId) === String(productId)) {
+      const vId = d.variantId?._id || d.variantId;
+      const dId = d._id;
+      if (
+        (vProdId && String(vProdId) === String(productId)) ||
+        (vId && String(vId) === String(productId)) ||
+        (dId && String(dId) === String(productId))
+      ) {
         productFound = true;
+        resolvedProductId = vProdId || d.variantId?.productId || productId;
         break;
       }
     }
@@ -139,11 +149,21 @@ async function verifyOrderEligibility(orderId, orderType, productId, customerId)
     shopId = order.locationId?.shopId || null;
 
     // Check if productId is in RentalOrderDetails
-    const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).populate('variantId');
+    const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).populate({
+      path: 'variantId',
+      populate: { path: 'productId' },
+    });
     for (const d of details) {
       const vProdId = d.variantId?.productId?._id || d.variantId?.productId;
-      if (vProdId && String(vProdId) === String(productId)) {
+      const vId = d.variantId?._id || d.variantId;
+      const dId = d._id;
+      if (
+        (vProdId && String(vProdId) === String(productId)) ||
+        (vId && String(vId) === String(productId)) ||
+        (dId && String(dId) === String(productId))
+      ) {
         productFound = true;
+        resolvedProductId = vProdId || d.variantId?.productId || productId;
         break;
       }
     }
@@ -159,7 +179,7 @@ async function verifyOrderEligibility(orderId, orderType, productId, customerId)
     };
   }
 
-  return { ok: true, order, shopId };
+  return { ok: true, order, shopId, resolvedProductId };
 }
 
 /**
@@ -196,8 +216,10 @@ export const createOrderReview = async (req, res) => {
       return res.status(check.status).json({ success: false, message: check.message });
     }
 
+    const actualProductId = check.resolvedProductId || productId;
+
     // Prevent duplicate review for this product in this order
-    const existing = await Review.findOne({ orderId, productId, customerId });
+    const existing = await Review.findOne({ orderId, productId: actualProductId, customerId });
     if (existing) {
       return res.status(400).json({
         success: false,
@@ -208,7 +230,7 @@ export const createOrderReview = async (req, res) => {
     // Save review
     const newReview = await Review.create({
       customerId,
-      productId,
+      productId: actualProductId,
       orderId,
       orderType,
       shopId: check.shopId,
@@ -219,7 +241,7 @@ export const createOrderReview = async (req, res) => {
     });
 
     // Update product stats
-    await updateProductRatingStats(productId);
+    await updateProductRatingStats(actualProductId);
 
     return res.status(201).json({
       success: true,
@@ -275,7 +297,9 @@ export const createBatchOrderReviews = async (req, res) => {
         continue;
       }
 
-      const existing = await Review.findOne({ orderId, productId, customerId });
+      const actualProductId = check.resolvedProductId || productId;
+
+      const existing = await Review.findOne({ orderId, productId: actualProductId, customerId });
       if (existing) {
         errors.push({ productId, message: 'Đã đánh giá trước đó.' });
         continue;
@@ -283,7 +307,7 @@ export const createBatchOrderReviews = async (req, res) => {
 
       const rev = await Review.create({
         customerId,
-        productId,
+        productId: actualProductId,
         orderId,
         orderType,
         shopId: check.shopId,
@@ -294,7 +318,7 @@ export const createBatchOrderReviews = async (req, res) => {
       });
 
       createdReviews.push(rev);
-      affectedProductIds.add(String(productId));
+      affectedProductIds.add(String(actualProductId));
     }
 
     // Update stats for all affected products
@@ -336,7 +360,7 @@ export const getProductReviews = async (req, res) => {
 
     const [reviews, total, breakdown] = await Promise.all([
       Review.find(filter)
-        .populate('customerId', 'fullName name avatar')
+        .populate('customerId', 'FullName fullName Name name Email email Avatar avatar AvatarUrl')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)

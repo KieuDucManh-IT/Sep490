@@ -992,25 +992,6 @@ export default function ShipmentTrackingTimeline({
                 <div className="d-flex flex-wrap gap-2 align-items-center">
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-secondary py-1 px-3"
-                    style={{
-                      fontSize: '12.5px',
-                      borderRadius: '6px',
-                    }}
-                    onClick={() => {
-                      setActiveAction(null);
-                      handleSimulateDirect('picking', {
-                        reason: 'Bưu tá tiếp nhận kiện hàng',
-                      });
-                    }}
-                    disabled={simulating || !canSimulate('preparing')}
-                    title={simDisabledTip('preparing')}
-                  >
-                    Đang lấy hàng
-                  </button>
-
-                  <button
-                    type="button"
                     className="btn btn-sm btn-outline-primary py-1 px-3"
                     style={{
                       fontSize: '12.5px',

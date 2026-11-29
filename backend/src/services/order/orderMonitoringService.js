@@ -14,13 +14,7 @@ import User from '../../models/system/User.js';
 import { ProductImage } from '../../models/masterdata/ProductImages.js';
 import { groupImagesByProduct, imageUrlForColor, orderedImageUrls } from '../masterdata/productImageHelper.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
-import { Product } from '../../models/masterdata/Product.js';
-import { Wallet } from '../../models/finance/Wallet.js';
-import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
-import { readBalances } from '../walletService.js';
-import { encryptValue } from '../../utils/walletSecurity.js';
 import { syncSingleShipmentFromGHN } from '../shipping/shipmentSyncService.js';
-import { createNotification, notifyRoles } from '../system/notificationService.js';
 
 import { appError as fail } from '../warehouse/shared/errors.js';
 
@@ -1064,7 +1058,7 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
   });
 };
 
-export const createCustomerCheckoutOrder = async (user, data = {}) => {
+export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để tiến hành đặt hàng.', 401);
   const {
     items = [],
@@ -1075,394 +1069,144 @@ export const createCustomerCheckoutOrder = async (user, data = {}) => {
     district,
     ward,
     deliveryMethod = 'delivery',
-    paymentMethod = 'payos',
+    paymentMethod,
     note,
   } = data;
-  if (!items || !items.length) throw fail('Không có sản phẩm nào được chọn để thanh toán.', 400);
-
-  // 1. Xác định địa điểm chi nhánh thực tế từ MongoDB Atlas
-  let locationId = items[0]?.selectedBranch?.locationId;
-  if (!locationId || !mongoose.Types.ObjectId.isValid(locationId)) {
-    const loc = await InventoryLocation.findOne({ isDeleted: { $ne: true } }).lean();
-    locationId = loc?._id;
-  }
-  if (!locationId) {
-    const activeShop = await Shop.findOne({ status: 'ACTIVE', isDeleted: { $ne: true } }).lean();
-    if (activeShop) {
-      const loc = await InventoryLocation.findOne({ shopId: activeShop._id }).lean();
-      locationId = loc?._id;
-    }
+  if (!Array.isArray(items) || !items.length) {
+    throw fail('Không có sản phẩm nào được chọn để thanh toán.', 400);
   }
 
-  const customerName = recipientName || user.FullName || user.name || 'Khách hàng';
-  const customerPhone = phone || user.Phone || user.phone || '0901234567';
-  const fullAddress = [address, ward, district, province].filter(Boolean).join(', ') || address || 'Nhận tại Showroom';
-
-  const structuredShippingAddress = deliveryMethod === 'pickup'
-    ? {
-        deliveryMethod: 'pickup',
-        receiverName: customerName,
-        phone: customerPhone,
-        address: 'Nhận tại Showroom Vestora',
-      }
-    : {
-        deliveryMethod: 'delivery',
-        receiverName: customerName,
-        phone: customerPhone,
-        address: fullAddress,
-        street: address || '',
-        ward: ward || '',
-        district: district || '',
-        city: province || data.city || '',
-        province: province || data.city || '',
-        provinceId: Number(data.provinceId) || null,
-        districtId: Number(data.districtId) || null,
-        wardCode: data.wardCode ? String(data.wardCode) : null,
-      };
-
-  const deliveryNote = deliveryMethod === 'pickup'
-    ? '[Nhận tại Showroom Vestora]'
-    : `[Giao tận nơi: ${customerName} - ${customerPhone} - ${fullAddress}]`;
-  const combinedNote = [deliveryNote, note].filter(Boolean).join(' | ');
-
-  // Tách các món Thuê và Mua
   const rentalItems = items.filter((it) => it.isRental !== false);
   const saleItems = items.filter((it) => it.isRental === false);
 
-  // Ràng buộc quy định thanh toán:
-  // - Đơn thuê: Chỉ có duy nhất 1 hình thức thanh toán qua ví (wallet)
-  // - Đơn mua: Có 2 hình thức thanh toán là COD hoặc qua ví (wallet)
-  let appliedPaymentMethod = paymentMethod;
-  if (rentalItems.length > 0) {
-    appliedPaymentMethod = 'wallet';
-  } else if (!['wallet', 'cod'].includes(appliedPaymentMethod)) {
-    appliedPaymentMethod = 'cod';
+  // Đơn thuê chỉ chấp nhận thanh toán qua ví nội bộ Vestora (REQ-RENT-005).
+  if (rentalItems.length > 0 && paymentMethod && paymentMethod !== 'wallet') {
+    throw fail('Đơn thuê chỉ hỗ trợ thanh toán qua Ví nội bộ Vestora.', 400);
+  }
+  const salePaymentMethod = ['wallet', 'cod'].includes(paymentMethod) ? paymentMethod : 'cod';
+
+  // Xác định chi nhánh cửa hàng đang hoạt động (không lấy kho tổng).
+  let locationId = data.locationId || items[0]?.selectedBranch?.locationId;
+  if (!locationId || !mongoose.Types.ObjectId.isValid(locationId)) {
+    const activeStore = await InventoryLocation.findOne({ type: 'store', status: 'active', isDeleted: { $ne: true } }).lean();
+    locationId = activeStore?._id;
+  }
+  if (!locationId || !mongoose.Types.ObjectId.isValid(locationId)) {
+    throw fail('Không xác định được chi nhánh hợp lệ để đặt hàng.', 400);
   }
 
-  // Tính trước tổng tiền đơn thuê và đơn mua
-  let totalRentalFee = 0;
-  let totalDeposit = 0;
-  let rentalStartDate = new Date();
-  let rentalDueDate = new Date();
-  rentalDueDate.setDate(rentalDueDate.getDate() + 3);
+  const receiverName = String(recipientName || user.FullName || user.name || '').trim();
+  const receiverPhone = String(phone || user.Phone || user.phone || '').trim();
+  const street = deliveryMethod === 'pickup'
+    ? String(address || 'Nhận tại Showroom Vestora').trim()
+    : String(address || '').trim();
+  const city = String(province || data.city || '').trim();
+  if (!receiverName || !receiverPhone || !street || !city) {
+    throw fail('Vui lòng cung cấp đầy đủ tên người nhận, số điện thoại, địa chỉ và tỉnh/thành phố.', 400);
+  }
 
-  if (rentalItems.length > 0) {
-    for (const it of rentalItems) {
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      const price = Number(it.price) || 0;
-      const dep = Number(it.deposit) || 0;
-      totalRentalFee += price * qty;
-      totalDeposit += dep * qty;
+  const shippingAddress = {
+    receiverName,
+    phone: receiverPhone,
+    street,
+    ward: String(ward || '').trim(),
+    district: String(district || '').trim(),
+    city,
+    provinceId: Number.isFinite(Number(data.provinceId)) ? Number(data.provinceId) : null,
+    districtId: Number.isFinite(Number(data.districtId)) ? Number(data.districtId) : null,
+    wardCode: data.wardCode ? String(data.wardCode).trim() : null,
+    isNewAddress: Boolean(data.isNewAddress),
+  };
 
-      if (it.startDate) {
-        const s = new Date(it.startDate);
-        if (!isNaN(s.getTime())) rentalStartDate = s;
+  const resolveVariantId = async (it) => {
+    if (it.variantId && mongoose.Types.ObjectId.isValid(it.variantId)) {
+      return String(it.variantId);
+    }
+    if (it.productId && mongoose.Types.ObjectId.isValid(it.productId)) {
+      const found = await ProductVariant.findOne({
+        productId: it.productId,
+        status: { $nin: ['inactive', 'INACTIVE'] },
+        isDeleted: { $ne: true },
+      }).select('_id').lean();
+      if (found?._id) return String(found._id);
+    }
+    throw fail('Biến thể sản phẩm không hợp lệ hoặc không còn tồn tại.', 400);
+  };
+
+  const resolvedRentalItems = [];
+  let rentalStartDate = null;
+  let rentalDueDate = null;
+  for (const it of rentalItems) {
+    const variantId = await resolveVariantId(it);
+    const qty = Math.max(1, Number(it.quantity) || 1);
+    if (!rentalStartDate && it.startDate) rentalStartDate = it.startDate;
+    if (!rentalDueDate && (it.dueDate || it.endDate)) rentalDueDate = it.dueDate || it.endDate;
+    if (!rentalDueDate && rentalStartDate && it.duration) {
+      const d = new Date(rentalStartDate);
+      if (!Number.isNaN(d.getTime())) {
+        d.setDate(d.getDate() + Math.max(1, Number(it.duration) || 1));
+        rentalDueDate = d.toISOString().slice(0, 10);
       }
-      if (it.endDate) {
-        const e = new Date(it.endDate);
-        if (!isNaN(e.getTime())) rentalDueDate = e;
-      } else if (it.duration) {
-        const d = new Date(rentalStartDate);
-        d.setDate(d.getDate() + Number(it.duration));
-        rentalDueDate = d;
-      }
     }
+    resolvedRentalItems.push({ variantId, quantity: qty, note: it.note });
+  }
+  if (rentalItems.length > 0 && (!rentalStartDate || !rentalDueDate)) {
+    throw fail('Vui lòng chọn ngày nhận và ngày trả cho sản phẩm thuê.', 400);
   }
 
-  let totalSaleAmount = 0;
-  if (saleItems.length > 0) {
-    for (const it of saleItems) {
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      const price = Number(it.price) || 0;
-      totalSaleAmount += price * qty;
-    }
+  const resolvedSaleItems = [];
+  for (const it of saleItems) {
+    const variantId = await resolveVariantId(it);
+    resolvedSaleItems.push({ variantId, quantity: Math.max(1, Number(it.quantity) || 1), note: it.note });
   }
 
-  // Kiểm tra số dư ví nếu có phần thanh toán qua ví
-  const needsWalletForRental = rentalItems.length > 0;
-  const needsWalletForSale = saleItems.length > 0 && appliedPaymentMethod === 'wallet';
-  const totalWalletNeeded =
-    (needsWalletForRental ? totalRentalFee + totalDeposit : 0) +
-    (needsWalletForSale ? totalSaleAmount : 0);
+  const runRentalOrder = deps.createRentalOrder
+    || (await import('../sale&rental/rentalOrderService.js')).createRentalOrder;
+  const runSalesOrder = deps.createSalesOrder
+    || (await import('../sale&rental/salesOrderService.js')).createSalesOrder;
 
-  let walletDoc = null;
-  let currentBalances = null;
-
-  if (totalWalletNeeded > 0) {
-    walletDoc = await Wallet.findOne({ userId: user._id }).select('+balanceEncrypted +lockedBalanceEncrypted');
-    if (!walletDoc) {
-      throw fail('Không tìm thấy Ví điện tử Vestora của bạn. Vui lòng vào mục Ví để kích hoạt.', 400);
-    }
-    if (walletDoc.status !== 'active') {
-      throw fail('Ví điện tử Vestora của bạn đang bị khóa hoặc chưa hoạt động.', 400);
-    }
-
-    currentBalances = readBalances(walletDoc);
-    if (currentBalances.availableBalance < totalWalletNeeded) {
-      throw fail(
-        `Số dư khả dụng trong ví (${Number(currentBalances.availableBalance).toLocaleString('vi-VN')} ₫) không đủ để thanh toán (${Number(totalWalletNeeded).toLocaleString('vi-VN')} ₫). Vui lòng nạp thêm tiền vào ví để hoàn tất đặt hàng.`,
-        400
-      );
-    }
-  }
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
   let createdRentalOrder = null;
   let createdSalesOrder = null;
-
-  // Xử lý đơn THUÊ (Rental) nếu có sản phẩm thuê
-  if (rentalItems.length > 0) {
-    const orderCode = `RNT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
-
-    createdRentalOrder = await RentalOrder.create({
-      orderCode,
-      locationId,
-      customerId: user._id,
-      createdBy: user._id,
-      rentalStatus: 'confirmed',
-      paymentStatus: 'paid', // Đơn thuê thanh toán qua ví luôn paid
-      deliveryMethod,
-      shippingAddress: structuredShippingAddress,
-      paymentMethod: appliedPaymentMethod,
-      paidAmount: totalRentalFee + totalDeposit,
-      startDate: rentalStartDate,
-      dueDate: rentalDueDate,
-      rentalFee: totalRentalFee,
-      depositAmount: totalDeposit,
-      depositStatus: totalDeposit > 0 ? 'held' : 'pending',
-      note: note || combinedNote,
-    });
-
-    for (const it of rentalItems) {
-      let variantId = it.variantId;
-      if (!variantId || !mongoose.Types.ObjectId.isValid(variantId)) {
-        const pId = it.productId;
-        if (pId && mongoose.Types.ObjectId.isValid(pId)) {
-          const foundVariant = await ProductVariant.findOne({ productId: pId, isDeleted: { $ne: true } }).lean();
-          if (foundVariant) variantId = foundVariant._id;
-        }
-      }
-      if (!variantId || !mongoose.Types.ObjectId.isValid(variantId)) {
-        let pId = it.productId;
-        if (!pId || !mongoose.Types.ObjectId.isValid(pId)) {
-          const anyProd = await Product.findOne().lean();
-          pId = anyProd?._id;
-        }
-        if (pId) {
-          const foundVariant = await ProductVariant.findOne({ productId: pId }).lean();
-          if (foundVariant) {
-            variantId = foundVariant._id;
-          } else {
-            const newVar = await ProductVariant.create({
-              productId: pId,
-              sku: `SKU-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-              size: it.size || 'M',
-              color: it.color || 'Mặc định',
-            });
-            variantId = newVar._id;
-          }
-        }
-      }
-
-      if (!variantId) {
-        const anyVar = await ProductVariant.findOne().lean();
-        variantId = anyVar?._id || new mongoose.Types.ObjectId();
-      }
-
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      const unitPrice = Number(it.price) || 0;
-      await RentalOrderDetail.create({
-        rentalOrderId: createdRentalOrder._id,
-        variantId,
-        quantity: qty,
-        unitRentalFee: unitPrice,
-        lineTotal: unitPrice * qty,
-        depositPerUnit: Number(it.deposit) || 0,
+  try {
+    if (resolvedRentalItems.length > 0) {
+      const rentalResult = await runRentalOrder({
+        customerId: user._id,
+        createdBy: user._id,
+        locationId,
         startDate: rentalStartDate,
         dueDate: rentalDueDate,
-        note: it.size ? `Kích thước: ${it.size}` : '',
+        items: resolvedRentalItems,
+        note: note || '',
+        paymentMethod: 'wallet',
+        shippingAddress,
+        session,
       });
+      createdRentalOrder = rentalResult.order;
     }
-  }
 
-  // Xử lý đơn MUA (Sale) nếu có sản phẩm mua
-  if (saleItems.length > 0) {
-    const orderCode = `SAL-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
-
-    createdSalesOrder = await SalesOrder.create({
-      orderCode,
-      locationId,
-      customerId: user._id,
-      createdBy: user._id,
-      orderStatus: 'confirmed',
-      paymentStatus: appliedPaymentMethod === 'cod' ? 'unpaid' : 'paid',
-      deliveryMethod,
-      shippingAddress: structuredShippingAddress,
-      paymentMethod: appliedPaymentMethod,
-      paidAmount: appliedPaymentMethod === 'cod' ? 0 : totalSaleAmount,
-      subtotal: totalSaleAmount,
-      discountAmount: 0,
-      totalAmount: totalSaleAmount,
-      confirmedAt: new Date(),
-      note: note || combinedNote,
-    });
-
-    for (const it of saleItems) {
-      let variantId = it.variantId;
-      if (!variantId || !mongoose.Types.ObjectId.isValid(variantId)) {
-        const pId = it.productId;
-        if (pId && mongoose.Types.ObjectId.isValid(pId)) {
-          const foundVariant = await ProductVariant.findOne({ productId: pId, isDeleted: { $ne: true } }).lean();
-          if (foundVariant) variantId = foundVariant._id;
-        }
-      }
-      if (!variantId || !mongoose.Types.ObjectId.isValid(variantId)) {
-        let pId = it.productId;
-        if (!pId || !mongoose.Types.ObjectId.isValid(pId)) {
-          const anyProd = await Product.findOne().lean();
-          pId = anyProd?._id;
-        }
-        if (pId) {
-          const foundVariant = await ProductVariant.findOne({ productId: pId }).lean();
-          if (foundVariant) {
-            variantId = foundVariant._id;
-          } else {
-            const newVar = await ProductVariant.create({
-              productId: pId,
-              sku: `SKU-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-              size: it.size || 'M',
-              color: it.color || 'Mặc định',
-            });
-            variantId = newVar._id;
-          }
-        }
-      }
-
-      if (!variantId) {
-        const anyVar = await ProductVariant.findOne().lean();
-        variantId = anyVar?._id || new mongoose.Types.ObjectId();
-      }
-
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      const unitPrice = Number(it.price) || 0;
-      await SalesOrderDetail.create({
-        salesOrderId: createdSalesOrder._id,
-        variantId,
-        quantity: qty,
-        unitPrice,
-        discountAmount: 0,
-        lineTotal: unitPrice * qty,
+    if (resolvedSaleItems.length > 0) {
+      const saleResult = await runSalesOrder({
+        customerId: user._id,
+        createdBy: user._id,
+        locationId,
+        items: resolvedSaleItems,
+        paymentMethod: salePaymentMethod,
+        shippingAddress,
+        note: note || '',
+        session,
       });
+      createdSalesOrder = saleResult.order;
     }
-  }
 
-  // Thực hiện trừ tiền ví và tạo WalletTransaction
-  if (walletDoc && totalWalletNeeded > 0) {
-    try {
-      let nextBalance = currentBalances.balance;
-      let nextLocked = currentBalances.lockedBalance;
-
-      if (needsWalletForRental) {
-        nextBalance -= totalRentalFee;
-        nextLocked += totalDeposit;
-      }
-
-      if (needsWalletForSale) {
-        nextBalance -= totalSaleAmount;
-      }
-
-      walletDoc.balanceEncrypted = encryptValue(nextBalance, `${walletDoc._id}:balance`);
-      walletDoc.lockedBalanceEncrypted = encryptValue(nextLocked, `${walletDoc._id}:locked`);
-      await walletDoc.save();
-
-      // Tạo giao dịch WalletTransaction cho đơn thuê
-      if (createdRentalOrder) {
-        if (totalRentalFee > 0) {
-          const payCode = `PAY-RNT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-          await WalletTransaction.create({
-            walletId: walletDoc._id,
-            userId: user._id,
-            code: payCode,
-            transactionType: 'rental_payment',
-            direction: 'debit',
-            amount: Math.round(totalRentalFee),
-            status: 'success',
-            referenceType: 'RentalOrder',
-            referenceId: createdRentalOrder._id,
-            completedAt: new Date(),
-          });
-        }
-
-        if (totalDeposit > 0) {
-          const depCode = `DEP-RNT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-          await WalletTransaction.create({
-            walletId: walletDoc._id,
-            userId: user._id,
-            code: depCode,
-            transactionType: 'rental_deposit',
-            direction: 'debit',
-            amount: Math.round(totalDeposit),
-            status: 'success',
-            referenceType: 'RentalOrder',
-            referenceId: createdRentalOrder._id,
-            completedAt: new Date(),
-          });
-        }
-      }
-
-      // Tạo giao dịch WalletTransaction cho đơn mua
-      if (createdSalesOrder && needsWalletForSale && totalSaleAmount > 0) {
-        const saleCode = `PAY-SAL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-        await WalletTransaction.create({
-          walletId: walletDoc._id,
-          userId: user._id,
-          code: saleCode,
-          transactionType: 'payment',
-          direction: 'debit',
-          amount: Math.round(totalSaleAmount),
-          status: 'success',
-          referenceType: 'SalesOrder',
-          referenceId: createdSalesOrder._id,
-          completedAt: new Date(),
-        });
-      }
-    } catch (walletErr) {
-      console.error('[Checkout] Lỗi trừ tiền ví hoặc tạo WalletTransaction:', walletErr);
-    }
-  }
-
-  // Tự động phát thông báo tới Khách hàng và Quản trị viên / Chủ shop
-  try {
-    const targetOrder = createdRentalOrder || createdSalesOrder;
-    const isRental = Boolean(createdRentalOrder);
-    const orderTitle = isRental ? 'Đặt đơn thuê thành công' : 'Đặt mua trang phục thành công';
-
-    // 1. Thông báo cho Khách hàng
-    createNotification({
-      userId: user._id,
-      type: 'order_created',
-      title: orderTitle,
-      message: 'Đơn hàng của bạn đã được khởi tạo thành công. VESTORA sẽ sớm chuẩn bị và giao hàng cho bạn!',
-      link: isRental ? '/rental-orders' : '/customer/orders',
-      referenceType: isRental ? 'RentalOrder' : 'SalesOrder',
-      referenceId: targetOrder?._id
-    }).catch(err => console.error('[Notification] Lỗi gửi thông báo cho khách hàng:', err.message));
-
-    // 2. Thông báo cho Admin, Shop Owner và Quản lý chi nhánh
-    notifyRoles(['shopOwner', 'branch_manager'], {
-      type: 'order_created',
-      title: 'Đơn hàng mới từ khách',
-      message: `Khách hàng ${user.FullName || user.email || 'Khách'} vừa đặt ${isRental ? 'đơn thuê' : 'đơn mua'}. Vui lòng kiểm tra và xử lý.`,
-      link: isRental ? '/owner/rental-orders' : '/owner/orders',
-      linkByRole: {
-        branch_manager: isRental ? '/branch/rental-orders' : '/branch/sale-orders',
-        shopOwner: isRental ? '/owner/rental-orders' : '/owner/orders',
-        owner: isRental ? '/owner/rental-orders' : '/owner/orders',
-      },
-      referenceType: isRental ? 'RentalOrder' : 'SalesOrder',
-      referenceId: targetOrder?._id
-    }).catch(err => console.error('[Notification] Lỗi gửi thông báo cho quản trị:', err.message));
-  } catch (notifErr) {
-    console.error('[Notification] Lỗi trong checkout:', notifErr.message);
+    await session.commitTransaction();
+  } catch (err) {
+    await session.abortTransaction();
+    throw err;
+  } finally {
+    session.endSession();
   }
 
   return {

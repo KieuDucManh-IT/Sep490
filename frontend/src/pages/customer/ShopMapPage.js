@@ -1,5 +1,5 @@
-import React, { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Info, X } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -11,6 +11,16 @@ import '../../styles/ShopMap.css';
 
 export default function ShopMapPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialQuery = useMemo(() => {
+    const sp = new URLSearchParams(location.search);
+    return {
+      productId: sp.get('productId') || '',
+      variantId: sp.get('variantId') || '',
+      startDate: sp.get('startDate') || '',
+      dueDate: sp.get('dueDate') || '',
+    };
+  }, [location.search]);
 
   const {
     userLocation,
@@ -24,9 +34,16 @@ export default function ShopMapPage() {
     setSearchTerm,
     selectedStore,
     setSelectedStore,
+    startDate,
+    setStartDate,
+    dueDate,
+    setDueDate,
+    onlyAvailable,
+    setOnlyAvailable,
+    hasProductFilter,
     toastMessage,
     clearToast,
-  } = useShopRadarData();
+  } = useShopRadarData(initialQuery);
 
   // Handle clicking a card in the sidebar
   const handleSelectStoreFromSidebar = useCallback(
@@ -120,6 +137,13 @@ export default function ShopMapPage() {
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         onClearSearch={() => setSearchTerm('')}
+        hasProductFilter={hasProductFilter}
+        startDate={startDate}
+        dueDate={dueDate}
+        onStartDateChange={setStartDate}
+        onDueDateChange={setDueDate}
+        onlyAvailable={onlyAvailable}
+        onToggleOnlyAvailable={() => setOnlyAvailable((v) => !v)}
       />
 
       <main className="radar-split-layout">

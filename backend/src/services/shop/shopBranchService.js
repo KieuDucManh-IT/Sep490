@@ -1,6 +1,13 @@
 import mongoose from 'mongoose';
 import { Shop, DEFAULT_SHOP_IMAGE, DEFAULT_SHOP_BANNER } from '../../models/shop/Shop.js';
 import { User } from '../../models/system/User.js';
+import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
+import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
+import { sumAvailable } from '../warehouse/balanceQueryService.js';
+import { getCustomerStock } from '../warehouse/customer-stock-query.js';
+import { getRentalDateAvailability } from '../warehouse/rentalDateAvailabilityService.js';
+import { RENTAL_TURNAROUND_DAYS } from '../warehouse/rentalScheduleRules.js';
+import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { validationError, validateObjectId } from '../../validations/shop/shopValidation.js';
 
 const cleanUserRole = (u) => String(u?.Role || u?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -72,7 +79,35 @@ export const listShopApplications = async ({
   city = '',
   page = 1,
   limit = 10,
+  variantId = '',
+  productId = '',
+  startDate = '',
+  dueDate = '',
+  quantity = 1,
+  onlyAvailable = false,
 }) => {
+  const cleanVariantId = String(variantId || '').trim();
+  const cleanProductId = String(productId || '').trim();
+  const cleanStartDate = String(startDate || '').trim();
+  const cleanDueDate = String(dueDate || '').trim();
+  const requestedQty = Math.max(1, parseInt(quantity, 10) || 1);
+  const hasDateRange = Boolean(cleanStartDate || cleanDueDate);
+  if (hasDateRange) {
+    if (!cleanStartDate || !cleanDueDate) {
+      throw validationError('Vui lòng cung cấp đầy đủ ngày nhận và ngày trả.', 400);
+    }
+    const range = validateCalendarRentalRange(cleanStartDate, cleanDueDate);
+    if (!range.valid) {
+      throw validationError(range.message, 400);
+    }
+  }
+  if (cleanVariantId && !mongoose.Types.ObjectId.isValid(cleanVariantId)) {
+    throw validationError('Mã biến thể sản phẩm không hợp lệ.', 400);
+  }
+  if (cleanProductId && !mongoose.Types.ObjectId.isValid(cleanProductId)) {
+    throw validationError('Mã sản phẩm không hợp lệ.', 400);
+  }
+
   const filter = { isDeleted: { $ne: true } };
 
   if (status) {
@@ -122,23 +157,102 @@ export const listShopApplications = async ({
   const safePage = Math.max(1, parseInt(page, 10) || 1);
   const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
   const skip = (safePage - 1) * safeLimit;
+  const needStockEnrich = Boolean(cleanVariantId || cleanProductId || hasDateRange);
+  const filterByAvailability = Boolean(onlyAvailable === true || onlyAvailable === 'true');
 
-  const [shops, total] = await Promise.all([
-    Shop.find(filter)
-      .populate('ownerId', 'FullName Email Role Status Information fullName email createdAt updatedAt')
-      .populate('managerId', 'FullName Email Role Status Information Avatar phone')
-      .sort({ createdAt: 1, _id: 1 })
-      .skip(skip)
-      .limit(safeLimit)
-      .lean(),
+  const queryBuilder = Shop.find(filter)
+    .populate('ownerId', 'FullName Email Role Status Information fullName email createdAt updatedAt')
+    .populate('managerId', 'FullName Email Role Status Information Avatar phone')
+    .sort({ createdAt: 1, _id: 1 });
+  if (!filterByAvailability) {
+    queryBuilder.skip(skip).limit(safeLimit);
+  }
+
+  const [shopsRaw, totalRaw] = await Promise.all([
+    queryBuilder.lean(),
     Shop.countDocuments(filter),
   ]);
 
+  let shops = shopsRaw;
+  if (needStockEnrich && shops.length > 0 && (cleanVariantId || cleanProductId)) {
+    let targetVariantIds = [];
+    if (cleanVariantId) {
+      targetVariantIds = [new mongoose.Types.ObjectId(cleanVariantId)];
+    } else if (cleanProductId) {
+      const variants = await ProductVariant.find({
+        productId: cleanProductId,
+        status: { $nin: ['inactive', 'INACTIVE'] },
+        isDeleted: { $ne: true },
+      }).select('_id').lean();
+      targetVariantIds = variants.map((v) => v._id);
+    }
+
+    const shopIds = shops.map((s) => s._id);
+    const locations = await InventoryLocation.find({
+      shopId: { $in: shopIds },
+      type: 'store',
+      status: 'active',
+      isDeleted: { $ne: true },
+    }).select('_id shopId name').lean();
+
+    const locByShop = new Map(locations.map((l) => [String(l.shopId), l]));
+    const locationIds = locations.map((l) => l._id);
+
+    const stockRows = locationIds.length && targetVariantIds.length
+      ? (hasDateRange
+          ? (await getRentalDateAvailability({
+              locationIds,
+              variantIds: targetVariantIds,
+              startDate: cleanStartDate,
+              dueDate: cleanDueDate,
+            })).rows
+          : await getCustomerStock({ locationIds, variantIds: targetVariantIds }))
+      : [];
+
+    shops = shops.map((shop) => {
+      const loc = locByShop.get(String(shop._id));
+      if (!loc) {
+        return {
+          ...shop,
+          availability: {
+            locationId: null,
+            availableQty: 0,
+            hasStock: false,
+            ...(hasDateRange ? { startDate: cleanStartDate, dueDate: cleanDueDate, turnaroundDays: RENTAL_TURNAROUND_DAYS } : {}),
+          },
+        };
+      }
+      const availableQty = sumAvailable(
+        stockRows.filter((r) => String(r.locationId) === String(loc._id)),
+      );
+      return {
+        ...shop,
+        locationId: loc._id,
+        availability: {
+          locationId: loc._id,
+          availableQty,
+          hasStock: availableQty >= requestedQty,
+          ...(hasDateRange ? { startDate: cleanStartDate, dueDate: cleanDueDate, turnaroundDays: RENTAL_TURNAROUND_DAYS } : {}),
+        },
+      };
+    });
+  }
+
+  if (filterByAvailability && (cleanVariantId || cleanProductId)) {
+    const filtered = shops.filter((s) => s.availability?.hasStock);
+    return {
+      data: filtered.slice(skip, skip + safeLimit),
+      total: filtered.length,
+      page: safePage,
+      totalPages: Math.ceil(filtered.length / safeLimit) || 1,
+    };
+  }
+
   return {
     data: shops,
-    total,
+    total: totalRaw,
     page: safePage,
-    totalPages: Math.ceil(total / safeLimit) || 1,
+    totalPages: Math.ceil(totalRaw / safeLimit) || 1,
   };
 };
 

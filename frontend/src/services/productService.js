@@ -21,9 +21,10 @@ export const productService = {
     }
   },
 
-  getProductById: async (id) => {
+  getProductById: async (id, params = null) => {
     try {
-      const response = await apiClient.get(`/products/${id}`);
+      const hasParams = params && Object.values(params).some((v) => v !== undefined && v !== null && v !== '');
+      const response = await apiClient.get(`/products/${id}`, hasParams ? { params } : undefined);
       return response;
     } catch (error) {
       console.error('Lỗi khi gọi API chi tiết sản phẩm /api/products/:id:', error);

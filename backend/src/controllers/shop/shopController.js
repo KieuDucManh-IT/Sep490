@@ -33,7 +33,20 @@ import { processAndUploadShopMedia } from '../../services/shop/shopMediaService.
  */
 export const getShopApplications = async (req, res) => {
   try {
-    const { status, search = '', ownerId, city = '', page = 1, limit = 10 } = req.query;
+    const {
+      status,
+      search = '',
+      ownerId,
+      city = '',
+      page = 1,
+      limit = 10,
+      variantId = '',
+      productId = '',
+      startDate = '',
+      dueDate = '',
+      quantity = 1,
+      onlyAvailable = false,
+    } = req.query;
 
     const result = await listShopApplications({
       status,
@@ -42,6 +55,12 @@ export const getShopApplications = async (req, res) => {
       city,
       page,
       limit,
+      variantId,
+      productId,
+      startDate,
+      dueDate,
+      quantity,
+      onlyAvailable,
     });
 
     return res.json({

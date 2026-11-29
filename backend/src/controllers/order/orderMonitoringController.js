@@ -10,10 +10,13 @@ import {
 } from '../../services/order/orderMonitoringService.js';
 
 const handleError = (error, res, next) => {
-  if (error.statusCode) {
-    return res.status(error.statusCode).json({
+  const status = error.statusCode || error.status;
+  if (status) {
+    return res.status(status).json({
       success: false,
       message: error.message,
+      ...(error.code ? { code: error.code } : {}),
+      ...(error.details ? { details: error.details } : {}),
     });
   }
   return next(error);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Search,
@@ -24,10 +24,14 @@ import {
   ShieldCheck,
   CreditCard,
   Headphones,
+  Calendar,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
-import productService from '../../services/productService';
+import { catalogMetadataResource } from '../../services/catalogProducts';
+import useCatalogProducts from '../../hooks/useCatalogProducts';
+import { productThumbnail } from '../../utils/productThumbnail';
+import { formatLocalDate, validateRentalDates } from '../../services/cart/cartCalculations';
 import '../../styles/Catalog.css';
 
 const COLOR_SWATCHES = [
@@ -55,11 +59,15 @@ export default function CatalogPage() {
   const initialType = urlParams.get('type') || 'all';
   const initialCategory = urlParams.get('category') || '';
   const initialSearch = urlParams.get('search') || '';
+  const initialStartDate = urlParams.get('startDate') || '';
+  const initialDueDate = urlParams.get('dueDate') || '';
 
   // Filter States
   const [activeTab, setActiveTab] = useState(initialType);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const [rentalStartDate, setRentalStartDate] = useState(initialStartDate);
+  const [rentalDueDate, setRentalDueDate] = useState(initialDueDate);
   const [sortOption, setSortOption] = useState('newest');
   const [aiTryOnOnly, setAiTryOnOnly] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(initialCategory ? [initialCategory] : []);
@@ -76,12 +84,7 @@ export default function CatalogPage() {
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
 
   // Backend Data States
-  const [products, setProducts] = useState([]);
-  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1, limit: 8 });
-  const [filterMeta, setFilterMeta] = useState(null);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [isFiltering, setIsFiltering] = useState(false);
-  const [errorMsg, setErrorMsg] = useState(null);
+  const [filterMeta, setFilterMeta] = useState(() => catalogMetadataResource.peek()?.data || null);
 
   // Favorites
   const [favorites, setFavorites] = useState(() => {
@@ -122,8 +125,8 @@ export default function CatalogPage() {
   // Load filter metadata from GET /api/products/meta/filters
   useEffect(() => {
     let isMounted = true;
-    productService
-      .getFilterMeta()
+    catalogMetadataResource
+      .get()
       .then((res) => {
         if (isMounted && res?.data) {
           setFilterMeta(res.data);
@@ -135,64 +138,31 @@ export default function CatalogPage() {
     };
   }, []);
 
-  // Fetch products from GET /api/products with params
-  const fetchProducts = useCallback(async (isFirstLoad = false) => {
-    if (isFirstLoad) {
-      setInitialLoading(true);
-    } else {
-      setIsFiltering(true);
-    }
-    setErrorMsg(null);
-    try {
-      const params = {
-        page: currentPage,
-        limit: 8,
-        sort: sortOption,
-      };
+  const productParams = useMemo(() => {
+    const params = {
+      page: currentPage,
+      limit: 8,
+      sort: sortOption,
+    };
 
-      if (activeTab && activeTab !== 'all') params.type = activeTab;
-      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-      if (selectedCategories.length > 0) params.category = selectedCategories.join(',');
-      if (selectedSizes.length > 0) params.sizes = selectedSizes.join(',');
-      if (selectedColors.length > 0) params.colors = selectedColors.join(',');
-      if (selectedConditions.length > 0) params.condition = selectedConditions.join(',');
-      if (aiTryOnOnly) params.aiTryOn = true;
-      if (debouncedMinPrice > 100000) params.minPrice = debouncedMinPrice;
-      if (debouncedMaxPrice < 10000000) params.maxPrice = debouncedMaxPrice;
-
-      const res = await productService.getProducts(params);
-      let list = [];
-      if (res && res.success && Array.isArray(res.data)) {
-        list = res.data;
-        if (res.pagination) {
-          setPagination(res.pagination);
-        }
-      } else if (Array.isArray(res)) {
-        list = res;
-        setPagination({ total: res.length, page: 1, totalPages: 1, limit: 8 });
-      } else {
-        setProducts([]);
-        setPagination({ total: 0, page: 1, totalPages: 1, limit: 8 });
-        return;
+    if (activeTab && activeTab !== 'all') params.type = activeTab;
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+    if (selectedCategories.length > 0) params.category = selectedCategories.join(',');
+    if (selectedSizes.length > 0) params.sizes = selectedSizes.join(',');
+    if (selectedColors.length > 0) params.colors = selectedColors.join(',');
+    if (selectedConditions.length > 0) params.condition = selectedConditions.join(',');
+    if (aiTryOnOnly) params.aiTryOn = true;
+    if (debouncedMinPrice > 100000) params.minPrice = debouncedMinPrice;
+    if (debouncedMaxPrice < 10000000) params.maxPrice = debouncedMaxPrice;
+    if (activeTab !== 'sale' && rentalStartDate && rentalDueDate) {
+      const range = validateRentalDates(rentalStartDate, rentalDueDate);
+      if (range.isValid) {
+        params.startDate = rentalStartDate;
+        params.dueDate = rentalDueDate;
       }
-
-      // Safeguard: Đảm bảo khi chọn tab 'sale', tuyệt đối không hiển thị sản phẩm thuần thuê (tag === 'rental')
-      if (activeTab === 'sale') {
-        list = list.filter((item) => item.tag !== 'rental');
-      } else if (activeTab === 'rental') {
-        list = list.filter((item) => item.tag !== 'sale');
-      }
-
-      setProducts(list);
-    } catch (err) {
-      console.error('Lỗi khi gọi API /api/products:', err);
-      setErrorMsg(err.message || 'Không thể kết nối đến máy chủ backend.');
-      setProducts([]);
-      setPagination({ total: 0, page: 1, totalPages: 1, limit: 8 });
-    } finally {
-      setInitialLoading(false);
-      setIsFiltering(false);
     }
+
+    return params;
   }, [
     currentPage,
     activeTab,
@@ -204,13 +174,11 @@ export default function CatalogPage() {
     aiTryOnOnly,
     debouncedMinPrice,
     debouncedMaxPrice,
+    rentalStartDate,
+    rentalDueDate,
     sortOption,
   ]);
-
-  // Effect chạy lần đầu tiên khi vào trang
-  useEffect(() => {
-    fetchProducts(products.length === 0);
-  }, [fetchProducts]);
+  const { products, pagination, initialLoading, isFiltering, errorMsg, retry: fetchProducts } = useCatalogProducts(productParams);
 
   // Toggle favorite
   const toggleFavorite = (e, productId) => {
@@ -267,6 +235,8 @@ export default function CatalogPage() {
     setAiTryOnOnly(false);
     setMinPrice(100000);
     setMaxPrice(10000000);
+    setRentalStartDate('');
+    setRentalDueDate('');
     setSortOption('newest');
     setCurrentPage(1);
   };
@@ -333,6 +303,13 @@ export default function CatalogPage() {
     return [];
   }, [filterMeta]);
 
+  const hasValidDateFilter = Boolean(
+    activeTab !== 'sale' &&
+    rentalStartDate &&
+    rentalDueDate &&
+    validateRentalDates(rentalStartDate, rentalDueDate).isValid
+  );
+
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedSizes.length > 0 ||
@@ -340,6 +317,7 @@ export default function CatalogPage() {
     selectedConditions.length > 0 ||
     aiTryOnOnly ||
     activeTab !== 'all' ||
+    hasValidDateFilter ||
     debouncedSearch.trim() !== '';
 
   return (
@@ -545,6 +523,23 @@ export default function CatalogPage() {
               </span>
             )}
 
+            {hasValidDateFilter && (
+              <span className="catalog-chip-pill">
+                Lịch thuê: {rentalStartDate} → {rentalDueDate}
+                <button
+                  className="catalog-chip-remove"
+                  onClick={() => {
+                    setRentalStartDate('');
+                    setRentalDueDate('');
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Xóa bộ lọc ngày thuê"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
             <button className="catalog-chip-clear-all" onClick={resetFilters} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <RotateCcw size={12} />
               Xóa tất cả
@@ -574,6 +569,65 @@ export default function CatalogPage() {
 
           {!sidebarCollapsed && (
             <>
+              {/* Lọc theo lịch thuê (UC-30 / WBS E36) */}
+              {activeTab !== 'sale' && (
+                <div className="catalog-filter-group">
+                  <div className="catalog-filter-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Calendar size={14} color="#C5A880" />
+                      <span>Tìm theo ngày thuê</span>
+                    </div>
+                    {(rentalStartDate || rentalDueDate) && (
+                      <button
+                        type="button"
+                        className="catalog-category-clear-btn"
+                        onClick={() => {
+                          setRentalStartDate('');
+                          setRentalDueDate('');
+                          setCurrentPage(1);
+                        }}
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div>
+                      <label htmlFor="catalog-start-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày nhận</label>
+                      <input
+                        id="catalog-start-date"
+                        type="date"
+                        min={formatLocalDate(new Date())}
+                        value={rentalStartDate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRentalStartDate(val);
+                          if (val && (!rentalDueDate || rentalDueDate < val)) {
+                            setRentalDueDate(val);
+                          }
+                          setCurrentPage(1);
+                        }}
+                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="catalog-due-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày trả</label>
+                      <input
+                        id="catalog-due-date"
+                        type="date"
+                        min={rentalStartDate || formatLocalDate(new Date())}
+                        value={rentalDueDate}
+                        onChange={(e) => {
+                          setRentalDueDate(e.target.value);
+                          setCurrentPage(1);
+                        }}
+                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* AI Try-on Toggle */}
               <div className="catalog-ai-box">
                 <div>
@@ -913,7 +967,13 @@ export default function CatalogPage() {
                       {/* Product Image */}
                       {mainImage ? (
                         <img
-                          src={mainImage}
+                          src={productThumbnail(mainImage)}
+                          srcSet={productThumbnail(mainImage) !== mainImage ? `${productThumbnail(mainImage)} 400w, ${productThumbnail(mainImage, 800)} 800w` : undefined}
+                          sizes="(max-width: 640px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                          loading="lazy"
+                          decoding="async"
+                          width="400"
+                          height="533"
                           alt={item.name}
                           className="product-card-img"
                           onError={(e) => {

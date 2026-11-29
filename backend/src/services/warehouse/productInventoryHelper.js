@@ -1,6 +1,9 @@
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { sumAvailable, sumByVariantLocation } from './balanceQueryService.js';
 import { getCustomerStock } from './customer-stock-query.js';
+import { canQueryRentalSchedule, getRentalDateAvailability, loadRentalBookingsByPair } from './rentalDateAvailabilityService.js';
+import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
+import { formatLocalDateString, validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 
 export const formatLocationAddress = (loc) => {
   if (!loc) return '';
@@ -24,6 +27,8 @@ export const isWarehouseLocation = (loc) => String(loc?.type || '').toLowerCase(
 export const isActiveStoreLocation = (loc) => Boolean(loc && loc.type === 'store' && loc.status === 'active' && !loc.isDeleted &&
   (!loc.shopId || !loc.shopId._id ||
     (!loc.shopId.isDeleted && (!loc.shopId.status || String(loc.shopId.status).toLowerCase() === 'active'))));
+export const loadCustomerStoreLocations = async () =>
+  (await InventoryLocation.find({ type: 'store', status: 'active' }).populate('shopId').lean()).filter(isActiveStoreLocation);
 export const validateActiveStoreLocation = async (locationId, session = null) => {
   const query = locationId ? InventoryLocation.findById(locationId) : null;
   if (query && session) query.session(session);
@@ -37,26 +42,61 @@ export const validateActiveStoreLocation = async (locationId, session = null) =>
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021
  * Customer snapshot: Balance ưu tiên, Item fallback chỉ khi thiếu Balance; chỉ chi nhánh `store` + `active`.
  * Trả thêm `variantAvailability: { [variantId]: { total, byLocation } }`; giữ nguyên các field cũ cho giao diện. */
-export const enrichProductsWithInventory = async (products = [], variants = []) => {
+export const enrichProductsWithInventory = async (products = [], variants = [], { startDate = null, dueDate = null, stores: suppliedStores = null, summary = false, compact = false } = {}) => {
   if (!products.length) return [];
   const variantIds = variants.map(v => v._id);
-  const stores = variantIds.length
-    ? (await InventoryLocation.find({ type: 'store', status: 'active' }).populate('shopId').lean()).filter(isActiveStoreLocation)
-    : [];
+  const stores = suppliedStores ? suppliedStores.filter(isActiveStoreLocation) : variantIds.length ? await loadCustomerStoreLocations() : [];
   const storeById = new Map(stores.map(loc => [idOf(loc), loc]));
-  const balances = stores.length ? await getCustomerStock({ locationIds: stores.map(loc => loc._id), variantIds }) : [];
+  const hasDateRange = Boolean(startDate && dueDate);
+  const storeIds = stores.map(loc => loc._id);
+  const balancesPromise = stores.length
+    ? (hasDateRange
+        ? getRentalDateAvailability({ locationIds: storeIds, variantIds, startDate, dueDate }).then(result => result.rows)
+        : getCustomerStock({ locationIds: storeIds, variantIds }))
+    : [];
+  const bookingsPromise = !hasDateRange && stores.length && variantIds.length && canQueryRentalSchedule()
+    ? loadRentalBookingsByPair({ locationIds: storeIds, variantIds }) : null;
+  const [balances, bookingsData] = await Promise.all([balancesPromise, bookingsPromise]);
   const availability = sumByVariantLocation(balances);
+  const now = new Date();
+  const variantsByProduct = new Map();
+  for (const variant of variants) {
+    const key = idOf(variant.productId);
+    if (!variantsByProduct.has(key)) variantsByProduct.set(key, []);
+    variantsByProduct.get(key).push(variant);
+  }
   return products.map(product => {
-    const pVariants = variants.filter(v => idOf(v.productId) === idOf(product));
+    const pVariants = variantsByProduct.get(idOf(product)) || [];
     const variantAvailability = {};
     const locations = new Map();
+    let rentalPoolQuantity = 0;
+    let totalAvailable = 0;
     for (const v of pVariants) {
       const vid = idOf(v);
       const entry = availability[vid] || { total: 0, byLocation: {} };
-      variantAvailability[vid] = entry;
+      if (!compact && !summary) variantAvailability[vid] = entry;
       for (const [lid, cell] of Object.entries(entry.byLocation)) {
         const loc = storeById.get(lid);
         if (!loc) continue;
+        totalAvailable += cell.available;
+        if (!hasDateRange) {
+          if (bookingsData) {
+            const pairBookings = bookingsData.byPair.get(`${vid}:${lid}`) || [];
+            const saleQty = bookingsData.activeSaleByPair.get(`${vid}:${lid}`) || 0;
+            const rentalHold = computeRentalHoldOnHand({
+              bookings: pairBookings,
+              rentingCount: cell.renting,
+              maxOnHandAvailable: Math.max(0, cell.onHand - cell.unavailable),
+              turnaroundDays: RENTAL_TURNAROUND_DAYS,
+              now,
+            });
+            const nonRentalReserved = Math.max(saleQty, Math.max(0, cell.reserved - rentalHold));
+            rentalPoolQuantity += Math.max(0, cell.onHand - cell.unavailable - nonRentalReserved + cell.renting);
+          } else {
+            rentalPoolQuantity += cell.available + cell.renting;
+          }
+        }
+        if (summary) continue;
         if (!locations.has(lid)) locations.set(lid, {
           locationId: lid, shopId: loc.shopId?._id || loc.shopId || null, name: loc.name,
           type: loc.type, status: loc.status, address: formatLocationAddress(loc),
@@ -68,14 +108,18 @@ export const enrichProductsWithInventory = async (products = [], variants = []) 
         branch.quantityOnHand += cell.onHand;
         branch.quantityAvailable += cell.available;
         branch.quantity += cell.available;
-        branch.variantQuantities[vid] = cell.available;
+        if (!compact) branch.variantQuantities[vid] = cell.available;
       }
     }
+    if (summary) return { ...product, quantityAvailable: totalAvailable,
+      inStock: totalAvailable > 0 || (String(product.tag).toLowerCase() !== 'sale' && rentalPoolQuantity > 0) };
     const branches = [...locations.values()];
-    for (const branch of branches) for (const v of pVariants) branch.variantQuantities[idOf(v)] ??= 0;
+    if (!compact) for (const branch of branches) for (const v of pVariants) branch.variantQuantities[idOf(v)] ??= 0;
     const quantity = branches.reduce((sum, b) => sum + b.quantity, 0);
+    const effectiveRentalPool = hasDateRange ? quantity : rentalPoolQuantity;
     return { ...product, branches, variantAvailability, inventoryKnown: true, quantity, quantityAvailable: quantity,
-      quantityOnHand: branches.reduce((sum, b) => sum + b.quantityOnHand, 0), inStock: quantity > 0,
+      rentalPoolQuantity: effectiveRentalPool,
+      quantityOnHand: branches.reduce((sum, b) => sum + b.quantityOnHand, 0), inStock: quantity > 0 || (String(product.tag).toLowerCase() !== 'sale' && effectiveRentalPool > 0),
       branchAddress: branches[0]?.address || 'Chưa có hàng tại chi nhánh', branchName: branches[0]?.name || '',
     };
   });
@@ -93,5 +137,35 @@ const checkAvailability = async (variantId, locationId, requestedQty, session = 
   return { available, availableQty, code: available ? null : 'ERR_OUT_OF_STOCK',
     message: available ? 'Còn hàng khả dụng' : 'Chi nhánh chỉ còn ' + availableQty + ' sản phẩm khả dụng.' };
 };
-export const checkRentalAvailability = (variantId, locationId, requestedQty = 1, startDate, dueDate, session = null) => checkAvailability(variantId, locationId, requestedQty, session);
+export const checkRentalAvailability = async (variantId, locationId, requestedQty = 1, startDate = null, dueDate = null, session = null) => {
+  if (!startDate || !dueDate) {
+    return checkAvailability(variantId, locationId, requestedQty, session);
+  }
+  const branch = await validateActiveStoreLocation(locationId, session);
+  if (!variantId || !branch.valid) {
+    return { available: false, availableQty: 0, code: branch.code || 'ERR_INVALID_VARIANT', message: branch.message || 'Thiếu biến thể.' };
+  }
+  const normStart = startDate instanceof Date ? formatLocalDateString(startDate) : String(startDate);
+  const normDue = dueDate instanceof Date ? formatLocalDateString(dueDate) : String(dueDate);
+  const range = validateCalendarRentalRange(normStart, normDue);
+  if (!range.valid) {
+    return { available: false, availableQty: 0, code: range.code, message: range.message };
+  }
+  const { rows } = await getRentalDateAvailability({
+    locationIds: [locationId],
+    variantIds: [variantId],
+    startDate: normStart,
+    dueDate: normDue,
+  }, session);
+  const availableQty = sumAvailable(rows);
+  const available = Number.isInteger(requestedQty) && requestedQty > 0 && availableQty >= requestedQty;
+  return {
+    available,
+    availableQty,
+    code: available ? null : 'ERR_OUT_OF_STOCK',
+    message: available
+      ? 'Còn hàng khả dụng cho kỳ thuê đã chọn'
+      : `Chi nhánh chỉ còn ${availableQty} sản phẩm khả dụng trong khoảng ngày đã chọn.`,
+  };
+};
 export const checkSalesAvailability = (variantId, locationId, requestedQty = 1, session = null) => checkAvailability(variantId, locationId, requestedQty, session);

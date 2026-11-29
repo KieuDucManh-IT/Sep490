@@ -15,7 +15,10 @@ export default function CheckoutBranchPicker({ items, disabled = false }) {
     const token = ++request.current;
     setError(''); setSelection({ item, branches: null });
     try {
-      const response = await productService.getProductById(item.productId);
+      const dateParams = item.orderType === 'rental' && item.startDate && item.dueDate
+        ? { startDate: item.startDate, dueDate: item.dueDate }
+        : null;
+      const response = await productService.getProductById(item.productId, dateParams);
       const product = response?.data;
       if (!product?.variants?.some(v => String(v._id) === String(item.variantId))) throw new Error('Biến thể không còn khả dụng. Vui lòng chọn lại sản phẩm từ trang chi tiết.');
       const branches = (product.branches || []).filter(branch => (variantStock(branch, item.variantId) ?? 0) >= item.quantity);

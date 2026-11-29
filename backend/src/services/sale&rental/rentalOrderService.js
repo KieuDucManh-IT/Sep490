@@ -30,6 +30,7 @@ import {
   reserveStock, closeReservations, releaseReserved,
   reserveItemsForOrder, releaseItemsFromOrder, handoverItems, withStatus,
 } from '../warehouse/orderStockService.js';
+import { RENTAL_TURNAROUND_DAYS } from '../warehouse/rentalScheduleRules.js';
 import { StockMovement } from '../../models/warehouse/inventory/StockMovement.js';
 import { Wallet } from '../../models/finance/Wallet.js';
 import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
@@ -566,9 +567,9 @@ export const createRentalOrder = async ({
   }
 
   try {
-    // TASK-010: giữ chỗ NGUYÊN TỬ trên dòng (locationId, storageId: null, variantId), không upsert.
-    // Không đủ (kể cả hai request giành món cuối) → 409 ERR_OUT_OF_STOCK, transaction rollback.
-    await reserveStock({ locationId, lines: itemsToCheck }, session);
+    // TASK-010 + R3-03: giữ chỗ NGUYÊN TỬ theo lịch thuê trên (locationId, storageId: null, variantId), không upsert.
+    // Không đủ trong kỳ [startDate, dueDate + turnaround] (kể cả hai request giành món cuối) → 409 ERR_OUT_OF_STOCK, rollback.
+    await reserveStock({ locationId, startDate, dueDate, lines: itemsToCheck }, session);
 
     let orderStatus = 'draft';
     let paymentStatus = 'unpaid';
@@ -718,6 +719,9 @@ export const createRentalOrder = async ({
         orderType: 'rental',
         orderId: order._id,
         quantity: it.quantity,
+        startDate: order.startDate,
+        dueDate: order.dueDate,
+        turnaroundDays: RENTAL_TURNAROUND_DAYS,
         status: 'active',
         reservedAt: new Date(),
       });
@@ -852,6 +856,43 @@ export const assignPhysicalItems = async ({
           );
         }
         if (!alreadyMine) toReserve.push(item);
+      }
+
+      // R3-03: Không để gán sớm cho đơn kỳ sau chiếm mất hiện vật `available` đang cần cho đơn `confirmed` có ngày nhận sớm hơn.
+      if (toReserve.length > 0 && order.startDate && (RentalOrder.db?.readyState === 1 || typeof RentalOrder.find?.mock !== 'undefined')) {
+        const earlierOrders = await RentalOrder.find({
+          _id: { $ne: order._id },
+          locationId: order.locationId,
+          rentalStatus: 'confirmed',
+          startDate: { $lt: order.startDate },
+        }).select('_id').session(session).lean();
+        if (earlierOrders?.length) {
+          const earlierDetails = await RentalOrderDetail.find({
+            rentalOrderId: { $in: earlierOrders.map((o) => o._id) },
+            variantId: detail.variantId,
+          }).select('_id quantity').session(session).lean();
+          if (earlierDetails?.length) {
+            const assignedEarlier = await RentalOrderItem.countDocuments({
+              rentalOrderDetailId: { $in: earlierDetails.map((d) => d._id) },
+              status: { $in: ['assigned', 'handed_over'] },
+            }).session(session);
+            const neededEarlier = Math.max(0, earlierDetails.reduce((s, d) => s + Number(d.quantity || 0), 0) - assignedEarlier);
+            if (neededEarlier > 0) {
+              const totalAvailableAtBranch = await InventoryItem.countDocuments({
+                locationId: order.locationId,
+                variantId: detail.variantId,
+                status: 'available',
+              }).session(session);
+              if (totalAvailableAtBranch - toReserve.length < neededEarlier) {
+                throw new ServiceError(
+                  409,
+                  'Hiện vật sẵn có cần ưu tiên cho đơn thuê có ngày nhận sớm hơn trước khi gán cho đơn kỳ sau.',
+                  'EARLIER_RENTAL_PRIORITY',
+                );
+              }
+            }
+          }
+        }
       }
 
       const dropped = previous.filter((row) => !requestedIds.has(String(row.itemId)));

@@ -23,82 +23,10 @@ import {
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
-import productService from '../../services/productService';
+import useHomeProducts from '../../hooks/useHomeProducts';
+import { productThumbnail } from '../../utils/productThumbnail';
 import { getUserLocation } from '../../utils/userLocation';
 import '../../styles/HomePage.css';
-
-// 5 Featured Products exactly matching the reference mockup
-const FEATURED_PRODUCTS = [
-  {
-    id: 'VESTORA-DR-089',
-    type: 'Cho thuê',
-    typeBadge: 'rental',
-    title: 'Đầm dạ hội ánh tím',
-    rating: '4.9',
-    reviews: '128',
-    inStock: true,
-    price: 350000,
-    priceUnit: '/ 3 ngày',
-    image: '/assets/purple_gown.jpg',
-    isRental: true,
-  },
-  {
-    id: 'VESTORA-BZ-012',
-    type: 'Mua sản phẩm',
-    typeBadge: 'sale',
-    title: 'Blazer thanh lịch',
-    rating: '4.8',
-    reviews: '96',
-    inStock: true,
-    price: 180000,
-    priceUnit: '',
-    image: '/assets/beige_blazer.jpg',
-    isRental: false,
-    isSale: true,
-  },
-  {
-    id: 'VESTORA-AD-007',
-    type: 'Cho thuê',
-    typeBadge: 'rental',
-    title: 'Áo dài cách tân',
-    rating: '4.9',
-    reviews: '74',
-    inStock: true,
-    price: 250000,
-    priceUnit: '/ 3 ngày',
-    image: '/assets/ao_dai.jpg',
-    isRental: true,
-  },
-  {
-    id: 'VESTORA-BG-045',
-    type: 'Mua sản phẩm',
-    typeBadge: 'sale',
-    title: 'Túi dây tiệc mini',
-    rating: '4.7',
-    reviews: '52',
-    inStock: true,
-    price: 120000,
-    priceUnit: '',
-    image: '/assets/mini_bag.jpg',
-    isRental: false,
-    isSale: true,
-  },
-  {
-    id: 'VESTORA-BD-022',
-    type: 'Cho thuê',
-    typeBadge: 'rental',
-    title: 'Đầm body đen',
-    rating: '4.8',
-    reviews: '110',
-    inStock: true,
-    price: 300000,
-    priceUnit: '/ 3 ngày',
-    image: '/assets/black_dress.jpg',
-    isRental: true,
-  },
-];
-
-
 
 // Style suggestion categories
 const STYLE_CATEGORIES = [
@@ -135,8 +63,7 @@ export default function HomePage() {
   const [carouselIndex, setCarouselIndex] = useState(0);
 
   // Real backend products state
-  const [apiProducts, setApiProducts] = useState([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  const { products: apiProducts, loading: loadingProducts, refreshing, error: productsError, retry: retryProducts } = useHomeProducts();
   const [userLoc, setUserLoc] = useState(getUserLocation);
 
   useEffect(() => {
@@ -182,87 +109,9 @@ export default function HomePage() {
     return new Intl.NumberFormat('vi-VN').format(val) + 'đ';
   };
 
-  // 1. Fetch real products from backend API (/api/products)
-  useEffect(() => {
-    let isMounted = true;
-    async function loadBackendProducts() {
-      try {
-        setLoadingProducts(true);
-        const res = await productService.getProducts({
-          limit: 20,
-          sort: 'newest',
-        });
-        if (isMounted && res?.data && Array.isArray(res.data) && res.data.length > 0) {
-          const availableList = res.data.filter((p) => {
-            if (p.inStock === false) return false;
-            if (p.quantityAvailable != null && p.quantityAvailable <= 0) return false;
-            if (p.quantity != null && p.quantity <= 0) return false;
-            return true;
-          });
-          const mapped = availableList.map((p) => {
-            const isRental =
-              p.tag === 'rental' ||
-              (p.rentalPricePer3Days && p.rentalPricePer3Days > 0) ||
-              (p.rentalPricePerDay && p.rentalPricePerDay > 0);
-            const isSale =
-              p.tag === 'sale' ||
-              (p.salePrice && p.salePrice > 0);
-            const isBoth = p.tag === 'both' || (isRental && isSale);
-
-            let type = 'Cho thuê';
-            let typeBadge = 'rental';
-            if (isBoth) {
-              type = 'Thuê & Mua';
-              typeBadge = 'both';
-            } else if (p.tag === 'sale' || (isSale && !isRental)) {
-              type = 'Mua sản phẩm';
-              typeBadge = 'sale';
-            }
-
-            const price = isSale && !isBoth
-              ? (p.salePrice || 0)
-              : (p.rentalPricePer3Days || (p.rentalPricePerDay ? p.rentalPricePerDay * 3 : (p.salePrice || 0)));
-
-            const mainImage = (p.images && p.images.length > 0 && p.images[0]) || p.image || '/assets/purple_gown.jpg';
-
-            return {
-              id: p._id || p.productCode || p.sku,
-              type: type,
-              typeBadge: typeBadge,
-              title: p.name,
-              rating: typeof p.rating === 'number' ? Number(p.rating).toFixed(1) : '4.9',
-              reviews: typeof p.reviewsCount === 'number' ? p.reviewsCount : 95,
-              // TASK-011: số khả dụng từ API (InventoryBalance, chỉ chi nhánh); không tự suy ra khi thiếu.
-              inStock: p.inStock !== false && Number(p.quantityAvailable ?? p.quantity ?? 0) > 0,
-              quantity: p.quantityAvailable ?? p.quantity,
-              quantityOnHand: p.quantityOnHand,
-              branchAddress: p.branchAddress,
-              branchName: p.branchName,
-              price: price,
-              priceUnit: isRental && price > 0 ? '/ 3 ngày' : '',
-              image: mainImage,
-              isRental: isRental,
-              isSale: isSale,
-              raw: p,
-            };
-          });
-          setApiProducts(mapped);
-        }
-      } catch (err) {
-        console.warn('Không thể kết nối API /api/products, sử dụng dữ liệu mặc định:', err);
-      } finally {
-        if (isMounted) setLoadingProducts(false);
-      }
-    }
-    loadBackendProducts();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
   // Filter products by mode (Tất cả / Cho thuê / Mua sản phẩm)
   const allFilteredProducts = useMemo(() => {
-    const source = apiProducts.length > 0 ? apiProducts : FEATURED_PRODUCTS;
+    const source = apiProducts;
     return source.filter((item) => {
       if (productFilter === 'RENTAL') return item.isRental || item.typeBadge === 'rental' || item.typeBadge === 'both';
       if (productFilter === 'SALE' || productFilter === 'RESALE') return item.isSale || item.typeBadge === 'sale' || item.typeBadge === 'both';
@@ -510,8 +359,24 @@ export default function HomePage() {
           </div>
 
           {/* Product Cards Row */}
-          <div className="products-carousel-grid">
-            {visibleProducts.map((product) => {
+          {productsError && (
+            <p className="home-products-message" role="alert">
+              {apiProducts.length ? 'Chưa cập nhật được sản phẩm. Giá và tồn có thể đã thay đổi.' : 'Chưa tải được sản phẩm.'}
+              <button type="button" onClick={retryProducts}>Thử lại</button>
+            </p>
+          )}
+          {!loadingProducts && !productsError && allFilteredProducts.length === 0 && (
+            <p className="home-products-message" role="status">Chưa có sản phẩm phù hợp. <Link to="/catalog">Xem bộ sưu tập</Link></p>
+          )}
+          {loadingProducts && <p className="home-products-message" role="status">Đang tải sản phẩm…</p>}
+          {refreshing && !loadingProducts && <p className="home-products-message" role="status">Đang cập nhật sản phẩm…</p>}
+          <div className="products-carousel-grid" aria-busy={loadingProducts || refreshing}>
+            {loadingProducts && apiProducts.length === 0 ? Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="modern-product-card home-product-skeleton" aria-hidden="true">
+                <div className="card-media-box" />
+                <div className="card-info-box"><span /><span /><span /></div>
+              </div>
+            )) : visibleProducts.map((product) => {
               const isFav = favoriteIds.includes(String(product.id));
               return (
                 <div key={product.id} className="modern-product-card">
@@ -533,11 +398,20 @@ export default function HomePage() {
                       />
                     </button>
                     <img
-                      src={product.image}
+                      src={productThumbnail(product.image)}
+                      srcSet={productThumbnail(product.image) !== product.image && product.image ? `${productThumbnail(product.image)} 400w, ${productThumbnail(product.image, 800)} 800w` : undefined}
+                      sizes="(max-width: 640px) 45vw, (max-width: 1200px) 30vw, 20vw"
+                      loading="lazy"
+                      decoding="async"
+                      width="400"
+                      height="460"
                       alt={product.title}
                       className="product-card-img"
                       onError={(e) => {
-                        e.target.src = '/assets/purple_gown.jpg';
+                        if (!e.currentTarget.src.endsWith('/assets/purple_gown.jpg')) {
+                          e.currentTarget.removeAttribute('srcset');
+                          e.currentTarget.src = '/assets/purple_gown.jpg';
+                        }
                       }}
                     />
                   </div>
@@ -545,12 +419,14 @@ export default function HomePage() {
                   <div className="card-info-box">
                     <h3 className="card-product-name" title={product.title}>{product.title}</h3>
                     <div className="card-meta-line" style={{ display: 'flex', alignItems: 'center' }}>
-                      <Star size={13} fill="#C5A880" color="#C5A880" className="rating-star" />
-                      <span className="rating-score">{product.rating}</span>
-                      <span className="rating-count">({product.reviews})</span>
-                      <span className="meta-separator">•</span>
+                      {product.rating != null && product.reviews > 0 && <>
+                        <Star size={13} fill="#C5A880" color="#C5A880" className="rating-star" />
+                        <span className="rating-score">{product.rating}</span>
+                        <span className="rating-count">({product.reviews})</span>
+                        <span className="meta-separator">•</span>
+                      </>}
                       <span className="stock-indicator">
-                        <span className={`stock-dot ${product.inStock === false ? 'out-of-stock' : ''}`}></span> {product.inStock !== false ? `Còn hàng${product.quantity != null ? ` (${product.quantity})` : ''}` : 'Hết hàng'}
+                        <span className={`stock-dot ${product.availability === 'unavailable' ? 'out-of-stock' : ''}`}></span> {product.stockLabel}
                       </span>
                     </div>
 
@@ -560,23 +436,6 @@ export default function HomePage() {
                         <span className="price-unit">{product.priceUnit}</span>
                       )}
                     </div>
-
-                    {(product.quantity != null || product.branchAddress) && (
-                      <div className="card-attributes-list" style={{ marginBottom: '8px', gap: '3px' }}>
-                        {product.quantity != null && (
-                          <div className="card-attr-row card-quantity-row" style={{ display: 'flex', alignItems: 'center' }}>
-                            <Package size={13} color="#C5A880" className="card-attr-icon" style={{ marginRight: '5px' }} />
-                            <span>Số lượng: <strong>{product.quantity}</strong></span>
-                          </div>
-                        )}
-                        {product.branchAddress && (
-                          <div className="card-attr-row card-branch-row" title={product.branchAddress} style={{ display: 'flex', alignItems: 'center' }}>
-                            <MapPin size={13} color="#C5A880" className="card-attr-icon" style={{ marginRight: '5px' }} />
-                            <span className="card-branch-text">{product.branchAddress}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
 
                     <Link to={`/product/${product.id}`} className="card-action-btn">
                       Xem chi tiết

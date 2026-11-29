@@ -46,6 +46,16 @@ function RadarShopCard({ store, isSelected, userLocation, onSelect, onNavigateTo
           <span className={`radar-card-status-badge ${store.status === 'ACTIVE' ? 'active' : 'inactive'}`}>
             {store.status === 'ACTIVE' ? 'Đang mở cửa' : 'Tạm đóng cửa'}
           </span>
+          {store.availability && (
+            <span
+              className={`radar-card-status-badge ${store.availability.hasStock ? 'active' : 'inactive'}`}
+              style={{ marginLeft: 6 }}
+            >
+              {store.availability.hasStock
+                ? `Còn ${store.availability.availableQty} món khả dụng`
+                : 'Hết hàng kỳ này'}
+            </span>
+          )}
           <h3>{store.name}</h3>
         </div>
 

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Crosshair, RotateCw, Loader2, Search, XCircle } from 'lucide-react';
+import { Crosshair, RotateCw, Loader2, Search, XCircle, Calendar } from 'lucide-react';
 import { RADIUS_OPTIONS } from '../hooks/useShopRadarData';
+import { formatLocalDate } from '../../../../services/cart/cartCalculations';
 
 export default function RadarControlsBar({
   userLocation,
@@ -11,6 +12,13 @@ export default function RadarControlsBar({
   searchTerm,
   onSearchChange,
   onClearSearch,
+  hasProductFilter = false,
+  startDate = '',
+  dueDate = '',
+  onStartDateChange,
+  onDueDateChange,
+  onlyAvailable = false,
+  onToggleOnlyAvailable,
 }) {
   return (
     <div className="radar-controls-container">
@@ -83,6 +91,40 @@ export default function RadarControlsBar({
               </button>
             ) : null}
           </div>
+
+          {hasProductFilter && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Calendar size={14} color="#C5A880" aria-hidden="true" />
+              <input
+                type="date"
+                aria-label="Ngày nhận"
+                min={formatLocalDate(new Date())}
+                value={startDate}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  onStartDateChange?.(v);
+                  if (v && (!dueDate || dueDate < v)) onDueDateChange?.(v);
+                }}
+                style={{ padding: '6px 10px', borderRadius: 999, border: '1px solid #e5e0d8', fontSize: 12 }}
+              />
+              <span style={{ fontSize: 12, color: '#6b7280' }}>→</span>
+              <input
+                type="date"
+                aria-label="Ngày trả"
+                min={startDate || formatLocalDate(new Date())}
+                value={dueDate}
+                onChange={(e) => onDueDateChange?.(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: 999, border: '1px solid #e5e0d8', fontSize: 12 }}
+              />
+              <button
+                type="button"
+                className={`radius-pill-btn ${onlyAvailable ? 'active' : ''}`}
+                onClick={() => onToggleOnlyAvailable?.()}
+              >
+                Chỉ chi nhánh còn hàng
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

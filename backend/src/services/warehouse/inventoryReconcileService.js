@@ -13,8 +13,10 @@ import { StockRelocation } from '../../models/warehouse/transfer/StockRelocation
 import { StockRelocationDetail } from '../../models/warehouse/transfer/StockRelocationDetail.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
+import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { balanceKey, checkBalanceInvariant, computeExpectedBalances, diffBalances } from './itemBalanceRules.js';
+import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 
 const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'];
 const ORDER_RESERVATION_TYPES = ['sale', 'rental'];
@@ -77,10 +79,76 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const orphanReservedItemIds = notHeld.filter((id) => !assignedToOrder.has(String(id)));
 
   const storeIds = await withSession(InventoryLocation.find({ type: 'store', ...(locationIds?.length ? { _id: { $in: toObjectIds(locationIds) } } : {}) }).distinct('_id'), session);
-  const orderReserved = storeIds.length ? (await withSession(InventoryReservation.aggregate([
-    { $match: { status: 'active', orderType: { $in: ORDER_RESERVATION_TYPES }, variantId: { $in: ids }, locationId: { $in: storeIds } } },
-    { $group: { _id: { locationId: '$locationId', variantId: '$variantId' }, quantity: { $sum: '$quantity' } } },
-  ]), session)).map((row) => ({ ...row._id, quantity: row.quantity })) : [];
+  const activeReservations = storeIds.length ? await withSession(InventoryReservation.find({
+    status: { $in: ['active', 'consumed'] },
+    orderType: { $in: ORDER_RESERVATION_TYPES },
+    variantId: { $in: ids },
+    locationId: { $in: storeIds },
+  }).lean(), session) : [];
+
+  const consumedRentalOrderIds = [...new Set(
+    activeReservations.filter((r) => r.orderType === 'rental' && r.status === 'consumed' && r.orderId).map((r) => String(r.orderId)),
+  )];
+  const inFlightOrderMap = consumedRentalOrderIds.length
+    ? new Map((await withSession(RentalOrder.find({
+        _id: { $in: toObjectIds(consumedRentalOrderIds) },
+        rentalStatus: { $in: ['renting', 'overdue', 'partially_returned'] },
+      }).select('_id startDate dueDate').lean(), session)).map((o) => [String(o._id), o]))
+    : new Map();
+
+  const saleTotals = new Map();
+  const rentalBookingsByPair = new Map();
+  for (const r of activeReservations) {
+    const key = `${r.locationId}|${r.variantId}`;
+    if (r.orderType === 'sale' && r.status === 'active') {
+      saleTotals.set(key, (saleTotals.get(key) || 0) + Number(r.quantity || 0));
+      continue;
+    }
+    if (r.orderType !== 'rental') continue;
+    if (r.status === 'active') {
+      if (!rentalBookingsByPair.has(key)) rentalBookingsByPair.set(key, { locationId: r.locationId, variantId: r.variantId, bookings: [] });
+      rentalBookingsByPair.get(key).bookings.push({
+        quantity: Number(r.quantity || 0),
+        startDate: r.startDate,
+        dueDate: r.dueDate,
+        turnaroundDays: r.turnaroundDays,
+        isInFlight: false,
+      });
+    } else if (r.status === 'consumed') {
+      const ord = inFlightOrderMap.get(String(r.orderId));
+      if (!ord) continue;
+      if (!rentalBookingsByPair.has(key)) rentalBookingsByPair.set(key, { locationId: r.locationId, variantId: r.variantId, bookings: [] });
+      rentalBookingsByPair.get(key).bookings.push({
+        quantity: Number(r.quantity || 0),
+        startDate: r.startDate || ord.startDate,
+        dueDate: r.dueDate || ord.dueDate,
+        turnaroundDays: r.turnaroundDays,
+        isInFlight: true,
+      });
+    }
+  }
+
+  const baseExpected = computeExpectedBalances({ statusCounts, heldCounts: [...heldMap.values()], orderReserved: [] });
+  const orderReserved = [];
+  for (const [key, qty] of saleTotals) {
+    const [locationId, variantId] = key.split('|');
+    orderReserved.push({ locationId, variantId, quantity: qty });
+  }
+  const now = new Date();
+  for (const [key, entry] of rentalBookingsByPair) {
+    const bKey = balanceKey({ locationId: entry.locationId, storageId: null, variantId: entry.variantId });
+    const bal = baseExpected.get(bKey);
+    const rentingCount = Number(bal?.quantityRenting || 0);
+    const maxCap = Math.max(0, Number(bal?.quantityOnHand || 0) - Number(bal?.quantityUnavailable || 0) - Number(bal?.quantityReserved || 0) - (saleTotals.get(key) || 0));
+    const holdQty = computeRentalHoldOnHand({
+      bookings: entry.bookings,
+      rentingCount,
+      maxOnHandAvailable: maxCap,
+      turnaroundDays: RENTAL_TURNAROUND_DAYS,
+      now,
+    });
+    if (holdQty > 0) orderReserved.push({ locationId: entry.locationId, variantId: entry.variantId, quantity: holdQty });
+  }
 
   const expected = computeExpectedBalances({ statusCounts, heldCounts: [...heldMap.values()], orderReserved });
   return { variantIds: ids, expected, orphanReservedItemIds };

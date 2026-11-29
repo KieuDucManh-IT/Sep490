@@ -61,6 +61,9 @@ export default function BranchLocationCard({
                 label: p.name,
                 name: p.name,
                 code: p.code,
+                _id: p._id,
+                provinceId: p.provinceId ?? p._id,
+                _isFallback: Boolean(p._isFallback),
               }))}
               value={formData.city || ''}
               onChange={(val, opt) => onProvinceChange(val, opt)}
@@ -93,6 +96,8 @@ export default function BranchLocationCard({
                 label: w.name,
                 name: w.name,
                 code: w.code,
+                _id: w._id,
+                wardCode: w.wardCode ?? String(w._id || w.code || ''),
               }))}
               value={formData.ward || ''}
               onChange={(val, opt) => onWardChange(val, opt)}

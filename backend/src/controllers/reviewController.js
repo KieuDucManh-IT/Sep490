@@ -72,7 +72,6 @@ export async function syncAllProductRatings() {
       { _id: { $nin: reviewedProductIds } },
       { $set: { rating: 0, reviewsCount: 0 } }
     );
-    console.log('[Reviews] Synchronized all product ratings with real backend reviews.');
   } catch (err) {
     console.warn('[Reviews] Failed to sync product ratings:', err.message);
   }

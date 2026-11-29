@@ -7,7 +7,7 @@ const idOf = (value) => String(value?._id || value || '');
 const skuPart = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 const previewSku = (product, form) => [product.productCode, form.color, form.size, ...Object.entries(form.attributes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}-${value}`)].map(skuPart).filter(Boolean).join('-');
 
-export default function ProductVariantsModal({ product, onClose, onChanged }) {
+export default function ProductVariantsModal({ product, readOnly = false, onClose, onChanged }) {
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,11 +59,11 @@ export default function ProductVariantsModal({ product, onClose, onChanged }) {
 
   return <div className="wm-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="wm-crud-modal wm-product-variants-modal" role="dialog" aria-modal="true" aria-labelledby="product-variants-title">
-      <header><div><span>QUẢN LÝ BIẾN THỂ</span><h2 id="product-variants-title">{product.productCode} · {product.name}</h2></div><button type="button" className="wm-modal-close" onClick={onClose} aria-label="Đóng"><X size={20} /></button></header>
+      <header><div><span>{readOnly ? 'BIẾN THỂ SẢN PHẨM' : 'QUẢN LÝ BIẾN THỂ'}</span><h2 id="product-variants-title">{product.productCode} · {product.name}</h2></div><button type="button" className="wm-modal-close" onClick={onClose} aria-label="Đóng"><X size={20} /></button></header>
       {error && <div className="wm-error">{error}</div>}
-      <div className="wm-variant-toolbar"><p>{variants.length} biến thể</p><button type="button" className="wm-primary-button" onClick={() => openEditor('create')}>+ Thêm biến thể</button></div>
+      <div className="wm-variant-toolbar"><p>{variants.length} biến thể</p>{!readOnly && <button type="button" className="wm-primary-button" onClick={() => openEditor('create')}>+ Thêm biến thể</button>}</div>
       <div className="wm-table-wrap"><table><thead><tr><th>SKU</th><th>Màu</th><th>Kích thước</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-        {loading ? <tr><td colSpan="5">Đang tải...</td></tr> : variants.length ? variants.map((variant) => <tr key={variant._id}><td><strong>{variant.sku}</strong></td><td>{variant.color || '—'}</td><td>{variant.size || '—'}</td><td>{variant.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</td><td className="wm-actions"><button type="button" className="secondary" onClick={() => openEditor('view', variant)}>Xem</button><button type="button" className="secondary" onClick={() => openEditor('edit', variant)}>Sửa</button><button type="button" className="danger" onClick={() => setConfirmDelete(variant)}>Xóa</button></td></tr>) : <tr><td colSpan="5">Sản phẩm chưa có biến thể.</td></tr>}
+        {loading ? <tr><td colSpan="5">Đang tải...</td></tr> : variants.length ? variants.map((variant) => <tr key={variant._id}><td><strong>{variant.sku}</strong></td><td>{variant.color || '—'}</td><td>{variant.size || '—'}</td><td>{variant.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</td><td className="wm-actions"><button type="button" className="secondary" onClick={() => openEditor('view', variant)}>Xem</button>{!readOnly && <><button type="button" className="secondary" onClick={() => openEditor('edit', variant)}>Sửa</button><button type="button" className="danger" onClick={() => setConfirmDelete(variant)}>Xóa</button></>}</td></tr>) : <tr><td colSpan="5">Sản phẩm chưa có biến thể.</td></tr>}
       </tbody></table></div>
       <footer className="wm-modal-footer"><button type="button" className="secondary" onClick={onClose}>Đóng</button></footer>
     </section>

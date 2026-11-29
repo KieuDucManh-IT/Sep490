@@ -3,6 +3,7 @@ import {
   filterHanoiProvinces,
   autoMatchProvince,
   autoMatchWard,
+  formatShippingError,
 } from './shippingUtils';
 
 describe('filterHanoiProvinces (Hanoi-only scope)', () => {
@@ -79,6 +80,37 @@ describe('cleanText, autoMatchProvince & autoMatchWard edge cases', () => {
 
     // Viết tắt "P. Ngọc Khánh" có dấu chấm không bị regex \b làm trượt match theo segment "50 Kim Mã"
     expect(autoMatchWard('', '', 'Tòa nhà A, 50 Kim Mã, P. Ngọc Khánh, Ba Đình, Hà Nội', wards)?.WardCode).toBe('100106');
+  });
+});
+
+describe('formatShippingError', () => {
+  it('chuyển log kỹ thuật context deadline exceeded, URL nội bộ GHN và 504/ECONNABORTED sang thông báo thân thiện cho khách hàng', () => {
+    const rawDeadline = {
+      status: 400,
+      message:
+        'Lỗi gọi API: inside_warehouse_route_by_address - Post "https://hub-stg-api.ghn.dev/hms/v2/route-by-address": context deadline exceeded (Client.Timeout exceeded while awaiting headers)',
+    };
+    const resCustomer = formatShippingError(rawDeadline, { isCustomer: true });
+    expect(resCustomer.needCooldown).toBe(true);
+    expect(resCustomer.msg).not.toMatch(/hub-stg-api|context deadline|route-by-address|timeout/i);
+    expect(resCustomer.msg).toMatch(/quý khách vui lòng đợi vài giây/i);
+
+    const abortErr = { code: 'ECONNABORTED', message: 'Thời gian chờ phản hồi quá 60s, vui lòng bấm thử lại.' };
+    expect(formatShippingError(abortErr, { isCustomer: true }).needCooldown).toBe(true);
+    expect(formatShippingError(abortErr, { isCustomer: true }).msg).not.toMatch(/timeout|60s/i);
+
+    const upstreamErr = { status: 502, code: 'GHN_UPSTREAM_ERROR', message: 'Cổng vận chuyển GHN đang gặp sự cố xác thực hoặc kết nối' };
+    expect(formatShippingError(upstreamErr, { isCustomer: true }).msg).toMatch(/tạm thời bị gián đoạn/i);
+
+    const rawUrlErr = new Error('Lỗi gọi API: xyz https://internal.ghn.dev/test');
+    expect(formatShippingError(rawUrlErr, { isCustomer: false }).msg).not.toMatch(/internal\.ghn\.dev/);
+    expect(formatShippingError(rawUrlErr, { isCustomer: false }).needCooldown).toBe(true);
+
+    const validationErr = { status: 400, message: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại.' };
+    expect(formatShippingError(validationErr, { isCustomer: false })).toEqual({
+      msg: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại.',
+      needCooldown: false,
+    });
   });
 });
 

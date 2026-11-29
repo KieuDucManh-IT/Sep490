@@ -322,3 +322,75 @@ export const normalizeShipmentDisplayItems = (items = [], orderItems = []) => {
     };
   });
 };
+
+/**
+ * Chuẩn hóa lỗi API/GHN thành thông báo tiếng Việt thân thiện, ẩn log kỹ thuật khỏi người dùng.
+ */
+export const formatShippingError = (err, { isCustomer = false, defaultMessage = '' } = {}) => {
+  const status = Number(err?.status ?? err?.response?.status ?? 0);
+  const code = String(err?.code || err?.data?.code || err?.response?.data?.code || '').toUpperCase();
+  const raw = typeof err === 'string' ? err : String(err?.message || '');
+  const low = raw.toLowerCase();
+
+  const isTimeout =
+    code === 'GHN_TIMEOUT' ||
+    code === 'ECONNABORTED' ||
+    status === 504 ||
+    low.includes('context deadline exceeded') ||
+    low.includes('client.timeout') ||
+    low.includes('awaiting headers') ||
+    low.includes('quá 60s') ||
+    low.includes('quá chậm');
+
+  if (isTimeout) {
+    return {
+      msg: isCustomer
+        ? 'Hệ thống đơn vị vận chuyển đang phản hồi chậm, quý khách vui lòng đợi vài giây rồi bấm gửi lại nhé.'
+        : 'Cổng GHN đang phản hồi chậm, vui lòng đợi vài giây rồi thử lại.',
+      needCooldown: true,
+    };
+  }
+
+  const isRateLimit =
+    status === 429 ||
+    code === 'GHN_RATE_LIMIT' ||
+    low.includes('too many request') ||
+    low.includes('is processing') ||
+    low.includes('đang xử lý yêu cầu cho đơn hàng này');
+
+  if (isRateLimit) {
+    return {
+      msg: isCustomer
+        ? 'Yêu cầu của quý khách đang được đơn vị vận chuyển xử lý, vui lòng đợi vài giây rồi thử lại nhé.'
+        : 'GHN đang xử lý yêu cầu cho đơn hàng này, vui lòng đợi 3-5 giây rồi thử lại.',
+      needCooldown: true,
+    };
+  }
+
+  const isTechnicalOrUpstream =
+    status === 502 ||
+    status >= 500 ||
+    code === 'GHN_UPSTREAM_ERROR' ||
+    /https?:\/\//i.test(raw) ||
+    low.includes('lỗi gọi api:') ||
+    low.includes('inside_warehouse') ||
+    low.includes('hms/v2') ||
+    low.includes('corev2_') ||
+    low.includes('dial tcp') ||
+    low.includes('failed to fetch') ||
+    low.includes('network error');
+
+  if (isTechnicalOrUpstream) {
+    return {
+      msg: isCustomer
+        ? 'Kết nối tới đơn vị vận chuyển tạm thời bị gián đoạn. Quý khách vui lòng kiểm tra lại địa chỉ hoặc thử lại sau ít phút nhé.'
+        : 'Kết nối tới hệ thống GHN đang tạm thời gián đoạn. Vui lòng kiểm tra lại địa chỉ hoặc thử lại sau vài giây.',
+      needCooldown: true,
+    };
+  }
+
+  return {
+    msg: raw || defaultMessage || 'Không thể xử lý yêu cầu vận chuyển lúc này.',
+    needCooldown: false,
+  };
+};

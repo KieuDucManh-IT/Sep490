@@ -79,6 +79,7 @@ export default function OwnerBranchesPage() {
     resetForm,
     handleFieldChange,
     handleProvinceChange,
+    handleWardChange,
     handleMapLocationChange,
     handleSyncAddressFromPin,
     handleGetDeviceLocation,
@@ -287,6 +288,7 @@ export default function OwnerBranchesPage() {
         formErrors={formErrors}
         onFieldChange={handleFieldChange}
         onProvinceChange={handleProvinceChange}
+        onWardChange={handleWardChange}
         onMapLocationChange={handleMapLocationChange}
         onSyncAddressFromPin={handleSyncAddressFromPin}
         onGetDeviceLocation={handleGetDeviceLocation}

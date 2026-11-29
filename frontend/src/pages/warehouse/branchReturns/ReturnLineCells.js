@@ -6,7 +6,7 @@ import { formatVariantName } from '../../../constants/warehouseLabels';
 import { codeAndName } from '../shared/slipHelpers';
 import { acceptedQuantity, splitAcceptedItems, sumQuantity } from './branchReturnHelpers';
 
-/** Nhân viên kho nhận hàng theo món: mặc định mọi món nhận tốt, chỉ mở modal để đánh dấu món hỏng / thiếu. */
+/** Nhân viên kho nhận hàng theo món: mặc định Đạt (món chi nhánh báo thì sẵn "Cần xử lý"), mở modal để đổi từng món. */
 function ItemReceiptSummary({ line, received, onChange }) {
   const [open, setOpen] = useState(false);
   const counts = receiptCounts(received, (line.itemIds || []).length);
@@ -43,6 +43,11 @@ export function ReceiptCell({ line, editable, received, onChange }) {
 /** Ô "Kệ nhập": nhân viên chia món tốt của dòng ra một hoặc nhiều kệ; món được chia lần lượt theo số lượng. */
 export function PutawayCell({ line, allocations, shelves, onChange }) {
   const rows = allocations || [];
+  const accepted = acceptedQuantity(line);
+  const damaged = line.quantityDamaged || 0;
+  if (!accepted) {
+    return <small>Không có món đạt cần xếp kệ.{damaged > 0 && ` ${damaged} món cần xử lý được nhập kho tổng, chưa gán kệ.`}</small>;
+  }
   const updateRow = (index, patch) => onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   const removeRow = (index) => onChange(rows.filter((_, i) => i !== index));
   const addRow = () => onChange([...rows, { storageId: '', quantity: '1', itemIds: [] }]);
@@ -69,8 +74,8 @@ export function PutawayCell({ line, allocations, shelves, onChange }) {
           </div>
         </div>
       ))}
-      <Button size="sm" variant="outline-secondary" onClick={addRow}>+ Thêm kệ</Button>
-      <small>Phân bổ: {sumQuantity(rows)} / {acceptedQuantity(line)} món</small>
+      <Button size="sm" variant="outline-secondary" disabled={rows.length >= accepted} onClick={addRow}>+ Thêm kệ</Button>
+      <small>Phân bổ: {sumQuantity(rows)} / {accepted} món đạt{damaged > 0 && ` (${damaged} món cần xử lý không xếp kệ)`}</small>
     </div>
   );
 }

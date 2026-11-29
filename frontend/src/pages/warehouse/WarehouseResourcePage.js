@@ -102,6 +102,8 @@ function WarehouseResourceList({ config }) {
   const isBranchManager = /branch_manager/i.test(user?.roleName || user?.Role || user?.role || '');
   const isShopOwner = /shop_owner|owner/i.test(user?.roleName || user?.Role || user?.role || '');
   const isAtelierStaff = isBranchManager || isShopOwner;
+  // Chi nhánh chỉ xem danh mục (backend cũng chỉ cho quản lý kho ghi).
+  const readOnly = isBranchManager;
 
   const service = services[config.service];
   const [rows, setRows] = useState([]);
@@ -210,8 +212,8 @@ function WarehouseResourceList({ config }) {
   const resourceContent = (
     <>
       <header className="wm-header">
-        <div><span>WAREHOUSE MANAGER / DANH MỤC DÙNG CHUNG</span><h1>{config.title}</h1></div>
-        <button className="wm-primary-button" onClick={() => setModal({ mode: 'create', record: null })}>+ Thêm mới</button>
+        <div><span>{readOnly ? 'CHI NHÁNH / DANH MỤC (CHỈ XEM)' : 'WAREHOUSE MANAGER / DANH MỤC DÙNG CHUNG'}</span><h1>{config.title}</h1></div>
+        {!readOnly && <button className="wm-primary-button" onClick={() => setModal({ mode: 'create', record: null })}>+ Thêm mới</button>}
       </header>
       {error && <div className="wm-error">{error}</div>}
       <section className="wm-panel wm-list-panel">
@@ -230,11 +232,11 @@ function WarehouseResourceList({ config }) {
                 <tr key={row._id}>
                   {visibleFields.map(([key]) => <td key={key}>{key === 'isSetPrice' ? <PricingStatusBadge isSetPrice={row.isSetPrice} /> : config.service === 'categories' && key === 'name' ? <span style={{ paddingLeft: `${categoryDepth(row, rows) * 20}px`, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{rows.some((item) => String(item.parentCategoryId?._id || item.parentCategoryId || '') === String(row._id)) ? <button type="button" className="wm-category-toggle" aria-label="Mở hoặc thu gọn loại con" onClick={() => setExpandedCategories((old) => { const next = new Set(old); next.has(String(row._id)) ? next.delete(String(row._id)) : next.add(String(row._id)); return next; })}>{expandedCategories.has(String(row._id)) ? '▾' : '▸'}</button> : <span className="wm-category-toggle-spacer" />}<span>{display(row[key])}</span></span> : Array.isArray(row[key]) ? row[key].map(display).join(', ') : display(row[key])}</td>)}
                   <td className="wm-actions">
-                    {config.service === 'categories' && <button type="button" className="secondary" onClick={() => { setExpandedCategories((old) => new Set(old).add(String(row._id))); setModal({ mode: 'create', record: { parentCategoryId: row._id } }); }}>+ Loại con</button>}
+                    {!readOnly && config.service === 'categories' && <button type="button" className="secondary" onClick={() => { setExpandedCategories((old) => new Set(old).add(String(row._id))); setModal({ mode: 'create', record: { parentCategoryId: row._id } }); }}>+ Loại con</button>}
                     {config.service === 'products' && <button type="button" className="secondary" onClick={() => setVariantProduct(row)}>Biến thể ({row.variants?.length || 0})</button>}
                     <button type="button" className="secondary" onClick={() => setModal({ mode: 'view', record: row })}>Xem</button>
-                    <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>Sửa</button>
-                    <button type="button" className="danger" onClick={() => remove(row)}>Xóa</button>
+                    {!readOnly && <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>Sửa</button>}
+                    {!readOnly && <button type="button" className="danger" onClick={() => remove(row)}>Xóa</button>}
                   </td>
                 </tr>
               )) : <tr><td colSpan={visibleFields.length + 1}>Không có dữ liệu phù hợp.</td></tr>}
@@ -251,7 +253,7 @@ function WarehouseResourceList({ config }) {
         </div>
       </section>
       {modal && <WarehouseCrudModal key={modal.mode + '-' + (modal.record?._id || 'new')} config={config} mode={modal.mode} record={modal.record} choices={choices} onClose={() => setModal(null)} onSave={save} />}
-      {variantProduct && <ProductVariantsModal product={variantProduct} onClose={() => setVariantProduct(null)} onChanged={load} />}
+      {variantProduct && <ProductVariantsModal product={variantProduct} readOnly={readOnly} onClose={() => setVariantProduct(null)} onChanged={load} />}
     </>
   );
 
@@ -282,7 +284,7 @@ function WarehouseResourceList({ config }) {
                   {config.title}
                 </h1>
                 <p className="admin-page-desc" style={{ color: '#64748B', fontSize: '13px', marginTop: '4px', margin: 0 }}>
-                  Quản lý danh mục & kho lưu trữ chi nhánh Vestora
+                  {readOnly ? 'Xem danh mục dùng chung; kho tổng quản lý nội dung' : 'Quản lý danh mục & kho lưu trữ chi nhánh Vestora'}
                 </p>
               </div>
               <span className="badge bg-light text-dark border p-2" style={{ fontSize: '0.85rem' }}>

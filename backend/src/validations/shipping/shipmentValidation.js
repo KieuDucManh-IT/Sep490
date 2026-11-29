@@ -55,6 +55,8 @@ export const calculateFeeSchema = z
   .object({
     orderType: z.enum(['sale', 'rental'], { message: 'Loại đơn hàng (orderType) phải là sale hoặc rental.' }).optional(),
     orderId: objectIdSchema.nullish(),
+    toAddress: optionalStringField('Địa chỉ nhận hàng', 255),
+    fromDistrictId: optionalIdLike('Mã Quận/Huyện gửi hàng'),
     toProvinceId: optionalIdLike('Mã Tỉnh/Thành'),
     toDistrictId: optionalIdLike('Mã Quận/Huyện'),
     toWardCode: optionalCodeLike('Mã Phường/Xã'),

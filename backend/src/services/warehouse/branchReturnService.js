@@ -3,11 +3,13 @@
 //                   (requested có thể bị rejected; requested / approved có thể bị cancelled; receipt_submitted bị trả lại → shipped).
 // TASK-016 D2: chỉ hủy trước khi gửi (requested / approved), người hủy là quản lý chi nhánh tạo phiếu hoặc WM, bắt buộc lý do.
 // Ai làm bước nào:
-// - Quản lý chi nhánh: tạo phiếu, gửi hàng (trừ tồn chi nhánh), hủy trước khi gửi.
-// - Quản lý kho tổng: duyệt số lượng (giữ tồn chi nhánh) + giao nhân viên, duyệt kết quả kiểm nhận.
+// - Quản lý chi nhánh: chọn đích danh món và tạo phiếu (giữ món ngay), gửi hàng (trừ tồn chi nhánh), hủy trước khi gửi;
+//   báo một món đang sẵn sàng là cần xử lý.
+// - Quản lý kho tổng: duyệt cả phiếu + giao nhân viên, hoặc từ chối cả phiếu; duyệt kết quả kiểm nhận.
 // - Nhân viên kho tổng được giao: ghi nhận số nhận / hỏng, xếp hàng lên kệ (cộng tồn kho tổng).
 // Hàng thiếu khi xếp lên kệ → mở phiếu chênh lệch thay vì loại bỏ ngay.
-// TASK-015: mọi dòng theo món (giữ món FIFO khi duyệt, nhận / hỏng / xếp kệ theo danh sách món).
+// TASK-019: món `available` → `reserved` (warehouseHold) lúc tạo phiếu; món `unavailable` giữ nguyên trạng thái và ghi ở
+// `needsServiceItemIds`. Từ chối / hủy nhả món đang giữ. Phiếu `requested` cũ không có danh sách món: chỉ từ chối / hủy.
 import mongoose from 'mongoose';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
@@ -18,8 +20,11 @@ import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransf
 import User from '../../models/system/User.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
 import { openTransferDiscrepancies } from './stockDiscrepancyService.js';
-import { moveItem, moveItems } from './itemStateService.js';
-import { getAvailable, stockMismatchError } from './balanceQueryService.js';
+import { lockItems, moveItem, moveItems } from './itemStateService.js';
+import { getAvailable } from './balanceQueryService.js';
+import {
+  assertReturnItems, dispatchChangeOf, parseNeedsServiceReason, parseReturnLines, splitReturnItemIds,
+} from './branchReturnRules.js';
 import { appError } from './shared/errors.js';
 import {
   WAREHOUSE_STAFF_ROLE_PATTERN, isAdmin, isBranchManager, isSameUser, isWarehouseManagerOrAdmin, isWarehouseStaff,
@@ -168,23 +173,6 @@ export const listBranchReturnStaff = () => User.find({ Role: WAREHOUSE_STAFF_ROL
 
 /* ------------------------------ Tạo phiếu ------------------------------ */
 
-const parseReturnLines = (payload) => {
-  if (!payload || !validId(payload.branchId) || !Array.isArray(payload.items) || !payload.items.length) {
-    throw appError('Chọn chi nhánh và ít nhất một mặt hàng cần trả.');
-  }
-  const seen = new Set();
-  return payload.items.map((line) => {
-    if (!validId(line?.variantId)) throw appError('Biến thể trong phiếu trả không hợp lệ.');
-    if (seen.has(String(line.variantId))) throw appError('Mỗi biến thể chỉ được xuất hiện một lần trong phiếu.');
-    seen.add(String(line.variantId));
-    return {
-      variantId: line.variantId,
-      quantityRequested: integer(line.quantityRequested, 'Số lượng trả', 1),
-      note: String(line.note || '').trim().slice(0, 500),
-    };
-  });
-};
-
 const assertVariantsActive = (variants, expectedCount) => {
   const inactive = (variant) => !variant.productId || variant.productId.status !== 'active' || variant.productId.isDeleted;
   if (variants.length !== expectedCount || variants.some(inactive)) {
@@ -192,21 +180,55 @@ const assertVariantsActive = (variants, expectedCount) => {
   }
 };
 
-/** Quản lý chi nhánh tạo phiếu trả. Chưa giữ tồn (giữ ở bước kho tổng duyệt). */
+/** Món đang nằm trong phiếu trả khác chưa gửi (chờ duyệt / đã duyệt) của cùng kho chi nhánh. */
+const busyReturnItemIds = async (locationId, session) => {
+  const openIds = await StockTransfer.find({
+    ...RETURN_DIRECTION, fromLocationId: locationId, status: { $in: [RETURN_STATUS.REQUESTED, RETURN_STATUS.APPROVED] },
+  }).distinct('_id').session(session);
+  if (!openIds.length) return new Set();
+  const details = await StockTransferDetail.find({ transferId: { $in: openIds } }).select('itemIds').session(session).lean();
+  return new Set(details.flatMap((detail) => (detail.itemIds || []).map(String)));
+};
+
+/**
+ * Giữ món của một dòng: món `available` → `reserved`; món `unavailable` chỉ khóa (không đổi trạng thái).
+ * Khả dụng trên balance phải đủ, vì một phần món `available` có thể đã dành cho đơn thuê / bán.
+ */
+const holdReturnLine = async ({ branch, line, itemById, session }) => {
+  const items = line.itemIds.map((itemId) => itemById.get(itemId));
+  const availableItems = items.filter((item) => item.status === 'available');
+  const needsServiceItems = items.filter((item) => item.status === 'unavailable');
+  if (availableItems.length) {
+    const available = await getAvailable({ locationId: branch._id, variantId: line.variantId }, session);
+    if (available < availableItems.length) {
+      throw appError(`Chi nhánh chỉ còn ${available} món khả dụng để trả (phần còn lại đang giữ cho đơn hàng).`, 409);
+    }
+  }
+  const needsServiceItemIds = needsServiceItems.map((item) => item._id);
+  await lockItems(needsServiceItems, session);
+  await moveItems(availableItems, { status: 'reserved', warehouseHold: 1 }, session);
+  return { ...line, needsServiceItemIds };
+};
+
+/** Quản lý chi nhánh tạo phiếu trả với các món chọn đích danh; món được giữ ngay trong cùng transaction. */
 export const createBranchReturn = async (payload, user) => {
   if (!isBranchManagerOrAdmin(user)) throw appError('Chỉ quản lý chi nhánh mới được tạo phiếu trả hàng.', 403);
-  const items = parseReturnLines(payload);
+  const lines = parseReturnLines(payload);
   const [branch, central, variants] = await Promise.all([
     branchLocationFor(payload.branchId, user),
     getCentralWarehouse(null, { select: '_id code name maxCapacity', message: 'Hệ thống cần có đúng một kho tổng đang hoạt động.' }),
-    ProductVariant.find({ _id: { $in: items.map((item) => item.variantId) }, status: 'active' })
+    ProductVariant.find({ _id: { $in: lines.map((line) => line.variantId) }, status: 'active' })
       .populate('productId', 'status isDeleted').lean(),
   ]);
-  assertVariantsActive(variants, items.length);
+  assertVariantsActive(variants, lines.length);
   const session = await mongoose.startSession();
   let transferId;
   try {
     await session.withTransaction(async () => {
+      const items = await InventoryItem.find({ _id: { $in: lines.flatMap((line) => line.itemIds) } }).session(session).lean();
+      const itemById = new Map(items.map((item) => [String(item._id), item]));
+      const busyItemIds = await busyReturnItemIds(branch._id, session);
+      assertReturnItems(lines, { itemById, locationId: branch._id, busyItemIds });
       const [transfer] = await StockTransfer.create([{
         transferCode: makeCode(),
         ...RETURN_DIRECTION,
@@ -217,7 +239,9 @@ export const createBranchReturn = async (payload, user) => {
         note: String(payload.note || '').trim().slice(0, 1000),
       }], { session });
       transferId = transfer._id;
-      await StockTransferDetail.insertMany(items.map((item) => ({ transferId, ...item })), { session });
+      const details = [];
+      for (const line of lines) details.push(await holdReturnLine({ branch, line, itemById, session }));
+      await StockTransferDetail.insertMany(details.map((detail) => ({ transferId, ...detail })), { session });
     });
   } finally {
     await session.endSession();
@@ -225,9 +249,34 @@ export const createBranchReturn = async (payload, user) => {
   return loadReturn(transferId, user);
 };
 
+/* ------------------------------ Món của phiếu chưa gửi ------------------------------ */
+
+/** Các món của dòng còn đúng trạng thái chờ gửi: món giữ `reserved`, món cần xử lý `unavailable`, tại chi nhánh. */
+const findWaitingItems = (transfer, detail, session) => {
+  const { heldIds, needsServiceIds } = splitReturnItemIds(detail);
+  return InventoryItem.find({
+    locationId: transfer.fromLocationId,
+    variantId: detail.variantId,
+    $or: [
+      { _id: { $in: heldIds }, status: 'reserved' },
+      { _id: { $in: needsServiceIds }, status: 'unavailable' },
+    ],
+  }).session(session);
+};
+
+/** Từ chối / hủy: món đang giữ → `available`; món cần xử lý giữ nguyên `unavailable`. */
+const releaseReturnItems = async (transfer, session) => {
+  const details = await StockTransferDetail.find({ transferId: transfer._id }).session(session);
+  for (const detail of details) {
+    const waiting = await findWaitingItems(transfer, detail, session);
+    await moveItems(waiting.filter((item) => item.status === 'reserved'), { status: 'available', warehouseHold: -1 }, session);
+  }
+};
+
 /* ------------------------------ Duyệt phiếu ------------------------------ */
 
 const rejectReturn = async (transfer, payload, user, session) => {
+  await releaseReturnItems(transfer, session);
   transfer.status = RETURN_STATUS.REJECTED;
   transfer.approvedBy = user._id;
   transfer.approvedAt = new Date();
@@ -243,32 +292,23 @@ const loadReturnStaffOrThrow = async (staffId, session) => {
   return staff;
 };
 
-/** Mỗi dòng phiếu phải có đúng một dòng duyệt. Trả về Map(detailId → số duyệt thô). */
-const readApprovalLines = (payload, details) => {
-  const lines = Array.isArray(payload.items) ? payload.items : [];
-  if (lines.some((line) => !isRecord(line) || !validId(line.detailId))) throw appError('Dòng duyệt không hợp lệ.');
-  const approved = new Map(lines.map((line) => [String(line.detailId), line.quantityApproved]));
-  const complete = approved.size === details.length && lines.length === details.length
-    && details.every((row) => approved.has(String(row._id)));
-  if (!complete) throw appError('Cần duyệt số lượng cho toàn bộ mặt hàng, mỗi dòng một lần.');
-  return approved;
-};
-
-/** Kiểm khả dụng trên balance trước, rồi giữ các món cũ nhất (FIFO). Chọn thiếu = dữ liệu lệch. */
-const reserveReturnItems = async ({ transfer, detail, quantity, session }) => {
-  const place = { locationId: transfer.fromLocationId, variantId: detail.variantId };
-  const available = await getAvailable(place, session);
-  if (available < quantity) throw appError(`Chi nhánh chỉ còn ${available} cái khả dụng để trả.`, 409);
-  const locked = await InventoryItem.find({ ...place, status: 'available' })
-    .sort({ createdAt: 1 }).limit(quantity).session(session);
-  if (locked.length < quantity) {
-    throw stockMismatchError({ ...place, expected: available, found: locked.length, context: 'decideBranchReturn' });
+/** Duyệt nguyên số món của mọi dòng; món phải còn đúng trạng thái giữ như lúc tạo phiếu. */
+const approveReturnLines = async (transfer, session) => {
+  const details = await StockTransferDetail.find({ transferId: transfer._id }).session(session);
+  if (!details.length || details.some((detail) => !detail.itemIds?.length)) {
+    throw appError('Phiếu tạo trước khi chọn đích danh món nên không duyệt được. Hãy từ chối hoặc hủy để chi nhánh tạo lại.', 409);
   }
-  detail.itemIds = locked.map((item) => item._id);
-  await moveItems(locked, { status: 'reserved', warehouseHold: 1 }, session);
+  for (const detail of details) {
+    const waiting = await findWaitingItems(transfer, detail, session);
+    if (waiting.length !== detail.itemIds.length) {
+      throw appError('Một số món trong phiếu đã thay đổi trạng thái hoặc vị trí, không thể duyệt.', 409);
+    }
+    detail.quantityApproved = detail.quantityRequested;
+    await detail.save({ session });
+  }
 };
 
-/** Quản lý kho tổng duyệt số lượng trả (giữ tồn chi nhánh) và giao nhân viên nhận, hoặc từ chối. */
+/** Quản lý kho tổng duyệt cả phiếu và giao nhân viên nhận, hoặc từ chối cả phiếu (không giảm bớt món). */
 export const decideBranchReturn = async (id, payload, user) => {
   if (!validId(id)) throw appError('Mã phiếu trả hàng không hợp lệ.');
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho tổng mới được duyệt phiếu trả.', 403);
@@ -282,20 +322,7 @@ export const decideBranchReturn = async (id, payload, user) => {
         return;
       }
       const staff = await loadReturnStaffOrThrow(payload.assignedStaffId, session);
-      const details = await StockTransferDetail.find({ transferId: id }).session(session);
-      const approved = readApprovalLines(payload, details);
-      for (const detail of details) {
-        const quantity = integer(approved.get(String(detail._id)), 'Số lượng duyệt');
-        if (quantity > detail.quantityRequested) {
-          throw appError('Số lượng duyệt không được lớn hơn số lượng chi nhánh yêu cầu.');
-        }
-        detail.quantityApproved = quantity;
-        if (quantity > 0) await reserveReturnItems({ transfer, detail, quantity, session });
-        await detail.save({ session });
-      }
-      if (!details.some((row) => row.quantityApproved > 0)) {
-        throw appError('Cần duyệt số lượng lớn hơn 0 cho ít nhất một mặt hàng.');
-      }
+      await approveReturnLines(transfer, session);
       transfer.status = RETURN_STATUS.APPROVED;
       transfer.assignedStaffId = staff._id;
       transfer.approvedBy = user._id;
@@ -311,13 +338,6 @@ export const decideBranchReturn = async (id, payload, user) => {
 
 /* ------------------------------ Gửi hàng / hủy ------------------------------ */
 
-const findReservedItems = (transfer, detail, session) => InventoryItem.find({
-  _id: { $in: detail.itemIds },
-  locationId: transfer.fromLocationId,
-  variantId: detail.variantId,
-  status: 'reserved',
-}).session(session);
-
 const transferOutMovement = (transfer, detail, user, extra) => ({
   variantId: detail.variantId,
   locationId: transfer.fromLocationId,
@@ -328,12 +348,12 @@ const transferOutMovement = (transfer, detail, user, extra) => ({
   ...extra,
 });
 
-/** Món đang giữ → in_transit và nhả giữ (chi nhánh onHand -1, reserved -1 mỗi món). */
+/** Món của dòng → in_transit (chi nhánh onHand -1; món giữ: reserved -1; món cần xử lý: unavailable -1). */
 const dispatchReturnItems = async ({ transfer, detail, quantity, user, session }) => {
-  const locked = await findReservedItems(transfer, detail, session);
-  if (locked.length !== quantity) throw appError('Một số món đã thay đổi trạng thái, không thể gửi phiếu.', 409);
-  await moveItems(locked, { status: 'in_transit', warehouseHold: -1 }, session);
-  for (const item of locked) {
+  const waiting = await findWaitingItems(transfer, detail, session);
+  if (waiting.length !== quantity) throw appError('Một số món đã thay đổi trạng thái, không thể gửi phiếu.', 409);
+  await moveItems(waiting, dispatchChangeOf, session);
+  for (const item of waiting) {
     await recordStockMovement(transferOutMovement(transfer, detail, user, { itemId: item._id, quantityChange: -1 }), session);
   }
 };
@@ -379,7 +399,7 @@ const assertCanCancelReturn = async (transfer, user) => {
 
 /**
  * Hủy phiếu trả trước khi gửi hàng: requested / approved → cancelled (cập nhật có điều kiện; sai trạng thái → 409).
- * Phiếu đã duyệt đang giữ món ở chi nhánh → nhả về `available`.
+ * Cả hai trạng thái đều đang giữ món ở chi nhánh → nhả về `available`; món cần xử lý giữ nguyên.
  */
 export const cancelBranchReturn = async (id, payload, user) => {
   if (!validId(id)) throw appError('Mã phiếu trả hàng không hợp lệ.');
@@ -396,18 +416,62 @@ export const cancelBranchReturn = async (id, payload, user) => {
         { returnDocument: 'before', session },
       );
       if (!previous) throw appError('Chỉ hủy được phiếu trả đang chờ duyệt hoặc đã duyệt nhưng chưa gửi hàng.', 409);
-      if (previous.status !== RETURN_STATUS.APPROVED) return;
-      const details = await StockTransferDetail.find({ transferId: id }).session(session);
-      for (const detail of details) {
-        if (!detail.quantityApproved) continue;
-        const locked = await findReservedItems(previous, detail, session);
-        await moveItems(locked, { status: 'available', warehouseHold: -1 }, session);
-      }
+      await releaseReturnItems(previous, session);
     });
   } finally {
     await session.endSession();
   }
   return loadReturn(id, user);
+};
+
+/* ------------------------------ Chi nhánh báo món cần xử lý ------------------------------ */
+
+/** Món phải ở kho cửa hàng của chi nhánh do người dùng quản lý. */
+const assertManagesItem = async (item, user, session) => {
+  const location = await InventoryLocation.findById(item.locationId).select('type shopId').session(session).lean();
+  const owned = location?.type === 'store' && location.shopId && await Shop.exists({
+    _id: location.shopId, managerId: user._id, status: 'ACTIVE', isDeleted: { $ne: true },
+  }).session(session);
+  if (!owned) throw appError('Món hàng không thuộc chi nhánh bạn quản lý.', 403);
+};
+
+/**
+ * Quản lý chi nhánh báo một món đang sẵn sàng là cần xử lý: available → unavailable (balance unavailable +1).
+ * Lý do ghi vào sổ biến động (quantityChange 0) để xem trong lịch sử món. Không có thao tác bỏ đánh dấu.
+ */
+export const markItemNeedsService = async (itemId, payload, user) => {
+  if (!isBranchManager(user)) throw appError('Chỉ quản lý chi nhánh mới được báo món cần xử lý.', 403);
+  if (!validId(itemId)) throw appError('Mã món hàng không hợp lệ.');
+  const reason = parseNeedsServiceReason(payload);
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const item = await InventoryItem.findById(itemId).session(session).lean();
+      if (!item) throw appError('Không tìm thấy món hàng.', 404);
+      await assertManagesItem(item, user, session);
+      if (item.status !== 'available') throw appError('Chỉ báo cần xử lý cho món đang sẵn sàng.', 409);
+      const available = await getAvailable({ locationId: item.locationId, variantId: item.variantId }, session);
+      if (available < 1) {
+        throw appError('Mọi món sẵn sàng của biến thể này đã được giữ cho đơn hàng, chưa thể báo cần xử lý.', 409);
+      }
+      await moveItem(item, { status: 'unavailable' }, session);
+      await recordStockMovement({
+        variantId: item.variantId,
+        itemId: item._id,
+        locationId: item.locationId,
+        storageId: item.storageId || null,
+        movementType: 'adjustment',
+        quantityChange: 0,
+        note: reason,
+        createdBy: user._id,
+      }, session);
+      result = { _id: item._id, itemCode: item.itemCode, status: 'unavailable' };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
 };
 
 /* ------------------------------ Kiểm nhận tại kho tổng ------------------------------ */
@@ -543,13 +607,13 @@ const checkPutawayAllocation = ({ allocation, detail, snapshot }) => {
 };
 
 /** Kiểm phân bổ một dòng và cộng dồn số sắp thêm vào từng kệ / cấp cha (`storageAdds`). */
-const planPutawayLine = ({ detail, line, snapshot, storageAdds }) => {
+const planPutawayLine = ({ detail, line, sku, snapshot, storageAdds }) => {
   if (!Array.isArray(line.allocations)) throw appError('Danh sách vị trí xếp hàng không hợp lệ.');
   if (line.allocations.some((allocation) => !isRecord(allocation))) throw appError('Phân bổ kệ không hợp lệ.');
   const accepted = detail.quantityReceived - detail.quantityDamaged;
   const allocated = line.allocations.reduce((sum, row) => sum + integer(row.quantity, 'Số lượng xếp', 1), 0);
   if (allocated !== accepted) {
-    throw appError(`Số lượng phân bổ cho ${detail.variantId} phải bằng số lượng hàng đạt (${accepted}).`);
+    throw appError(`Số lượng phân bổ cho ${sku || 'mặt hàng'} phải bằng số lượng hàng đạt (${accepted}).`);
   }
   const assignedItems = [];
   for (const allocation of line.allocations) {
@@ -627,11 +691,14 @@ export const putawayBranchReturn = async (id, payload, user) => {
       const byId = readLinesByDetail(payload, details, 'Dòng phân bổ vị trí không hợp lệ.', 'Cần phân bổ vị trí cho toàn bộ mặt hàng.');
       const snapshot = await capacitySnapshot(transfer.toLocationId, session, transfer._id);
       if (!snapshot.location) throw appError('Không tìm thấy kho tổng.', 404);
+      const variants = await ProductVariant.find({ _id: { $in: details.map((detail) => detail.variantId) } })
+        .select('sku').session(session).lean();
+      const skuById = new Map(variants.map((variant) => [String(variant._id), variant.sku]));
       const storageAdds = new Map();
       let totalAdded = 0;
       for (const detail of details) {
         const line = byId.get(String(detail._id));
-        planPutawayLine({ detail, line, snapshot, storageAdds });
+        planPutawayLine({ detail, line, sku: skuById.get(String(detail.variantId)), snapshot, storageAdds });
         totalAdded += detail.quantityReceived;
       }
       assertPutawayCapacity(snapshot, storageAdds, totalAdded);

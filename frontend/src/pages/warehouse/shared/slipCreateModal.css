@@ -1,0 +1,24 @@
+/* Modal tạo phiếu của chi nhánh (SlipCreateModal). */
+.slip-create-body { min-height: 60vh; background: #faf9f6; }
+.slip-create-branch { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid #e8e1cd; border-radius: 10px; background: #fbf6e6; color: #554b32; font-size: 13px; }
+.slip-create-branch.is-missing { border-color: #f0c9c6; background: #fdeeed; color: #a12620; }
+
+.slip-create-card { padding: 16px; border: 1px solid #ece7dd; border-radius: 12px; background: #fff; }
+.slip-create-card > h6 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-size: 14px; font-weight: 700; }
+
+.slip-create-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 16px; color: #8a857a; font-size: 13px; text-align: center; }
+.slip-create-empty strong { color: #514a3b; font-size: 14px; }
+
+.slip-create-variant { min-width: 0; flex: 1; }
+.slip-create-variant strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.slip-create-variant small { color: #77726a; font-size: 12px; overflow-wrap: anywhere; }
+
+.slip-create-line { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #f0ece3; }
+.slip-create-line:first-of-type { border-top: 0; }
+.slip-create-line .input-group { width: auto; flex: none; flex-wrap: nowrap; }
+.slip-create-line .form-control { flex: none; width: 60px; padding-inline: 4px; background-image: none; text-align: center; }
+.slip-create-remove { display: inline-flex; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: #a12620; }
+.slip-create-remove:hover { background: #fae8e7; }
+
+.slip-create-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.slip-create-card .wm-checklist-items { max-height: 240px; min-height: 60px; }

@@ -9,6 +9,7 @@ import {
   getBranchReturnRow,
   listBranchReturnRows,
   listBranchReturnStaffRows,
+  markItemNeedsServiceRow,
   putawayBranchReturnRow,
   submitBranchReturnReceiptRow,
 } from '../controllers/warehouse/branchReturnController.js';
@@ -18,6 +19,8 @@ router.use(authMiddleware);
 router.get('/', requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff', 'admin'), listBranchReturnRows);
 router.get('/staff', requireRoles('warehouse_manager', 'admin'), listBranchReturnStaffRows);
 router.post('/', requireRoles('branch_manager'), createBranchReturnRow);
+// TASK-019: chi nhánh báo một món đang sẵn sàng là cần xử lý (khai báo trước các route '/:id').
+router.post('/items/:itemId/needs-service', requireRoles('branch_manager'), markItemNeedsServiceRow);
 router.get('/:id', requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff', 'admin'), getBranchReturnRow);
 router.post('/:id/decision', requireRoles('warehouse_manager', 'admin'), decideBranchReturnRow);
 router.post('/:id/dispatch', requireRoles('branch_manager'), dispatchBranchReturnRow);

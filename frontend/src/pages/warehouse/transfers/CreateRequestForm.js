@@ -1,18 +1,41 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Badge, Button, Col, Form, InputGroup, Row } from 'react-bootstrap';
+import { Minus, PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { VariantQuantityPicker, mergeQuantityLines } from '../../../components/warehouse';
-import { formatVariantName } from '../../../constants/warehouseLabels';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
+import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';
+
+const isValidQuantity = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
+
+/** Một dòng trong yêu cầu: sản phẩm, ô tăng / giảm số lượng, nút xóa. */
+function RequestLine({ line, busy, onQuantity, onRemove }) {
+  const quantity = Number(line.quantityRequested) || 0;
+  const name = line.variant?.sku || 'mặt hàng';
+  return (
+    <div className="slip-create-line">
+      <VariantTitle variant={line.variant} fallback={line.variantId} />
+      <InputGroup size="sm">
+        <Button variant="outline-secondary" disabled={busy || quantity <= 1} aria-label={`Giảm số lượng ${name}`} onClick={() => onQuantity(quantity - 1)}><Minus size={14} /></Button>
+        <Form.Control inputMode="numeric" value={line.quantityRequested} disabled={busy} aria-label={`Số lượng cần bổ sung ${name}`}
+          isInvalid={!isValidQuantity(line.quantityRequested)} onChange={(event) => onQuantity(event.target.value.trim())} />
+        <Button variant="outline-secondary" disabled={busy} aria-label={`Tăng số lượng ${name}`} onClick={() => onQuantity(quantity + 1)}><Plus size={14} /></Button>
+      </InputGroup>
+      <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label={`Xóa ${name}`} onClick={onRemove}><Trash2 size={16} /></button>
+    </div>
+  );
+}
 
 /**
- * Form chi nhánh gửi yêu cầu bổ sung hàng lên kho tổng.
- * Chọn sản phẩm một lần rồi nhập số lượng cho nhiều biến thể (VariantQuantityPicker, TASK-014 B);
- * cột "Tồn chi nhánh" chỉ để tham khảo, không chặn. Biến thể đã có trong yêu cầu được cộng dồn.
+ * Modal chi nhánh gửi yêu cầu bổ sung hàng lên kho tổng: bên trái chọn sản phẩm và số lượng từng biến thể,
+ * bên phải là yêu cầu đang soạn. Cột "Tồn chi nhánh" chỉ để tham khảo, không chặn.
  * Payload gửi lên giữ nguyên: `{ branchId, items: [{ variantId, quantityRequested }] }`.
+ * Đóng modal vẫn giữ các dòng đang soạn; gửi thành công hoặc đổi chi nhánh thì xóa.
  */
-export default function CreateRequestForm({ branchId, busy, onAction, onError, onClose }) {
+export default function CreateRequestForm({ show, branchId, branchName, busy, error, onAction, onClose }) {
   const nextKey = useRef(1);
   const [lines, setLines] = useState([]);
+  useEffect(() => { setLines([]); }, [branchId]);
 
   const updateLine = (key, changes) => setLines((old) => old.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   const removeLine = (key) => setLines((old) => old.filter((line) => line.key !== key));
@@ -25,49 +48,57 @@ export default function CreateRequestForm({ branchId, busy, onAction, onError, o
     [branchId],
   );
 
-  const submit = async (event) => {
-    event.preventDefault();
-    const validLines = lines.filter((line) => line.variantId && Number.isInteger(Number(line.quantityRequested)) && Number(line.quantityRequested) > 0);
-    if (!branchId || !lines.length || validLines.length !== lines.length) {
-      onError('Hãy chọn đầy đủ biến thể và nhập số lượng nguyên lớn hơn 0 cho từng dòng.');
-      return;
-    }
-    const variantIds = validLines.map((line) => line.variantId);
-    if (new Set(variantIds).size !== variantIds.length) { onError('Mỗi biến thể chỉ nên xuất hiện một lần trong yêu cầu.'); return; }
-    const items = validLines.map(({ variantId, quantityRequested }) => ({ variantId, quantityRequested }));
+  const total = lines.reduce((sum, line) => sum + (isValidQuantity(line.quantityRequested) ? Number(line.quantityRequested) : 0), 0);
+  const canSubmit = Boolean(branchId) && lines.length > 0 && lines.every((line) => isValidQuantity(line.quantityRequested));
+
+  const submit = async () => {
+    if (!canSubmit) return;
+    const items = lines.map(({ variantId, quantityRequested }) => ({ variantId, quantityRequested: Number(quantityRequested) }));
     const ok = await onAction(() => stockTransferService.createRequest({ branchId, items }), 'Đã gửi yêu cầu bổ sung đến kho tổng.');
     if (ok) { setLines([]); onClose(); }
   };
 
-  return <form className="wm-panel wm-form wm-stock-create" onSubmit={submit}>
-    <div className="wm-transfer-request-lines">
-      <div className="wm-transfer-request-heading">
-        <strong>Mặt hàng cần bổ sung</strong>
-        <small>Chi nhánh hiện tại: {branchId ? 'Hàng được yêu cầu từ kho tổng về đây' : 'Chưa xác định kho cửa hàng'}</small>
-      </div>
-      <VariantQuantityPicker
-        onAdd={addPicked}
-        existingLines={lines.map((line) => ({ variantId: line.variantId, quantity: line.quantityRequested }))}
-        stockResolver={branchId ? branchStock : undefined}
-        stockLabel="Tồn chi nhánh"
-        disabled={!branchId}
-      />
-      {!lines.length && <small>Chưa có mặt hàng. Chọn sản phẩm, nhập số lượng từng biến thể rồi bấm "Thêm vào phiếu".</small>}
-      {lines.map((line) => <div className="wm-transfer-request-item" key={line.key}>
-        <span>Sản phẩm / biến thể</span>
-        <strong>{formatVariantName(line.variant) || line.variantId}</strong>
-        <div className="wm-transfer-request-quantity">
-          <label>Số lượng cần bổ sung
-            <input required type="number" min="1" step="1" aria-label="Số lượng yêu cầu" value={line.quantityRequested}
-              onChange={(event) => updateLine(line.key, { quantityRequested: event.target.value })} />
-          </label>
-          <button type="button" className="danger" onClick={() => removeLine(line.key)}>Xóa dòng</button>
-        </div>
-      </div>)}
-    </div>
-    <footer>
-      <button className="secondary" type="button" onClick={onClose}>Hủy</button>
-      <button type="submit" disabled={busy || !branchId || !lines.length}>Gửi yêu cầu</button>
-    </footer>
-  </form>;
+  return (
+    <SlipCreateModal
+      show={show}
+      title="Tạo yêu cầu bổ sung hàng"
+      description="Chọn sản phẩm và số lượng cần kho tổng gửi về chi nhánh."
+      branchLabel="Chi nhánh nhận hàng"
+      branchName={branchId ? branchName : ''}
+      error={error}
+      summary={<>Tổng cộng: <strong>{lines.length}</strong> mặt hàng, <strong>{total}</strong> món</>}
+      submitText="Gửi yêu cầu"
+      canSubmit={canSubmit}
+      busy={busy}
+      onSubmit={submit}
+      onHide={onClose}
+    >
+      <Row className="g-3">
+        <Col lg={7}>
+          <div className="slip-create-card">
+            <h6>1. Chọn sản phẩm</h6>
+            <VariantQuantityPicker
+              onAdd={addPicked}
+              existingLines={lines.map((line) => ({ variantId: line.variantId, quantity: line.quantityRequested }))}
+              stockResolver={branchId ? branchStock : undefined}
+              stockLabel="Tồn chi nhánh"
+              addText="Thêm vào yêu cầu"
+              disabled={!branchId || busy}
+            />
+          </div>
+        </Col>
+        <Col lg={5}>
+          <div className="slip-create-card">
+            <h6>2. Yêu cầu của bạn <Badge bg="dark" pill>{lines.length}</Badge></h6>
+            {!lines.length && <SlipCreateEmpty icon={PackagePlus} title="Chưa có mặt hàng" hint="Chọn sản phẩm, nhập số lượng từng biến thể rồi bấm “Thêm vào yêu cầu”." />}
+            {lines.map((line) => (
+              <RequestLine key={line.key} line={line} busy={busy}
+                onQuantity={(quantityRequested) => updateLine(line.key, { quantityRequested })}
+                onRemove={() => removeLine(line.key)} />
+            ))}
+          </div>
+        </Col>
+      </Row>
+    </SlipCreateModal>
+  );
 }

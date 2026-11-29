@@ -15,7 +15,7 @@ Nhập kho (NCC → kho tổng)          awaiting_receiving → received → app
                                      Trừ kho tổng lúc shipped, cộng chi nhánh lúc nhận. Nhận thiếu → phiếu chênh lệch.
 
 Trả hàng (chi nhánh → kho tổng)    requested → approved → shipped → receipt_submitted → receipt_approved → completed
-  branchReturnService                (approved: giữ tồn chi nhánh; shipped: trừ chi nhánh; completed: cộng kệ kho tổng)
+  branchReturnService                (requested: chọn đích danh + giữ món chi nhánh; shipped: trừ chi nhánh; completed: cộng kệ kho tổng)
 
 Chênh lệch điều chuyển             open → partially_resolved → resolved
   stockDiscrepancyService            "tìm thấy" → nhập lại (chi nhánh nhận hoặc kệ kho tổng); "mất" → món disposed

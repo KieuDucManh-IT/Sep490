@@ -7,6 +7,7 @@ import {
   getBranchReturn,
   listBranchReturnStaff,
   listBranchReturns,
+  markItemNeedsService,
   putawayBranchReturn,
   submitBranchReturnReceipt,
 } from '../../services/warehouse/branchReturnService.js';
@@ -24,6 +25,7 @@ export const listBranchReturnRows = handle((req) => listBranchReturns(req.user, 
 export const getBranchReturnRow = handle((req) => getBranchReturn(req.params.id, req.user));
 export const listBranchReturnStaffRows = handle(() => listBranchReturnStaff());
 export const createBranchReturnRow = handle((req) => createBranchReturn(req.body, req.user));
+export const markItemNeedsServiceRow = handle((req) => markItemNeedsService(req.params.itemId, req.body, req.user));
 export const decideBranchReturnRow = handle((req) => decideBranchReturn(req.params.id, req.body, req.user));
 export const dispatchBranchReturnRow = handle((req) => dispatchBranchReturn(req.params.id, req.user));
 export const cancelBranchReturnRow = handle((req) => cancelBranchReturn(req.params.id, req.body, req.user));

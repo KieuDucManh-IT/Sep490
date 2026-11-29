@@ -676,10 +676,10 @@ const executeReturnShipment = async (user, payload = {}) => {
     if (activeReturnShipment.shipmentStatus === 'delivered') {
       const settledRentalBatch = !isSale
         ? await RentalReturn.exists({
-            rentalOrderId: order._id,
-            shipmentId: activeReturnShipment._id,
-            returnStatus: 'completed',
-          })
+          rentalOrderId: order._id,
+          shipmentId: activeReturnShipment._id,
+          returnStatus: 'completed',
+        })
         : false;
       if (!settledRentalBatch) {
         throw fail(`Hàng đã được giao về cửa hàng (Mã vận đơn GHN: ${activeReturnShipment.trackingCode || 'LY...'}), vui lòng tiến hành nghiệm thu để hoàn tất đợt trả này.`, 400);
@@ -714,14 +714,14 @@ const executeReturnShipment = async (user, payload = {}) => {
         const provs = await ghnService.getNewProvinces();
         const pObj = provs.find((p) => Number(p._id) === Number(effectiveFromProvinceId));
         if (pObj) effectiveFromProvinceName = pObj.name;
-      } catch {}
+      } catch { }
     }
     if ((!effectiveFromWardName || effectiveFromWardName === effectiveFromWardCode) && effectiveFromProvinceId && effectiveFromWardCode) {
       try {
         const wards = await ghnService.getNewWards(effectiveFromProvinceId);
         const wObj = wards.find((w) => String(w._id) === String(effectiveFromWardCode));
         if (wObj) effectiveFromWardName = wObj.name;
-      } catch {}
+      } catch { }
     }
   }
 
@@ -1282,6 +1282,7 @@ export const updateManualShipmentStatus = async (user, shipmentId, newStatus, re
   }
 
   const actionTime = new Date();
+
   shipment.shipmentStatus = newStatus;
   if (newStatus === 'shipped' && !shipment.shippedAt) {
     shipment.shippedAt = actionTime;

@@ -34,7 +34,7 @@ function groupByReceipt(serials) {
   }, {}));
 }
 
-function ReceiptGroup({ group, isOpen, onToggle, onItemClick }) {
+function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) {
   const { detail, items } = group;
   const receipt = detail?.receiptId;
   const receivedAt = receipt?.receivedAt || receipt?.createdAt || detail?.createdAt;
@@ -70,6 +70,9 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick }) {
                   <td>{serial.serialNumber || 'Chưa ghi serial'}</td>
                   <td>
                     {labelOf(ITEM_STATUS_LABELS, serial.status, serial.status)}
+                    {onNeedsService && serial.status === 'available' && (
+                      <button type="button" className="wm-text-button d-block" onClick={() => onNeedsService(serial)}>Báo cần xử lý</button>
+                    )}
                     {serial.soldOrder?.orderCode && <small className="d-block text-muted">Đơn bán {serial.soldOrder.orderCode}</small>}
                   </td>
                 </tr>
@@ -86,8 +89,9 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick }) {
  * Danh sách món hàng (mã hàng / serial) tại một dòng báo cáo tồn, gom theo dòng phiếu nhập.
  * Dùng chung cho báo cáo tồn kho tổng và tồn chi nhánh (`item.branchId`).
  * `onItemClick` (tùy chọn): mã hàng thành nút để mở chi tiết / lịch sử mã hàng.
+ * `onNeedsService` (tùy chọn, phía chi nhánh): món đang sẵn sàng có nút "Báo cần xử lý".
  */
-export default function InventorySerialsModal({ item, onClose, onItemClick }) {
+export default function InventorySerialsModal({ item, onClose, onItemClick, onNeedsService }) {
   const [serials, setSerials] = useState([]);
   const [expanded, setExpanded] = useState({});
   const [loading, setLoading] = useState(true);
@@ -139,7 +143,7 @@ export default function InventorySerialsModal({ item, onClose, onItemClick }) {
           <div className="wm-inventory-receipt-groups">
             {groups.map((group) => (
               <ReceiptGroup key={group.key} group={group} isOpen={expanded[group.key] ?? false}
-                onToggle={() => toggleGroup(group.key)} onItemClick={onItemClick} />
+                onToggle={() => toggleGroup(group.key)} onItemClick={onItemClick} onNeedsService={onNeedsService} />
             ))}
           </div>
         )}

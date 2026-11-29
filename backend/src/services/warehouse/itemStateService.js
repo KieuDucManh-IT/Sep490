@@ -112,6 +112,23 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
 
   const moveItem = async (item, changes, session, options) => (await moveItems([item], changes, session, options))[0];
 
+  /**
+   * TASK-019: khóa món trong transaction mà KHÔNG đổi trạng thái / vị trí (balance không đổi).
+   * Ghi có điều kiện lên chính món, nên hai transaction cùng khóa một món sẽ xung đột và một bên phải chạy lại.
+   */
+  const lockItems = async (items, session) => {
+    requireSession(session);
+    for (const item of items || []) {
+      const { status, locationId, storageId } = stateOf(item);
+      const result = await InventoryItem.updateOne(
+        { _id: item._id, status, locationId, storageId },
+        { $set: { updatedAt: new Date() } },
+        { session, timestamps: false },
+      );
+      if ((result?.matchedCount ?? result?.n ?? 0) !== 1) throw fail(`Món hàng ${item.itemCode || item._id} vừa thay đổi trạng thái hoặc vị trí, vui lòng tải lại.`, 409);
+    }
+  };
+
   /** Tạo món mới (nhập kho, phát hiện thừa khi kiểm kê) và cộng balance tương ứng. Trả về các document đã tạo. */
   const createItems = async (docs, session) => {
     requireSession(session);
@@ -154,7 +171,7 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
   };
 
   return {
-    moveItems, moveItem, createItems, applyDeltas, generateItemCodes, adjustOrderReservation,
+    moveItems, moveItem, lockItems, createItems, applyDeltas, generateItemCodes, adjustOrderReservation,
   };
 };
 
@@ -202,6 +219,6 @@ export const recordItemMovements = async (items, movement, session) => {
 
 const defaultService = createItemStateService({ InventoryItem: InventoryItemModel, InventoryBalance: InventoryBalanceModel });
 export const {
-  moveItems, moveItem, createItems, generateItemCodes, adjustOrderReservation,
+  moveItems, moveItem, lockItems, createItems, generateItemCodes, adjustOrderReservation,
 } = defaultService;
 export const applyItemBalanceDeltas = defaultService.applyDeltas;

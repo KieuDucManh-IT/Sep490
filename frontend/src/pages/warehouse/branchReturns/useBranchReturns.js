@@ -4,7 +4,7 @@ import stockTransferService from '../../../services/warehouse/stockTransferServi
 import storageLocationService from '../../../services/warehouse/storageLocationService';
 import usePagedList from '../shared/usePagedList';
 import { idOf } from '../shared/slipHelpers';
-import { initialAllocations, initialApproval, initialReceipt } from './branchReturnHelpers';
+import { initialAllocations, initialReceipt } from './branchReturnHelpers';
 
 /**
  * Chi nhánh: giữ hành vi cũ — tải toàn bộ phiếu trả rồi chỉ giữ phiếu của chi nhánh đang chọn.
@@ -53,11 +53,10 @@ function useReturnContext(isManager, isStaff) {
   return context;
 }
 
-/** Phiếu đang mở cùng các ô nhập theo bước (số duyệt, kết quả nhận, phân bổ kệ). */
+/** Phiếu đang mở cùng các ô nhập theo bước (nhân viên nhận, kết quả nhận, phân bổ kệ). */
 function useSelectedReturn() {
   const [selected, setSelected] = useState(null);
   const [assignedStaffId, setAssignedStaffId] = useState('');
-  const [approval, setApproval] = useState({});
   const [receipt, setReceipt] = useState({});
   const [allocations, setAllocations] = useState({});
 
@@ -65,7 +64,6 @@ function useSelectedReturn() {
     const transfer = await branchReturnService.get(id);
     setSelected(transfer);
     setAssignedStaffId(idOf(transfer.assignedStaffId));
-    setApproval(initialApproval(transfer));
     setReceipt(initialReceipt(transfer));
     setAllocations(initialAllocations(transfer));
   }, []);
@@ -73,10 +71,8 @@ function useSelectedReturn() {
   const form = {
     assignedStaffId,
     setAssignedStaffId,
-    approval,
     receipt,
     allocations,
-    setApprovalFor: (lineId, value) => setApproval((old) => ({ ...old, [lineId]: value })),
     setReceiptFor: (lineId, value) => setReceipt((old) => ({ ...old, [lineId]: value })),
     setAllocationsFor: (lineId, value) => setAllocations((old) => ({ ...old, [lineId]: value })),
   };

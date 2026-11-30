@@ -1,6 +1,4 @@
-// Phân trang phía server cho danh sách phiếu kho. Hàm thuần, không import DB.
-// Quy ước tương thích ngược: request có `page` hoặc `limit` → trả { items, total, page, limit };
-// không có → service trả mảng như cũ (frontend cũ chưa gửi page).
+// Các hàm phân trang và tìm kiếm
 
 export const DEFAULT_PAGE_LIMIT = 20;
 export const MAX_PAGE_LIMIT = 100;
@@ -13,10 +11,7 @@ const toPositiveInteger = (value, fallback) => {
   return number;
 };
 
-/**
- * Đọc page/limit từ query. Số sai hoặc < 1 dùng mặc định; limit tối đa 100.
- * `enabled` = người gọi có gửi page hoặc limit (bật chế độ phân trang).
- */
+// Đọc page và limit, không gửi thì coi như không phân trang
 export const parsePaging = (query = {}) => {
   const enabled = hasValue(query?.page) || hasValue(query?.limit);
   const page = toPositiveInteger(query?.page, 1);
@@ -24,7 +19,7 @@ export const parsePaging = (query = {}) => {
   return { enabled, page, limit, skip: (page - 1) * limit };
 };
 
-/** Shape trả về thống nhất cho mọi danh sách có phân trang. */
+// Dữ liệu trả về khi có phân trang
 export const pagedResult = (items, total, paging) => ({
   items,
   total,
@@ -32,17 +27,17 @@ export const pagedResult = (items, total, paging) => ({
   limit: paging.limit,
 });
 
-/** Thoát ký tự đặc biệt để chuỗi người dùng gõ được dùng an toàn trong RegExp. */
+// Xử lý ký tự đặc biệt để tìm kiếm không bị lỗi
 export const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Regex tìm kiếm không phân biệt hoa thường; chuỗi rỗng → null (không lọc). Cắt tối đa 100 ký tự. */
+// Tạo regex tìm kiếm, không có từ khóa thì trả null
 export const searchRegex = (search) => {
   const text = String(search ?? '').trim().slice(0, 100);
   if (!text) return null;
   return new RegExp(escapeRegex(text), 'i');
 };
 
-/** Gom danh sách bản ghi theo một field id → Map(id → mảng bản ghi), giữ nguyên thứ tự đầu vào. */
+// Gom các bản ghi theo một trường
 export const groupByField = (rows, field) => {
   const groups = new Map();
   for (const row of rows) {

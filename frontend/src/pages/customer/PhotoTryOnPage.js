@@ -118,8 +118,8 @@ export default function PhotoTryOnPage() {
           list = res;
         }
 
-        // Lọc bỏ 100% trang sức (nhẫn, bông tai, vòng...)
-        list = list.filter((item) => !isJewelry(item));
+        // Lọc bỏ 100% trang sức và sản phẩm không hỗ trợ thử đồ AI
+        list = list.filter((item) => item && item.aiTryOn !== false && item.aiTryOn !== 'false' && !isJewelry(item));
         setCatalogProducts(list);
 
         // Nếu trên URL không có param ?product/productId, tự động lấy sản phẩm thật đầu tiên từ database

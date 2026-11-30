@@ -225,6 +225,15 @@ export default function AdminAccountsPage() {
     };
   }, [users, backendStats]);
 
+  // Kiểm tra hệ thống đã có Shop Owner hoặc Warehouse Manager chưa (chỉ cho phép tối đa 1 tài khoản mỗi vai trò)
+  const hasShopOwner = useMemo(() => {
+    return users.some(u => ['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(u.role));
+  }, [users]);
+
+  const hasWarehouseManager = useMemo(() => {
+    return users.some(u => ['warehouse_manager', 'warehouseManager'].includes(u.role));
+  }, [users]);
+
   // --- Filtered Users ---
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
@@ -517,8 +526,8 @@ export default function AdminAccountsPage() {
       dob: user.dob && user.dob !== '—' ? user.dob : '15/08/2000',
       gender: user.gender || 'Nữ',
       avatar: user.avatar || '',
-      role: ['shopOwner', 'branch_manager', 'warehouse_manager', 'warehouseManager', 'warehouse_staff', 'warehousestaff'].includes(user.role)
-        ? (user.role === 'warehouseManager' ? 'warehouse_manager' : (user.role === 'warehousestaff' ? 'warehouse_staff' : user.role))
+      role: ['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner', 'branch_manager', 'warehouse_manager', 'warehouseManager', 'warehouse_staff', 'warehousestaff'].includes(user.role)
+        ? (user.role === 'warehouseManager' ? 'warehouse_manager' : (user.role === 'warehousestaff' ? 'warehouse_staff' : (['shopOwner', 'shop_owner', 'owner', 'SHOP_OWNER'].includes(user.role) ? 'SHOP_OWNER' : user.role)))
         : 'warehouse_staff',
       shopId: (user.role === 'branch_manager') ? (user.shopId || '') : '',
       status: user.status || 'ACTIVE'
@@ -579,6 +588,18 @@ export default function AdminAccountsPage() {
       return;
     }
 
+    if (editForm.role === 'SHOP_OWNER' && !['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(selectedUser?.role) && hasShopOwner) {
+      setEditFormErrors(prev => ({ ...prev, role: 'Hệ thống đã có tài khoản Chủ cửa hàng (Shop Owner). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!' }));
+      showToast('Hệ thống đã có tài khoản Chủ cửa hàng (Shop Owner)!', 'warning');
+      return;
+    }
+
+    if (editForm.role === 'warehouse_manager' && !['warehouse_manager', 'warehouseManager'].includes(selectedUser?.role) && hasWarehouseManager) {
+      setEditFormErrors(prev => ({ ...prev, role: 'Hệ thống đã có tài khoản Quản lý kho (Warehouse Manager). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!' }));
+      showToast('Hệ thống đã có tài khoản Quản lý kho (Warehouse Manager)!', 'warning');
+      return;
+    }
+
     const validation = validateEditForm(editForm);
     if (!validation.isValid) {
       setEditFormErrors(validation.errors);
@@ -626,7 +647,7 @@ export default function AdminAccountsPage() {
           shopId: isBranchMgr ? (editForm.shopId || '') : '',
           shopName: isBranchMgr
             ? (shops.find(s => String(s._id) === String(editForm.shopId))?.name || (editForm.shopId ? prev.shopName : ''))
-            : (editForm.role === 'shopOwner' ? 'Tất cả chi nhánh' : ''),
+            : (['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(editForm.role) ? 'Tất cả chi nhánh' : ''),
           shopCity: isBranchMgr
             ? (shops.find(s => String(s._id) === String(editForm.shopId))?.city || (editForm.shopId ? prev.shopCity : ''))
             : '',
@@ -673,6 +694,10 @@ export default function AdminAccountsPage() {
 
     if (!addForm.role) {
       errors.role = 'Vui lòng chọn vai trò';
+    } else if (addForm.role === 'SHOP_OWNER' && hasShopOwner) {
+      errors.role = 'Hệ thống đã có tài khoản Chủ cửa hàng (Shop Owner). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!';
+    } else if (addForm.role === 'warehouse_manager' && hasWarehouseManager) {
+      errors.role = 'Hệ thống đã có tài khoản Quản lý kho (Warehouse Manager). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!';
     } else if (addForm.role === 'branch_manager' && !addForm.shopId) {
       errors.shopId = 'Vui lòng chọn cơ sở / chi nhánh phân công cho Quản lý chi nhánh';
     }
@@ -952,6 +977,8 @@ export default function AdminAccountsPage() {
         onSubmit={handleCreateUser}
         shops={shops}
         loadingShops={loadingShops}
+        hasShopOwner={hasShopOwner}
+        hasWarehouseManager={hasWarehouseManager}
       />
 
       {/* Modal: Chỉnh sửa thông tin nhân viên */}
@@ -969,6 +996,8 @@ export default function AdminAccountsPage() {
         onSubmit={handleSaveEdit}
         shops={shops}
         loadingShops={loadingShops}
+        hasShopOwner={hasShopOwner}
+        hasWarehouseManager={hasWarehouseManager}
       />
 
       {/* Modal: Đặt lại mật khẩu */}

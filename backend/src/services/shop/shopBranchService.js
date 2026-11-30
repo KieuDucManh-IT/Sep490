@@ -9,6 +9,7 @@ import { getRentalDateAvailability } from '../warehouse/rentalDateAvailabilitySe
 import { RENTAL_TURNAROUND_DAYS } from '../warehouse/rentalScheduleRules.js';
 import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { validationError, validateObjectId } from '../../validations/shop/shopValidation.js';
+import { buildBranchLocation } from './branchLocationRules.js';
 
 const cleanUserRole = (u) => String(u?.Role || u?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
 const isShopOwner = (u, s) => Boolean(u && (['shopowner', 'owner'].includes(cleanUserRole(u)) || (s?.ownerId && s.ownerId.toString() === u._id.toString())));
@@ -706,7 +707,8 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
 };
 
 /**
- * Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng
+ * Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng.
+ * Kho cửa hàng (InventoryLocation) của chi nhánh được tạo trong cùng transaction: lỗi thì không tạo cả hai.
  */
 export const createNewBranch = async (validated, currentUser) => {
   await checkDuplicateBranchName(validated.name);
@@ -748,7 +750,7 @@ export const createNewBranch = async (validated, currentUser) => {
   const finalImageUrl = validated.imageUrl || DEFAULT_SHOP_IMAGE;
   const finalBanner = validated.bannerUrl || DEFAULT_SHOP_BANNER;
 
-  const newBranch = new Shop({
+  const branchData = {
     ownerId: resolvedOwnerId,
     managerId: validManagerId,
     name: validated.name,
@@ -763,10 +765,24 @@ export const createNewBranch = async (validated, currentUser) => {
     bannerUrl: finalBanner,
     openingHours: validated.openingHours,
     status: 'ACTIVE',
-  });
-  applyShopGhnLocationFields(newBranch, validated, true);
+  };
 
-  await newBranch.save();
+  const session = await mongoose.startSession();
+  let newBranch;
+  try {
+    await session.withTransaction(async () => {
+      // Tạo document trong callback: transaction chạy lại thì bắt đầu từ document mới.
+      const branch = new Shop(branchData);
+      applyShopGhnLocationFields(branch, validated, true);
+      await branch.save({ session });
+      await InventoryLocation.create([buildBranchLocation(branch)], { session });
+      newBranch = branch;
+    });
+  } finally {
+    await session.endSession();
+  }
+  // Document đã lưu trong transaction vẫn giữ session cũ; bỏ ra trước khi populate.
+  newBranch.$session(null);
 
   await newBranch.populate('ownerId', 'FullName Email Role Status phone');
   await newBranch.populate('managerId', 'FullName Email Role Status Information Avatar phone');

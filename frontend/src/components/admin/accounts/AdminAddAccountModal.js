@@ -14,7 +14,9 @@ export default function AdminAddAccountModal({
   isSubmittingAdd,
   onSubmit,
   shops = [],
-  loadingShops = false
+  loadingShops = false,
+  hasShopOwner = false,
+  hasWarehouseManager = false
 }) {
   if (!isOpen) return null;
 
@@ -170,9 +172,13 @@ export default function AdminAddAccountModal({
                       }}
                     >
                       <option value="">Chọn vai trò nhân viên</option>
-                      <option value="shopOwner">Chủ cửa hàng (shopOwner) - Quản lý toàn chuỗi</option>
+                      <option value="SHOP_OWNER" disabled={hasShopOwner}>
+                        Chủ cửa hàng (SHOP_OWNER) - Quản lý toàn chuỗi {hasShopOwner ? '(Đã có trên hệ thống)' : ''}
+                      </option>
                       <option value="branch_manager">Quản lý chi nhánh (branch_manager) - Phụ trách cơ sở</option>
-                      <option value="warehouse_manager">Quản lý kho (warehouse_manager)</option>
+                      <option value="warehouse_manager" disabled={hasWarehouseManager}>
+                        Quản lý kho (warehouse_manager) {hasWarehouseManager ? '(Đã có trên hệ thống)' : ''}
+                      </option>
                       <option value="warehouse_staff">Nhân viên kho (warehouse_staff)</option>
                     </select>
                   </div>

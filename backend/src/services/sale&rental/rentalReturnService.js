@@ -1275,7 +1275,6 @@ export async function linkRentalInventory(user, id, assignments) {
     };
   });
 }
-// Dữ liệu cho cửa sổ trả đồ.
 export async function getReturnFlow(user, id) {
   const { order, manager } = await accessReturnOrder(
     user,

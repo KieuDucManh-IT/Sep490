@@ -14,9 +14,14 @@ export default function AdminEditAccountModal({
   onRemoveAvatar,
   onSubmit,
   shops = [],
-  loadingShops = false
+  loadingShops = false,
+  hasShopOwner = false,
+  hasWarehouseManager = false
 }) {
   if (!isOpen || !user) return null;
+
+  const disableShopOwner = hasShopOwner && !['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(user?.role);
+  const disableWarehouseManager = hasWarehouseManager && !['warehouse_manager', 'warehouseManager'].includes(user?.role);
 
   return (
     <div className="admin-acc-modal-overlay" onClick={onClose}>
@@ -221,9 +226,13 @@ export default function AdminEditAccountModal({
                     }
                   }}
                 >
-                  <option value="shopOwner">Chủ cửa hàng (shopOwner) - Quản lý toàn chuỗi</option>
+                  <option value="SHOP_OWNER" disabled={disableShopOwner}>
+                    Chủ cửa hàng (SHOP_OWNER) - Quản lý toàn chuỗi {disableShopOwner ? '(Đã có trên hệ thống)' : ''}
+                  </option>
                   <option value="branch_manager">Quản lý chi nhánh (branch_manager) - Phụ trách cơ sở</option>
-                  <option value="warehouse_manager">Quản lý kho (warehouse_manager)</option>
+                  <option value="warehouse_manager" disabled={disableWarehouseManager}>
+                    Quản lý kho (warehouse_manager) {disableWarehouseManager ? '(Đã có trên hệ thống)' : ''}
+                  </option>
                   <option value="warehouse_staff">Nhân viên kho (warehouse_staff)</option>
                 </select>
               </div>

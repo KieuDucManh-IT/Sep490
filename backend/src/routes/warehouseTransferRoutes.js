@@ -1,33 +1,49 @@
 import express from 'express';
 import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
 import {
-  createTransferRequestRow,
-  decideTransferRequestRow,
-  getBranchTransferContextRow,
-  getStockTransferRow,
-  listStockTransferRows,
-  listTransferStaffRows,
-  getTransferPickCandidatesRow,
-  getTransferPickSuggestionRow,
-  saveTransferPickRow,
-  receiveTransferRow,
-  shipTransferRow,
-  cancelTransferRow,
+  createTransferRequest,
+  decideTransferRequest,
+  getBranchTransferContext,
+  getStockTransfer,
+  listStockTransfers,
+  listTransferStaff,
+  getTransferPickCandidates,
+  getTransferPickSuggestion,
+  saveTransferPick,
+  receiveTransfer,
+  shipTransfer,
+  cancelTransfer,
 } from '../controllers/warehouse/stockTransferController.js';
 
 const router = express.Router();
 router.use(authMiddleware);
-router.get('/branch-context', requireRoles('branch_manager'), getBranchTransferContextRow);
-router.get('/staff', requireRoles('warehouse_manager'), listTransferStaffRows);
-router.get('/', requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff'), listStockTransferRows);
-router.post('/requests', requireRoles('branch_manager'), createTransferRequestRow);
-router.get('/:id', requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff'), getStockTransferRow);
-router.get('/:id/pick-candidates', requireRoles('warehouse_staff', 'warehouse_manager'), getTransferPickCandidatesRow);
-router.get('/:id/pick-suggestion', requireRoles('warehouse_staff', 'warehouse_manager'), getTransferPickSuggestionRow);
-router.post('/:id/pick', requireRoles('warehouse_staff', 'warehouse_manager'), saveTransferPickRow);
-router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequestRow);
-router.post('/:id/ship', requireRoles('warehouse_staff', 'warehouse_manager'), shipTransferRow);
-router.post('/:id/receive', requireRoles('branch_manager'), receiveTransferRow);
-router.post('/:id/cancel', requireRoles('warehouse_manager', 'branch_manager'), cancelTransferRow);
+router.get('/branch-context', requireRoles('branch_manager'), getBranchTransferContext);
+router.get('/staff', requireRoles('warehouse_manager'), listTransferStaff);
+router.get(
+  '/',
+  requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff'),
+  listStockTransfers,
+);
+router.post('/requests', requireRoles('branch_manager'), createTransferRequest);
+router.get(
+  '/:id',
+  requireRoles('branch_manager', 'warehouse_manager', 'warehouse_staff'),
+  getStockTransfer,
+);
+router.get(
+  '/:id/pick-candidates',
+  requireRoles('warehouse_staff', 'warehouse_manager'),
+  getTransferPickCandidates,
+);
+router.get(
+  '/:id/pick-suggestion',
+  requireRoles('warehouse_staff', 'warehouse_manager'),
+  getTransferPickSuggestion,
+);
+router.post('/:id/pick', requireRoles('warehouse_staff', 'warehouse_manager'), saveTransferPick);
+router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequest);
+router.post('/:id/ship', requireRoles('warehouse_staff', 'warehouse_manager'), shipTransfer);
+router.post('/:id/receive', requireRoles('branch_manager'), receiveTransfer);
+router.post('/:id/cancel', requireRoles('warehouse_manager', 'branch_manager'), cancelTransfer);
 
 export default router;

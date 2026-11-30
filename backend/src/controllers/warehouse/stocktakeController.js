@@ -1,12 +1,53 @@
-﻿import { approveStocktake, cancelStocktake, createStocktake, getStocktake, listStocktakes, listWarehouseStaffForStocktake, previewStocktake, recordStocktakeCounts, startStocktake, submitStocktake } from '../../services/warehouse/stocktakeService.js';
-const respond = (fn, status = 200) => async (req, res, next) => { try { res.status(status).json({ success: true, data: await fn(req) }); } catch (error) { if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message }); next(error); } };
-export const listStocktakeStaff = respond(() => listWarehouseStaffForStocktake());
-export const listStocktakesRow = respond((req) => listStocktakes(req.user, req.query));
-export const previewStocktakeRow = respond((req) => previewStocktake(req.body));
-export const createStocktakeRow = respond((req) => createStocktake(req.body, req.user), 201);
-export const getStocktakeRow = respond((req) => getStocktake(req.params.id, req.user));
-export const startStocktakeRow = respond((req) => startStocktake(req.params.id, req.user));
-export const countStocktakeRow = respond((req) => recordStocktakeCounts(req.params.id, req.body, req.user));
-export const submitStocktakeRow = respond((req) => submitStocktake(req.params.id, req.user));
-export const approveStocktakeRow = respond((req) => approveStocktake(req.params.id, req.user));
-export const cancelStocktakeRow = respond((req) => cancelStocktake(req.params.id, req.body, req.user));
+// Phiếu kiểm kê kho tổng.
+import { asyncHandler, ok } from './shared/http.js';
+import * as stocktakeService from '../../services/warehouse/stocktakeService.js';
+
+export const listStocktakeStaff = asyncHandler(async (_req, res) => {
+  const data = await stocktakeService.listWarehouseStaffForStocktake();
+  ok(res, data);
+});
+
+export const listStocktakes = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.listStocktakes(req.user, req.query);
+  ok(res, data);
+});
+
+export const previewStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.previewStocktake(req.body);
+  ok(res, data);
+});
+
+export const createStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.createStocktake(req.body, req.user);
+  ok(res, data, 201);
+});
+
+export const getStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.getStocktake(req.params.id, req.user);
+  ok(res, data);
+});
+
+export const startStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.startStocktake(req.params.id, req.user);
+  ok(res, data);
+});
+
+export const countStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.recordStocktakeCounts(req.params.id, req.body, req.user);
+  ok(res, data);
+});
+
+export const submitStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.submitStocktake(req.params.id, req.user);
+  ok(res, data);
+});
+
+export const approveStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.approveStocktake(req.params.id, req.user);
+  ok(res, data);
+});
+
+export const cancelStocktake = asyncHandler(async (req, res) => {
+  const data = await stocktakeService.cancelStocktake(req.params.id, req.body, req.user);
+  ok(res, data);
+});

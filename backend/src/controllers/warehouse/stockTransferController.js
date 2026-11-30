@@ -1,70 +1,66 @@
-import {
-  createTransferRequest,
-  decideTransferRequest,
-  getBranchTransferContext,
-  getStockTransfer,
-  listStockTransfers,
-  listWarehouseTransferStaff,
-  getTransferPickCandidates,
-  getTransferPickSuggestion,
-  saveTransferPick,
-  receiveTransfer,
-  shipTransfer,
-  cancelTransfer,
-} from '../../services/warehouse/stockTransferService.js';
+// Phiếu điều chuyển hàng từ kho tổng về chi nhánh.
+import { asyncHandler, ok } from './shared/http.js';
+import * as transferService from '../../services/warehouse/stockTransferService.js';
 
-const handleError = (error, res, next) => {
-  if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
-  if (error.code === 11000) return res.status(409).json({ success: false, message: 'Mã phiếu điều chuyển đã tồn tại.' });
-  return next(error);
-};
+const errorOptions = { duplicateMessage: 'Mã phiếu điều chuyển đã tồn tại.' };
 
-export const getBranchTransferContextRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await getBranchTransferContext(req.user, req.query.branchId) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const listStockTransferRows = async (req, res, next) => {
-  try { res.json({ success: true, data: await listStockTransfers(req.user, req.query) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const listTransferStaffRows = async (req, res, next) => {
-  try { res.json({ success: true, data: await listWarehouseTransferStaff() }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const getTransferPickCandidatesRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await getTransferPickCandidates(req.params.id, req.query.detailId, req.query.storageId, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-/** Chỉ đọc: khả dụng kho tổng + gợi ý vị trí lấy hàng (TASK-014 D). */
-export const getTransferPickSuggestionRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await getTransferPickSuggestion(req.params.id, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const saveTransferPickRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await saveTransferPick(req.params.id, req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const createTransferRequestRow = async (req, res, next) => {
-  try { res.status(201).json({ success: true, data: await createTransferRequest(req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const getStockTransferRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await getStockTransfer(req.params.id, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const decideTransferRequestRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await decideTransferRequest(req.params.id, req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const shipTransferRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await shipTransfer(req.params.id, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const receiveTransferRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await receiveTransfer(req.params.id, req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const cancelTransferRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await cancelTransfer(req.params.id, req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const getBranchTransferContext = asyncHandler(async (req, res) => {
+  const data = await transferService.getBranchTransferContext(req.user, req.query.branchId);
+  ok(res, data);
+}, errorOptions);
+
+export const listStockTransfers = asyncHandler(async (req, res) => {
+  const data = await transferService.listStockTransfers(req.user, req.query);
+  ok(res, data);
+}, errorOptions);
+
+export const listTransferStaff = asyncHandler(async (_req, res) => {
+  const data = await transferService.listWarehouseTransferStaff();
+  ok(res, data);
+}, errorOptions);
+
+export const getTransferPickCandidates = asyncHandler(async (req, res) => {
+  const { detailId, storageId } = req.query;
+  const data = await transferService.getTransferPickCandidates(req.params.id, detailId, storageId, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const getTransferPickSuggestion = asyncHandler(async (req, res) => {
+  const data = await transferService.getTransferPickSuggestion(req.params.id, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const saveTransferPick = asyncHandler(async (req, res) => {
+  const data = await transferService.saveTransferPick(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const createTransferRequest = asyncHandler(async (req, res) => {
+  const data = await transferService.createTransferRequest(req.body, req.user);
+  ok(res, data, 201);
+}, errorOptions);
+
+export const getStockTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.getStockTransfer(req.params.id, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const decideTransferRequest = asyncHandler(async (req, res) => {
+  const data = await transferService.decideTransferRequest(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const shipTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.shipTransfer(req.params.id, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const receiveTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.receiveTransfer(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const cancelTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.cancelTransfer(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);

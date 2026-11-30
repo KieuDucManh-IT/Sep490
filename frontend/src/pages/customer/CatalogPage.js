@@ -1,3 +1,4 @@
+import { useWishlistStore } from '../../stores/useWishlistStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -87,14 +88,7 @@ export default function CatalogPage() {
   const [filterMeta, setFilterMeta] = useState(() => catalogMetadataResource.peek()?.data || null);
 
   // Favorites
-  const [favorites, setFavorites] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vestora_favorites');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   // Debounce search
   useEffect(() => {
@@ -181,19 +175,14 @@ export default function CatalogPage() {
   const { products, pagination, initialLoading, isFiltering, errorMsg, retry: fetchProducts } = useCatalogProducts(productParams);
 
   // Toggle favorite
-  const toggleFavorite = (e, productId) => {
+  const [favoriteError, setFavoriteError] = useState(null);
+  const toggleFavorite = async (e, productId) => {
     e.preventDefault();
     e.stopPropagation();
-    setFavorites((prev) => {
-      const updated = prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId];
-      try {
-        localStorage.setItem('vestora_favorites', JSON.stringify(updated));
-        window.dispatchEvent(new Event('favoritesUpdated'));
-      } catch { }
-      return updated;
-    });
+    setFavoriteError(null);
+    try {
+      await useWishlistStore.getState().toggleWishlist(products.find((item) => item._id === productId) || productId);
+    } catch (error) { setFavoriteError(error.message); }
   };
 
   const toggleCategory = (catName) => {
@@ -323,6 +312,7 @@ export default function CatalogPage() {
   return (
     <div className="catalog-page-container">
       <Navbar />
+      {favoriteError && <p role="alert">{favoriteError}</p>}
 
       {/* Header Hero Section */}
       <div className="catalog-header-hero">
@@ -591,9 +581,9 @@ export default function CatalogPage() {
                       </button>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <div>
-                      <label htmlFor="catalog-start-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày nhận</label>
+                  <div className="catalog-rental-date-fields">
+                    <div className="catalog-rental-date-field">
+                      <label htmlFor="catalog-start-date">Ngày nhận</label>
                       <input
                         id="catalog-start-date"
                         type="date"
@@ -607,11 +597,10 @@ export default function CatalogPage() {
                           }
                           setCurrentPage(1);
                         }}
-                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
                       />
                     </div>
-                    <div>
-                      <label htmlFor="catalog-due-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày trả</label>
+                    <div className="catalog-rental-date-field">
+                      <label htmlFor="catalog-due-date">Ngày trả</label>
                       <input
                         id="catalog-due-date"
                         type="date"
@@ -621,7 +610,6 @@ export default function CatalogPage() {
                           setRentalDueDate(e.target.value);
                           setCurrentPage(1);
                         }}
-                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
                       />
                     </div>
                   </div>

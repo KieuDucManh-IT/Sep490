@@ -1,3 +1,4 @@
+import { useWishlistStore } from '../../stores/useWishlistStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -44,37 +45,16 @@ export default function HomePage() {
     return () => window.removeEventListener('userLocationChanged', handleLocUpdate);
   }, []);
 
-  // Sync favorites with localStorage
-  const [favoriteIds, setFavoriteIds] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('vestora_favorites') || '[]');
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    const syncFav = () => {
-      try {
-        setFavoriteIds(JSON.parse(localStorage.getItem('vestora_favorites') || '[]'));
-      } catch { }
-    };
-    window.addEventListener('favoritesUpdated', syncFav);
-    return () => window.removeEventListener('favoritesUpdated', syncFav);
-  }, []);
-
-  const toggleFavorite = (e, id) => {
+  const favoriteIds = useWishlistStore((state) => state.wishlistedIds);
+  const [favoriteError, setFavoriteError] = useState(null);
+  const toggleFavorite = async (e, id) => {
     e.preventDefault();
     e.stopPropagation();
-    setFavoriteIds((prev) => {
-      const isFav = prev.includes(id);
-      const next = isFav ? prev.filter((item) => item !== id) : [...prev, id];
-      try {
-        localStorage.setItem('vestora_favorites', JSON.stringify(next));
-        window.dispatchEvent(new Event('favoritesUpdated'));
-      } catch { }
-      return next;
-    });
+    setFavoriteError(null);
+    const product = apiProducts.find((item) => String(item.id) === id);
+    try {
+      await useWishlistStore.getState().toggleWishlist(product ? { ...product, _id: id } : id);
+    } catch (error) { setFavoriteError(error.message); }
   };
 
   const formatCurrency = (val) => {
@@ -331,6 +311,7 @@ export default function HomePage() {
           </div>
 
           {/* Product Cards Row */}
+          {favoriteError && <p role="alert">{favoriteError}</p>}
           {productsError && (
             <p className="home-products-message" role="alert">
               {apiProducts.length ? 'Chưa cập nhật được sản phẩm. Giá và tồn có thể đã thay đổi.' : 'Chưa tải được sản phẩm.'}

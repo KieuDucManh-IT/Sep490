@@ -1,12 +1,7 @@
-// Phiếu nhập kho từ nhà cung cấp vào kho tổng.
-// Luồng trạng thái: awaiting_receiving → received → approved → completed
-//                   (received có thể bị yêu cầu kiểm nhận lại → awaiting_receiving; các trạng thái chưa completed
-//                   có thể bị cancelled; `rejected` chỉ còn ở dữ liệu cũ, không tạo mới).
-// Ai làm bước nào:
-// - Quản lý kho: tạo phiếu và giao nhân viên, duyệt / yêu cầu kiểm nhận lại kết quả ghi nhận, hủy phiếu.
-// - Nhân viên kho được giao: ghi nhận số thực nhận / hỏng, xếp hàng lên kệ.
-// Tồn chỉ được cộng ở bước xếp hàng lên kệ (completed); trước đó phiếu chỉ "giữ chỗ" sức chứa kho.
-// TASK-015: mỗi đơn vị thực nhận thành một món trên kệ (mã `<SKU>-<4 số>`); hàng hỏng là món `damaged` / `unavailable`.
+// Phiếu nhập hàng từ nhà cung cấp vào kho tổng
+// Các bước: awaiting_receiving, received, approved, completed
+// Quản lý kho tạo và duyệt phiếu, nhân viên được giao thì nhận hàng và xếp kệ
+// Xếp kệ xong mới cộng tồn, trước đó phiếu chỉ chiếm chỗ của kho
 import mongoose from 'mongoose';
 import { InboundReceipt } from '../../models/warehouse/inbound/InboundReceipt.js';
 import { InboundReceiptDetail } from '../../models/warehouse/inbound/InboundReceiptDetail.js';
@@ -17,14 +12,24 @@ import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { Supplier } from '../../models/masterdata/Supplier.js';
 import User from '../../models/system/User.js';
 import {
-  validateCancelReason, validateCreateInboundReceipt, validatePutaway, validateReceiptCheck, validateReceiptDecision,
+  validateCancelReason,
+  validateCreateInboundReceipt,
+  validatePutaway,
+  validateReceiptCheck,
+  validateReceiptDecision,
 } from '../../validations/warehouse/inboundReceiptValidation.js';
 import { assertCentralWarehouse } from './centralWarehouseService.js';
 import { createItems, generateItemCodes, recordItemMovements } from './itemStateService.js';
 import { buildPutawayPlan, inboundItemDocs } from './inboundPutawayRules.js';
 import { refreshOutOfStockStatus, markRestockRequested } from './productStockStatusService.js';
+import { makeCode } from './shared/codes.js';
 import { appError } from './shared/errors.js';
-import { WAREHOUSE_STAFF_ROLE_PATTERN, isSameUser, isWarehouseManagerOrAdmin, isWarehouseStaff } from './shared/roles.js';
+import {
+  WAREHOUSE_STAFF_ROLE_PATTERN,
+  isSameUser,
+  isWarehouseManagerOrAdmin,
+  isWarehouseStaff,
+} from './shared/roles.js';
 import { addToStorageChain } from './shared/capacity.js';
 import { parsePaging } from './shared/pagination.js';
 import { createNotification } from '../system/notificationService.js';
@@ -38,7 +43,7 @@ export const RECEIPT_STATUS = {
   REJECTED: 'rejected',
   CANCELLED: 'cancelled',
 };
-/** Phiếu còn mở: đang chiếm chỗ sức chứa kho và còn hủy được. */
+// Phiếu còn mở thì vẫn chiếm chỗ trong kho và còn hủy được
 const OPEN_STATUSES = [RECEIPT_STATUS.AWAITING_RECEIVING, RECEIPT_STATUS.RECEIVED, RECEIPT_STATUS.APPROVED];
 const RECEIPT_STATUSES = Object.values(RECEIPT_STATUS);
 const SUPPLIER_RECEIPT = { receiptType: 'supplier' };
@@ -46,10 +51,6 @@ const NOT_ASSIGNED_MESSAGE = 'Phiếu này chưa được giao cho bạn.';
 
 const capacityOf = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
 const sum = (rows, field) => rows.reduce((total, row) => total + (row[field] || 0), 0);
-const makeCode = () => {
-  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-  return `PN-${day}-${new mongoose.Types.ObjectId().toString().slice(-6).toUpperCase()}`;
-};
 
 const receiptPopulation = [
   { path: 'locationId', select: 'code name maxCapacity' },
@@ -63,8 +64,9 @@ const receiptPopulation = [
   { path: 'lastRecountBy', select: 'FullName Email' },
 ];
 
-/** Chi tiết đầy đủ của một hoặc nhiều phiếu (một truy vấn $in). */
-const findDetails = (receiptIds) => InboundReceiptDetail.find({ receiptId: { $in: receiptIds } }).sort({ createdAt: 1 })
+// Lấy chi tiết của một hoặc nhiều phiếu
+const findDetails = (receiptIds) => InboundReceiptDetail.find({ receiptId: { $in: receiptIds } })
+  .sort({ createdAt: 1 })
   .populate({
     path: 'variantId',
     select: 'sku size color productId',
@@ -74,29 +76,32 @@ const findDetails = (receiptIds) => InboundReceiptDetail.find({ receiptId: { $in
   .populate('damagedStorageAllocations.storageId', 'code name type')
   .populate('storageId', 'code name type');
 
-/**
- * Cập nhật cờ hết hàng của các sản phẩm trong phiếu sau khi phiếu đổi trạng thái.
- * Chạy ngoài transaction và không chặn nghiệp vụ: lỗi chỉ ghi log.
- */
+// Tính lại trạng thái hết hàng của các sản phẩm trong phiếu
+// Nếu lỗi thì chỉ ghi log, không ảnh hưởng tới phiếu
 const refreshStockStatusOfReceipt = async (receiptId, stepLabel) => {
   try {
     const detailsForStock = await InboundReceiptDetail.find({ receiptId })
-      .populate({ path: 'variantId', select: 'productId' }).lean();
-    const productIds = [...new Set(detailsForStock.map((d) => String(d.variantId?.productId)).filter(Boolean))];
+      .populate({ path: 'variantId', select: 'productId' })
+      .lean();
+    const productIds = [
+      ...new Set(detailsForStock.map((d) => String(d.variantId?.productId)).filter(Boolean)),
+    ];
     if (productIds.length) await refreshOutOfStockStatus(productIds);
   } catch (err) {
-    console.error(`[TASK-012] Lỗi refreshOutOfStockStatus sau ${stepLabel}:`, err.message);
+    console.error(`[inboundReceipt] Lỗi refreshOutOfStockStatus sau ${stepLabel}:`, err.message);
   }
 };
 
-/* ------------------------------ Sức chứa ------------------------------ */
+// Sức chứa
 
-/** Đã dùng của toàn kho và từng kệ (cộng dồn lên cấp cha), chỉ đọc InventoryBalance.quantityOnHand. */
+// Tính số hàng đang chứa của kho và từng kệ
 const getPhysicalCapacity = async (locationId, session = null) => {
   const location = await InventoryLocation.findById(locationId).session(session).lean();
   if (!location) throw appError('Không tìm thấy kho/cửa hàng.', 404);
   const storageLocations = await StorageLocation.find({ locationId })
-    .select('_id parentStorageId maxCapacity type status').session(session).lean();
+    .select('_id parentStorageId maxCapacity type status')
+    .session(session)
+    .lean();
   const storageById = new Map(storageLocations.map((storage) => [String(storage._id), storage]));
   const balanceRows = await InventoryBalance.aggregate([
     { $match: { locationId: new mongoose.Types.ObjectId(String(locationId)) } },
@@ -112,10 +117,7 @@ const getPhysicalCapacity = async (locationId, session = null) => {
   return { location, storageLocations, storageById, usedByStorage, used };
 };
 
-/**
- * Phiếu nhập khác đang mở cũng chiếm chỗ: chờ nhận tính số dự kiến, đã nhận tính số thực nhận
- * (TASK-015: hàng hỏng cũng lên kệ nên chiếm chỗ như hàng thường).
- */
+// Tính chỗ mà các phiếu nhập khác đang chiếm
 const getOpenCommitment = async (locationId, excludeReceiptId = null, session = null) => {
   const query = { locationId, status: { $in: OPEN_STATUSES } };
   if (excludeReceiptId) query._id = { $ne: excludeReceiptId };
@@ -139,20 +141,24 @@ const getOpenCommitment = async (locationId, excludeReceiptId = null, session = 
   }, 0);
 };
 
-/* ------------------------------ Đọc phiếu ------------------------------ */
+// Đọc phiếu
 
-export const listWarehouseStaff = async () => User.find({ Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i })
-  .select('FullName Email').sort({ FullName: 1 }).lean();
+// Danh sách nhân viên kho để giao việc
+export const listWarehouseStaff = async () => User.find({
+  Role: WAREHOUSE_STAFF_ROLE_PATTERN,
+  Status: /^active$/i,
+})
+  .select('FullName Email')
+  .sort({ FullName: 1 })
+  .lean();
 
-/**
- * Danh sách phiếu nhập. Query: status, staffId (controller tự gắn cho nhân viên), search, page, limit.
- * Có page/limit → { items, total, page, limit } (kèm lineCount, totalQuantity = tổng số dự kiến);
- * không có → mảng phiếu kèm `items` đầy đủ như API cũ.
- */
-export const listInboundReceipts = async (query = {}) => {
+// Danh sách phiếu nhập, nhân viên kho chỉ thấy phiếu của mình
+// Có gửi page hoặc limit thì mới phân trang
+export const listInboundReceipts = async (query = {}, user = null) => {
   const filter = { ...SUPPLIER_RECEIPT };
   if (query.status && RECEIPT_STATUSES.includes(query.status)) filter.status = query.status;
-  if (query.staffId) filter.assignedStaffId = query.staffId;
+  const staffId = isWarehouseStaff(user) ? user._id : query.staffId;
+  if (staffId) filter.assignedStaffId = staffId;
   const searchFilter = await buildSearchFilter(query.search, {
     codeField: 'receiptCode',
     locationFields: ['locationId'],
@@ -164,13 +170,18 @@ export const listInboundReceipts = async (query = {}) => {
     decorate: (find) => find.populate(receiptPopulation),
     paging: parsePaging(query),
     attachDetails: { findDetails, parentField: 'receiptId' },
-    summary: { DetailModel: InboundReceiptDetail, parentField: 'receiptId', quantityField: 'quantityExpected' },
+    summary: {
+      DetailModel: InboundReceiptDetail,
+      parentField: 'receiptId',
+      quantityField: 'quantityExpected',
+    },
   });
 };
 
-/** Chi tiết phiếu. Nhân viên kho chỉ xem được phiếu giao cho mình. */
+// Chi tiết phiếu nhập, nhân viên kho chỉ xem được phiếu giao cho mình
 export const getInboundReceipt = async (receiptId, requester = null) => {
-  const receipt = await InboundReceipt.findOne({ _id: receiptId, ...SUPPLIER_RECEIPT }).populate(receiptPopulation);
+  const receipt = await InboundReceipt.findOne({ _id: receiptId, ...SUPPLIER_RECEIPT })
+    .populate(receiptPopulation);
   if (!receipt) throw appError('Không tìm thấy phiếu nhập.', 404);
   if (isWarehouseStaff(requester) && !isSameUser(receipt.assignedStaffId, requester)) {
     throw appError(NOT_ASSIGNED_MESSAGE, 403);
@@ -178,7 +189,7 @@ export const getInboundReceipt = async (receiptId, requester = null) => {
   return { ...receipt.toObject(), items: await findDetails([receipt._id]) };
 };
 
-/* ------------------------------ Tạo phiếu ------------------------------ */
+// Tạo phiếu
 
 const loadCreateReferences = (data) => Promise.all([
   InventoryLocation.findById(data.locationId),
@@ -194,7 +205,12 @@ const checkCreateReferences = async (data, [location, supplier, staff, variants]
   }
   await assertCentralWarehouse(location._id);
   if (!supplier) throw appError('Nhà cung cấp không tồn tại hoặc đang ngừng hoạt động.', 400);
-  if (!staff) throw appError('Nhân viên được giao không tồn tại, không phải nhân viên kho hoặc đã ngừng hoạt động.', 400);
+  if (!staff) {
+    throw appError(
+      'Nhân viên được giao không tồn tại, không phải nhân viên kho hoặc đã ngừng hoạt động.',
+      400,
+    );
+  }
   const uniqueVariantCount = new Set(data.items.map((item) => item.variantId)).size;
   const inactive = variants.some((variant) => !variant.productId || variant.productId.status !== 'active');
   if (variants.length !== uniqueVariantCount || inactive) {
@@ -202,14 +218,13 @@ const checkCreateReferences = async (data, [location, supplier, staff, variants]
   }
 };
 
-/**
- * Quản lý kho tạo phiếu nhập và giao nhân viên. Phiếu và các dòng được tạo trong cùng một transaction,
- * nên nếu một dòng lỗi thì không còn phiếu "mồ côi" không có chi tiết.
- */
+// Quản lý kho tạo phiếu nhập và giao cho nhân viên
+// Dòng nào lỗi thì cả phiếu không được lưu
 export const createInboundReceipt = async (payload, userId) => {
   const data = validateCreateInboundReceipt(payload);
-  await checkCreateReferences(data, await loadCreateReferences(data));
-  const code = makeCode();
+  const references = await loadCreateReferences(data);
+  await checkCreateReferences(data, references);
+  const code = makeCode('PN');
   const session = await mongoose.startSession();
   let receiptId;
   try {
@@ -235,17 +250,18 @@ export const createInboundReceipt = async (payload, userId) => {
     await session.endSession();
   }
 
-  // TASK-012: Branch manager tạo phiếu nhập → hiển thị lại sản phẩm cho khách ngay lập tức
+  // Hàng sắp về nên cho hiện lại sản phẩm với khách
   await markRestockRequested(data.items.map((item) => item.variantId));
 
   return getInboundReceipt(receiptId);
 };
 
-/* ------------------------------ Ghi nhận / duyệt ------------------------------ */
+// Ghi nhận / duyệt
 
-/** Nhân viên được giao ghi số thực nhận / hỏng từng dòng. Chưa cộng tồn. */
+// Nhân viên ghi số hàng nhận được và số hỏng, chưa cộng tồn
 export const recordReceipt = async (receiptId, payload, user) => {
-  const existing = await InboundReceipt.findOne({ _id: receiptId, ...SUPPLIER_RECEIPT }).select('status assignedStaffId')
+  const existing = await InboundReceipt.findOne({ _id: receiptId, ...SUPPLIER_RECEIPT })
+    .select('status assignedStaffId')
     .lean();
   if (!existing || existing.status !== RECEIPT_STATUS.AWAITING_RECEIVING) {
     throw appError('Phiếu không ở trạng thái chờ ghi nhận hàng.', 409);
@@ -256,9 +272,14 @@ export const recordReceipt = async (receiptId, payload, user) => {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      // Chuyển trạng thái có điều kiện để không ghi đè phiếu vừa bị hủy.
+      // Kiểm tra lại trạng thái lúc cập nhật, phòng khi phiếu vừa bị hủy
       const receipt = await InboundReceipt.findOneAndUpdate(
-        { _id: receiptId, ...SUPPLIER_RECEIPT, status: RECEIPT_STATUS.AWAITING_RECEIVING, assignedStaffId: user._id },
+        {
+          _id: receiptId,
+          ...SUPPLIER_RECEIPT,
+          status: RECEIPT_STATUS.AWAITING_RECEIVING,
+          assignedStaffId: user._id,
+        },
         { $set: { status: RECEIPT_STATUS.RECEIVED, receivedBy: user._id, receivedAt: new Date() } },
         { new: true, session },
       );
@@ -266,7 +287,13 @@ export const recordReceipt = async (receiptId, payload, user) => {
       for (const item of changes) {
         await InboundReceiptDetail.findOneAndUpdate(
           { _id: item.detailId, receiptId },
-          { $set: { quantityReceived: item.quantityReceived, quantityDamaged: item.quantityDamaged, note: item.note } },
+          {
+            $set: {
+              quantityReceived: item.quantityReceived,
+              quantityDamaged: item.quantityDamaged,
+              note: item.note,
+            },
+          },
           { runValidators: true, session },
         );
       }
@@ -275,13 +302,13 @@ export const recordReceipt = async (receiptId, payload, user) => {
     await session.endSession();
   }
 
-  // TASK-012: sau khi ghi nhận số hàng thực nhận, kiểm tra lại trạng thái hết hàng của các sản phẩm trong phiếu.
+  // Số nhận có thể khác số đặt nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'ghi nhận hàng');
 
   return getInboundReceipt(receiptId);
 };
 
-/** Thông báo cho nhân viên được giao khi phiếu cần kiểm nhận lại. Không chặn nghiệp vụ: lỗi chỉ ghi log. */
+// Báo cho nhân viên biết phiếu cần kiểm lại, gửi lỗi thì thôi
 const notifyRecount = async (receipt, reason) => {
   try {
     await createNotification({
@@ -295,17 +322,12 @@ const notifyRecount = async (receipt, reason) => {
       metadata: { recountCount: receipt.recountCount },
     });
   } catch (err) {
-    console.error('[TASK-014] Lỗi gửi thông báo kiểm nhận lại:', err.message);
+    console.error('[inboundReceipt] Lỗi gửi thông báo kiểm nhận lại:', err.message);
   }
 };
 
-/**
- * Quản lý xử lý phiếu đã được nhân viên ghi nhận (`received`):
- * - `approve`: cho phép xếp hàng lên kệ (→ approved).
- * - `recount`: yêu cầu nhân viên kiểm nhận lại (→ awaiting_receiving), bắt buộc lý do. Xóa receivedBy/receivedAt,
- *   giữ số đã nhận ở các dòng để nhân viên sửa. Không đụng tồn (tồn chỉ cộng ở bước xếp kệ).
- * `reject` không còn được chấp nhận (400); trạng thái `rejected` chỉ còn ở dữ liệu cũ.
- */
+// Quản lý kho duyệt phiếu hoặc yêu cầu nhân viên kiểm nhận lại
+// Kiểm lại thì phải có lý do, số đã ghi vẫn giữ để nhân viên sửa
 export const approveReceipt = async (receiptId, userId, payload = {}) => {
   const { decision, reason } = validateReceiptDecision(payload);
   const notReceivedMessage = 'Chỉ có thể duyệt hoặc yêu cầu kiểm nhận lại phiếu đã được nhân viên ghi nhận.';
@@ -323,7 +345,7 @@ export const approveReceipt = async (receiptId, userId, payload = {}) => {
       $inc: { recountCount: 1 },
     }
     : { $set: { status: RECEIPT_STATUS.APPROVED, approvedAt: now, approvedBy: userId } };
-  // Chuyển trạng thái có điều kiện: phiếu vừa bị hủy / đã được xử lý bởi người khác → 409.
+  // Phiếu có thể vừa bị hủy hoặc người khác xử lý rồi
   const updated = await InboundReceipt.findOneAndUpdate(
     { _id: receiptId, ...SUPPLIER_RECEIPT, status: RECEIPT_STATUS.RECEIVED },
     update,
@@ -338,7 +360,7 @@ export const approveReceipt = async (receiptId, userId, payload = {}) => {
   return getInboundReceipt(receiptId);
 };
 
-/* ------------------------------ Xếp hàng lên kệ ------------------------------ */
+// Xếp hàng lên kệ
 
 const assertShelvesValid = async (receipt, toStore, session) => {
   const shelfIds = toStore.map((line) => line.storageId);
@@ -350,10 +372,12 @@ const assertShelvesValid = async (receipt, toStore, session) => {
   }
 };
 
-/** Kệ (và các cấp cha) cùng toàn kho phải đủ chỗ cho hàng sắp xếp, tính cả phiếu nhập khác đang mở. */
+// Kiểm tra kệ và kho còn đủ chỗ không, tính cả phiếu nhập khác đang mở
 const assertReceiptCapacity = async (receipt, toStore, snapshot, session) => {
   const addedByStorage = new Map();
-  for (const line of toStore) addToStorageChain(addedByStorage, snapshot.storageById, String(line.storageId), line.quantity);
+  for (const line of toStore) {
+    addToStorageChain(addedByStorage, snapshot.storageById, String(line.storageId), line.quantity);
+  }
   for (const storage of snapshot.storageLocations) {
     const id = String(storage._id);
     if (!addedByStorage.has(id)) continue;
@@ -371,10 +395,7 @@ const assertReceiptCapacity = async (receipt, toStore, snapshot, session) => {
   }
 };
 
-/**
- * Tạo món mới trên kệ cho một phân bổ (balance cộng theo món qua itemStateService), mã `<SKU>-<4 số>`,
- * rồi ghi sổ mỗi món một dòng có itemId (TASK-014 G1). Phần hỏng: món `damaged` / `unavailable`.
- */
+// Tạo món mới trên kệ và ghi lịch sử cho từng món
 const storeOnShelf = async ({ receipt, line, sku, user, session }) => {
   const itemCodes = await generateItemCodes(sku, line.quantity, session);
   const docs = inboundItemDocs({ line, locationId: receipt.locationId, itemCodes });
@@ -404,15 +425,13 @@ const saveDetailAllocations = async (lines, session) => {
   }
 };
 
-/**
- * Nhân viên xếp hàng thực nhận lên kệ (cả phần hỏng): kiểm kệ và sức chứa, tạo món, ghi sổ, lưu vị trí từng dòng.
- * Trạng thái được giành (approved → completed) ngay đầu transaction để không cộng tồn cho phiếu vừa bị hủy.
- */
+// Nhân viên xếp hàng lên kệ, đây là lúc tồn kho được cộng
+// Đổi trạng thái phiếu trước để không cộng tồn cho phiếu vừa bị hủy
 export const putawayReceipt = async (receiptId, payload, user) => {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      // Nếu hủy chạy song song sau bước này thì hai transaction xung đột ghi và chỉ một bên được commit.
+      // Nếu có người hủy cùng lúc thì chỉ một bên lưu được
       const receipt = await InboundReceipt.findOneAndUpdate(
         { _id: receiptId, ...SUPPLIER_RECEIPT, status: RECEIPT_STATUS.APPROVED },
         { $set: { status: RECEIPT_STATUS.COMPLETED, putawayBy: user._id, putawayAt: new Date() } },
@@ -426,8 +445,12 @@ export const putawayReceipt = async (receiptId, payload, user) => {
       const snapshot = await getPhysicalCapacity(receipt.locationId, session);
       await assertShelvesValid(receipt, toStore, session);
       await assertReceiptCapacity(receipt, toStore, snapshot, session);
-      const variants = await ProductVariant.find({ _id: { $in: toStore.map((line) => line.detail.variantId) } })
-        .select('sku').session(session).lean();
+      const variants = await ProductVariant.find({
+        _id: { $in: toStore.map((line) => line.detail.variantId) },
+      })
+        .select('sku')
+        .session(session)
+        .lean();
       const skuByVariant = new Map(variants.map((variant) => [String(variant._id), variant.sku]));
       for (const line of toStore) {
         const sku = skuByVariant.get(String(line.detail.variantId));
@@ -439,15 +462,15 @@ export const putawayReceipt = async (receiptId, payload, user) => {
     await session.endSession();
   }
 
-  // TASK-012: Sau khi xếp hàng lên kệ hoàn tất, hàng đã vào kho → kiểm tra lại trạng thái hết hàng
+  // Hàng đã vào kho nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'putaway');
 
   return getInboundReceipt(receiptId);
 };
 
-/* ------------------------------ Hủy ------------------------------ */
+// Hủy
 
-/** Quản lý kho hủy phiếu chưa xếp kho. Không đổi tồn vì tồn chỉ được cộng ở bước xếp hàng lên kệ. */
+// Hủy phiếu chưa xếp kho, chưa cộng tồn nên không phải trừ lại
 export const cancelInboundReceipt = async (receiptId, payload, user) => {
   if (!mongoose.isValidObjectId(receiptId)) throw appError('Mã phiếu nhập không hợp lệ.');
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được hủy phiếu nhập.', 403);
@@ -457,19 +480,29 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
     await session.withTransaction(async () => {
       const cancelled = await InboundReceipt.findOneAndUpdate(
         { _id: receiptId, ...SUPPLIER_RECEIPT, status: { $in: OPEN_STATUSES } },
-        { $set: { status: RECEIPT_STATUS.CANCELLED, cancelledBy: user._id, cancelledAt: new Date(), cancelReason: reason } },
+        {
+          $set: {
+            status: RECEIPT_STATUS.CANCELLED,
+            cancelledBy: user._id,
+            cancelledAt: new Date(),
+            cancelReason: reason,
+          },
+        },
         { new: true, session },
       );
       if (cancelled) return;
       const exists = await InboundReceipt.exists({ _id: receiptId, ...SUPPLIER_RECEIPT }).session(session);
       if (!exists) throw appError('Không tìm thấy phiếu nhập.', 404);
-      throw appError('Chỉ hủy được phiếu nhập đang chờ nhận, đã ghi nhận hoặc đã duyệt nhưng chưa xếp kho.', 409);
+      throw appError(
+        'Chỉ hủy được phiếu nhập đang chờ nhận, đã ghi nhận hoặc đã duyệt nhưng chưa xếp kho.',
+        409,
+      );
     });
   } finally {
     await session.endSession();
   }
 
-  // TASK-012: phiếu bị hủy thì hàng sẽ không về nữa → kiểm tra lại trạng thái hết hàng của các sản phẩm trong phiếu.
+  // Hàng không về nữa nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'hủy phiếu nhập');
 
   return getInboundReceipt(receiptId);

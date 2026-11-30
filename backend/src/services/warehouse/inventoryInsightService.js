@@ -1,6 +1,4 @@
-// Màn tồn kho (TASK-014 G), chỉ đọc:
-// - Lịch sử một mã hàng: sổ biến động có itemId, và giặt / sửa / thanh lý của món.
-// - Sức chứa kho tổng: dùng lại capacitySnapshot (shared/capacity.js) — không có công thức "đang chứa" thứ hai.
+// Lấy dữ liệu chi tiết cho màn tồn kho, chỉ đọc
 import mongoose from 'mongoose';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { StockMovement } from '../../models/warehouse/inventory/StockMovement.js';
@@ -24,7 +22,7 @@ import {
   buildCapacityTree, capacitySummary, isHistoryIncomplete, pairItemMovements, parseHistoryQuery,
 } from './inventoryInsightRules.js';
 
-/** referenceType → model + field mã phiếu (để hiện "phiếu liên quan"). */
+// Loại phiếu nào thì lấy mã ở bảng nào
 const REFERENCE_MODELS = {
   inbound_receipt: [InboundReceipt, 'receiptCode'],
   stock_transfer: [StockTransfer, 'transferCode'],
@@ -38,7 +36,7 @@ const REFERENCE_MODELS = {
   stocktake: [Stocktake, 'stocktakeCode'],
 };
 
-/** Mã phiếu của các dòng sổ: mỗi loại phiếu một truy vấn $in (không N+1). */
+// Lấy mã phiếu cho các dòng lịch sử
 const referenceCodes = async (rows) => {
   const idsByType = new Map();
   for (const row of rows) {
@@ -58,16 +56,24 @@ const referenceCodes = async (rows) => {
 const loadItem = async (itemId) => {
   if (!mongoose.isValidObjectId(itemId)) throw appError('Mã hàng không hợp lệ.');
   const item = await InventoryItem.findById(itemId)
-    .populate({ path: 'variantId', select: 'sku size color productId', populate: { path: 'productId', select: 'productCode name' } })
+    .populate({
+      path: 'variantId',
+      select: 'sku size color productId',
+      populate: { path: 'productId', select: 'productCode name' },
+    })
     .populate('locationId', 'code name type')
     .populate('storageId', 'code name type')
     .lean();
   if (!item) throw appError('Không tìm thấy mã hàng.', 404);
-  // TASK-016 C4: món đã bán hiện mã đơn bán.
+  // Món đã bán thì hiện thêm mã đơn
   if (item.status === 'sold') {
-    const detail = await SalesOrderDetail.findOne({ itemIds: item._id }).sort({ createdAt: -1 })
-      .populate('salesOrderId', 'orderCode').lean();
-    if (detail?.salesOrderId) item.soldOrder = { _id: detail.salesOrderId._id, orderCode: detail.salesOrderId.orderCode };
+    const detail = await SalesOrderDetail.findOne({ itemIds: item._id })
+      .sort({ createdAt: -1 })
+      .populate('salesOrderId', 'orderCode')
+      .lean();
+    if (detail?.salesOrderId) {
+      item.soldOrder = { _id: detail.salesOrderId._id, orderCode: detail.salesOrderId.orderCode };
+    }
   }
   return item;
 };
@@ -75,7 +81,10 @@ const loadItem = async (itemId) => {
 const movementHistory = async (item, paging) => {
   const filter = { itemId: item._id };
   const [rows, total, earliest] = await Promise.all([
-    StockMovement.find(filter).sort({ createdAt: -1, _id: -1 }).skip(paging.skip).limit(paging.limit)
+    StockMovement.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(paging.skip)
+      .limit(paging.limit)
       .populate('locationId', 'code name type')
       .populate('storageId', 'code name type')
       .populate('createdBy', 'FullName Email')
@@ -96,36 +105,45 @@ const movementHistory = async (item, paging) => {
   };
 };
 
-/** Giặt / sửa và thanh lý của món, mới nhất trước; phân trang trên danh sách đã gộp (mỗi món ít bản ghi). */
+// Lịch sử giặt sửa và thanh lý của món, mới nhất lên trước
 const maintenanceHistory = async (item, paging) => {
   const people = 'FullName Email';
   const [records, disposals] = await Promise.all([
-    ItemMaintenanceRecord.find({ itemId: item._id }).populate('reportedBy', people).populate('assignedTo', people).lean(),
-    ItemDisposal.find({ itemId: item._id }).populate('requestedBy', people).populate('decidedBy', people).lean(),
+    ItemMaintenanceRecord.find({ itemId: item._id })
+      .populate('reportedBy', people)
+      .populate('assignedTo', people)
+      .lean(),
+    ItemDisposal.find({ itemId: item._id })
+      .populate('requestedBy', people)
+      .populate('decidedBy', people)
+      .lean(),
   ]);
   const merged = [
-    ...records.map((record) => ({ kind: 'maintenance', date: record.completedAt || record.startedAt || record.reportedAt || record.createdAt, ...record })),
-    ...disposals.map((disposal) => ({ kind: 'disposal', date: disposal.decidedAt || disposal.createdAt, ...disposal })),
+    ...records.map((record) => ({
+      kind: 'maintenance',
+      date: record.completedAt || record.startedAt || record.reportedAt || record.createdAt,
+      ...record,
+    })),
+    ...disposals.map((disposal) => ({
+      kind: 'disposal',
+      date: disposal.decidedAt || disposal.createdAt,
+      ...disposal,
+    })),
   ].sort((left, right) => new Date(right.date) - new Date(left.date));
   return { entries: merged.slice(paging.skip, paging.skip + paging.limit), total: merged.length };
 };
 
-/**
- * GET /warehouse/items/:id/history?tab=movements|maintenance&page=&limit=
- * Trả { item, tab, page, limit, total, entries, earliestAt?, incomplete? }.
- */
+// Lịch sử của một món, chia theo tab và trang
 export const getItemHistory = async (itemId, query = {}) => {
   const paging = parseHistoryQuery(query);
   const item = await loadItem(itemId);
-  const result = paging.tab === 'maintenance' ? await maintenanceHistory(item, paging) : await movementHistory(item, paging);
+  const result = paging.tab === 'maintenance'
+    ? await maintenanceHistory(item, paging)
+    : await movementHistory(item, paging);
   return { item, tab: paging.tab, page: paging.page, limit: paging.limit, ...result };
 };
 
-/**
- * GET /warehouse/capacity — sức chứa kho tổng: thẻ tổng + cây Khu → Dãy → Kệ.
- * Số "đang chứa" lấy nguyên từ capacitySnapshot (Σ quantityOnHand, cộng dồn lên cấp cha);
- * hàng đang cho thuê / đang vận chuyển không nằm trong onHand của kho tổng nên không tính.
- */
+// Sức chứa kho tổng, gồm số tổng và cây vị trí
 export const getCentralCapacity = async () => {
   const central = await getCentralWarehouse(null, { message: 'Cần có đúng một kho tổng đang hoạt động.' });
   const snapshot = await capacitySnapshot(central._id, null, null);

@@ -1,12 +1,7 @@
-// Di chuyển hàng giữa các kệ trong kho tổng (phiếu nội bộ, không đổi tổng tồn của kho).
-// Mỗi dòng là một lệnh tổng quát: biến thể · từ kệ → đến kệ · số lượng; xử lý không phụ thuộc operationType
-// (phiếu mới 'move'; 'split' / 'merge' là dữ liệu cũ, đi cùng một đường xử lý).
-// Luồng trạng thái: assigned → in_progress → completed   (assigned / in_progress có thể bị cancelled).
-// Ai làm bước nào:
-// - Quản lý kho: tạo phiếu (giữ hàng ở kệ nguồn ngay lúc tạo) và giao nhân viên, hủy khi phiếu chưa hoàn tất.
-// - Nhân viên kho được giao: bắt đầu thực hiện, xác nhận đã chuyển (kệ nguồn giảm, kệ đích tăng).
-// Sức chứa kệ đích (và các cấp cha) được kiểm lúc tạo phiếu, tính cả các phiếu di chuyển khác đang mở.
-// TASK-015: mỗi dòng là danh sách món (`itemIds`); `quantity` / `confirmedQuantity` = số món.
+// Chuyển hàng giữa các kệ trong kho tổng, tổng tồn không đổi
+// Các bước: assigned, in_progress, completed, chưa xong thì còn hủy được
+// Quản lý kho tạo phiếu, nhân viên được giao thì chuyển hàng rồi xác nhận
+// Hàng được giữ ngay khi tạo phiếu, kệ mới phải còn đủ chỗ
 import mongoose from 'mongoose';
 import { StockRelocation } from '../../models/warehouse/transfer/StockRelocation.js';
 import { StockRelocationDetail } from '../../models/warehouse/transfer/StockRelocationDetail.js';
@@ -18,8 +13,14 @@ import User from '../../models/system/User.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
 import { moveItems } from './itemStateService.js';
 import { availableOf, stockMismatchError } from './balanceQueryService.js';
+import { makeCode } from './shared/codes.js';
 import { appError } from './shared/errors.js';
-import { WAREHOUSE_STAFF_ROLE_PATTERN, isSameUser, isWarehouseManagerOrAdmin, isWarehouseStaff } from './shared/roles.js';
+import {
+  WAREHOUSE_STAFF_ROLE_PATTERN,
+  isSameUser,
+  isWarehouseManagerOrAdmin,
+  isWarehouseStaff,
+} from './shared/roles.js';
 import { getCentralWarehouse } from './shared/locations.js';
 import { addToStorageChain } from './shared/capacity.js';
 import { parsePaging } from './shared/pagination.js';
@@ -33,20 +34,15 @@ export const RELOCATION_STATUS = {
 };
 const OPEN_STATUSES = [RELOCATION_STATUS.ASSIGNED, RELOCATION_STATUS.IN_PROGRESS];
 const OPERATION_TYPES = ['move', 'split', 'merge'];
-/** Món có tình trạng này không được chọn để dời kệ. */
 
-const validId = mongoose.isValidObjectId;
-const makeCode = () => {
-  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-  return `DC-${day}-${new mongoose.Types.ObjectId().toString().slice(-6).toUpperCase()}`;
-};
 const populated = (query) => query
   .populate('locationId', 'code name')
   .populate('createdBy', 'FullName Email')
   .populate('assignedStaffId', 'FullName Email');
 
-/** Chi tiết đầy đủ của một hoặc nhiều phiếu (một truy vấn $in). */
-const findDetails = (ids) => StockRelocationDetail.find({ relocationId: { $in: ids } }).sort({ createdAt: 1 })
+// Lấy chi tiết của một hoặc nhiều phiếu
+const findDetails = (ids) => StockRelocationDetail.find({ relocationId: { $in: ids } })
+  .sort({ createdAt: 1 })
   .populate({
     path: 'variantId',
     select: 'sku size color productId',
@@ -57,8 +53,9 @@ const findDetails = (ids) => StockRelocationDetail.find({ relocationId: { $in: i
   .populate('itemIds', 'itemCode serialNumber status')
   .populate('confirmedItemIds', 'itemCode serialNumber status');
 
-const load = async (id, user, session) => {
-  if (!validId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
+// Chi tiết phiếu, nhân viên kho chỉ xem được phiếu giao cho mình
+export const getStockRelocation = async (id, user, session) => {
+  if (!mongoose.isValidObjectId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
   let query = StockRelocation.findById(id);
   if (session) query = query.session(session);
   const doc = await populated(query);
@@ -69,12 +66,9 @@ const load = async (id, user, session) => {
   return { ...doc.toObject(), items: await findDetails([id]) };
 };
 
-/* ------------------------------ Danh sách ------------------------------ */
+// Danh sách
 
-/**
- * Danh sách phiếu di chuyển. Query: operationType (move|split|merge), status, search, page, limit.
- * Có page/limit → { items, total, page, limit } (kèm lineCount, totalQuantity); không có → mảng như cũ.
- */
+// Danh sách phiếu chuyển kệ, có gửi page hoặc limit thì mới phân trang
 export const listStockRelocations = async (user, query = {}) => {
   const manager = isWarehouseManagerOrAdmin(user);
   if (!manager && !isWarehouseStaff(user)) throw appError('Bạn không có quyền xem phiếu di chuyển.', 403);
@@ -95,13 +89,19 @@ export const listStockRelocations = async (user, query = {}) => {
     summary: { DetailModel: StockRelocationDetail, parentField: 'relocationId', quantityField: 'quantity' },
   });
 };
-export const getStockRelocation = load;
-export const listRelocationStaff = () => User.find({ Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i })
-  .select('FullName Email').sort({ FullName: 1 }).lean();
 
-/* ------------------------------ Sức chứa và kệ ------------------------------ */
+// Danh sách nhân viên kho để giao việc
+export const listRelocationStaff = () => User.find({
+  Role: WAREHOUSE_STAFF_ROLE_PATTERN,
+  Status: /^active$/i,
+})
+  .select('FullName Email')
+  .sort({ FullName: 1 })
+  .lean();
 
-/** Đi từ kệ lên các cấp cha; mọi cấp phải đang hoạt động trong kho tổng và cấp đầu phải là kệ. */
+// Sức chứa và kệ
+
+// Lấy kệ và các cấp cha, tất cả phải đang hoạt động
 const storageChain = async (storageId, locationId, session) => {
   const chain = [];
   const visited = new Set();
@@ -120,7 +120,7 @@ const storageChain = async (storageId, locationId, session) => {
   return chain;
 };
 
-/** Cộng phần chênh (nguồn −, đích +) của các dòng di chuyển vào `delta` theo kệ và cấp cha. */
+// Tính số hàng thay đổi ở kệ đi và kệ đến
 const addMoveDeltas = (delta, byId, lines) => {
   for (const line of lines) {
     addToStorageChain(delta, byId, String(line.fromStorageId), -line.quantity);
@@ -128,21 +128,30 @@ const addMoveDeltas = (delta, byId, lines) => {
   }
 };
 
-/** Sức chứa sau khi áp phiếu mới và các phiếu đang mở; chỉ đọc InventoryBalance.quantityOnHand. */
+// Kiểm tra kệ còn đủ chỗ không, tính cả các phiếu khác đang mở
 const checkCapacity = async (locationId, lines, session) => {
-  const storages = await StorageLocation.find({ locationId }).select('_id parentStorageId maxCapacity')
-    .session(session || null).lean();
+  const storages = await StorageLocation.find({ locationId })
+    .select('_id parentStorageId maxCapacity')
+    .session(session || null)
+    .lean();
   const byId = new Map(storages.map((x) => [String(x._id), x]));
   const balances = await InventoryBalance.find({ locationId, storageId: { $ne: null } })
-    .select('storageId quantityOnHand').session(session || null).lean();
+    .select('storageId quantityOnHand')
+    .session(session || null)
+    .lean();
   const used = new Map();
-  for (const row of balances) addToStorageChain(used, byId, String(row.storageId), Math.max(0, row.quantityOnHand || 0));
+  for (const row of balances) {
+    addToStorageChain(used, byId, String(row.storageId), Math.max(0, row.quantityOnHand || 0));
+  }
   const delta = new Map();
-  const pendingIds = await StockRelocation.find({ locationId, status: { $in: OPEN_STATUSES } }).distinct('_id')
+  const pendingIds = await StockRelocation.find({ locationId, status: { $in: OPEN_STATUSES } })
+    .distinct('_id')
     .session(session || null);
   if (pendingIds.length) {
     const pendingLines = await StockRelocationDetail.find({ relocationId: { $in: pendingIds } })
-      .select('fromStorageId toStorageId quantity').session(session || null).lean();
+      .select('fromStorageId toStorageId quantity')
+      .session(session || null)
+      .lean();
     addMoveDeltas(delta, byId, pendingLines);
   }
   addMoveDeltas(delta, byId, lines);
@@ -150,28 +159,34 @@ const checkCapacity = async (locationId, lines, session) => {
     if (storage.maxCapacity == null) continue;
     const projected = (used.get(String(storage._id)) || 0) + (delta.get(String(storage._id)) || 0);
     if (projected > storage.maxCapacity) {
-      throw appError(`Kệ hoặc khu vực ${storage._id} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`, 409);
+      throw appError(
+        `Kệ hoặc khu vực ${storage._id} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`,
+        409,
+      );
     }
   }
 };
 
-/* ------------------------------ Tạo phiếu ------------------------------ */
+// Tạo phiếu
 
-/** Mọi biến thể trên phiếu phải còn hoạt động (biến thể và sản phẩm). */
+// Các biến thể phải còn kinh doanh
 const assertVariantsActive = async (items, session) => {
   const variantIds = [...new Set(items.map((x) => x.variantId))];
-  const variantRows = await ProductVariant.find({ _id: { $in: variantIds }, status: 'active', isDeleted: { $ne: true } })
-    .populate('productId', 'status isDeleted').session(session).lean();
+  const variantRows = await ProductVariant.find({
+    _id: { $in: variantIds },
+    status: 'active',
+    isDeleted: { $ne: true },
+  })
+    .populate('productId', 'status isDeleted')
+    .session(session)
+    .lean();
   const inactive = (v) => !v.productId || v.productId.status !== 'active' || v.productId.isDeleted;
   if (variantRows.length !== variantIds.length || variantRows.some(inactive)) {
     throw appError('Có biến thể không tồn tại hoặc đã ngừng kinh doanh.');
   }
 };
 
-/**
- * Giữ hàng ở kệ nguồn cho một dòng: kiểm khả dụng trên balance trước, rồi giữ các món cũ nhất
- * (chọn thiếu = dữ liệu lệch giữa balance và món).
- */
+// Giữ hàng ở kệ đi, món cũ lấy trước
 const holdSourceStock = async ({ central, line, session }) => {
   const place = { locationId: central._id, storageId: line.fromStorageId, variantId: line.variantId };
   const balance = await InventoryBalance.findOne(place).session(session);
@@ -179,17 +194,26 @@ const holdSourceStock = async ({ central, line, session }) => {
   const message = `Tồn khả dụng tại kệ nguồn không đủ (${available}/${line.quantity}).`;
   if (!balance || available < line.quantity) throw appError(message, 409);
   const items = await InventoryItem.find({ ...place, status: 'available' })
-    .sort({ createdAt: 1 }).limit(line.quantity).session(session);
+    .sort({ createdAt: 1 })
+    .limit(line.quantity)
+    .session(session);
   if (items.length !== line.quantity) {
-    throw stockMismatchError({ ...place, expected: available, found: items.length, context: 'createStockRelocation' });
+    throw stockMismatchError({
+      ...place,
+      expected: available,
+      found: items.length,
+      context: 'createStockRelocation',
+    });
   }
   line.itemIds = items.map((x) => x._id);
   await moveItems(items, { status: 'reserved', warehouseHold: 1 }, session);
 };
 
-/** Quản lý kho tạo phiếu di chuyển: giữ hàng ở kệ nguồn, kiểm sức chứa kệ đích, giao nhân viên. */
+// Quản lý kho tạo phiếu chuyển kệ
 export const createStockRelocation = async (payload, user, validated) => {
-  if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được tạo và giao phiếu di chuyển.', 403);
+  if (!isWarehouseManagerOrAdmin(user)) {
+    throw appError('Chỉ quản lý kho mới được tạo và giao phiếu di chuyển.', 403);
+  }
   const session = await mongoose.startSession();
   let id;
   try {
@@ -197,7 +221,11 @@ export const createStockRelocation = async (payload, user, validated) => {
       const central = await getCentralWarehouse(session, {
         select: '_id code name', message: 'Cần có đúng một kho tổng đang hoạt động để di chuyển hàng.',
       });
-      const staff = await User.findOne({ _id: validated.assignedStaffId, Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i })
+      const staff = await User.findOne({
+        _id: validated.assignedStaffId,
+        Role: WAREHOUSE_STAFF_ROLE_PATTERN,
+        Status: /^active$/i,
+      })
         .session(session);
       if (!staff) throw appError('Nhân viên kho được giao không tồn tại hoặc đã ngừng hoạt động.');
       await assertVariantsActive(validated.items, session);
@@ -208,7 +236,7 @@ export const createStockRelocation = async (payload, user, validated) => {
       }
       await checkCapacity(central._id, validated.items, session);
       const [doc] = await StockRelocation.create([{
-        relocationCode: makeCode(),
+        relocationCode: makeCode('DC'),
         locationId: central._id,
         createdBy: user._id,
         assignedStaffId: staff._id,
@@ -217,32 +245,41 @@ export const createStockRelocation = async (payload, user, validated) => {
         note: validated.note,
       }], { session });
       id = doc._id;
-      await StockRelocationDetail.insertMany(validated.items.map((line) => ({ relocationId: id, ...line })), { session });
+      await StockRelocationDetail.insertMany(
+        validated.items.map((line) => ({ relocationId: id, ...line })),
+        { session },
+      );
     });
   } finally {
     await session.endSession();
   }
-  return load(id, user);
+  return getStockRelocation(id, user);
 };
 
-/** Nhân viên được giao bắt đầu thực hiện phiếu. */
+// Nhân viên bắt đầu làm
 export const startStockRelocation = async (id, user) => {
-  if (!validId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
+  if (!mongoose.isValidObjectId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
   const doc = await StockRelocation.findOneAndUpdate(
     { _id: id, assignedStaffId: user._id, status: RELOCATION_STATUS.ASSIGNED },
     { $set: { status: RELOCATION_STATUS.IN_PROGRESS, startedAt: new Date() } },
     { new: true },
   );
-  if (!doc) throw appError('Phiếu không còn ở trạng thái được nhận thực hiện hoặc không được giao cho bạn.', 409);
-  return load(id, user);
+  if (!doc) {
+    throw appError('Phiếu không còn ở trạng thái được nhận thực hiện hoặc không được giao cho bạn.', 409);
+  }
+  return getStockRelocation(id, user);
 };
 
-/* ------------------------------ Hoàn tất ------------------------------ */
+// Hoàn tất
 
-/** Số và món xác nhận phải khớp đúng phần đã giữ cho phiếu; chênh lệch thì báo quản lý xử lý. */
+// Số lượng và món xác nhận phải đúng như phiếu
 const checkConfirmation = (row, result) => {
   if (result.quantityMoved !== row.quantity) {
-    throw appError('Số lượng xác nhận phải khớp số đã được giao; nếu phát hiện chênh lệch hãy báo quản lý kho xử lý phiếu.', 409);
+    throw appError(
+      'Số lượng xác nhận phải khớp số đã được giao; '
+        + 'nếu phát hiện chênh lệch hãy báo quản lý kho xử lý phiếu.',
+      409,
+    );
   }
   const reserved = new Set(row.itemIds.map(String));
   if (result.itemIds.length !== row.quantity || result.itemIds.some((itemId) => !reserved.has(itemId))) {
@@ -259,10 +296,12 @@ const relocationMovement = (doc, row, user, extra) => ({
   ...extra,
 });
 
-/** Món đang giữ ở kệ nguồn → available ở kệ đích, nhả giữ. Ghi sổ transfer_out rồi transfer_in. */
+// Chuyển món sang kệ mới và ghi lịch sử
 const moveReservedItemsToTarget = async ({ doc, row, result, user, session }) => {
   const items = await InventoryItem.find({
-    _id: { $in: result.itemIds }, locationId: doc.locationId, storageId: row.fromStorageId, status: 'reserved',
+    _id: {
+      $in: result.itemIds,
+    }, locationId: doc.locationId, storageId: row.fromStorageId, status: 'reserved',
   }).session(session);
   if (items.length !== row.quantity) {
     throw appError('Có món hàng không còn ở kệ nguồn hoặc không còn được giữ cho phiếu.', 409);
@@ -280,13 +319,13 @@ const moveReservedItemsToTarget = async ({ doc, row, result, user, session }) =>
   }
 };
 
-/** Nhân viên xác nhận đã chuyển xong từng dòng: hàng rời kệ nguồn sang kệ đích. */
+// Nhân viên xác nhận đã chuyển xong
 export const completeStockRelocation = async (id, user, confirmations) => {
-  if (!validId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
+  if (!mongoose.isValidObjectId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      // Giành trạng thái trước (in_progress → completed) để hủy đồng thời không nhả hàng đã chuyển.
+      // Đổi trạng thái trước, phòng khi có người hủy cùng lúc
       const doc = await StockRelocation.findOneAndUpdate(
         { _id: id, assignedStaffId: user._id, status: RELOCATION_STATUS.IN_PROGRESS },
         { $set: { status: RELOCATION_STATUS.COMPLETED, completedAt: new Date() } },
@@ -312,22 +351,19 @@ export const completeStockRelocation = async (id, user, confirmations) => {
   } finally {
     await session.endSession();
   }
-  return load(id, user);
+  return getStockRelocation(id, user);
 };
 
-/* ------------------------------ Hủy ------------------------------ */
+// Hủy
 
-/**
- * Quản lý hủy phiếu chưa hoàn tất (đã giao hoặc đang thực hiện): nhả toàn bộ hàng đã giữ ở kệ nguồn.
- * Hàng chỉ rời kệ nguồn ở bước hoàn tất nên hủy chỉ cần nhả giữ.
- */
+// Hủy phiếu chưa xong, hàng vẫn ở kệ cũ nên chỉ cần nhả ra
 export const cancelStockRelocation = async (id, user) => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được hủy phiếu di chuyển.', 403);
-  if (!validId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
+  if (!mongoose.isValidObjectId(id)) throw appError('Mã phiếu di chuyển không hợp lệ.');
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      // Giành trạng thái bằng lệnh có điều kiện để hủy và hoàn tất loại trừ nhau.
+      // Tránh trường hợp vừa hủy vừa hoàn tất
       const doc = await StockRelocation.findOneAndUpdate(
         { _id: id, status: { $in: OPEN_STATUSES } },
         { $set: { status: RELOCATION_STATUS.CANCELLED, cancelledAt: new Date() } },
@@ -340,7 +376,10 @@ export const cancelStockRelocation = async (id, user) => {
         const items = await InventoryItem.find({ _id: { $in: row.itemIds }, ...source, status: 'reserved' })
           .session(session);
         if (items.length !== row.itemIds.length) {
-          throw appError('Có món hàng của phiếu không còn được giữ ở kệ nguồn; hãy tải lại và báo quản lý kho đối soát.', 409);
+          throw appError(
+            'Có món hàng của phiếu không còn được giữ ở kệ nguồn; hãy tải lại và báo quản lý kho đối soát.',
+            409,
+          );
         }
         await moveItems(items, { status: 'available', warehouseHold: -1 }, session);
       }
@@ -348,5 +387,5 @@ export const cancelStockRelocation = async (id, user) => {
   } finally {
     await session.endSession();
   }
-  return load(id, user);
+  return getStockRelocation(id, user);
 };

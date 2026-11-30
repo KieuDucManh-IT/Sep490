@@ -11,6 +11,7 @@
 }
 
 .rental-history-main {
+  box-sizing: border-box;
   flex: 1;
   max-width: 1100px;
   width: 100%;
@@ -50,6 +51,7 @@
 }
 
 .rental-history-tab {
+  min-height: 40px;
   padding: 8px 16px;
   border-radius: 6px;
   border: none;
@@ -67,6 +69,38 @@
   color: #F8F7F4;
   font-weight: 600;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.rental-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+  font-size: 13px;
+  color: #57534E;
+}
+
+.rental-history-pagination button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #E5E0D8;
+  border-radius: 6px;
+  background: #FFF;
+  color: #171717;
+  cursor: pointer;
+}
+
+.rental-history-pagination button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rental-history-tab:focus-visible,
+.rental-history-pagination button:focus-visible {
+  outline: 2px solid #96723D;
+  outline-offset: 3px;
 }
 
 /* ── Error / Loading States ── */
@@ -136,6 +170,23 @@
 .rental-order-card:hover {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
   border-color: #C5A880;
+}
+
+.rental-order-card__warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid #FDE68A;
+  border-radius: 8px;
+  background: #FFFBEB;
+  color: #92400E;
+  font-size: 13px;
+}
+
+.rental-order-card__warning svg {
+  flex-shrink: 0;
 }
 
 .rental-order-card__header {

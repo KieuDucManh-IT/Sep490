@@ -2,7 +2,7 @@ export const RENTAL_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   confirmed: { text: 'Chờ giao hàng', chipClass: 'confirmed' },
   renting: { text: 'Đang cho thuê', chipClass: 'renting' },
-  partially_returned: { text: 'Đã trả một phần', chipClass: 'partially_returned' },
+  partially_returned: { text: 'Trả một phần', chipClass: 'partially_returned' },
   returned: { text: 'Đã trả đồ hoàn tất', chipClass: 'returned' },
   overdue: { text: 'Quá hạn hoàn trả', chipClass: 'overdue' },
   cancelled: { text: 'Đã hủy', chipClass: 'cancelled' },
@@ -220,7 +220,7 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     }
     if (currentStatus === 'partially_returned') {
       return {
-        text: isBranch ? 'Đã trả một phần' : 'Đã Trả Một Phần',
+        text: 'Trả một phần',
         chipClass: 'partially_returned',
       };
     }

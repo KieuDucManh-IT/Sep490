@@ -1,35 +1,35 @@
-// Hàm thuần (không import model, có unit test) cho màn tồn kho:
-// - lịch sử một mã hàng: đọc tham số, mô tả từ → đến của dòng sổ, ghép cặp xuất / nhập cùng phiếu;
-// - sức chứa kho tổng: ngưỡng màu và cây Khu → Dãy → Kệ từ số "đang chứa" của capacitySnapshot.
+// Các hàm xử lý dữ liệu cho màn tồn kho, gồm lịch sử món và sức chứa
 
 export const HISTORY_TABS = ['movements', 'maintenance'];
 export const DEFAULT_HISTORY_LIMIT = 10;
 export const MAX_HISTORY_LIMIT = 50;
 
-/** tab (movements|maintenance), page ≥ 1, limit 1..50. */
+// Đọc tab và trang từ query
 export const parseHistoryQuery = (query = {}) => {
   const tab = HISTORY_TABS.includes(query.tab) ? query.tab : 'movements';
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
-  const limit = Math.min(MAX_HISTORY_LIMIT, Math.max(1, Number.parseInt(query.limit, 10) || DEFAULT_HISTORY_LIMIT));
+  const limit = Math.min(
+    MAX_HISTORY_LIMIT,
+    Math.max(1, Number.parseInt(query.limit, 10) || DEFAULT_HISTORY_LIMIT),
+  );
   return { tab, page, limit, skip: (page - 1) * limit };
 };
 
 const IN_TYPES = ['inbound', 'transfer_in', 'rental_return', 'sales_return'];
 
-/** Một dòng sổ chỉ có một phía: nhập → "đến" là nơi ghi; xuất / thanh lý / bán → "từ" là nơi ghi. */
+// Cho biết dòng lịch sử này đi từ đâu hoặc đến đâu
 export const describeMovement = (row) => {
   const place = { location: row.locationId || null, storage: row.storageId || null };
-  const incoming = IN_TYPES.includes(row.movementType) || (row.movementType === 'adjustment' && Number(row.quantityChange) > 0);
+  const incoming = IN_TYPES.includes(row.movementType)
+    || (row.movementType === 'adjustment' && Number(row.quantityChange) > 0);
   return incoming ? { from: null, to: place } : { from: place, to: null };
 };
 
 const sameRef = (left, right) => String(left.referenceId || '') === String(right.referenceId || '')
   && String(left.referenceType || '') === String(right.referenceType || '');
 
-/**
- * Ghép cặp transfer_out + transfer_in của cùng một phiếu (dời kệ, điều chuyển) thành một dòng "từ → đến".
- * `rows` sắp mới nhất trước; chỉ ghép hai dòng liền nhau trong cùng trang.
- */
+// Gộp dòng xuất và dòng nhập của cùng một phiếu thành một dòng
+// Chỉ gộp hai dòng nằm cạnh nhau trong một trang
 export const pairItemMovements = (rows) => {
   const result = [];
   for (let index = 0; index < rows.length; index += 1) {
@@ -57,16 +57,16 @@ export const pairItemMovements = (rows) => {
   return result;
 };
 
-/** Lịch sử chưa đầy đủ khi món có trước dòng sổ sớm nhất ghi theo mã hàng (dữ liệu cũ không suy ngược). */
+// Món có trước khi ghi lịch sử theo từng món thì lịch sử sẽ không đủ
 export const isHistoryIncomplete = (itemCreatedAt, earliestMovementAt, toleranceMs = 60 * 1000) => {
   if (!itemCreatedAt) return false;
   if (!earliestMovementAt) return true;
   return new Date(earliestMovementAt).getTime() - new Date(itemCreatedAt).getTime() > toleranceMs;
 };
 
-/* ------------------------------ Sức chứa ------------------------------ */
+// Sức chứa
 
-/** Ngưỡng màu: < 80% bình thường, 80–95% vàng, > 95% đỏ. Không đặt tối đa → 'none' (chỉ hiện số đang chứa). */
+// Chọn màu theo phần trăm đã chứa, trên 80 là vàng và trên 95 là đỏ
 export const capacityTone = (used, maxCapacity) => {
   if (maxCapacity == null || maxCapacity === '') return 'none';
   const max = Number(maxCapacity);
@@ -78,6 +78,7 @@ export const capacityTone = (used, maxCapacity) => {
   return 'normal';
 };
 
+// Phần trăm đã chứa
 export const capacityPercent = (used, maxCapacity) => {
   const max = Number(maxCapacity);
   if (maxCapacity == null || !(max > 0)) return null;
@@ -101,14 +102,16 @@ const capacityNode = (storage, usedById) => {
   };
 };
 
-/**
- * Cây Khu → Dãy → Kệ. `usedById` là Map storageId → số đang chứa ĐÃ cộng dồn lên cấp cha
- * (đúng `usedWithAncestors` của capacitySnapshot), nên ở đây không cộng lại lần nữa.
- * Nút có cha không tồn tại (dữ liệu lỗi / vòng lặp) được đưa lên gốc.
- */
+// Dựng cây khu, dãy, kệ để hiển thị
+// Số đang chứa đã cộng sẵn lên cấp cha nên ở đây không cộng nữa
 export const buildCapacityTree = (storages, usedById) => {
   const nodes = new Map(storages.map((storage) => [String(storage._id), capacityNode(storage, usedById)]));
-  const parentOf = new Map(storages.map((storage) => [String(storage._id), storage.parentStorageId ? String(storage.parentStorageId) : null]));
+  const parentOf = new Map(
+    storages.map((storage) => [
+      String(storage._id),
+      storage.parentStorageId ? String(storage.parentStorageId) : null,
+    ]),
+  );
   const roots = [];
   for (const storage of storages) {
     const node = nodes.get(String(storage._id));
@@ -125,7 +128,7 @@ export const buildCapacityTree = (storages, usedById) => {
   return sortTree(roots);
 };
 
-/** `candidateId` có phải tổ tiên của `parentId` không (chống vòng lặp cha-con). */
+// Kiểm tra để tránh vòng lặp cha con
 function isAncestor(parentOf, candidateId, parentId) {
   const visited = new Set();
   let cursor = parentId;
@@ -137,7 +140,7 @@ function isAncestor(parentOf, candidateId, parentId) {
   return false;
 }
 
-/** Thẻ tổng của kho tổng. */
+// Số tổng của kho
 export const capacitySummary = (location, used, committed = 0) => {
   const maxCapacity = location?.maxCapacity ?? null;
   return {

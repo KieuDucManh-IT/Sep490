@@ -1,24 +1,17 @@
-// Hàm thuần của kiểm kê (không import model, có unit test):
-// - chọn dòng: khóa cặp (biến thể, vị trí), lọc dòng chụp số theo danh sách cặp WM đã chọn, gom dòng thành cặp
-//   để xem trước, kiểm cặp có nằm trong phạm vi phiếu.
-// TASK-015: mỗi dòng kiểm kê là một món; phần số hỏng của hàng số lượng (TASK-014 E3) đã bỏ.
+// Các hàm hỗ trợ chọn dòng kiểm kê, không đụng tới DB
 
-/** Khóa duy nhất của một cặp (biến thể, vị trí); vị trí rỗng = dòng không có kệ. */
-export const stocktakePairKey = (variantId, storageId) => `${String(variantId?._id || variantId || '')}|${String(storageId?._id || storageId || '')}`;
+// Khóa theo biến thể và vị trí
+export const stocktakePairKey = (variantId, storageId) =>
+  `${String(variantId?._id || variantId || '')}|${String(storageId?._id || storageId || '')}`;
 
-/**
- * Chỉ giữ các dòng chụp số thuộc danh sách cặp đã chọn. `lines` rỗng / không có → giữ nguyên (hành vi cũ).
- * Mọi món của cặp được giữ.
- */
+// Chỉ giữ các dòng đã chọn, không chọn gì thì lấy hết
 export const filterRowsByLines = (rows, lines) => {
   if (!Array.isArray(lines) || !lines.length) return rows;
   const wanted = new Set(lines.map((line) => stocktakePairKey(line.variantId, line.storageId)));
   return rows.filter((row) => wanted.has(stocktakePairKey(row.variantId, row.storageId)));
 };
 
-/**
- * Gom dòng chụp số (mỗi món một dòng) thành cặp (biến thể, vị trí) để xem trước. `systemQuantity` = số món.
- */
+// Gom các món cùng biến thể và vị trí lại để xem trước
 export const groupRowsToPairs = (rows) => {
   const pairs = new Map();
   for (const row of rows) {
@@ -35,11 +28,11 @@ export const groupRowsToPairs = (rows) => {
   return [...pairs.values()];
 };
 
-/**
- * Cặp nằm ngoài phạm vi phiếu. `variantIds` = Set biến thể của phạm vi sản phẩm (null = mọi biến thể);
- * `storageIds` = Set kệ của phạm vi vị trí đã mở rộng cấp con (null = mọi vị trí, kể cả dòng không có kệ).
- */
-export const pairsOutOfScope = (lines, { variantIds = null, storageIds = null } = {}) => lines.filter((line) => {
+// Tìm các dòng nằm ngoài phạm vi kiểm kê
+export const pairsOutOfScope = (lines, {
+  variantIds = null,
+  storageIds = null,
+} = {}) => lines.filter((line) => {
   if (variantIds && !variantIds.has(String(line.variantId))) return true;
   if (storageIds && !storageIds.has(String(line.storageId || ''))) return true;
   return false;

@@ -110,6 +110,10 @@ export async function getSalesOrderById(orderId) {
   });
 }
 
+export async function cancelSalesOrder(orderId, cancelReason = '') {
+  return salesRequest(`/${orderId}/cancel`, { method: 'POST', body: { cancelReason } });
+}
+
 /**
  * Lấy danh sách đơn mua tại một chi nhánh cho quản lý / nhân viên
  */

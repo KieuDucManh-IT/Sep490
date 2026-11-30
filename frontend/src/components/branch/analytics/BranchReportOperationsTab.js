@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
@@ -7,6 +7,31 @@ import {
   Phone,
   CheckCircle2,
 } from 'lucide-react';
+import '../../../styles/BranchOperationsPagination.css';
+
+const PAGE_SIZE = 5;
+
+function useListPage(items) {
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [items]);
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  return { page: currentPage, pageCount, setPage, total: items.length,
+    items: items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE) };
+}
+
+function ListPagination({ label, pagination }) {
+  const { page, pageCount, total, setPage } = pagination;
+  if (!total) return null;
+  return <nav className="ba-list-pagination" aria-label={label}>
+    <span aria-live="polite">Hiển thị {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} / {total} mục đã tải</span>
+    {pageCount > 1 && <div className="ba-list-pagination__controls">
+      <button type="button" onClick={() => setPage(page - 1)} disabled={page === 1} aria-label="Trang trước">Trước</button>
+      <span aria-live="polite">Trang {page} / {pageCount}</span>
+      <button type="button" onClick={() => setPage(page + 1)} disabled={page === pageCount} aria-label="Trang sau">Sau</button>
+    </div>}
+  </nav>;
+}
 
 const ISSUE_TYPE_LABELS = {
   OVERDUE: 'Trễ hạn trả đồ',
@@ -42,6 +67,8 @@ export default function BranchReportOperationsTab({
   upcomingReturns = [],
   operationalIssues = [],
 }) {
+  const returnsPage = useListPage(upcomingReturns);
+  const issuesPage = useListPage(operationalIssues);
   return (
     <div className="ba-tab-content">
       {/* 4 Thẻ tác vụ nhanh */}
@@ -104,7 +131,7 @@ export default function BranchReportOperationsTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {upcomingReturns.map((item) => (
+                  {returnsPage.items.map((item) => (
                     <tr key={item._id}>
                       <td className="ba-order-code-cell">
                         <strong>{item.orderCode}</strong>
@@ -154,6 +181,7 @@ export default function BranchReportOperationsTab({
               </table>
             </div>
           )}
+          <ListPagination label="Phân trang lịch hoàn trả" pagination={returnsPage} />
         </article>
 
         {/* Cảnh báo vận hành & Sự cố */}
@@ -177,7 +205,7 @@ export default function BranchReportOperationsTab({
             </div>
           ) : (
             <div className="ba-issue-list">
-              {operationalIssues.map((issue) => {
+              {issuesPage.items.map((issue) => {
                 const overdueText =
                   issue.type === 'OVERDUE'
                     ? (issue.overdueDays ? `Trễ hạn trả ${issue.overdueDays} ngày` : (issue.detail || 'Trễ hạn'))
@@ -222,6 +250,7 @@ export default function BranchReportOperationsTab({
               })}
             </div>
           )}
+          <ListPagination label="Phân trang cảnh báo vận hành" pagination={issuesPage} />
         </article>
       </div>
     </div>

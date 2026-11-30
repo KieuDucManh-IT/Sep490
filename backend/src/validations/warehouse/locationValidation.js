@@ -1,6 +1,17 @@
+// Kiểm dữ liệu kho / cửa hàng và vị trí lưu trữ.
 import { validateInput } from '../../generic/inputValidation.js';
 
-const inventoryFields = ['code', 'name', 'type', 'address', 'note', 'maxCapacity', 'managerId', 'shopId', 'status'];
+const inventoryFields = [
+  'code',
+  'name',
+  'type',
+  'address',
+  'note',
+  'maxCapacity',
+  'managerId',
+  'shopId',
+  'status',
+];
 const inventoryRules = {
   code: { label: 'Mã vị trí', type: 'string', required: true, maxLength: 60 },
   name: { label: 'Tên vị trí', type: 'string', required: true, maxLength: 160 },
@@ -19,10 +30,17 @@ const storageRules = {
   parentStorageId: { label: 'Vị trí cha', type: 'objectId', nullable: true },
   code: { label: 'Mã vị trí lưu trữ', type: 'string', required: true, maxLength: 60 },
   name: { label: 'Tên vị trí lưu trữ', type: 'string', required: true, maxLength: 160 },
-  type: { label: 'Loại vị trí', type: 'string', required: true, enum: ['zone', 'row', 'shelf', 'temporary_area'] },
+  type: {
+    label: 'Loại vị trí',
+    type: 'string',
+    required: true,
+    enum: ['zone', 'row', 'shelf', 'temporary_area'],
+  },
   maxCapacity: { label: 'Sức chứa tối đa', type: 'number', min: 0, integer: true, nullable: true },
   status: { label: 'Trạng thái', type: 'string', enum: ['active', 'inactive'] },
 };
 
-export const validateInventoryLocation = (payload, current) => validateInput(payload, current, inventoryFields, inventoryRules);
-export const validateStorageLocation = (payload, current) => validateInput(payload, current, storageFields, storageRules);
+export const validateInventoryLocation = (payload, current) =>
+  validateInput(payload, current, inventoryFields, inventoryRules);
+export const validateStorageLocation = (payload, current) =>
+  validateInput(payload, current, storageFields, storageRules);

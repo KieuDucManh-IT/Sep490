@@ -1,17 +1,17 @@
 import express from 'express';
 import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
 import {
-  cancelStockRelocationRow, completeStockRelocationRow, createStockRelocationRow,
-  getStockRelocationRow, listStockRelocationRows, listStockRelocationStaffRows, startStockRelocationRow,
+  cancelStockRelocation, completeStockRelocation, createStockRelocation,
+  getStockRelocation, listStockRelocations, listStockRelocationStaff, startStockRelocation,
 } from '../controllers/warehouse/stockRelocationController.js';
 
 const router = express.Router();
 router.use(authMiddleware);
-router.get('/', requireRoles('warehouse_manager', 'warehouse_staff', 'admin'), listStockRelocationRows);
-router.get('/staff', requireRoles('warehouse_manager', 'admin'), listStockRelocationStaffRows);
-router.post('/', requireRoles('warehouse_manager', 'admin'), createStockRelocationRow);
-router.get('/:id', requireRoles('warehouse_manager', 'warehouse_staff', 'admin'), getStockRelocationRow);
-router.post('/:id/start', requireRoles('warehouse_staff', 'admin'), startStockRelocationRow);
-router.post('/:id/complete', requireRoles('warehouse_staff', 'admin'), completeStockRelocationRow);
-router.post('/:id/cancel', requireRoles('warehouse_manager', 'admin'), cancelStockRelocationRow);
+router.get('/', requireRoles('warehouse_manager', 'warehouse_staff', 'admin'), listStockRelocations);
+router.get('/staff', requireRoles('warehouse_manager', 'admin'), listStockRelocationStaff);
+router.post('/', requireRoles('warehouse_manager', 'admin'), createStockRelocation);
+router.get('/:id', requireRoles('warehouse_manager', 'warehouse_staff', 'admin'), getStockRelocation);
+router.post('/:id/start', requireRoles('warehouse_staff', 'admin'), startStockRelocation);
+router.post('/:id/complete', requireRoles('warehouse_staff', 'admin'), completeStockRelocation);
+router.post('/:id/cancel', requireRoles('warehouse_manager', 'admin'), cancelStockRelocation);
 export default router;

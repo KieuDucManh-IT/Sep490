@@ -1,13 +1,13 @@
-import { getCentralCapacity, getItemHistory } from '../../services/warehouse/inventoryInsightService.js';
+// Lịch sử một món hàng và sức chứa kho tổng (chỉ đọc).
+import { asyncHandler, ok } from './shared/http.js';
+import * as insightService from '../../services/warehouse/inventoryInsightService.js';
 
-const respond = (work) => async (req, res, next) => {
-  try {
-    res.json({ success: true, data: await work(req) });
-  } catch (error) {
-    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
-    return next(error);
-  }
-};
+export const itemHistory = asyncHandler(async (req, res) => {
+  const data = await insightService.getItemHistory(req.params.id, req.query);
+  ok(res, data);
+});
 
-export const itemHistory = respond((req) => getItemHistory(req.params.id, req.query));
-export const centralCapacity = respond(() => getCentralCapacity());
+export const centralCapacity = asyncHandler(async (_req, res) => {
+  const data = await insightService.getCentralCapacity();
+  ok(res, data);
+});

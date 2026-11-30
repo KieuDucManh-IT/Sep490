@@ -1,7 +1,24 @@
-﻿import { applyStockAdjustment, decideStockAdjustment, getStockAdjustment, listStockAdjustments } from '../../services/warehouse/stockAdjustmentService.js';
-const respond = (fn) => async (req, res, next) => { try { res.json({ success: true, data: await fn(req) }); } catch (error) { if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message }); next(error); } };
-export const listAdjustmentsRow = respond((req) => listStockAdjustments(req.query));
-export const getAdjustmentRow = respond((req) => getStockAdjustment(req.params.id));
-export const decideAdjustmentRow = respond((req) => decideStockAdjustment(req.params.id, req.user, req.body.decision, req.body.note));
-export const applyAdjustmentRow = respond((req) => applyStockAdjustment(req.params.id, req.user));
+// Phiếu điều chỉnh tồn.
+import { asyncHandler, ok } from './shared/http.js';
+import * as adjustmentService from '../../services/warehouse/stockAdjustmentService.js';
 
+export const listAdjustments = asyncHandler(async (req, res) => {
+  const data = await adjustmentService.listStockAdjustments(req.query);
+  ok(res, data);
+});
+
+export const getAdjustment = asyncHandler(async (req, res) => {
+  const data = await adjustmentService.getStockAdjustment(req.params.id);
+  ok(res, data);
+});
+
+export const decideAdjustment = asyncHandler(async (req, res) => {
+  const { decision, note } = req.body;
+  const data = await adjustmentService.decideStockAdjustment(req.params.id, req.user, decision, note);
+  ok(res, data);
+});
+
+export const applyAdjustment = asyncHandler(async (req, res) => {
+  const data = await adjustmentService.applyStockAdjustment(req.params.id, req.user);
+  ok(res, data);
+});

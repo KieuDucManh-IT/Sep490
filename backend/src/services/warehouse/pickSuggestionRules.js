@@ -1,24 +1,18 @@
-// Gợi ý vị trí lấy hàng cho phiếu xuất kho tổng → chi nhánh (TASK-014 D2, quyết định 7: ít kệ nhất).
-// Hàm thuần, không đọc DB: service truyền vào tồn từng kệ / món available, nhận lại kế hoạch lấy hàng.
-// Chỉ là gợi ý: không giữ chỗ, server vẫn kiểm lại khi nhân viên lưu phân bổ / xuất kho.
+// Gợi ý lấy hàng ở kệ nào khi xuất kho, ưu tiên đi ít kệ
+// Chỉ là gợi ý, lúc lưu vẫn kiểm tra lại
 
 const idOf = (value) => String(value?._id || value || '');
 const positive = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0);
 
-/** So sánh mã vị trí đầy đủ (Khu-Dãy-Kệ) theo thứ tự tự nhiên: A-01-02 < A-01-10 < B-01-01. */
+// So sánh mã vị trí để sắp xếp
 export const compareStorageCode = (a, b) => String(a || '').localeCompare(String(b || ''), 'vi', {
   numeric: true, sensitivity: 'base',
 });
 
-const byCode = (a, b) => compareStorageCode(a.storageCode, b.storageCode) || idOf(a.storageId).localeCompare(idOf(b.storageId));
+const byCode = (a, b) =>
+  compareStorageCode(a.storageCode, b.storageCode) || idOf(a.storageId).localeCompare(idOf(b.storageId));
 
-/**
- * Gom các món available theo kệ, lấy kệ nhiều món nhất trước (cùng số món: mã kệ nhỏ trước)
- * đến khi đủ `needed`; trong một kệ lấy món theo mã hàng tăng dần.
- * @param {{ _id: string, itemCode: string, storageId: string, storageCode: string }[]} items
- * @param {number} needed
- * @returns {{ picks: { storageId, storageCode, quantity, itemIds, itemCodes }[], shortage: number }}
- */
+// Chọn món cho một biến thể, kệ nào nhiều hàng thì lấy trước
 export const suggestIndividualPicks = (items, needed) => {
   const want = positive(needed);
   if (!want) return { picks: [], shortage: 0 };
@@ -26,7 +20,9 @@ export const suggestIndividualPicks = (items, needed) => {
   for (const item of items || []) {
     const key = idOf(item.storageId);
     if (!key) continue;
-    if (!groups.has(key)) groups.set(key, { storageId: item.storageId, storageCode: item.storageCode, items: [] });
+    if (!groups.has(key)) {
+      groups.set(key, { storageId: item.storageId, storageCode: item.storageCode, items: [] });
+    }
     groups.get(key).items.push(item);
   }
   const ordered = [...groups.values()].sort((a, b) => b.items.length - a.items.length || byCode(a, b));
@@ -49,12 +45,7 @@ export const suggestIndividualPicks = (items, needed) => {
   return { picks: picks.sort(byCode), shortage: remaining };
 };
 
-/**
- * Gợi ý cho cả phiếu (TASK-015: mọi dòng là hàng theo món). Nếu nhiều dòng cùng một biến thể, dòng sau chỉ
- * dùng các món còn lại sau dòng trước (không gợi ý một món cho hai dòng).
- * @param {{ detailId, variantId, needed: number }[]} lines
- * @param {{ itemsByVariant: Map<string, object[]> }} pools
- */
+// Gợi ý cho cả phiếu, món đã gợi ý cho dòng trước thì dòng sau không dùng nữa
 export const buildPickSuggestion = (lines, { itemsByVariant = new Map() } = {}) => {
   const usedItems = new Set();
   return (lines || []).map((line) => {

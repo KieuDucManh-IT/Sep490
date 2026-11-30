@@ -52,3 +52,8 @@ export const updateSalesOrderStatusSchema = z.object({
   orderStatus: z.enum(['confirmed', 'processing', 'shipped', 'completed', 'cancelled']),
   note: z.string().max(500, 'Ghi chú tối đa 500 ký tự').optional(),
 });
+
+export const cancelSalesOrderSchema = z.object({
+  orderId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Mã đơn mua không hợp lệ'),
+  cancelReason: z.string().trim().max(500, 'Lý do hủy tối đa 500 ký tự').optional().default(''),
+});

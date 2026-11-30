@@ -8,8 +8,10 @@ import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { canCancelSalesOrder, cancelSalesOrder as cancelCustomerSalesOrder } from './salesCancellationService.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
+import { normalizeHistoryPagination, selectCustomerHistoryPage } from '../order/customerOrderHistoryService.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { StockMovement } from '../../models/warehouse/inventory/StockMovement.js';
@@ -245,6 +247,12 @@ async function notifySalesOrderStatusChanged(order, newStatus, note = '') {
   } catch (err) {
     console.error('[Notification] Lỗi xử lý thông báo trạng thái đơn mua:', err.message);
   }
+}
+
+export async function cancelSalesOrder(input) {
+  const result = await cancelCustomerSalesOrder(input);
+  void notifySalesOrderStatusChanged(result.order, 'cancelled', result.order.cancelReason);
+  return result;
 }
 
 export class ServiceError extends Error {
@@ -586,19 +594,23 @@ export const getMySalesOrders = async ({
   page = 1,
   limit = 20,
   orderStatus,
+  historyStatus,
 }) => {
   const query = { customerId };
   if (orderStatus && orderStatus !== 'ALL') {
     query.orderStatus = orderStatus;
   }
 
-  const pageNum = Math.max(1, Number(page) || 1);
-  const limitNum = Math.max(1, Math.min(100, Number(limit) || 20));
-  const skip = (pageNum - 1) * limitNum;
+  const { page: pageNum, limit: limitNum } = normalizeHistoryPagination(page, limit);
+  const history = historyStatus !== undefined
+    ? await selectCustomerHistoryPage({ Model: SalesOrder, filter: query, type: 'sale', historyStatus, page: pageNum, limit: limitNum })
+    : null;
+  const pageFilter = history ? { ...query, _id: { $in: history.ids } } : query;
+  const skip = history ? 0 : (pageNum - 1) * limitNum;
 
   const [orders, total] = await Promise.all([
-    SalesOrder.find(query)
-      .sort({ createdAt: -1 })
+    SalesOrder.find(pageFilter)
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limitNum)
       .populate({
@@ -610,7 +622,7 @@ export const getMySalesOrders = async ({
         },
       })
       .lean(),
-    SalesOrder.countDocuments(query),
+    history ? history.total : SalesOrder.countDocuments(query),
   ]);
 
   const orderIds = orders.map((o) => o._id);
@@ -672,8 +684,10 @@ export const getMySalesOrders = async ({
     return {
       ...o,
       items: orderItemsList,
+      ...(history ? { customerStatus: history.statuses.get(String(o._id)) } : {}),
       returnItems,
       shipments: ordShipments,
+      canCancel: canCancelSalesOrder(o, ordShipments),
       shipment: resolvePrimaryShipment(ordShipments),
     };
   });
@@ -727,6 +741,7 @@ export const getSalesOrderById = async (orderId, currentUser) => {
     ...order,
     items,
     shipments,
+    canCancel: canCancelSalesOrder(order, shipments),
     shipment: resolvePrimaryShipment(shipments),
   };
 };
@@ -842,6 +857,9 @@ export const updateSalesOrderStatus = async ({
   user,
   note = '',
 }) => {
+  if (orderStatus === 'cancelled') {
+    throw new ServiceError(403, 'Chỉ khách hàng sở hữu đơn được hủy qua chức năng hủy đơn mua.', 'FORBIDDEN');
+  }
   const validationResult = updateSalesOrderStatusSchema.safeParse({
     salesOrderId: String(orderId),
     orderStatus,
@@ -932,45 +950,6 @@ export const updateSalesOrderStatus = async ({
         for (const { detailId, itemIds } of splitItemsByLines(variantDetails, soldItems)) {
           await SalesOrderDetail.updateOne({ _id: detailId }, { $set: { itemIds } }, { session });
         }
-      }
-    } else if (orderStatus === 'cancelled') {
-      updateFields.cancelledAt = new Date();
-
-      // TASK-010: giải phóng giữ chỗ đúng bằng số InventoryReservation đang active (→ released). Món không đổi.
-      const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
-      await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
-
-      // Nếu đã thanh toán bằng ví, hoàn tiền lại cho khách hàng
-      if (order.paymentStatus === 'paid' && order.paymentMethod === 'wallet' && order.customerId) {
-        const wallet = await readyWallet(order.customerId);
-        const [refundTx] = await WalletTransaction.create(
-          [
-            {
-              walletId: wallet._id,
-              userId: order.customerId,
-              code: generateWalletTxCode('REF-SO'),
-              transactionType: 'refund',
-              direction: 'credit',
-              amount: order.totalAmount,
-              currency: 'VND',
-              status: 'success',
-              referenceType: 'SalesOrder',
-              referenceId: order._id,
-            },
-          ],
-          { session }
-        );
-
-        await changeFunds(
-          wallet,
-          refundTx,
-          order.totalAmount,
-          0,
-          'sales_order_refund',
-          session
-        );
-
-        updateFields.paymentStatus = 'refunded';
       }
     }
 

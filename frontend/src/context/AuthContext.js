@@ -14,6 +14,7 @@ import {
   updateAvatarApi,
   updateProfileApi,
 } from "../services/authApi";
+import { useWishlistStore } from "../stores/useWishlistStore";
 
 export const AuthContext = createContext(null);
 
@@ -21,6 +22,11 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
+  const sessionUserId = user?._id || user?.id || null;
+
+  useEffect(() => {
+    if (!loading) useWishlistStore.getState().setSession(sessionUserId);
+  }, [loading, sessionUserId]);
 
   // Khôi phục tài khoản từ cookie.
   const refreshUser = useCallback(async () => {

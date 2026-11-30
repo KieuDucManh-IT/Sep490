@@ -97,6 +97,7 @@ router.post('/', salesOrderController.createOrder);
 
 // 2. Danh sách đơn mua của chính khách hàng
 router.get('/my-orders', requireRole('customer'), salesOrderController.getMyOrders);
+router.post('/:id/cancel', requireRole('customer'), salesOrderController.cancelOrder);
 
 // 3. Danh sách đơn mua tại chi nhánh (Nhân viên chi nhánh / Staff / Admin)
 router.get(

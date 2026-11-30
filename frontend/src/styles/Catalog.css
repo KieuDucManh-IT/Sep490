@@ -306,6 +306,7 @@
 
 /* Sidebar Filter */
 .catalog-sidebar {
+  min-width: 0;
   background: #fbf9f5;
   border: 1px solid #eeebe4;
   border-radius: 16px;
@@ -313,6 +314,42 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+.catalog-rental-date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 12px;
+}
+
+.catalog-rental-date-field {
+  min-width: 0;
+}
+
+.catalog-rental-date-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.catalog-rental-date-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #e5e0d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #171717;
+  font: inherit;
+  font-size: 13px;
+}
+
+.catalog-rental-date-field input:focus-visible {
+  outline: 2px solid #96723d;
+  outline-offset: 2px;
 }
 
 .catalog-sidebar-header {

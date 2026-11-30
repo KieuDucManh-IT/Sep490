@@ -49,6 +49,7 @@ import {
   computeCalendarRentalDays,
 } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { enrichRentalOrdersPartialProgress, resolvePrimaryShipment } from '../order/orderMonitoringService.js';
+import { normalizeHistoryPagination, selectCustomerHistoryPage } from '../order/customerOrderHistoryService.js';
 import { createNotification, notifyRoles } from '../system/notificationService.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
@@ -1330,6 +1331,7 @@ export const listRentalOrders = async ({
   customerId,
   locationId,
   rentalStatus,
+  historyStatus,
   page = 1,
   limit = 20,
 }) => {
@@ -1338,17 +1340,24 @@ export const listRentalOrders = async ({
   if (locationId) filter.locationId = locationId;
   if (rentalStatus) filter.rentalStatus = rentalStatus;
 
-  const skip = (Math.max(1, page) - 1) * limit;
+  const pagination = normalizeHistoryPagination(page, limit);
+  page = pagination.page;
+  limit = pagination.limit;
+  const history = historyStatus !== undefined
+    ? await selectCustomerHistoryPage({ Model: RentalOrder, filter, type: 'rental', historyStatus, page, limit })
+    : null;
+  const pageFilter = history ? { ...filter, _id: { $in: history.ids } } : filter;
+  const skip = history ? 0 : (page - 1) * limit;
 
   const [orders, total] = await Promise.all([
-    RentalOrder.find(filter)
+    RentalOrder.find(pageFilter)
       .populate('locationId', 'name address')
       .populate('customerId', 'name phone email')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
-    RentalOrder.countDocuments(filter),
+    history ? history.total : RentalOrder.countDocuments(filter),
   ]);
 
   const orderIds = orders.map((o) => o._id);
@@ -1386,6 +1395,7 @@ export const listRentalOrders = async ({
       ...o,
       details: ordDetails,
       items: ordDetails,
+      ...(history ? { customerStatus: history.statuses.get(String(o._id)) } : {}),
       shipments: ordShipments,
       shipment: resolvePrimaryShipment(ordShipments),
     };

@@ -5,7 +5,7 @@
  * Zero-Alert, Zero-Emoji, Haute Couture Design
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -30,25 +30,32 @@ import ProductReviewModal from '../../components/customer/ProductReviewModal';
 import '../../styles/RentalOrdersHistory.css';
 
 const RENTAL_TABS = [
-  { id: 'all', label: 'Tất Cả Đơn Thuê' },
-  { id: 'renting', label: 'Đang Trải Nghiệm' },
-  { id: 'confirmed', label: 'Đã Đặt / Chuẩn Bị' },
-  { id: 'overdue', label: 'Quá Hạn Trả' },
-  { id: 'returned', label: 'Đã Hoàn Tất' },
-  { id: 'cancelled', label: 'Đã Hủy' },
+  { id: 'all', label: 'Tất cả' },
+  { id: 'awaiting_receipt', label: 'Chờ nhận đồ' },
+  { id: 'in_use', label: 'Đang thuê' },
+  { id: 'returns', label: 'Trả đồ' },
+  { id: 'completed', label: 'Hoàn tất' },
+  { id: 'cancelled', label: 'Đã hủy' },
 ];
 
 const SALE_TABS = [
-  { id: 'all', label: 'Tất Cả Đơn Mua' },
-  { id: 'confirmed', label: 'Chờ Đóng Gói' },
-  { id: 'processing', label: 'Đang Chuẩn Bị' },
-  { id: 'shipped', label: 'Đang Giao Vận' },
-  { id: 'completed', label: 'Đã Nhận Hàng' },
-  { id: 'cancelled', label: 'Đã Hủy' },
+  { id: 'all', label: 'Tất cả' },
+  { id: 'awaiting_processing', label: 'Chờ xử lý' },
+  { id: 'awaiting_receipt', label: 'Chờ nhận hàng' },
+  { id: 'returns', label: 'Trả hàng' },
+  { id: 'completed', label: 'Hoàn tất' },
+  { id: 'cancelled', label: 'Đã hủy' },
 ];
 
 function getOrderSmartStatus(order, type = 'rental') {
-  const resolved = resolveOrderDisplayStatus(order, type, false);
+  const resolved = order.customerStatus || resolveOrderDisplayStatus(order, type, false);
+  const warning = type === 'rental' ? {
+    overdue: { text: 'Quá hạn trả', status: { text: 'Đang thuê', chipClass: 'renting' } },
+    delivery_failed: { text: 'Giao hàng chưa thành công', status: { text: 'Chờ nhận đồ', chipClass: 'confirmed' } },
+  }[resolved.id || resolved.chipClass] : {
+    delivery_failed: { text: 'Giao hàng chưa thành công', status: { text: 'Chờ nhận hàng', chipClass: 'confirmed' } },
+  }[resolved.id || resolved.chipClass];
+  const displayed = warning?.status || resolved;
   const colorMap = {
     renting: { color: '#0284C7', bg: '#F0F9FF' },
     confirmed: { color: '#2563EB', bg: '#EFF6FF' },
@@ -60,12 +67,13 @@ function getOrderSmartStatus(order, type = 'rental') {
     cancelled: { color: '#6B7280', bg: '#F3F4F6' },
     partially_returned: { color: '#B45309', bg: '#FFF7ED' },
   };
-  const theme = colorMap[resolved.chipClass] || { color: '#4B5563', bg: '#F3F4F6' };
+  const theme = colorMap[displayed.chipClass] || { color: '#4B5563', bg: '#F3F4F6' };
   return {
-    label: resolved.text,
+    label: displayed.text,
     color: theme.color,
     bg: theme.bg,
-    chipClass: resolved.chipClass,
+    chipClass: displayed.chipClass,
+    warning: warning?.text,
   };
 }
 
@@ -92,6 +100,12 @@ export default function RentalOrdersHistoryPage() {
   const [category, setCategory] = useState(initialCategory);
   const [activeRentalTab, setActiveRentalTab] = useState('all');
   const [activeSaleTab, setActiveSaleTab] = useState('all');
+  const [rentalPage, setRentalPage] = useState(1);
+  const [salePage, setSalePage] = useState(1);
+  const [rentalPagination, setRentalPagination] = useState(null);
+  const [salePagination, setSalePagination] = useState(null);
+  const rentalRequestId = useRef(0);
+  const saleRequestId = useRef(0);
 
   // Dữ liệu đơn thuê
   const [rentalOrders, setRentalOrders] = useState([]);
@@ -137,49 +151,44 @@ export default function RentalOrdersHistoryPage() {
 
   // Nạp đơn thuê
   const fetchRentalOrders = useCallback(async () => {
+    const requestId = ++rentalRequestId.current;
     setIsRentalLoading(true);
     setRentalError('');
 
     try {
-      const params = {};
-
-      if (activeRentalTab !== 'all') {
-        params.rentalStatus = activeRentalTab;
-      }
-
-      const res = await getRentalOrders(params);
+      const res = await getRentalOrders({ historyStatus: activeRentalTab, page: rentalPage, limit: 5 });
+      if (requestId !== rentalRequestId.current) return;
       const orders = res.data || [];
       setRentalOrders(orders);
+      setRentalPagination(res.pagination || null);
       setSelectedRentalOrder((previous) =>
         previous
           ? orders.find((item) => item._id === previous._id) || previous
           : previous
       );
     } catch (err) {
+      if (requestId !== rentalRequestId.current) return;
       setRentalError(
         err.message || 'Không thể tải lịch sử đơn thuê.'
       );
     } finally {
-      setIsRentalLoading(false);
+      if (requestId === rentalRequestId.current) setIsRentalLoading(false);
     }
-  }, [activeRentalTab]);
+  }, [activeRentalTab, rentalPage]);
 
   // Nạp đơn mua
   const fetchSaleOrders = useCallback(async () => {
+    const requestId = ++saleRequestId.current;
     setIsSaleLoading(true);
     setSaleError('');
 
     try {
-      const params = {};
-
-      if (activeSaleTab !== 'all') {
-        params.status = activeSaleTab;
-      }
-
-      const res = await getMySalesOrders(params);
+      const res = await getMySalesOrders({ historyStatus: activeSaleTab, page: salePage, limit: 5 });
+      if (requestId !== saleRequestId.current) return;
       const orders = res.data || [];
 
       setSaleOrders(orders);
+      setSalePagination(res.pagination || null);
 
       setSelectedSaleOrder((previous) =>
         previous
@@ -188,13 +197,14 @@ export default function RentalOrdersHistoryPage() {
           : null
       );
     } catch (err) {
+      if (requestId !== saleRequestId.current) return;
       setSaleError(
         err.message || 'Không thể tải lịch sử đơn mua.'
       );
     } finally {
-      setIsSaleLoading(false);
+      if (requestId === saleRequestId.current) setIsSaleLoading(false);
     }
-  }, [activeSaleTab]);
+  }, [activeSaleTab, salePage]);
 
   useEffect(() => {
     if (category === 'rentals') {
@@ -202,6 +212,10 @@ export default function RentalOrdersHistoryPage() {
     } else {
       fetchSaleOrders();
     }
+    return () => {
+      rentalRequestId.current += 1;
+      saleRequestId.current += 1;
+    };
   }, [category, fetchRentalOrders, fetchSaleOrders]);
 
   // Tự động mở modal nếu có code / orderCode / trackingCode trên URL.
@@ -274,6 +288,12 @@ export default function RentalOrdersHistoryPage() {
     setDisputeResult(null);
   };
 
+  const pagination = category === 'rentals' ? rentalPagination : salePagination;
+  const currentPage = category === 'rentals' ? rentalPage : salePage;
+  const changePage = category === 'rentals' ? setRentalPage : setSalePage;
+  const isLoading = category === 'rentals' ? isRentalLoading : isSaleLoading;
+  const listError = category === 'rentals' ? rentalError : saleError;
+
   return (
     <div className="rental-history-page">
       <Navbar />
@@ -325,12 +345,13 @@ export default function RentalOrdersHistoryPage() {
         {category === 'rentals' && (
           <>
             {/* Bộ lọc */}
-            <div className="rental-history-tabs">
+            <div className="rental-history-tabs" role="group" aria-label="Lọc đơn thuê">
               {RENTAL_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveRentalTab(tab.id)}
+                  onClick={() => { setActiveRentalTab(tab.id); setRentalPage(1); }}
+                  aria-pressed={activeRentalTab === tab.id}
                   className={`rental-history-tab${activeRentalTab === tab.id
                       ? ' rental-history-tab--active'
                       : ''
@@ -422,6 +443,13 @@ export default function RentalOrdersHistoryPage() {
                           {statusInfo.label}
                         </span>
                       </div>
+
+                      {statusInfo.warning && (
+                        <div className="rental-order-card__warning">
+                          <AlertCircle size={15} aria-hidden="true" />
+                          <span>{statusInfo.warning}</span>
+                        </div>
+                      )}
 
                       <div className="rental-order-card__meta">
                         <div className="rental-order-card__meta-item">
@@ -554,12 +582,13 @@ export default function RentalOrdersHistoryPage() {
         {category === 'sales' && (
           <>
             {/* Bộ lọc */}
-            <div className="rental-history-tabs">
+            <div className="rental-history-tabs" role="group" aria-label="Lọc đơn mua">
               {SALE_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveSaleTab(tab.id)}
+                  onClick={() => { setActiveSaleTab(tab.id); setSalePage(1); }}
+                  aria-pressed={activeSaleTab === tab.id}
                   className={`rental-history-tab${activeSaleTab === tab.id
                       ? ' rental-history-tab--active'
                       : ''
@@ -649,6 +678,13 @@ export default function RentalOrdersHistoryPage() {
                           {statusInfo.label}
                         </span>
                       </div>
+
+                      {statusInfo.warning && (
+                        <div className="rental-order-card__warning">
+                          <AlertCircle size={15} aria-hidden="true" />
+                          <span>{statusInfo.warning}</span>
+                        </div>
+                      )}
 
                       <div className="rental-order-card__meta">
                         <div className="rental-order-card__meta-item">
@@ -767,6 +803,17 @@ export default function RentalOrdersHistoryPage() {
               </div>
             )}
           </>
+        )}
+        {pagination && !listError && (
+          <nav className="rental-history-pagination" aria-label="Phân trang đơn hàng">
+            <button type="button" disabled={isLoading || currentPage <= 1}
+              onClick={() => changePage(currentPage - 1)}>Trang trước</button>
+            <span aria-live="polite">
+              Trang {currentPage} / {Math.max(1, pagination.totalPages)} · {pagination.total} đơn
+            </span>
+            <button type="button" disabled={isLoading || currentPage >= pagination.totalPages}
+              onClick={() => changePage(currentPage + 1)}>Trang sau</button>
+          </nav>
         )}
       </main>
 

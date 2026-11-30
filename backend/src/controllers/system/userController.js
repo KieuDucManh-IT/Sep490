@@ -453,6 +453,34 @@ export const createUser = async (req, res) => {
     };
 
     const normalizedRole = normalizeRole(Role);
+
+    // Ràng buộc số lượng tài khoản theo vai trò:
+    // 1. Chỉ cho phép tối đa 1 tài khoản Chủ cửa hàng (Shop Owner). Nếu đã có thì không cho tạo thêm.
+    if (normalizedRole === 'SHOP_OWNER') {
+      const existingOwner = await User.findOne({
+        Role: { $regex: /^(shop_owner|shopOwner|SHOP_OWNER)$/i }
+      });
+      if (existingOwner) {
+        return res.status(400).json({
+          success: false,
+          message: 'Hệ thống đã có tài khoản Chủ cửa hàng (Shop Owner). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản Chủ cửa hàng!'
+        });
+      }
+    }
+
+    // 2. Chỉ cho phép tối đa 1 tài khoản Quản lý kho (Warehouse Manager). Nếu đã có thì không cho tạo thêm.
+    if (normalizedRole === 'warehouse_manager') {
+      const existingWhManager = await User.findOne({
+        Role: { $regex: /^(warehouse_manager|warehouseManager)$/i }
+      });
+      if (existingWhManager) {
+        return res.status(400).json({
+          success: false,
+          message: 'Hệ thống đã có tài khoản Quản lý kho (Warehouse Manager). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản Quản lý kho!'
+        });
+      }
+    }
+
     const isOwner = normalizedRole === 'SHOP_OWNER';
     const isBranchManager = normalizedRole === 'branch_manager';
 
@@ -589,9 +617,31 @@ export const updateUser = async (req, res) => {
 
     if (Role !== undefined) {
       const clean = Role.toString().trim().toLowerCase().replace(/[_\s-]/g, '');
-      if (clean === 'shopowner' || clean === 'owner') updateData.Role = 'SHOP_OWNER';
-      else if (clean === 'branchmanager') updateData.Role = 'branch_manager';
-      else if (clean === 'warehousemanager') updateData.Role = 'warehouse_manager';
+      if (clean === 'shopowner' || clean === 'owner') {
+        const existingOwner = await User.findOne({
+          _id: { $ne: req.params.id },
+          Role: { $regex: /^(shop_owner|shopOwner|SHOP_OWNER|owner)$/i }
+        });
+        if (existingOwner) {
+          return res.status(400).json({
+            success: false,
+            message: 'Hệ thống đã có 1 tài khoản Chủ cửa hàng (Shop Owner), không thể gán thêm vai trò này!'
+          });
+        }
+        updateData.Role = 'SHOP_OWNER';
+      } else if (clean === 'warehousemanager') {
+        const existingWhManager = await User.findOne({
+          _id: { $ne: req.params.id },
+          Role: { $regex: /^(warehouse_manager|warehouseManager)$/i }
+        });
+        if (existingWhManager) {
+          return res.status(400).json({
+            success: false,
+            message: 'Hệ thống đã có 1 tài khoản Quản lý kho (Warehouse Manager), không thể gán thêm vai trò này!'
+          });
+        }
+        updateData.Role = 'warehouse_manager';
+      } else if (clean === 'branchmanager') updateData.Role = 'branch_manager';
       else if (clean === 'warehousestaff') updateData.Role = 'warehouse_staff';
     }
 

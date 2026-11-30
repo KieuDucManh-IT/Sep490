@@ -1,3 +1,4 @@
+import { useWishlistStore } from '../../stores/useWishlistStore';
 import {
   activeVariants,
   matchVariant,
@@ -192,14 +193,7 @@ export default function ProductDetailPage() {
     }
     return () => { active = false; };
   }, [user, reviewProductId]);
-  const [favorites, setFavorites] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vestora_favorites');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   useEffect(() => {
     const onLocChange = () => setUserLoc(getUserLocation());
@@ -346,19 +340,13 @@ export default function ProductDetailPage() {
 
   // Toggle Favorite
   const isFavorited = product ? favorites.includes(product._id || product.productCode) : false;
-  const toggleFavorite = (e) => {
+  const toggleFavorite = async (e) => {
     e.preventDefault();
     if (!product) return;
-    const targetId = product._id || product.productCode;
-    const updated = isFavorited
-      ? favorites.filter((fid) => fid !== targetId)
-      : [...favorites, targetId];
-    setFavorites(updated);
     try {
-      localStorage.setItem('vestora_favorites', JSON.stringify(updated));
-      window.dispatchEvent(new Event('favoritesUpdated'));
-    } catch {}
-    showToast(isFavorited ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào yêu thích!');
+      const saved = await useWishlistStore.getState().toggleWishlist(product);
+      showToast(saved ? '?? th?m v?o y?u th?ch!' : '?? x?a kh?i danh s?ch y?u th?ch');
+    } catch (error) { showToast(error.message); }
   };
 
   // Gallery images for selected color

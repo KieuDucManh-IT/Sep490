@@ -1,3 +1,4 @@
+import { useWishlistStore } from '../../stores/useWishlistStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -87,14 +88,7 @@ export default function CatalogPage() {
   const [filterMeta, setFilterMeta] = useState(() => catalogMetadataResource.peek()?.data || null);
 
   // Favorites
-  const [favorites, setFavorites] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vestora_favorites');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   // Debounce search
   useEffect(() => {
@@ -181,19 +175,14 @@ export default function CatalogPage() {
   const { products, pagination, initialLoading, isFiltering, errorMsg, retry: fetchProducts } = useCatalogProducts(productParams);
 
   // Toggle favorite
-  const toggleFavorite = (e, productId) => {
+  const [favoriteError, setFavoriteError] = useState(null);
+  const toggleFavorite = async (e, productId) => {
     e.preventDefault();
     e.stopPropagation();
-    setFavorites((prev) => {
-      const updated = prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId];
-      try {
-        localStorage.setItem('vestora_favorites', JSON.stringify(updated));
-        window.dispatchEvent(new Event('favoritesUpdated'));
-      } catch { }
-      return updated;
-    });
+    setFavoriteError(null);
+    try {
+      await useWishlistStore.getState().toggleWishlist(products.find((item) => item._id === productId) || productId);
+    } catch (error) { setFavoriteError(error.message); }
   };
 
   const toggleCategory = (catName) => {
@@ -323,6 +312,7 @@ export default function CatalogPage() {
   return (
     <div className="catalog-page-container">
       <Navbar />
+      {favoriteError && <p role="alert">{favoriteError}</p>}
 
       {/* Header Hero Section */}
       <div className="catalog-header-hero">

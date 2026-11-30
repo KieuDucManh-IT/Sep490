@@ -20,17 +20,20 @@
 import { create } from 'zustand';
 import * as wishlistService from '../services/customer/wishlistService';
 
-// Helper kiểm tra trạng thái đăng nhập
-const isUserLoggedIn = () => {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      return Boolean(localStorage.getItem('token'));
-    }
-  } catch (_) {}
-  return false;
-};
-
 export const useWishlistStore = create((set, get) => ({
+  // undefined means cookie-session restoration has not finished yet.
+  sessionUserId: undefined,
+  setSession: async (userId) => {
+    if (get().sessionUserId === userId) return;
+    set({
+      sessionUserId: userId,
+      wishlistedIds: [], itemCount: 0, collections: [], activeCollection: null,
+      defaultWishlist: { collection: null, items: [], hasMore: false, nextCursor: null },
+      error: null, isLoading: false,
+    });
+    if (userId) await get().syncOnLogin();
+    else await get().fetchWishlist();
+  },
   // State
   wishlistedIds: [],
   itemCount: 0,
@@ -57,10 +60,13 @@ export const useWishlistStore = create((set, get) => ({
    * @ears .sdd/features/wishlist-collections/SPEC.md#REQ-WSH-001
    */
   fetchWishlist: async () => {
+    const sessionUserId = get().sessionUserId;
+    if (sessionUserId === undefined) return;
     set({ isLoading: true, error: null });
     try {
-      if (isUserLoggedIn()) {
+      if (sessionUserId) {
         const data = await wishlistService.getDefaultWishlist();
+        if (get().sessionUserId !== sessionUserId) return;
         const ids = (data.items || [])
           .map((item) => (item.productId?._id ? item.productId._id.toString() : item.productId?.toString()))
           .filter(Boolean);
@@ -93,7 +99,7 @@ export const useWishlistStore = create((set, get) => ({
         });
       }
     } catch (err) {
-      set({ error: err.message, isLoading: false });
+      if (get().sessionUserId === sessionUserId) set({ error: err.message, isLoading: false });
     }
   },
 
@@ -103,6 +109,7 @@ export const useWishlistStore = create((set, get) => ({
    * @ears .sdd/features/wishlist-collections/SPEC.md#REQ-WSH-003
    */
   toggleWishlist: async (productOrId) => {
+    if (get().sessionUserId === undefined) throw new Error('Đang kiểm tra đăng nhập. Vui lòng thử lại.');
     const rawId = typeof productOrId === 'object' && productOrId !== null
       ? (productOrId._id || productOrId.productId || '')
       : productOrId;
@@ -148,7 +155,7 @@ export const useWishlistStore = create((set, get) => ({
 
     // 2. Gọi API hoặc lưu LocalStorage
     try {
-      if (isUserLoggedIn()) {
+      if (get().sessionUserId) {
         const apiRes = await wishlistService.toggleWishlistItem(productId);
         if (typeof apiRes.itemCount === 'number') {
           set({ itemCount: apiRes.itemCount });
@@ -174,6 +181,7 @@ export const useWishlistStore = create((set, get) => ({
    * @ears .sdd/features/wishlist-collections/SPEC.md#REQ-WSH-005
    */
   syncOnLogin: async () => {
+    const sessionUserId = get().sessionUserId;
     try {
       const guestItems = wishlistService.getGuestWishlist();
       const productIds = guestItems
@@ -182,13 +190,15 @@ export const useWishlistStore = create((set, get) => ({
 
       if (productIds.length > 0) {
         await wishlistService.syncWishlistOnLogin(productIds);
+        if (get().sessionUserId !== sessionUserId) return;
         wishlistService.clearGuestWishlist();
       }
-
-      await get().fetchWishlist();
-      await get().fetchCollections();
     } catch (err) {
       console.error('Lỗi đồng bộ yêu thích sau khi đăng nhập:', err);
+    }
+    if (get().sessionUserId === sessionUserId) {
+      await get().fetchWishlist();
+      if (get().sessionUserId === sessionUserId) await get().fetchCollections();
     }
   },
 
@@ -197,7 +207,9 @@ export const useWishlistStore = create((set, get) => ({
    * @ears .sdd/features/wishlist-collections/SPEC.md#REQ-COL-001
    */
   fetchCollections: async () => {
-    if (!isUserLoggedIn()) {
+    const sessionUserId = get().sessionUserId;
+    if (sessionUserId === undefined) return;
+    if (!sessionUserId) {
       set({ collections: [] });
       return;
     }
@@ -205,9 +217,10 @@ export const useWishlistStore = create((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const collections = await wishlistService.getUserCollections();
+      if (get().sessionUserId !== sessionUserId) return;
       set({ collections, isLoading: false });
     } catch (err) {
-      set({ error: err.message, isLoading: false });
+      if (get().sessionUserId === sessionUserId) set({ error: err.message, isLoading: false });
     }
   },
 

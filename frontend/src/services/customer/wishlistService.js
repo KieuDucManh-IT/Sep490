@@ -17,7 +17,7 @@ export const GUEST_WISHLIST_KEY = 'vestora_guest_wishlist';
 // Helper lấy API base URL chuẩn
 export const getApiBase = () => {
   const envUrl = typeof process !== 'undefined' && process.env && process.env.REACT_APP_API_URL;
-  const rawBase = (envUrl || 'http://localhost:5001').trim();
+  const rawBase = (envUrl || 'http://localhost:5000').trim();
   return rawBase.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 };
 

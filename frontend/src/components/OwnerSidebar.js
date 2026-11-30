@@ -5,7 +5,6 @@ import {
   Store,
   ScrollText,
   BadgePercent,
-  BarChart3,
   Scale,
   Compass,
   CalendarRange,
@@ -159,12 +158,6 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
               label: 'Bảng Giá & Tiền Cọc',
               icon: BadgePercent,
               desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
-            },
-            {
-              path: '/owner/analytics',
-              label: 'Báo Cáo Tài Chính',
-              icon: BarChart3,
-              desc: 'Doanh thu toàn chuỗi & dòng tiền đối soát',
             },
             {
               path: '/owner/disputes',

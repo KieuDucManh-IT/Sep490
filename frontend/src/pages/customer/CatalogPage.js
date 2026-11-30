@@ -591,9 +591,9 @@ export default function CatalogPage() {
                       </button>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <div>
-                      <label htmlFor="catalog-start-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày nhận</label>
+                  <div className="catalog-rental-date-fields">
+                    <div className="catalog-rental-date-field">
+                      <label htmlFor="catalog-start-date">Ngày nhận</label>
                       <input
                         id="catalog-start-date"
                         type="date"
@@ -607,11 +607,10 @@ export default function CatalogPage() {
                           }
                           setCurrentPage(1);
                         }}
-                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
                       />
                     </div>
-                    <div>
-                      <label htmlFor="catalog-due-date" style={{ fontSize: 11, color: '#6b7280', display: 'block', marginBottom: 4 }}>Ngày trả</label>
+                    <div className="catalog-rental-date-field">
+                      <label htmlFor="catalog-due-date">Ngày trả</label>
                       <input
                         id="catalog-due-date"
                         type="date"
@@ -621,7 +620,6 @@ export default function CatalogPage() {
                           setRentalDueDate(e.target.value);
                           setCurrentPage(1);
                         }}
-                        style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #e5e0d8', fontSize: 12 }}
                       />
                     </div>
                   </div>

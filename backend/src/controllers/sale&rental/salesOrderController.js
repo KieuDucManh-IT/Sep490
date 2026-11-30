@@ -4,6 +4,24 @@
  */
 
 import * as salesOrderService from '../../services/sale&rental/salesOrderService.js';
+import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
+
+export const cancelOrder = async (req, res, next) => {
+  try {
+    if (!req.user) return res.status(401).json({ success: false, message: 'Bạn cần đăng nhập để hủy đơn mua.' });
+    if (String(req.user.Role || req.user.role || '').trim().toLowerCase() !== 'customer') {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Chỉ khách hàng sở hữu đơn được hủy đơn mua.' });
+    }
+    const parsed = cancelSalesOrderSchema.safeParse({ orderId: req.params.id, cancelReason: req.body?.cancelReason });
+    if (!parsed.success) return res.status(400).json({ success: false, code: 'INVALID_INPUT', message: parsed.error.issues.map((issue) => issue.message).join('; ') });
+    const service = req?.deps?.salesOrderService || salesOrderService;
+    const data = await service.cancelSalesOrder({ ...parsed.data, user: req.user });
+    return res.status(200).json({ success: true, message: 'Hủy đơn mua thành công.', data });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message });
+    return next(error);
+  }
+};
 
 const normalizedRole = (user) => String(user?.role || user?.Role || '')
   .trim()
@@ -86,13 +104,14 @@ export const getMyOrders = async (req, res, next) => {
     if (!ensureCustomer(req, res)) return;
 
     const customerId = req.user._id;
-    const { page, limit, status, orderStatus } = req.query;
+    const { page, limit, status, orderStatus, historyStatus } = req.query;
 
     const result = await service.getMySalesOrders({
       customerId,
       page,
       limit,
       orderStatus: orderStatus || status,
+      ...(historyStatus !== undefined ? { historyStatus } : {}),
     });
 
     return res.status(200).json({

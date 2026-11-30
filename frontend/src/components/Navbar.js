@@ -14,6 +14,7 @@ import {
   LogOut,
   ClipboardList,
   Wallet,
+  MessageCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCartStore } from "../stores/useCartStore";
@@ -308,7 +309,7 @@ export default function Navbar() {
                       className="menu-item"
                       onClick={() => setDropdownOpen(false)}
                     >
-                      <ClipboardList size={15} className="menu-icon" /> Đơn thuê của tôi
+                      <ClipboardList size={15} className="menu-icon" /> Đơn hàng của tôi
                     </Link>
                   )}
                   <Link
@@ -317,7 +318,7 @@ export default function Navbar() {
                     onClick={() => setDropdownOpen(false)}
                   >
                     <span className="menu-item-chat-left">
-                      <i className="fa-regular fa-comment-dots menu-icon"></i>   Tin nhắn tư vấn
+                      <MessageCircle size={15} className="menu-icon" /> Tin nhắn tư vấn
                     </span>
                     {unreadChatCount > 0 && (
                       <span className="dropdown-chat-badge">

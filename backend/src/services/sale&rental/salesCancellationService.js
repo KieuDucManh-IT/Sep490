@@ -1,0 +1,127 @@
+import mongoose from 'mongoose';
+import crypto from 'node:crypto';
+import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
+import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
+import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
+import { readyWallet, changeFunds } from '../walletService.js';
+import { closeReservations, releaseReserved } from '../warehouse/orderStockService.js';
+
+const cancellableStatuses = ['draft', 'confirmed', 'processing'];
+const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
+const hasOutbound = (shipments) => shipments.some((shipment) => shipment.shipmentType === 'outbound');
+
+export const canCancelSalesOrder = (order, shipments = []) =>
+  cancellableStatuses.includes(order.orderStatus) &&
+  !order.outboundCreationPending && !hasOutbound(shipments);
+
+/** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-007 */
+export async function withSalesShipmentCreation(orderId, operation) {
+  const claimed = await SalesOrder.updateOne({
+    _id: orderId,
+    orderStatus: { $in: cancellableStatuses },
+    outboundCreationPending: { $ne: true },
+  }, { $set: { outboundCreationPending: true } });
+  if (claimed.matchedCount !== 1) {
+    throw fail(409, 'SHIPMENT_CREATION_CONFLICT', 'Đơn mua đã thay đổi hoặc đang xử lý vận đơn. Vui lòng tải lại; nếu lần tạo trước bị gián đoạn, cần đối soát vận đơn.');
+  }
+  let providerAccepted = false;
+  try {
+    // Recheck after the persisted claim: another process may have finished creating a shipment.
+    const existing = await OrderShipment.exists({
+      orderId, orderType: 'sale', shipmentType: 'outbound',
+      shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+    });
+    if (existing) {
+      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn đang xử lý.');
+    }
+    const result = await operation(() => { providerAccepted = true; });
+    await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+    return result;
+  } catch (error) {
+    // Only a definite validation/rejection before acceptance permits releasing the claim.
+    // Timeouts, storage failures and crashes retain it until the provider outcome is reconciled.
+    if (!providerAccepted && [400, 422].includes(error.status) &&
+        !['GHN_TIMEOUT', 'GHN_UPSTREAM_ERROR'].includes(error.code)) {
+      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+    }
+    throw error;
+  }
+}
+
+/** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-001 */
+export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} }) {
+  if (!user?._id) throw fail(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập để hủy đơn mua.');
+  const role = String(user.Role || user.role || '').trim().toLowerCase();
+  if (role !== 'customer') throw fail(403, 'FORBIDDEN', 'Chỉ khách hàng sở hữu đơn được hủy đơn mua.');
+  const input = cancelSalesOrderSchema.safeParse({ orderId: String(orderId), cancelReason });
+  if (!input.success) throw fail(400, 'INVALID_INPUT', input.error.issues.map((issue) => issue.message).join('; '));
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  try {
+    const order = await SalesOrder.findById(input.data.orderId).session(session);
+    if (!order) throw fail(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn mua.');
+    if (String(order.customerId?._id || order.customerId) !== String(user._id)) {
+      throw fail(403, 'FORBIDDEN', 'Bạn không có quyền hủy đơn mua này.');
+    }
+    if (!canCancelSalesOrder(order)) {
+      throw fail(409, 'CANNOT_CANCEL_SALES_ORDER', 'Đơn mua đã thay đổi trạng thái hoặc đang xử lý tạo vận đơn, không thể hủy.');
+    }
+    const shipment = await OrderShipment.exists({
+      orderId: order._id, orderType: 'sale', shipmentType: 'outbound',
+    }).session(session);
+    if (shipment) throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn, không thể hủy.');
+
+    const paidWallet = order.paymentMethod === 'wallet' && order.paymentStatus === 'paid';
+    const unpaidCod = order.paymentMethod === 'cod' && order.paymentStatus === 'unpaid' && order.paidAmount === 0;
+    if ((!paidWallet && !unpaidCod) || (paidWallet &&
+        (!Number.isSafeInteger(order.paidAmount) || order.paidAmount < 0 || order.paidAmount !== order.totalAmount)) ||
+        (order.refundedAmount || 0) !== 0) {
+      throw fail(409, 'PAYMENT_STATE_CONFLICT', 'Thông tin thanh toán cần được kiểm tra trước khi hủy.');
+    }
+
+    const now = new Date();
+    const totalRefunded = paidWallet ? order.paidAmount : 0;
+    const fields = {
+      orderStatus: 'cancelled', cancelledAt: now, cancelReason: input.data.cancelReason,
+      ...(paidWallet ? { paymentStatus: 'refunded', refundedAmount: totalRefunded } : {}),
+    };
+    // This write conflicts with both another cancellation and the shipment creation claim.
+    const claim = await SalesOrder.updateOne({
+      _id: order._id, customerId: user._id, orderStatus: order.orderStatus,
+      paymentStatus: order.paymentStatus, paidAmount: order.paidAmount,
+      outboundCreationPending: { $ne: true },
+    }, { $set: fields }, { session });
+    if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
+
+    const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
+    await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
+    if (totalRefunded > 0) {
+      const wallet = await (deps.readyWallet || readyWallet)(order.customerId);
+      const [transaction] = await WalletTransaction.create([{
+        walletId: wallet._id, userId: order.customerId,
+        code: `REF-SO-${crypto.randomUUID()}`, transactionType: 'refund', direction: 'credit',
+        amount: totalRefunded, currency: 'VND', status: 'success',
+        referenceType: 'SalesOrder', referenceId: order._id,
+        businessKey: `sales-cancellation:${order._id}`, completedAt: now,
+      }], { session });
+      await (deps.changeFunds || changeFunds)(wallet, transaction, totalRefunded, 0, 'sales_order_refund', session);
+      await transaction.save({ session });
+    }
+    await session.commitTransaction();
+    return {
+      order: { ...(typeof order.toObject === 'function' ? order.toObject() : order), ...fields, canCancel: false },
+      refundSummary: { totalRefunded, cancellationFee: 0 },
+    };
+  } catch (error) {
+    await session.abortTransaction();
+    if (error.code === 112 || error.hasErrorLabel?.('TransientTransactionError')) {
+      throw fail(409, 'ORDER_CHANGED', 'Đơn mua hoặc số dư vừa thay đổi. Vui lòng tải lại rồi thử lại.');
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+}

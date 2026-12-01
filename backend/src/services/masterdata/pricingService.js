@@ -8,6 +8,7 @@ import { appError as fail } from '../warehouse/shared/errors.js';
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
 
+// [UC-14] Service nghiệp vụ cập nhật giá bán, giá thuê/ngày và tiền cọc (hàm updateProductPricing được gọi từ pricingController.updateProductPricing).
 export const pricingService = {
   /**
    * Shop Owner lưu bảng giá (giá bán, giá thuê theo ngày, tiền cọc) cho sản phẩm.
@@ -32,6 +33,7 @@ export const pricingService = {
     if (!Number.isFinite(numericRentalPrice) || numericRentalPrice < 0) throw fail('Giá thuê mỗi ngày phải là số không âm.');
     if (!Number.isFinite(numericDeposit) || numericDeposit < 0) throw fail('Tiền cọc bảo đảm phải là số không âm.');
 
+    // [UC-14] Ràng buộc an toàn tài chính: nếu đã có giá trị trang phục (> 0) thì tiền cọc không được vượt quá 100% giá trị đó.
     if (numericSalePrice > 0 && numericDeposit > numericSalePrice) {
       throw fail(`Tiền cọc bảo đảm không được vượt quá 100% giá trị trang phục (tối đa ${numericSalePrice.toLocaleString('vi-VN')} VND).`);
     }

@@ -9,6 +9,10 @@ import * as ghnService from '../../services/shipping/ghnService.js';
 import { uploadToCloudinary } from '../../config/cloudinary.js';
 import { notifyCustomerOnShipmentStatusChange } from '../../services/shipping/shipmentNotificationHelper.js';
 
+/**
+ * [UC-53] Bộ xử lý lỗi chung cho các controller vận đơn (chuẩn hóa statusCode, trả retryAfter khi bị giới hạn tốc độ 429).
+ * Nếu lỗi đã có HTTP status hợp lệ (4xx/5xx) thì trả JSON trực tiếp; ngược lại đẩy về error middleware chung.
+ */
 const handleError = (error, res, next) => {
   const rawStatus = Number(error?.statusCode || error?.status);
   const isOperational =
@@ -33,6 +37,11 @@ const handleError = (error, res, next) => {
   });
 };
 
+/**
+ * [UC-53] Handler tính cước phí vận chuyển ước tính qua GHN.
+ * Route gọi tới: POST /api/shipping/calculate-fee.
+ * Bước tiếp theo: gọi shipmentService.calculateOrderShippingFee và trả về chi tiết phí GHN (total, service_fee, insurance_fee).
+ */
 export const calculateFeeHandler = async (req, res, next) => {
   try {
     const result = await shipmentService.calculateOrderShippingFee(req.user, req.body);
@@ -45,6 +54,11 @@ export const calculateFeeHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler tạo vận đơn xuất hàng (Outbound: Cửa hàng -> Khách hàng) qua GHN.
+ * Route gọi tới: POST /api/shipping/create-outbound.
+ * Bước tiếp theo: gọi shipmentService.createOutboundShipment và trả mã 201 cùng bản ghi OrderShipment đã lưu.
+ */
 export const createOutboundHandler = async (req, res, next) => {
   try {
     const result = await shipmentService.createOutboundShipment(req.user, req.body);
@@ -58,6 +72,11 @@ export const createOutboundHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler tạo vận đơn thu hồi / hoàn trả hàng (Return: Khách hàng -> Cửa hàng) qua GHN.
+ * Route gọi tới: POST /api/shipping/create-return.
+ * Bước tiếp theo: gọi shipmentService.createReturnShipment và trả mã 201 cùng bản ghi OrderShipment chiều về.
+ */
 export const createReturnHandler = async (req, res, next) => {
   try {
     const result = await shipmentService.createReturnShipment(req.user, req.body);
@@ -71,6 +90,11 @@ export const createReturnHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler hủy vận đơn GHN đang ở trạng thái chuẩn bị lấy hàng (preparing).
+ * Route gọi tới: PUT /api/shipping/:id/cancel.
+ * Bước tiếp theo: gọi shipmentService.cancelShipment để hủy trên GHN & cập nhật DB (kèm gửi thông báo cho khách hàng).
+ */
 export const cancelShipmentHandler = async (req, res, next) => {
   try {
     const result = await shipmentService.cancelShipment(req.user, req.params.id, req.body.reason);
@@ -89,6 +113,11 @@ export const cancelShipmentHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy danh sách vận đơn theo đơn hàng và tự động đồng bộ trạng thái các vận đơn đang xử lý/đang giao từ GHN.
+ * Route gọi tới: GET /api/shipping/order/:orderType/:orderId.
+ * Bước tiếp theo: gọi shipmentService.getShipmentsByOrderId và trả về mảng vận đơn kèm thông tin người tạo.
+ */
 export const getShipmentsByOrderHandler = async (req, res, next) => {
   try {
     const { orderType, orderId } = req.params;
@@ -102,6 +131,11 @@ export const getShipmentsByOrderHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy token/URL in phiếu gửi hàng khổ A5 từ GHN cho một hoặc nhiều mã vận đơn.
+ * Route gọi tới: GET /api/shipping/print-token/:trackingCode (hỗ trợ `?orderCodes=...`).
+ * Bước tiếp theo: xác thực phạm vi đơn hàng/chi nhánh của người dùng rồi gọi ghnService.generatePrintToken trả về token và printUrl.
+ */
 export const getPrintTokenHandler = async (req, res, next) => {
   try {
     const userRole = String(req.user?.Role || req.user?.role || '').toLowerCase().replace(/[\s_-]/g, '');
@@ -152,6 +186,10 @@ export const getPrintTokenHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy danh sách Tỉnh/Thành GHN v2 (đã lọc dữ liệu rác Sandbox).
+ * Route gọi tới: GET /api/shipping/provinces.
+ */
 export const getProvincesHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getProvinces();
@@ -173,6 +211,10 @@ export const getNewProvincesHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy danh sách Quận/Huyện theo provinceId từ GHN v2 API.
+ * Route gọi tới: GET /api/shipping/districts/:provinceId.
+ */
 export const getDistrictsHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getDistricts(req.params.provinceId);
@@ -185,6 +227,10 @@ export const getDistrictsHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy danh sách Phường/Xã theo districtId từ GHN v2 API.
+ * Route gọi tới: GET /api/shipping/wards/:districtId.
+ */
 export const getWardsHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getWards(req.params.districtId);
@@ -206,6 +252,10 @@ export const getNewWardsHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * [UC-53] Handler lấy toàn bộ danh sách Phường/Xã theo provinceId (gộp tất cả Quận/Huyện).
+ * Route gọi tới: GET /api/shipping/wards-by-province/:provinceId.
+ */
 export const getWardsByProvinceHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getWardsByProvince(req.params.provinceId);

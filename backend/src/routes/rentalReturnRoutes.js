@@ -229,6 +229,7 @@ export function createEvidenceUploadHandlers({
           uploadedAt: new Date(),
         };
 
+        // [Đồng phụ trách - Trả hàng GHN] Với video bằng chứng trả đồ thuê, ưu tiên gắn kèm lên đúng vận đơn thu hồi GHN (OrderShipment) đang chạy theo từng đợt
         const isRentalBatchEvidence =
           folder === 'rental-evidence' && ['return', 'return-received'].includes(kind);
         let savedToShipment = null;
@@ -255,6 +256,7 @@ export function createEvidenceUploadHandlers({
           }
         }
 
+        // Nếu đã gắn video vào vận đơn GHN đợt trả hiện tại, không chặn trùng theo field trên RentalOrder gốc để cho phép trả nhiều đợt
         const orderQuery = savedToShipment
           ? { _id: id, ...statusFilter(kind) }
           : { _id: id, ...statusFilter(kind), [field]: null };
@@ -269,6 +271,7 @@ export function createEvidenceUploadHandlers({
         );
 
         if (!saved) {
+          // Hoàn tác trường video trên OrderShipment nếu cập nhật RentalOrder thất bại do xung đột phiên bản
           if (savedToShipment) {
             await OrderShipment.updateOne(
               { _id: savedToShipment._id, [`${field}.publicId`]: publicId },
@@ -289,6 +292,7 @@ export function createEvidenceUploadHandlers({
               _id: id,
               [`${field}.publicId`]: publicId,
             });
+            // Kiểm tra video còn đang liên kết với vận đơn thu hồi GHN nào không trước khi xóa khỏi Cloudinary
             const linkedShip = folder === 'rental-evidence'
               ? await OrderShipment.exists({
                 orderId: id,

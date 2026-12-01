@@ -2,6 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, RefreshCw, ExternalLink } from 'lucide-react';
 
+/**
+ * [UC-12] Màn hình trạng thái trống khi tài khoản Branch Manager chưa được Shop Owner phân công chi nhánh nào.
+ * - Không gọi API trực tiếp; nút "Tải Lại Dữ Liệu" kích hoạt callback onRetry/onRefresh (gọi lại GET /api/shops/assigned-branch).
+ */
 export default function BranchEmptyState({ onRetry, onRefresh }) {
   const handleAction = onRetry || onRefresh;
   return (

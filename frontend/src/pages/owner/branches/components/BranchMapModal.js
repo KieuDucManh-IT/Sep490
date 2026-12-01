@@ -3,6 +3,10 @@ import { Modal } from 'react-bootstrap';
 import { Compass, MapPin, ExternalLink, Navigation } from 'lucide-react';
 import LeafletMapPicker from '../../../../components/LeafletMapPicker';
 
+/**
+ * [UC-13] Modal hiển thị nhanh vị trí GPS của một chi nhánh trên bản đồ Leaflet từ danh sách thẻ BranchCard.
+ * - Chức năng: Khởi tạo hoặc xem lại tọa độ (latitude/longitude) của chi nhánh đang chọn.
+ */
 export default function BranchMapModal({ show, onHide, branch }) {
   if (!branch) return null;
 

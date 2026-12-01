@@ -12,6 +12,13 @@ import SearchableSelect from '../../../../components/SearchableSelect';
 import LeafletMapPicker from '../../../../components/LeafletMapPicker';
 import { FALLBACK_PROVINCES } from '../../branches/utils/branchConstants';
 
+/**
+ * [UC-13] Thẻ biểu mẫu chỉnh sửa địa chỉ hành chính, địa chỉ chi tiết và định vị GPS trên bản đồ cho Shop Owner.
+ * - Chức năng: Cho phép chọn Tỉnh/Thành & Phường/Xã chuẩn GHN v3, nhập số nhà/tên đường, lấy GPS thiết bị hoặc ghim tọa độ Leaflet.
+ * - Tương tác API thông qua các callback từ useShopSettingsForm():
+ *   + onProvinceChange -> useProvincesWards.fetchWardsByProvince (GET /api/shipping/master-data/wards-new/:provinceId)
+ *   + onGetDeviceLocation / onSyncAddressFromPin -> GET /api/shops/reverse-geocode (dịch ngược tọa độ thành địa chỉ)
+ */
 export default function ShopLocationCard({
   formData,
   formErrors,
@@ -28,6 +35,7 @@ export default function ShopLocationCard({
   onSyncAddressFromPin,
   onGetDeviceLocation,
 }) {
+  // Chuẩn hóa danh sách Tỉnh/Thành cho SearchableSelect (dùng FALLBACK_PROVINCES nếu API chưa tải xong).
   const provinceOptions = (provinces.length > 0 ? provinces : FALLBACK_PROVINCES).map((p) => ({
     value: p.name,
     label: p.name,
@@ -38,6 +46,7 @@ export default function ShopLocationCard({
     _isFallback: Boolean(p._isFallback),
   }));
 
+  // Chuẩn hóa danh sách Phường/Xã theo Tỉnh đang chọn.
   const wardOptions = wards.map((w) => ({
     value: w.name,
     label: w.name,
@@ -49,7 +58,7 @@ export default function ShopLocationCard({
 
   return (
     <div className="settings-section-card">
-      {/* Header */}
+      {/* Tiêu đề khu vực địa chỉ & định vị */}
       <div className="settings-card-header">
         <div className="d-flex align-items-center gap-3">
           <div className="settings-map-icon-wrap">
@@ -64,7 +73,7 @@ export default function ShopLocationCard({
         </div>
       </div>
 
-      {/* Administrative Division Selects */}
+      {/* Bộ chọn đơn vị hành chính Tỉnh/Thành & Phường/Xã (GHN v3) */}
       <Row className="g-3 mb-3">
         <Col md={6}>
           <Form.Group controlId="shopCity">
@@ -116,7 +125,7 @@ export default function ShopLocationCard({
         </Col>
       </Row>
 
-      {/* Street Address */}
+      {/* Ô nhập địa chỉ chi tiết (số nhà, tên đường) */}
       <Form.Group controlId="shopAddress" className="mb-3">
         <Form.Label className="settings-field-label">
           Địa Chỉ Chi Tiết (Số nhà, Tên đường, Tòa nhà)
@@ -134,7 +143,7 @@ export default function ShopLocationCard({
         )}
       </Form.Group>
 
-      {/* GPS Quick Action Toolbar */}
+      {/* Thanh nút lấy GPS thiết bị & đồng bộ địa chỉ từ ghim */}
       <div className="settings-map-toolbar">
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
@@ -160,7 +169,7 @@ export default function ShopLocationCard({
         </button>
       </div>
 
-      {/* Interactive Leaflet Map Picker Container */}
+      {/* Khung bản đồ Leaflet chọn tọa độ trực quan */}
       <div
         id="shop-map-container"
         className={`settings-map-container ${formErrors.coordinates ? 'has-error' : ''}`}
@@ -180,7 +189,7 @@ export default function ShopLocationCard({
         </div>
       )}
 
-      {/* Map Coordinate Chip & Guidance */}
+      {/* Nhãn hiển thị tọa độ hiện tại và hướng dẫn kéo/chọn ghim */}
       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2 pt-1">
         <span className="settings-map-hint">
           <Info size={13} className="text-slate-400" />

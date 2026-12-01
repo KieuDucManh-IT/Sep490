@@ -2,6 +2,9 @@ import React from 'react';
 import { MapPin, ArrowDownNarrowWide, Store, Globe } from 'lucide-react';
 import RadarShopCard from './RadarShopCard';
 
+/**
+ * [UC-43] Khung xương chờ (skeleton) hiển thị trong lúc đang tải danh sách chi nhánh từ API.
+ */
 function RadarCardSkeleton() {
   return (
     <div className="radar-card-skeleton" aria-hidden="true">
@@ -21,6 +24,11 @@ function RadarCardSkeleton() {
   );
 }
 
+/**
+ * [UC-43] Cột danh sách các showroom ở bên trái màn hình Bản đồ Radar (đã sắp xếp ưu tiên theo khoảng cách gần nhất).
+ * - Chức năng: Hiển thị bộ đếm số lượng cơ sở, 3 thẻ RadarCardSkeleton khi loading, trạng thái trống kèm nút đặt lại bộ lọc
+ *   hoặc danh sách thẻ RadarShopCard đồng bộ với marker trên RadarMapCanvas.
+ */
 export default function RadarSidebarList({
   stores,
   loading,

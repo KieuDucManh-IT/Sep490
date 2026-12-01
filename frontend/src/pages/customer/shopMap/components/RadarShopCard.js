@@ -9,13 +9,23 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 
+/**
+ * [UC-43] Thẻ hiển thị thông tin tóm tắt của một showroom trong cột danh sách bản đồ.
+ * - Chức năng: Hiển thị ảnh đại diện, trạng thái mở/đóng cửa, khoảng cách đường bộ & thời gian di chuyển dự kiến,
+ *   địa chỉ, hotline và 2 nút thao tác: mở chỉ đường Google Maps hoặc chuyển tới danh mục sản phẩm của đúng chi nhánh đó (/catalog?shop=...).
+ * - Bước tiếp theo: Khi người dùng click hoặc nhấn Enter/Space vào thẻ, gọi onSelect(store) để bản đồ bay mượt tới marker tương ứng.
+ */
 function RadarShopCard({ store, isSelected, userLocation, onSelect, onNavigateToProducts }) {
+  
+  //Tạo link chỉ đường Google Maps
   const gmapsDirectionUrl =
     userLocation?.latitude && userLocation?.longitude
       ? `https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${store.latitude},${store.longitude}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.name + ' ' + store.address)}`;
 
   return (
+
+    //Thẻ nội dung độc lập (1 cửa hàng).
     <article
       id={`radar-shop-card-${store.id}`}
       role="listitem"
@@ -31,6 +41,8 @@ function RadarShopCard({ store, isSelected, userLocation, onSelect, onNavigateTo
       aria-selected={isSelected}
     >
       <div className="radar-card-top-row">
+
+        {/* hiển thị ảnh đại diện cửa hàng */}
         <div className="radar-card-avatar-wrap">
           <img
             src={store.imageUrl}
@@ -60,6 +72,8 @@ function RadarShopCard({ store, isSelected, userLocation, onSelect, onNavigateTo
         </div>
 
         {store.hasGps ? (
+
+          // Hiện icon tia sét, khoảng cách (3.2 km) và thời gian di chuyển dự kiến trong ngoặc ((~8 phút)).
           <div className="radar-card-distance-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Zap size={13} color="#C5A880" aria-hidden="true" />
             <span>{store.distanceLabel}</span>

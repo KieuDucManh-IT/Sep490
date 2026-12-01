@@ -923,6 +923,11 @@ const calcUnitDeposit = (
   return 0;
 };
 
+/**
+ * [Đồng phụ trách - Trả hàng GHN] Tìm vận đơn thu hồi GHN (`OrderShipment` `shipmentType: 'return'`) hiện hành mới nhất của đơn thuê.
+ * - Gọi từ: `getReturnFlow`, `checkEvidenceAccess` và route upload video bằng chứng (`rentalReturnRoutes.js`).
+ * - Bước tiếp theo: Nếu vận đơn `delivered` gần nhất đã có biên bản `RentalReturn` `completed` và đơn đang ở trạng thái trả một phần (`partially_returned`), trả về `shipment: null` để cho phép tạo vận đơn thu hồi GHN cho đợt tiếp theo.
+ */
 export async function findCurrentReturnShipment(
   orderId,
   rentalStatus,
@@ -959,6 +964,11 @@ export async function findCurrentReturnShipment(
   };
 }
 
+/**
+ * [Đồng phụ trách - Trả hàng GHN] Kiểm tra điều kiện hoàn trả từng phần/toàn phần đơn thuê và đóng gói danh sách sản phẩm gửi tạo vận đơn thu hồi GHN.
+ * - Gọi từ: `shipmentService.executeReturnShipment` (từ API `POST /api/shipping/create-return`).
+ * - Bước tiếp theo: Kiểm tra trạng thái đơn cho phép trả -> lấy tiến độ đã trả qua `getRentalReturnProgress` -> kiểm tra số lượng từng dòng không vượt quá `remainingQuantity` -> đóng gói `ghnItems` (gửi API GHN) và `snapshotItems` (lưu `OrderShipment`) cùng tiền cọc hoàn dự kiến.
+ */
 export async function prepareRentalReturnRequest(
   order,
   { requestedItems = null } = {}
@@ -1061,6 +1071,7 @@ export async function prepareRentalReturnRequest(
   const isFinalBatch =
     selectedQtySum >= progress.totalRemainingQuantity;
 
+  // Đóng gói danh sách sản phẩm chuẩn định dạng API GHN (ghnItems) và snapshot lưu kèm OrderShipment (snapshotItems)
   const ghnItems = [];
   const snapshotItems = [];
 
@@ -1311,6 +1322,7 @@ export async function getReturnFlow(user, id) {
     order.locationId ||
     {};
 
+  // [Đồng phụ trách - Trả hàng GHN] Trích xuất số lượng từng dòng sản phẩm nằm trong đợt vận đơn thu hồi GHN hiện hành (shipment.items)
   const batchQtyByDetail = new Map();
 
   if (
@@ -1579,7 +1591,7 @@ export async function requestSimulatedReturn(
 
   await accessReturnOrder(user, id);
 
-  // Tạo vận đơn thu hồi GHN thật.
+  // [Đồng phụ trách - Trả hàng GHN] Móc trực tiếp sang shipmentService.createReturnShipment (API GHN thật) thay cho tạo vận đơn thu hồi giả lập
   return await createReturnShipment(user, {
     orderId: id,
   });
@@ -2093,6 +2105,7 @@ export async function completeSimulatedReturn(
       progress.details.map(d => [String(d._id), d])
     );
 
+    // [Đồng phụ trách - Trả hàng GHN] Đối chiếu danh sách sản phẩm từ vận đơn trả hàng GHN (shipment.items) với số lượng còn lại để chỉ nghiệm thu đúng đợt đang giao về
     const batchLines = [];
 
     if (

@@ -2,6 +2,12 @@ import React, { useState, useId, useEffect, useRef, memo } from 'react';
 import { Modal, Form, Spinner } from 'react-bootstrap';
 import { Plus, Sparkles, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 
+/**
+ * [UC-15] Hộp thoại Tạo Chính Sách Kinh Doanh Mới cho toàn chuỗi (Shop Owner).
+ * - Chức năng: Nhập tiêu đề (tối đa 200 ký tự), tóm tắt (tối đa 500 ký tự), nội dung điều khoản và trạng thái bật/ẩn;
+ *   kiểm tra rỗng & trùng tên ngay trên client trước khi gửi.
+ * - Bước tiếp theo: Khi submit gọi onCreate() -> OwnerPoliciesPage.handleCreatePolicy() -> POST /api/shops/policies.
+ */
 function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicies = [] }) {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -12,7 +18,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
   const modalTitleId = useId();
   const titleInputRef = useRef(null);
 
-  // Reset form khi modal mở
+  // Đặt lại toàn bộ trường nhập liệu về mặc định mỗi khi mở lại modal.
   useEffect(() => {
     if (show) {
       setTitle('');
@@ -23,12 +29,17 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
     }
   }, [show]);
 
+  // Tự động đưa con trỏ vào ô nhập Tên chính sách sau khi modal mở xong.
   const handleEntered = () => {
     if (titleInputRef.current) {
       titleInputRef.current.focus();
     }
   };
 
+  /**
+   * [UC-15] Kiểm tra tên chính sách không rỗng và không trùng (không phân biệt hoa/thường) với danh sách hiện có,
+   * sau đó truyền payload sạch cho onCreate -> POST /api/shops/policies.
+   */
   const handleSubmit = (e) => {
     e.preventDefault();
     const cleanTitle = title.trim();
@@ -64,7 +75,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
       aria-labelledby={modalTitleId}
       dialogClassName="vestora-modal-dialog policy-create-modal-dialog"
     >
-      {/* 1. Modal Header chuẩn Vestora */}
+      {/* Phần đầu hộp thoại (Header) */}
       <div className="vestora-modal-header">
         <div className="modal-header-brand-wrap">
           <div className="modal-header-icon-badge gold" aria-hidden="true">
@@ -90,7 +101,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
       </div>
 
       <form id="create-policy-form" onSubmit={handleSubmit}>
-        {/* 2. Modal Body với thẻ section chuẩn Vestora */}
+        {/* Thân hộp thoại gồm 3 phần: Nhận diện, Nội dung điều khoản và Trạng thái hiển thị */}
         <div className="vestora-modal-body">
           {validationError ? (
             <div className="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center gap-2 small" role="alert">
@@ -99,7 +110,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
             </div>
           ) : null}
 
-          {/* Section 1: Thông tin nhận diện chính sách */}
+          {/* Mục 1: Thông tin nhận diện (Tên chính sách & Tóm tắt) */}
           <div className="modal-section-card mb-3">
             <div className="modal-section-header">
               <span className="modal-section-title">
@@ -153,7 +164,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
             </div>
           </div>
 
-          {/* Section 2: Nội dung điều khoản chi tiết */}
+          {/* Mục 2: Soạn thảo nội dung điều khoản chi tiết */}
           <div className="modal-section-card mb-3">
             <div className="modal-section-header">
               <span className="modal-section-title">
@@ -181,7 +192,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
             />
           </div>
 
-          {/* Section 3: Trạng thái hiển thị */}
+          {/* Mục 3: Bật/Tắt trạng thái công khai cho khách hàng */}
           <div className="modal-section-card mb-0">
             <div className="modal-section-header">
               <span className="modal-section-title">
@@ -212,7 +223,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
           </div>
         </div>
 
-        {/* 3. Modal Footer Luxury Chuẩn Hệ Thống */}
+        {/* Chân hộp thoại chứa nút Hủy và Tạo chính sách */}
         <div className="vestora-modal-footer">
           <button
             type="button"

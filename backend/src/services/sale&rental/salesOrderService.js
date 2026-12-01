@@ -675,6 +675,7 @@ export const getMySalesOrders = async ({
     const orderItemsList = detailsByOrder.get(String(o._id)) || [];
     const rDetails = o.returnId ? (returnDetailsByReturn.get(String(o.returnId)) || []) : [];
     const returnItems = mapSalesReturnItems(rDetails, orderItemsList);
+    // [Đồng phụ trách - Trả hàng GHN] Gắn danh sách vận đơn GHN vào từng đơn mua; nếu vận đơn chiều trả (return) thiếu snapshot items thì bù từ returnItems
     const ordShipments = (shipmentsByOrder.get(String(o._id)) || []).map((s) => {
       if (s.shipmentType === 'return' && (!Array.isArray(s.items) || !s.items.length) && returnItems.length) {
         return { ...s, items: returnItems };
@@ -1008,6 +1009,11 @@ export const saleReturnable = order =>
   order.paymentStatus === 'paid' &&
   order.returnStatus !== 'completed';
 
+/**
+ * [Đồng phụ trách - Trả hàng GHN] Tính mốc thời hạn 24 giờ được phép tạo yêu cầu/vận đơn trả hàng mua qua GHN.
+ * - Mốc bắt đầu tính từ `outboundShipment.deliveredAt` (thời điểm GHN giao hàng thành công) hoặc fallback `order.completedAt`.
+ * - Gọi từ: `prepareSalesReturnRequest` và `getSalesReturnFlow`.
+ */
 export const getSalesReturnWindow = (order, outboundShipment = null) => {
   const deliveredAt = outboundShipment?.deliveredAt || order?.completedAt || null;
   if (!deliveredAt) {
@@ -1022,7 +1028,9 @@ export const getSalesReturnWindow = (order, outboundShipment = null) => {
 };
 
 /**
- * Kiểm tra điều kiện & phân bổ danh sách món trả hàng mua + tiền hoàn dự kiến
+ * [Đồng phụ trách - Trả hàng GHN] Kiểm tra điều kiện, phân bổ danh sách sản phẩm trả hàng mua + tiền hoàn dự kiến và dựng payload `ghnItems` gửi sang GHN.
+ * - Gọi từ: `shipmentService.executeReturnShipment` (từ API `POST /api/shipping/create-return`).
+ * - Bước tiếp theo: Kiểm tra hạn 24h qua `getSalesReturnWindow` -> chống trùng yêu cầu `SalesReturn` -> kiểm tra hiện vật `sold` -> trả về `{ reason, isFullReturn, expectedRefundAmount, selectedLines, ghnItems }` để gọi GHN tạo vận đơn thu hồi và lưu DB.
  */
 export async function prepareSalesReturnRequest(order, { reason = '', requestedItems = null, outboundShipment = null } = {}) {
   if (typeof reason !== 'string' || reason.length > 1000) {
@@ -1250,6 +1258,7 @@ export async function getSalesReturnFlow(user, id) {
     })
     .lean();
 
+  // [Đồng phụ trách - Trả hàng GHN] Truy vấn song song vận đơn chiều trả, vận đơn chiều giao đi (lấy mốc deliveredAt tính hạn 24h) và chi tiết trả hàng
   const [shipment, outboundShipment, returnDetails] = await Promise.all([
     OrderShipment.findOne({
       orderId: id,
@@ -1349,6 +1358,7 @@ export async function getSalesReturnFlow(user, id) {
     shipment,
     canManage: isBM,
     simulatorEnabled: salesReturnSimulatorEnabled() && isBM,
+    // [Đồng phụ trách - Trả hàng GHN] Chỉ cho phép tạo vận đơn trả hàng GHN khi đủ điều kiện, trong hạn 24h sau giao và chưa có vận đơn trả đang chạy
     canRequest:
       saleReturnable(order) &&
       within24h &&

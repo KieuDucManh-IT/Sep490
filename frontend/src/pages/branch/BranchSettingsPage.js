@@ -18,7 +18,11 @@ import '../../styles/ShopBranches.css';
 import '../../styles/BranchSettings.css';
 
 /**
- * Trang Cài Đặt Chi Nhánh Dành Cho Quản Lý Chi Nhánh (Branch Manager)
+ * [UC-12] Trang Cài Đặt Chi Nhánh Dành Cho Quản Lý Chi Nhánh (Branch Manager)
+ * - Chức năng: Giao diện xem và cập nhật hồ sơ chi nhánh được phân công (logo, banner, tên, SĐT, mô tả, trạng thái mở/đóng, giờ mở cửa, địa chỉ 2 cấp & ghim bản đồ GPS).
+ * - Kết nối dữ liệu: Toàn bộ state và lời gọi API được điều phối qua hook useBranchSettingsForm()
+ *   (gọi GET /api/shops/assigned-branch, POST /api/shops/upload-image, PUT /api/shops/:id/info, GET /api/shops/reverse-geocode).
+ * - Bước tiếp theo: Truyền dữ liệu và callback xuống các component con (BranchHeroCard, BranchIdentityCard, BranchOperatingHoursCard, BranchLocationCard, BranchSettingsActionBar).
  */
 export default function BranchSettingsPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -59,7 +63,7 @@ export default function BranchSettingsPage() {
 
   return (
     <div className="shop-dashboard-layout">
-      {/* Branch Manager Sidebar */}
+      {/* Thanh điều hướng bên trái dành cho Quản lý chi nhánh */}
       <BranchSidebar
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -74,7 +78,7 @@ export default function BranchSettingsPage() {
 
         <main className="shop-main-content">
           <div className="store-mgmt-container pb-5">
-            {/* Toast Notification */}
+            {/* Thông báo nhanh (Toast) ở đầu trang */}
             {toast && (
               <div
                 className={`alert alert-dismissible fade show d-flex align-items-center justify-content-between branch-toast ${
@@ -105,7 +109,7 @@ export default function BranchSettingsPage() {
               </div>
             )}
 
-            {/* Loading Indicator */}
+            {/* Trạng thái đang tải dữ liệu chi nhánh */}
             {loading ? (
               <div className="text-center py-5 my-5">
                 <Spinner
@@ -119,12 +123,12 @@ export default function BranchSettingsPage() {
                 </div>
               </div>
             ) : !shop ? (
-              /* Empty State: Unassigned Manager */
+              /* Trạng thái trống: Quản lý chưa được phân công chi nhánh */
               <BranchEmptyState onRetry={() => fetchAssignedBranch()} />
             ) : (
-              /* Main Form Content */
+              /* Nội dung biểu mẫu cấu hình chi nhánh chính */
               <div>
-                {/* Hero Showcase Card */}
+                {/* Thẻ xem trước tổng quan chi nhánh */}
                 <BranchHeroCard
                   shop={shop}
                   formData={formData}
@@ -133,7 +137,7 @@ export default function BranchSettingsPage() {
 
                 <Form onSubmit={handleSubmit} ref={formRef} noValidate>
                   <Row className="g-4 g-xl-5">
-                    {/* Left Column: Branding, Contact & Hours */}
+                    {/* Cột trái: Nhận diện thương hiệu, liên hệ & lịch mở cửa */}
                     <Col lg={6}>
                       <BranchIdentityCard
                         formData={formData}
@@ -155,7 +159,7 @@ export default function BranchSettingsPage() {
                       />
                     </Col>
 
-                    {/* Right Column: Address, GPS, Interactive Map */}
+                    {/* Cột phải: Địa chỉ hành chính, định vị GPS & bản đồ tương tác */}
                     <Col lg={6}>
                       <BranchLocationCard
                         formData={formData}
@@ -176,7 +180,7 @@ export default function BranchSettingsPage() {
                     </Col>
                   </Row>
 
-                  {/* Sticky Floating Actions Bar */}
+                  {/* Thanh thao tác cố định (Hoàn tác / Lưu cập nhật) */}
                   <BranchSettingsActionBar
                     isDirty={isDirty}
                     saving={saving}
@@ -187,7 +191,7 @@ export default function BranchSettingsPage() {
             )}
           </div>
 
-          {/* Lightbox Modal for Image Preview */}
+          {/* Hộp thoại phóng to xem ảnh Logo / Ảnh bìa chi tiết */}
           <ImageLightboxModal
             show={Boolean(lightboxImage)}
             onHide={() => setLightboxImage(null)}

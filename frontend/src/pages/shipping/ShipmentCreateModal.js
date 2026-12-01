@@ -24,6 +24,14 @@ import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
 import SearchableSelect from '../../components/SearchableSelect';
 import '../../styles/ShippingModal.css';
 
+/**
+ * [UC-53] Hộp thoại Tạo Vận Đơn Chiều Giao Đi qua GHN (dành cho Branch Manager ở chi tiết đơn bán/đơn thuê).
+ * - Gọi API:
+ *   + GET /api/shipping/master-data/provinces-new & wards-new/:id (qua useAdministrativeDivisions)
+ *   + POST /api/shipping/calculate-fee (tính trước cước phí & ngày giao dự kiến)
+ *   + POST /api/shipping/create-outbound (tạo đơn GHN, sinh trackingCode và cập nhật trạng thái giao hàng)
+ * - Bước tiếp theo: Khi tạo đơn thành công gọi onSuccess(res.data) rồi đóng modal; nếu GHN quá tải/timeout thì kích hoạt khóa 5 giây.
+ */
 export default function ShipmentCreateModal({
   show,
   onClose,
@@ -46,7 +54,7 @@ export default function ShipmentCreateModal({
     reloadDivisions,
   } = useAdministrativeDivisions(show);
 
-  // Form State
+  // State thông tin người nhận & thông số kiện hàng/COD
   const [toName, setToName] = useState('');
   const [toPhone, setToPhone] = useState('');
   const [toAddress, setToAddress] = useState('');
@@ -58,7 +66,7 @@ export default function ShipmentCreateModal({
   const [note, setNote] = useState('Cho khách xem hàng không cho thử');
   const [customCod, setCustomCod] = useState('');
 
-  // Fee state
+  // State tính cước, trạng thái gửi đơn, khóa chống gửi dồn và cảnh báo địa bàn
   const [calculatingFee, setCalculatingFee] = useState(false);
   const [feeResult, setFeeResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,19 +75,22 @@ export default function ShipmentCreateModal({
   const [outOfScopeWarning, setOutOfScopeWarning] = useState('');
   const autoMatchedRef = useRef(false);
   const submittingRef = useRef(false);
+  // Biến đếm tuần tự request tính phí nhằm bỏ qua kết quả phản hồi cũ nếu người dùng bấm tính lại liên tiếp.
   const feeReqSeqRef = useRef(0);
 
+  // Xóa kết quả cước tạm và vô hiệu hóa request tính phí đang chờ trước đó.
   const clearFeeResult = () => {
     feeReqSeqRef.current += 1;
     setCalculatingFee(false);
     setFeeResult(null);
   };
 
+  // Xóa thông báo lỗi biểu mẫu khi người dùng sửa lại trường nhập.
   const clearError = () => {
     if (errorMsg) setErrorMsg('');
   };
 
-  // Countdown timer cho nút gửi đơn (khóa nút chống gửi dồn / tránh rate-limit GHN)
+  // Bộ đếm ngược khóa nút gửi đơn (tránh gửi dồn hoặc kích hoạt giới hạn tốc độ GHN)
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => {
@@ -181,6 +192,7 @@ export default function ShipmentCreateModal({
     }
   }, [show, order, initialShipment, orderType, provinces, handleProvinceChange]);
 
+  // Xóa kết quả cước tạm, cảnh báo địa bàn và tải lại Phường/Xã khi đổi Tỉnh/Thành.
   const onProvinceSelect = (val) => {
     clearFeeResult();
     setOutOfScopeWarning('');
@@ -188,12 +200,14 @@ export default function ShipmentCreateModal({
     handleProvinceChange(val);
   };
 
+  // Xóa kết quả cước tạm và cập nhật mã Phường/Xã vừa chọn.
   const onWardSelect = (val) => {
     clearFeeResult();
     clearError();
     handleWardChange(val);
   };
 
+  // Kiểm tra khối lượng và kích thước 3 chiều kiện hàng phải lớn hơn 0 trước khi tính cước hoặc tạo đơn.
   const validateMeasureFields = () => {
     if (!Number.isFinite(Number(weight)) || Number(weight) <= 0) {
       return 'Khối lượng kiện hàng phải lớn hơn 0 (gram).';
@@ -204,6 +218,7 @@ export default function ShipmentCreateModal({
     return '';
   };
 
+  // Trích xuất tên Tỉnh, tên Phường và cờ địa chỉ 2 cấp GHN v3 (>= 1.000.000) từ lựa chọn hiện tại.
   const getSelectedLocationMeta = () => {
     const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(toProvinceId));
     const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(toWardCode));
@@ -214,7 +229,12 @@ export default function ShipmentCreateModal({
     };
   };
 
-  // 5. Tính trước phí ship (Hỗ trợ GHN v3)
+  /**
+   * [UC-53] Tính trước cước phí và thời gian giao dự kiến cho kiện hàng.
+   * - Gọi API: POST /api/shipping/calculate-fee (calculateShippingFeeApi).
+   * - Cơ chế phức tạp: Dùng feeReqSeqRef kiểm tra phản hồi mới nhất để tránh ghi đè nếu bấm tính phí nhiều lần.
+   * - Bước tiếp theo: Lưu { total_fee, expected_delivery_time } vào feeResult để hiển thị trên form.
+   */
   const handleCalculateFee = async () => {
     if (!toProvinceId || !toWardCode) {
       setErrorMsg('Vui lòng chọn Tỉnh/Thành và Phường/Xã để tính phí giao hàng.');
@@ -271,7 +291,12 @@ export default function ShipmentCreateModal({
     }
   };
 
-  // 6. Gửi tạo đơn sang GHN
+  /**
+   * [UC-53] Kiểm tra hợp lệ địa chỉ/SĐT/kích thước và gửi yêu cầu tạo vận đơn chiều giao đi sang GHN.
+   * - Gọi API: POST /api/shipping/create-outbound (createOutboundShipmentApi).
+   * - Bước tiếp theo: Nếu thành công gọi onSuccess(res.data) cập nhật UI đơn hàng và đóng modal;
+   *   nếu GHN quá tải/timeout thì kích hoạt khóa chống gửi dồn 5 giây qua setCooldown(5).
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current || submitting || cooldown > 0) return;
@@ -376,7 +401,7 @@ export default function ShipmentCreateModal({
     >
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content border-0 shadow">
-          {/* Header */}
+          {/* Phần đầu modal: tiêu đề tạo vận đơn GHN và nút đóng */}
           <div className="modal-header bg-light border-bottom">
             <div className="d-flex align-items-center gap-2">
               <div className="p-2 rounded bg-primary text-white">
@@ -400,7 +425,7 @@ export default function ShipmentCreateModal({
             />
           </div>
 
-          {/* Body */}
+          {/* Phần thân modal: cảnh báo đơn hàng, nhập người nhận/địa chỉ, kích thước kiện, tính phí và lưu ý */}
           <div className="modal-body p-4">
             {divisionsError && (
               <div role="alert" className="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between gap-2 mb-3">
@@ -669,7 +694,7 @@ export default function ShipmentCreateModal({
             </form>
           </div>
 
-          {/* Footer */}
+          {/* Phần chân modal: hiển thị tóm tắt cước phí và nút Hủy / Xác nhận tạo vận đơn */}
           <div className="modal-footer bg-light border-top">
             <button
               type="button"

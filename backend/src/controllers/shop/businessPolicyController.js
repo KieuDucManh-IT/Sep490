@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
 import { BusinessPolicy } from '../../models/shop/BusinessPolicy.js';
 
+// [UC-15] Thoát các ký tự đặc biệt trước khi đưa chuỗi vào RegExp tìm kiếm tên chính sách.
 const escapeRegex = (str = '') => str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 
+// [UC-15] Tự động sinh mã định danh slug (key) từ tiêu đề tiếng Việt: bỏ dấu NFD, đổi 'đ' -> 'd', nối bằng '-', fallback timestamp nếu rỗng.
 const toSlug = (value) =>
   String(value || '')
     .normalize('NFD')
@@ -13,8 +15,9 @@ const toSlug = (value) =>
     .replace(/^-|-$/g, '') || `policy-${Date.now()}`;
 
 /**
- * Lấy danh sách toàn bộ chính sách kinh doanh của toàn chuỗi VESTORA (Dành cho Shop Owner)
- * GET /api/shops/policies/my-policy
+ * [UC-15] Lấy danh sách toàn bộ chính sách kinh doanh của toàn chuỗi VESTORA cho Shop Owner (kể cả bản ghi đang ẩn).
+ * - Route: GET /api/shops/policies/my-policy
+ * - Bước tiếp theo: Truy vấn BusinessPolicy sắp xếp tăng dần theo ngày tạo (createdAt) -> trả JSON { success, data }.
  */
 export const getMyPolicy = async (req, res) => {
   try {
@@ -35,8 +38,10 @@ export const getMyPolicy = async (req, res) => {
 };
 
 /**
- * TẠO CHÍNH SÁCH MỚI (CREATE POLICY)
- * POST /api/shops/policies
+ * [UC-15] Tạo mới một chính sách kinh doanh chuỗi (kiểm tra rỗng/trùng tiêu đề và tự sinh slug key duy nhất).
+ * - Route: POST /api/shops/policies
+ * - Bước tiếp theo: Kiểm tra trùng tên không phân biệt hoa/thường -> sinh slug qua toSlug() (nối thêm timestamp base36 nếu trùng key)
+ *   -> lưu bản ghi vào BusinessPolicy và trả JSON HTTP 201.
  */
 export const createPolicy = async (req, res) => {
   try {
@@ -48,6 +53,7 @@ export const createPolicy = async (req, res) => {
       });
     }
 
+    // Kiểm tra trùng tên chính sách không phân biệt hoa/thường trong MongoDB.
     const cleanTitle = title.trim();
     const duplicate = await BusinessPolicy.findOne({
       title: { $regex: new RegExp(`^${escapeRegex(cleanTitle)}$`, 'i') },
@@ -59,6 +65,7 @@ export const createPolicy = async (req, res) => {
       });
     }
 
+    // Tự sinh key slug; nếu trùng slug đã có thì gắn thêm hậu tố timestamp hệ 36 để bảo đảm duy nhất.
     let key = toSlug(cleanTitle);
     const keyExists = await BusinessPolicy.findOne({ key });
     if (keyExists) {
@@ -88,8 +95,13 @@ export const createPolicy = async (req, res) => {
 };
 
 /**
- * Cập nhật danh sách chính sách kinh doanh của toàn chuỗi (Dành cho Shop Owner)
- * PUT /api/shops/policies/my-policy
+ * [UC-15] Cập nhật hàng loạt toàn bộ danh sách chính sách kinh doanh của toàn chuỗi (Shop Owner).
+ * - Route: PUT /api/shops/policies/my-policy
+ * - Chức năng:
+ *   1) Đọc mảng chính sách từ req.body (hỗ trợ cả mảng trực tiếp hoặc { policies }).
+ *   2) Duyệt trước bằng Set seenTitles để chặn tên rỗng hoặc trùng tiêu đề trước khi ghi DB.
+ *   3) Cập nhật từng chính sách theo ObjectId (hoặc key slug cũ nếu chưa phải ObjectId), tự sinh slug nếu thiếu key.
+ * - Bước tiếp theo: Truy vấn lại danh sách đã sắp xếp theo createdAt và trả về FE đồng bộ state.
  */
 export const updateMyPolicy = async (req, res) => {
   try {
@@ -101,7 +113,7 @@ export const updateMyPolicy = async (req, res) => {
 
     if (policiesList.length > 0) {
       const seenTitles = new Set();
-      // Validate toàn bộ tên chính sách không được để trống và không được trùng nhau
+      // Vòng 1: Kiểm tra trước toàn bộ danh sách để đảm bảo không rỗng và không trùng tên chính sách.
       for (let idx = 0; idx < policiesList.length; idx++) {
         const item = policiesList[idx];
         const clean = String(item.title || '').trim().toLowerCase();
@@ -120,6 +132,7 @@ export const updateMyPolicy = async (req, res) => {
         seenTitles.add(clean);
       }
 
+      // Vòng 2: Cập nhật từng chính sách vào MongoDB theo _id (ưu tiên) hoặc theo slug key cũ.
       for (let idx = 0; idx < policiesList.length; idx++) {
         const item = policiesList[idx];
         const policyId = item._id || item.id || item.key;
@@ -162,8 +175,10 @@ export const updateMyPolicy = async (req, res) => {
 };
 
 /**
- * Cập nhật một chính sách cụ thể theo ID hoặc key cũ
- * PUT /api/shops/policies/:key
+ * [UC-15] Cập nhật một chính sách cụ thể theo ObjectId hoặc mã slug key (Shop Owner).
+ * - Route: PUT /api/shops/policies/:key
+ * - Chức năng: Phân biệt filter theo ObjectId hay slug key; nếu có sửa title thì kiểm tra rỗng & trùng tên (loại trừ chính nó).
+ * - Bước tiếp theo: Lưu và trả về document chính sách sau cập nhật (404 nếu không tìm thấy).
  */
 export const updatePolicyByKey = async (req, res) => {
   try {
@@ -227,8 +242,10 @@ export const updatePolicyByKey = async (req, res) => {
 };
 
 /**
- * XÓA CHÍNH SÁCH
- * DELETE /api/shops/policies/:key
+ * [UC-15] Xóa chính sách kinh doanh theo ObjectId hoặc mã slug key (Shop Owner).
+ * - Route: DELETE /api/shops/policies/:key
+ * - Chức năng: Thử xóa theo MongoDB ObjectId trước (nếu hợp lệ), nếu không thấy thì tìm xóa tiếp theo trường slug key.
+ * - Bước tiếp theo: Trả về danh sách các chính sách còn lại sắp xếp theo createdAt để FE cập nhật lại giao diện.
  */
 export const deletePolicy = async (req, res) => {
   try {
@@ -240,6 +257,7 @@ export const deletePolicy = async (req, res) => {
       });
     }
 
+    // Thử xóa theo _id trước nếu định danh là ObjectId hợp lệ; nếu không tìm thấy thì thử tiếp theo slug key.
     let deleted = null;
     if (mongoose.Types.ObjectId.isValid(policyId)) {
       deleted = await BusinessPolicy.findByIdAndDelete(policyId);
@@ -273,8 +291,9 @@ export const deletePolicy = async (req, res) => {
 };
 
 /**
- * Lấy danh sách chính sách công khai để hiển thị trên Cổng Khách Hàng
- * GET /api/shops/policies/public
+ * [UC-71] Lấy danh sách chính sách kinh doanh công khai đang kích hoạt (`isActive: true`) để hiển thị trên Cổng Khách Hàng.
+ * - Route gọi tới: GET /api/shops/policies/public
+ * - Bước tiếp theo: Truy vấn MongoDB collection `BusinessPolicy` lọc `isActive: true`, sắp xếp tăng dần theo `createdAt` -> trả JSON `{ success, data }` cho `PolicyPage`.
  */
 export const getPublicPolicies = async (req, res) => {
   try {

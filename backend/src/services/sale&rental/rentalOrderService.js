@@ -1273,6 +1273,7 @@ export const getRentalOrderById = async (orderId) => {
     throw new ServiceError(404, 'Không tìm thấy đơn thuê');
   }
 
+  // [Đồng phụ trách - Giao/Trả hàng GHN] Tải danh sách chi tiết món và vận đơn GHN gắn với đơn thuê
   const [details, shipments] = await Promise.all([
     RentalOrderDetail.find({ rentalOrderId: order._id })
       .populate({
@@ -1361,6 +1362,7 @@ export const listRentalOrders = async ({
   ]);
 
   const orderIds = orders.map((o) => o._id);
+  // [Đồng phụ trách - Giao/Trả hàng GHN] Tải danh sách chi tiết món và vận đơn GHN theo lô orderIds để gắn tiến trình vận chuyển
   const [details, shipments] = await Promise.all([
     orderIds.length
       ? RentalOrderDetail.find({ rentalOrderId: { $in: orderIds } })

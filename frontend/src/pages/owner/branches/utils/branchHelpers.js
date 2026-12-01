@@ -152,13 +152,17 @@ export function validateBranchForm(formData) {
   return errors;
 }
 
+/**
+ * [UC-12 / UC-13] Kiểm tra mã tỉnh có thuộc danh mục GHN v3 2 cấp mới hay không (ngưỡng quy ước >= 1.000.000).
+ */
 export function isV3ProvinceId(id) {
   const num = Number(id);
   return Number.isInteger(num) && num >= 1000000;
 }
 
 /**
- * So khớp Tỉnh/Thành hoặc Phường/Xã theo tên đã chuẩn hóa: ưu tiên exact trước substring.
+ * [UC-12 / UC-13] So khớp Tỉnh/Thành hoặc Phường/Xã theo tên đã chuẩn hóa: ưu tiên khớp chính xác trước khi tìm theo chuỗi con.
+ * - Bước tiếp theo: Trả về phần tử danh mục khớp nhất (chứa provinceId / wardCode GHN v3) hoặc null nếu không tìm thấy.
  */
 export function findBestAdminMatch(list, targetName) {
   if (!Array.isArray(list) || list.length === 0 || !targetName) return null;
@@ -189,12 +193,19 @@ export function findBestAdminMatch(list, targetName) {
   return list.find(isExact) || list.find(isPartial) || null;
 }
 
+/**
+ * [UC-12 / UC-13] Trích xuất mã tỉnh GHN v3 hợp lệ từ option người dùng chọn (trả null nếu là dữ liệu dự phòng hoặc mã cũ v2).
+ */
 export function extractV3ProvinceId(opt) {
   if (!opt || opt._isFallback) return null;
   const raw = opt.provinceId ?? opt._id ?? opt.code;
   return isV3ProvinceId(raw) ? Number(raw) : null;
 }
 
+/**
+ * [UC-12 / UC-13] Tạo phần state cập nhật Tỉnh/Thành, provinceId GHN v3 và tên đường (khi nhận dữ liệu dịch ngược GPS),
+ * đồng thời đặt lại Phường/Xã để chờ bước khớp ward kế tiếp.
+ */
 export function buildGeoLocationState(prev, matchedProv, street = '') {
   const nextProvId = extractV3ProvinceId(matchedProv);
   const sameV3Province = Boolean(
@@ -212,6 +223,9 @@ export function buildGeoLocationState(prev, matchedProv, street = '') {
   };
 }
 
+/**
+ * [UC-12 / UC-13] Tạo phần state cập nhật khi người dùng chọn Phường/Xã (gắn tên phường, mã wardCode và cờ isNewAddress cho GHN v3).
+ */
 export function buildWardSelectionState(wardName, wardOpt) {
   if (!wardName) return { ward: '', wardCode: null, isNewAddress: false };
   const rawCode =
@@ -223,6 +237,11 @@ export function buildWardSelectionState(wardName, wardOpt) {
   };
 }
 
+/**
+ * [UC-12 / UC-13] Đóng gói bộ 3 trường địa giới GHN (provinceId, wardCode, isNewAddress) vào payload gửi BE khi lưu Shop/Chi nhánh:
+ * - Nếu đã có đủ cặp mã GHN v3 hợp lệ thì luôn gửi kèm.
+ * - Nếu người dùng chủ động chỉnh Tỉnh/Phường nhưng chưa đủ cặp mã thì gửi null để BE xóa mã GHN cũ bị lệch.
+ */
 export function buildShopGhnSubmitFields(formData, { locationTouched = true } = {}) {
   const pId = Number(formData?.provinceId);
   if (!isV3ProvinceId(pId)) return {};
@@ -233,6 +252,10 @@ export function buildShopGhnSubmitFields(formData, { locationTouched = true } = 
   return { provinceId: pId, wardCode: wCode, isNewAddress: true };
 }
 
+/**
+ * [UC-12 / UC-13] Tạo mốc vị trí đã đối soát GHN v3 của Shop hiện tại để tính toán isDirty chính xác
+ * (tránh báo "Có thay đổi chưa lưu" giả khi form vừa tự động nâng cấp mã tỉnh/phường lên chuẩn GHN v3).
+ */
 export function buildReconciledShopBaseline(shop, resolved) {
   if (!shop) return null;
   const shopHasV3 = isV3ProvinceId(shop.provinceId) && Boolean(shop.wardCode && String(shop.wardCode).trim());
@@ -267,7 +290,9 @@ export function buildReconciledShopBaseline(shop, resolved) {
 }
 
 /**
- * Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và lấy sẵn danh sách Phường/Xã.
+ * [UC-12 / UC-13] Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và nạp sẵn danh sách Phường/Xã.
+ * - Được gọi từ: useShopSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh.
+ * - Bước tiếp theo: Khớp tỉnh qua findBestAdminMatch() -> gọi fetchWardsByProvince() -> khớp phường -> trả bộ mã GHN v3.
  */
 export async function resolveGhnLocationForShop(city, ward, provinces, fetchWardsByProvince) {
   if (!Array.isArray(provinces) || provinces.length === 0 || !city || !fetchWardsByProvince) {

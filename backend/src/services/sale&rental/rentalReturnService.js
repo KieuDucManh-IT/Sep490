@@ -2011,7 +2011,7 @@ export async function completeSimulatedReturn(
 
   await accessReturnOrder(user, id, true);
 
-  return inTransaction(async session => {
+  const result = await inTransaction(async session => {
     const { order } = await accessReturnOrder(
       user,
       id,
@@ -2604,6 +2604,35 @@ export async function completeSimulatedReturn(
       alreadyCompleted: false,
     };
   });
+
+  // Transaction đã hoàn tất: cập nhật lại cờ tồn kho sản phẩm.
+  try {
+    const details = await RentalOrderDetail.find({
+      rentalOrderId: id,
+    })
+      .populate('variantId', 'productId')
+      .lean();
+
+    const productIds = [
+      ...new Set(
+        details
+          .map(detail => detail.variantId?.productId)
+          .filter(Boolean)
+          .map(String)
+      ),
+    ];
+
+    if (productIds.length) {
+      await refreshOutOfStockStatus(productIds);
+    }
+  } catch (error) {
+    console.error(
+      'Không cập nhật được cờ tồn sau trả thuê:',
+      error.message
+    );
+  }
+
+  return result;
 }
 
 export function rentalCompensationBasis(detail) {

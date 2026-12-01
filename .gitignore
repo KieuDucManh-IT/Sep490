@@ -16,6 +16,11 @@ tests/
 test/
 docs_test/
 backend/tests/
+!/backend/tests/
+/backend/tests/*
+!/backend/tests/sales/
+/backend/tests/sales/*
+!/backend/tests/sales/salesInventory.test.js
 plans/
 *.plan.md
 plan.md

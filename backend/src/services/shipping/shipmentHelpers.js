@@ -209,14 +209,14 @@ export const resolveBranchShippingInfo = async (order) => {
         const provs = await ghnService.getNewProvinces();
         const foundProv = Array.isArray(provs) && provs.find((p) => Number(p._id) === Number(provinceId));
         if (foundProv?.name) resolvedProvName = foundProv.name;
-      } catch {}
+      } catch { }
     }
     if ((!resolvedWardName || resolvedWardName === trimmedWardCode) && Number(provinceId) > 0 && /^\d+$/.test(trimmedWardCode)) {
       try {
         const wards = await ghnService.getNewWards(provinceId);
         const foundWard = Array.isArray(wards) && wards.find((w) => String(w._id) === trimmedWardCode);
         if (foundWard?.name) resolvedWardName = foundWard.name;
-      } catch {}
+      } catch { }
     }
     if (resolvedProvName && resolvedWardName) {
       return {
@@ -478,7 +478,7 @@ const runRentalDeliveryTxn = async (workFn) => {
       return out;
     } catch (err) {
       if (typeof session.inTransaction !== 'function' || session.inTransaction()) {
-        await session.abortTransaction?.().catch(() => {});
+        await session.abortTransaction?.().catch(() => { });
       }
       throw err;
     }
@@ -522,24 +522,62 @@ export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new
     }
 
     const details = await runLeanInSession(
-      RentalOrderDetail.find({ rentalOrderId: precheck._id }),
-      '_id variantId',
+      RentalOrderDetail.find({
+        rentalOrderId: precheck._id,
+      }),
+      '_id variantId quantity',
       session
     );
-    const detailIds = Array.isArray(details) ? details.map((d) => d._id).filter(Boolean) : [];
+
+    const detailIds = Array.isArray(details)
+      ? details.map(detail => detail._id).filter(Boolean)
+      : [];
 
     const assignedItems = detailIds.length
       ? await runLeanInSession(
-          RentalOrderItem.find({ rentalOrderDetailId: { $in: detailIds }, status: 'assigned' }),
-          '',
-          session
-        )
+        RentalOrderItem.find({
+          rentalOrderDetailId: {
+            $in: detailIds,
+          },
+          status: 'assigned',
+        }),
+        '',
+        session
+      )
       : [];
 
-    if (!Array.isArray(assignedItems) || assignedItems.length === 0) {
-      return deliveryUpdate;
-    }
+    const assigned = Array.isArray(assignedItems)
+      ? assignedItems
+      : [];
 
+    const incomplete =
+      !details.length ||
+      new Set(
+        assigned.map(row => String(row.itemId))
+      ).size !== assigned.length ||
+      assigned.some(
+        row =>
+          !details.some(
+            detail =>
+              String(detail._id) ===
+              String(row.rentalOrderDetailId)
+          )
+      ) ||
+      details.some(
+        detail =>
+          assigned.filter(
+            row =>
+              String(row.rentalOrderDetailId) ===
+              String(detail._id)
+          ).length !== detail.quantity
+      );
+
+    if (incomplete) {
+      throw fail(
+        'Chưa gán đủ hiện vật cho đơn thuê; cần đối soát trước khi xác nhận bàn giao.',
+        409
+      );
+    }
     const itemIds = assignedItems.map((a) => a.itemId).filter(Boolean);
     const invQuery = InventoryItem.find({ _id: { $in: itemIds } });
     const invItems = itemIds.length
@@ -602,9 +640,9 @@ export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new
           .filter(Boolean)
       )];
       if (productIds.length > 0) {
-        refreshOutOfStockStatus(productIds).catch(() => {});
+        refreshOutOfStockStatus(productIds).catch(() => { });
       }
-    } catch {}
+    } catch { }
   }
 
   return activated;

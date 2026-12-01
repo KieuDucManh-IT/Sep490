@@ -20,8 +20,12 @@ import '../../styles/ShopDashboard.css';
 import '../../styles/ShopBranches.css';
 
 /**
- * Controller View: Quản lý chi nhánh & bổ nhiệm Branch Manager (Role: Shop Owner)
- * Kết nối dữ liệu từ 3 custom hooks và điều phối hiển thị qua các sub-components độc lập.
+ * [UC-13] Trang Quản lý mạng lưới chi nhánh & bổ nhiệm Quản lý chi nhánh (dành cho Shop Owner).
+ * - Kết nối 3 custom hooks:
+ *   + useProvincesWards(): nạp danh mục Tỉnh/Thành & Phường/Xã GHN v3 (GET /api/shipping/master-data/provinces-new, wards-new/:id).
+ *   + useBranchesData(): tải chi nhánh & quản lý (GET /api/shops, /api/shops/managers), lọc/thống kê, tạm ngưng (PUT /api/shops/:id/toggle-suspend), xóa mềm (DELETE /api/shops/:id).
+ *   + useBranchForm(): quản lý form tạo/sửa chi nhánh (POST /api/shops, PUT /api/shops/:id/info, POST /api/shops/upload-image, GET /api/shops/reverse-geocode).
+ * - Bước tiếp theo: Điều phối state modal tạo/sửa/xóa/xem bản đồ xuống BranchTaskbar, BranchCard, BranchFormModal, DeleteBranchModal và BranchMapModal.
  */
 export default function OwnerBranchesPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -93,6 +97,9 @@ export default function OwnerBranchesPage() {
     onSuccess: loadData,
   });
 
+  /**
+   * [UC-13] Mở modal ở chế độ Tạo chi nhánh mới: xóa chi nhánh đang chọn, nạp form trắng với tọa độ mặc định.
+   */
   const handleOpenCreateModal = () => {
     setActiveBranch(null);
     setFormModalMode('create');
@@ -100,6 +107,9 @@ export default function OwnerBranchesPage() {
     setIsFormModalOpen(true);
   };
 
+  /**
+   * [UC-13] Mở modal ở chế độ Chỉnh sửa chi nhánh: gắn branch đang chọn, nạp dữ liệu & đối soát mã GHN v3 vào form.
+   */
   const handleOpenEditModal = (branch) => {
     setActiveBranch(branch);
     setFormModalMode('edit');
@@ -107,6 +117,10 @@ export default function OwnerBranchesPage() {
     setIsFormModalOpen(true);
   };
 
+  /**
+   * [UC-13] Xử lý gửi biểu mẫu Tạo/Sửa chi nhánh: gọi handleSubmitForm() (POST /api/shops hoặc PUT /api/shops/:id/info)
+   * và đóng modal khi máy chủ lưu thành công.
+   */
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     const isEdit = formModalMode === 'edit';
@@ -116,11 +130,17 @@ export default function OwnerBranchesPage() {
     }
   };
 
+  /**
+   * [UC-13] Mở hộp thoại xác nhận xóa mềm cho chi nhánh được chọn.
+   */
   const handleOpenDeleteModal = (branch) => {
     setBranchToDelete(branch);
     setIsDeleteModalOpen(true);
   };
 
+  /**
+   * [UC-13] Xác nhận xóa chi nhánh: gọi handleDeleteBranch() -> DELETE /api/shops/:id rồi đóng modal nếu thành công.
+   */
   const handleConfirmDelete = async () => {
     if (!branchToDelete) return;
     setDeletingBranch(true);
@@ -132,6 +152,9 @@ export default function OwnerBranchesPage() {
     }
   };
 
+  /**
+   * [UC-13] Mở modal xem vị trí GPS chi nhánh trên bản đồ Leaflet.
+   */
   const handleOpenMapModal = (branch) => {
     setBranchToViewMap(branch);
     setIsMapModalOpen(true);

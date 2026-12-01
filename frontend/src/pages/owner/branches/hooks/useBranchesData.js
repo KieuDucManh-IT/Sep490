@@ -6,6 +6,14 @@ import {
   deleteBranchApi,
 } from '../../../../services/shopApi';
 
+/**
+ * [UC-13] Hook quản lý dữ liệu mạng lưới chi nhánh, lọc/thống kê và thao tác trạng thái/xóa cho OwnerBranchesPage.
+ * - Gọi API qua shopApi:
+ *   + GET /api/shops & GET /api/shops/managers (tải danh sách chi nhánh và Quản lý đủ điều kiện)
+ *   + PUT /api/shops/:id/toggle-suspend (tạm ngưng / kích hoạt chi nhánh)
+ *   + DELETE /api/shops/:id (xóa mềm chi nhánh, BE giữ tối thiểu 1 cơ sở)
+ * - Bước tiếp theo: Trả về state, danh sách đã lọc, thống kê và các hàm xử lý cho OwnerBranchesPage.
+ */
 export function useBranchesData() {
   const [branches, setBranches] = useState([]);
   const [managers, setManagers] = useState([]);
@@ -16,6 +24,9 @@ export function useBranchesData() {
   const [selectedCity, setSelectedCity] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
 
+  /**
+   * [UC-13] Hiển thị thông báo Toast và tự động ẩn sau 4,5 giây.
+   */
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => {
@@ -23,6 +34,11 @@ export function useBranchesData() {
     }, 3500);
   }, []);
 
+  /**
+   * [UC-13] Gọi song song API lấy danh sách chi nhánh và danh sách Quản lý chi nhánh đủ điều kiện bổ nhiệm.
+   * - Gọi API: GET /api/shops (getBranchesListApi) và GET /api/shops/managers (getBranchManagersApi).
+   * - Bước tiếp theo: Lọc chặt chỉ giữ role branchmanager, sắp xếp chi nhánh và lưu vào state.
+   */
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -63,6 +79,10 @@ export function useBranchesData() {
     loadData();
   }, [loadData]);
 
+  /**
+   * [UC-13] Lọc danh sách chi nhánh theo từ khóa (tên, địa chỉ, SĐT, quản lý), Tỉnh/Thành và trạng thái;
+   * sắp xếp theo thứ tự thành lập từ cũ đến mới.
+   */
   const filteredBranches = useMemo(() => {
     const matched = branches.filter((branch) => {
       if (selectedStatus !== 'ALL' && branch.status !== selectedStatus) {
@@ -108,6 +128,9 @@ export function useBranchesData() {
     });
   }, [branches, selectedStatus, selectedCity, searchTerm]);
 
+  /**
+   * [UC-13] Tính toán thống kê nhanh toàn mạng lưới chi nhánh: tổng số, đang hoạt động, tạm ngưng và số cơ sở đã có quản lý.
+   */
   const branchStats = useMemo(() => {
     const total = branches.length;
     const active = branches.filter((b) => b.status === 'ACTIVE').length;
@@ -117,6 +140,11 @@ export function useBranchesData() {
     return { total, active, mapped, staffed };
   }, [branches]);
 
+  /**
+   * [UC-13] Bật/tắt trạng thái hoạt động (ACTIVE <-> SUSPENDED) của một chi nhánh.
+   * - Gọi API: PUT /api/shops/:id/toggle-suspend (toggleSuspendShopApi).
+   * - Bước tiếp theo: Cập nhật trạng thái chi nhánh trong state và hiển thị thông báo Toast.
+   */
   const handleToggleSuspend = useCallback(async (branch) => {
     if (!branch || !branch._id) return;
 
@@ -133,6 +161,11 @@ export function useBranchesData() {
     }
   }, [loadData, showToast]);
 
+  /**
+   * [UC-13] Thực hiện xóa mềm một chi nhánh khỏi mạng lưới hoạt động.
+   * - Gọi API: DELETE /api/shops/:id (deleteBranchApi).
+   * - Bước tiếp theo: Loại chi nhánh khỏi state và gọi lại loadData() để đồng bộ danh sách Quản lý được giải phóng (ràng buộc 1:1).
+   */
   const handleDeleteBranch = useCallback(async (branchOrId) => {
     const id = typeof branchOrId === 'object' ? branchOrId?._id : branchOrId;
     if (!id) return false;

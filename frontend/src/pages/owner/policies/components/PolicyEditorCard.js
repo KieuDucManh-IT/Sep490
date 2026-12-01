@@ -2,6 +2,12 @@ import React, { memo, useState } from 'react';
 import { Form, Spinner } from 'react-bootstrap';
 import { Sparkles, Eye, Info, Edit3, Trash2, FileText } from 'lucide-react';
 
+/**
+ * [UC-15] Phân tích văn bản điều khoản thô thành các phần tử React xem trước có cấu trúc:
+ * - Dòng bắt đầu bằng số đánh mục ("1.", "2.", ...) -> tiêu đề <h3>.
+ * - Các dòng liên tiếp bắt đầu bằng "-" hoặc "*" -> gom nhóm thành danh sách <ul><li> thông qua flushList().
+ * - Dòng trống giúp ngắt danh sách hiện tại; các dòng văn bản còn lại -> đoạn <p>.
+ */
 function renderFormattedPreview(text) {
   if (!text) {
     return <p className="text-muted fst-italic">Chưa có nội dung điều khoản chi tiết.</p>;
@@ -11,6 +17,7 @@ function renderFormattedPreview(text) {
   const elements = [];
   let currentList = [];
 
+  // Đẩy nhóm gạch đầu dòng đang tích lũy thành một thẻ <ul> trước khi chuyển sang khối văn bản khác.
   const flushList = () => {
     if (currentList.length > 0) {
       elements.push(
@@ -47,8 +54,11 @@ function renderFormattedPreview(text) {
 }
 
 /**
- * PolicyEditorCard - Thẻ biên tập chi tiết từng phân đoạn chính sách
- * Hỗ trợ WAI-ARIA tabpanel, Form Labels, Character Counters, Live Preview & Xóa chính sách
+ * [UC-15] Thẻ biên tập nội dung chi tiết cho từng chính sách kinh doanh (Shop Owner).
+ * - Chức năng: Chỉnh sửa tiêu đề, tóm tắt, nội dung điều khoản, bật/tắt trạng thái áp dụng,
+ *   cảnh báo rỗng/trùng tên trực tiếp, chuyển đổi giữa chế độ Soạn thảo và Xem trước (renderFormattedPreview) và xóa chính sách.
+ * - Bước tiếp theo: Các thay đổi đẩy qua onChangeField() về state của OwnerPoliciesPage để bấm Lưu (PUT /api/shops/policies/my-policy);
+ *   bấm Xóa gọi onDeletePolicy() -> DELETE /api/shops/policies/:id.
  */
 function PolicyEditorCard({
   activeId,
@@ -58,7 +68,8 @@ function PolicyEditorCard({
   onDeletePolicy,
   isDeleting = false,
 }) {
-  const [contentViewMode, setContentViewMode] = useState('edit'); // 'edit' | 'preview'
+  // Chế độ hiển thị phần nội dung điều khoản: 'edit' (soạn thảo) hoặc 'preview' (xem trước định dạng).
+  const [contentViewMode, setContentViewMode] = useState('edit');
 
   const itemId = policyData?._id || activeId;
   const title = policyData?.title ?? '';
@@ -74,6 +85,7 @@ function PolicyEditorCard({
       ? 'policy-char-counter warning'
       : 'policy-char-counter';
 
+  // Kiểm tra tiêu đề rỗng hoặc bị trùng với một chính sách khác (loại trừ chính bản ghi đang sửa).
   const isTitleEmpty = !title.trim();
   const isDuplicate = Boolean(
     title.trim() &&
@@ -91,6 +103,9 @@ function PolicyEditorCard({
       ? 'policy-char-counter warning'
       : 'policy-char-counter';
 
+  /**
+   * [UC-15] Xác nhận qua hộp thoại trước khi gọi onDeletePolicy(itemId) xóa chính sách khỏi chuỗi.
+   */
   const handleDelete = (e) => {
     if (e) {
       e.preventDefault();
@@ -199,7 +214,7 @@ function PolicyEditorCard({
           ) : null}
         </div>
 
-        {/* 2. Tóm tắt nổi bật (Summary Highlight) */}
+        {/* 2. Tóm tắt nổi bật (khung tóm lược cho khách hàng) */}
         <div className="policy-editor-field">
           <div className="policy-editor-label-row">
             <label htmlFor={`policy-textarea-summary-${itemId}`} className="policy-editor-label">

@@ -12,7 +12,8 @@ export const DAY_OPTIONS = [
 ];
 
 /**
- * Parse formatted opening hours string into structured time and day object
+ * [UC-12 / UC-13] Phân tách chuỗi giờ mở cửa dạng "09:00 - 21:30 (Thứ 2 - Chủ Nhật)" thành object { fromTime, toTime, fromDay, toDay }.
+ * - Không gọi API; nếu chuỗi trống hoặc sai định dạng thì trả về khung giờ mặc định.
  */
 export const parseOpeningHours = (hoursStr) => {
   const defaultVal = {
@@ -46,7 +47,8 @@ export const parseOpeningHours = (hoursStr) => {
 };
 
 /**
- * Format structured time and day values into standardized opening hours string
+ * [UC-12 / UC-13] Ghép giờ mở/đóng và thứ bắt đầu/kết thúc thành chuỗi chuẩn "HH:mm - HH:mm (Thứ X - Thứ Y)" để lưu DB.
+ * - Không gọi API.
  */
 export const formatOpeningHours = (fTime, tTime, fDay, tDay) => {
   const dayStr = fDay === tDay ? fDay : `${fDay} - ${tDay}`;
@@ -54,7 +56,8 @@ export const formatOpeningHours = (fTime, tTime, fDay, tDay) => {
 };
 
 /**
- * OpeningHoursInput - Component for configuring branch store operating hours and days
+ * [UC-12 / UC-13] Component chọn giờ mở/đóng cửa và khoảng ngày hoạt động trong tuần cho chi nhánh.
+ * - Không gọi API; mỗi lần đổi giờ/thứ sẽ chuẩn hóa chuỗi và đẩy lên form cha qua callback onChange(formatted).
  */
 export default function OpeningHoursInput({
   value,
@@ -88,6 +91,7 @@ export default function OpeningHoursInput({
     }
   }, [value]);
 
+  // Không gọi API: cập nhật đồng bộ 4 state giờ/thứ, format lại thành chuỗi chuẩn và gửi lên component cha qua onChange().
   const handleChange = (newFTime, newTTime, newFDay, newTDay) => {
     setFromTime(newFTime);
     setToTime(newTTime);
@@ -108,6 +112,7 @@ export default function OpeningHoursInput({
   const hasError = effectiveIsInvalid || isTimeOrderInvalid || isDayOrderInvalid;
   const currentFormatted = formatOpeningHours(fromTime, toTime, fromDay, toDay);
 
+  // Không gọi API: khi đổi "Từ thứ" mà thứ bắt đầu lớn hơn "Đến thứ", tự động kéo "Đến thứ" theo để tránh khoảng ngày ngược rồi gọi handleChange().
   const handleFromDayChange = (newFromDay) => {
     const newFromIdx = DAY_OPTIONS.indexOf(newFromDay);
     const currToIdx = DAY_OPTIONS.indexOf(toDay);

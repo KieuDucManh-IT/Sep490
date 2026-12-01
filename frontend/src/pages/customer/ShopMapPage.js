@@ -9,9 +9,17 @@ import RadarSidebarList from './shopMap/components/RadarSidebarList';
 import RadarMapCanvas from './shopMap/components/RadarMapCanvas';
 import '../../styles/ShopMap.css';
 
+/**
+ * [UC-43] Trang Bản đồ Radar tìm kiếm & định vị showroom gần khách hàng.
+ * - Kết nối dữ liệu qua hook useShopRadarData() (tải chi nhánh từ GET /api/shops và giải mã GPS qua GET /api/shops/reverse-geocode).
+ * - Bước tiếp theo: Phối hợp 3 thành phần con gồm RadarControlsBar (bộ lọc/tìm kiếm/GPS), RadarSidebarList (danh sách thẻ chi nhánh)
+ *   và RadarMapCanvas (bản đồ Leaflet tương tác đồng bộ marker hai chiều với sidebar).
+ */
 export default function ShopMapPage() {
   const navigate = useNavigate();
   const location = useLocation();
+
+  //Đọc các tham số trên thanh địa chỉ URL
   const initialQuery = useMemo(() => {
     const sp = new URLSearchParams(location.search);
     return {
@@ -45,7 +53,7 @@ export default function ShopMapPage() {
     clearToast,
   } = useShopRadarData(initialQuery);
 
-  // Handle clicking a card in the sidebar
+  //Cập nhật state selectedStore khi người dùng bấm chọn một cửa hàng từ danh sách bên trái
   const handleSelectStoreFromSidebar = useCallback(
     (store) => {
       setSelectedStore(store);
@@ -53,11 +61,16 @@ export default function ShopMapPage() {
     [setSelectedStore]
   );
 
-  // Handle clicking a marker on the map
+  // Xử lý khi người dùng bấm chọn trực tiếp một marker cửa hàng trên bản đồ
   const handleSelectStoreFromMarker = useCallback(
     (store) => {
+
+      //Cập nhật state cửa hàng đang chọn để highlight trên bản đồ và danh sách
       setSelectedStore(store);
       const cardEl = document.getElementById(`radar-shop-card-${store.id}`);
+      
+      //Nếu thấy card thì cuộn mượt tới vị trí vừa nhìn thấy 
+      // (block: 'nearest' tránh giật màn hình khi card đã nằm sẵn trong khung nhìn
       if (cardEl) {
         cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
@@ -65,7 +78,7 @@ export default function ShopMapPage() {
     [setSelectedStore]
   );
 
-  // Handle viewing products in catalog
+  //Chuyển sang trang danh mục sản phẩm của đúng chi nhánh được chọn
   const handleNavigateToProducts = useCallback(
     (shopId) => {
       navigate(`/catalog?shop=${shopId}`);
@@ -73,7 +86,7 @@ export default function ShopMapPage() {
     [navigate]
   );
 
-  // Handle resetting filters in empty state
+  // Đặt lại bộ lọc bán kính và ô tìm kiếm về mặc định (khi danh sách trống)
   const handleResetFilters = useCallback(() => {
     setSelectedRadius('ALL');
     setSearchTerm('');

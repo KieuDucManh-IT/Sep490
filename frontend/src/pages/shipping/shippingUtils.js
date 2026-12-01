@@ -1,3 +1,4 @@
+// [UC-53 / UC-72] Bảng ánh xạ trạng thái nội bộ của vận đơn sang nhãn tiếng Việt, class CSS chip và màu badge Bootstrap.
 export const SHIPMENT_STATUS_MAP = {
   pending_confirmation: { text: 'Chờ xác nhận', chipClass: 'pending', color: 'secondary' },
   preparing: { text: 'Chờ lấy hàng', chipClass: 'confirmed', color: 'warning' },
@@ -7,6 +8,7 @@ export const SHIPMENT_STATUS_MAP = {
   cancelled: { text: 'Đã hủy', chipClass: 'cancelled', color: 'secondary' },
 };
 
+// [UC-53] Định dạng số tiền sang chuỗi tiền tệ tiếng Việt kèm hậu tố VND.
 export const formatCurrency = (val) => {
   const num = Number(val || 0);
   const formatted = new Intl.NumberFormat('vi-VN').format(isNaN(num) ? 0 : num);
@@ -14,7 +16,7 @@ export const formatCurrency = (val) => {
 };
 
 /**
- * Format date in standard friendly Vietnamese format
+ * [UC-53 / UC-72] Định dạng ngày giờ theo chuẩn tiếng Việt (DD/MM/YYYY HH:mm; trả '—' nếu không hợp lệ).
  */
 export const formatDate = (dateStr) => {
   if (!dateStr) return '—';
@@ -29,6 +31,7 @@ export const formatDate = (dateStr) => {
   });
 };
 
+// [UC-53 / UC-72] Làm sạch mô tả sự kiện vận chuyển: ẩn cụm "(Sandbox)" và mã ShopID kỹ thuật trước khi hiển thị ra UI.
 export const sanitizeTimelineText = (text) => {
   if (!text) return 'Cập nhật tiến trình';
   return String(text)
@@ -40,7 +43,8 @@ export const sanitizeTimelineText = (text) => {
 };
 
 /**
- * Chuẩn hóa chuỗi tiếng Việt phục vụ so khớp danh mục hành chính GHN
+ * [UC-53] Chuẩn hóa chuỗi tiếng Việt (bỏ dấu, tách cụm hành chính) phục vụ so khớp địa chỉ với danh mục GHN.
+ * Bước tiếp theo: kết quả dùng trong autoMatchProvince, autoMatchWard và lọc danh mục.
  */
 export const cleanText = (str) =>
   String(str || '')
@@ -52,7 +56,8 @@ export const cleanText = (str) =>
     .replace(/[\s\-_,.]/g, '');
 
 /**
- * Chuẩn hóa danh mục Tỉnh/Thành GHN và lọc theo phạm vi Hà Nội (fallback toàn bộ nếu không khớp)
+ * [UC-53] Chuẩn hóa danh mục Tỉnh/Thành GHN và lọc theo phạm vi Hà Nội (mặc định giữ toàn bộ nếu không khớp tên).
+ * Bước tiếp theo: kết quả dùng cho dropdown chọn Tỉnh/Thành trên modal tạo/trả vận đơn GHN.
  */
 export const filterHanoiProvinces = (list = []) => {
   const normalized = (Array.isArray(list) ? list : [])
@@ -73,7 +78,8 @@ export const filterHanoiProvinces = (list = []) => {
 };
 
 /**
- * Tự động khớp Tỉnh / Thành phố từ dữ liệu khách hàng với danh mục GHN (Hỗ trợ GHN v3 và v2)
+ * [UC-53] Tự động khớp Tỉnh/Thành phố từ dữ liệu địa chỉ khách hàng với danh mục GHN (hỗ trợ cả GHN v3 và v2).
+ * Bước tiếp theo: dùng ID Tỉnh/Thành tìm được để tải danh sách Phường/Xã hoặc Quận/Huyện tương ứng.
  */
 export const autoMatchProvince = (hint, fullAddr, provList) => {
   if (!Array.isArray(provList) || !provList.length) return null;
@@ -94,7 +100,7 @@ export const autoMatchProvince = (hint, fullAddr, provList) => {
       if (hcm) return hcm;
     }
 
-    // 2. So khớp theo tên tỉnh (không dùng substring với gợi ý ngắn <= 2 ký tự)
+    // 2. So khớp theo tên tỉnh (không tìm chuỗi con với gợi ý ngắn <= 2 ký tự để tránh khớp nhầm)
     const direct = provList.find((p) => {
       const pClean = cleanText(p.ProvinceName || p.name);
       const exts = Array.isArray(p.NameExtension) ? p.NameExtension : Array.isArray(p.extension_names) ? p.extension_names : [];
@@ -135,7 +141,8 @@ export const autoMatchProvince = (hint, fullAddr, provList) => {
 };
 
 /**
- * Tự động khớp Phường / Xã với danh mục GHN (ưu tiên GHN WardCode/_id trước GSO GovernmentCode, chống khớp nhầm số đường)
+ * [UC-53] Tự động khớp Phường / Xã với danh mục GHN theo 6 tầng ưu tiên
+ * (WardCode/_id -> mã GSO thuần số -> tên khớp chính xác -> tên mở rộng GHN -> chuỗi con > 2 ký tự -> tách đoạn Phường/Xã từ fullAddr).
  */
 export const autoMatchWard = (wardNameHint, wardCodeHint = '', fullAddr = '', wardList = []) => {
   if (!Array.isArray(wardList) || !wardList.length) return null;
@@ -171,7 +178,7 @@ export const autoMatchWard = (wardNameHint, wardCodeHint = '', fullAddr = '', wa
     if (exact) return exact;
   }
 
-  // 4. Khớp qua NameExtension / extension_names của GHN (exact hoặc chuỗi dài > 2)
+  // 4. Khớp qua NameExtension / extension_names của GHN (khớp chính xác hoặc chuỗi dài > 2 ký tự)
   if (cHint) {
     const byExt = wardList.find((w) => {
       const exts = Array.isArray(w.NameExtension) ? w.NameExtension : Array.isArray(w.extension_names) ? w.extension_names : [];
@@ -184,7 +191,7 @@ export const autoMatchWard = (wardNameHint, wardCodeHint = '', fullAddr = '', wa
     if (byExt) return byExt;
   }
 
-  // 5. Khớp substring tên xã (chặt chẽ > 2 ký tự ở cả hai vế)
+  // 5. Khớp chuỗi con tên xã (yêu cầu chặt chẽ > 2 ký tự ở cả hai vế để tránh khớp sai)
   if (cHint && cHint.length > 2) {
     const sub = wardList.find((w) => {
       const wClean = cleanText(w.WardName || w.name);
@@ -222,7 +229,8 @@ export const autoMatchWard = (wardNameHint, wardCodeHint = '', fullAddr = '', wa
 };
 
 /**
- * Trích xuất và bóc tách dữ liệu địa chỉ khách hàng từ đơn hàng
+ * [UC-53] Trích xuất và bóc tách dữ liệu địa chỉ khách hàng từ đơn hàng (thông tin người nhận, tỉnh/quận/phường, cờ GHN v3).
+ * Bước tiếp theo: kết quả được truyền vào autoMatchProvince / autoMatchWard để tự điền form tạo hoặc thu hồi vận đơn.
  */
 export const extractOrderAddressInfo = (order) => {
   if (!order) return {};
@@ -300,7 +308,10 @@ export const extractOrderAddressInfo = (order) => {
   };
 };
 
-/** Chuẩn hóa danh sách món hiển thị trong card vận đơn (kết hợp snapshot & chi tiết đơn) */
+/**
+ * [UC-53] Chuẩn hóa danh sách sản phẩm hiển thị trên thẻ vận đơn bằng cách gộp dữ liệu snapshot của vận đơn với chi tiết đơn hàng gốc.
+ * Bước tiếp theo: kết quả được render ở phần danh sách hàng hóa trong timeline vận đơn.
+ */
 export const normalizeShipmentDisplayItems = (items = [], orderItems = []) => {
   const list = Array.isArray(items) ? items : [];
   const orderList = Array.isArray(orderItems) ? orderItems : [];
@@ -324,7 +335,8 @@ export const normalizeShipmentDisplayItems = (items = [], orderItems = []) => {
 };
 
 /**
- * Chuẩn hóa lỗi API/GHN thành thông báo tiếng Việt thân thiện, ẩn log kỹ thuật khỏi người dùng.
+ * [UC-53] Chuẩn hóa lỗi từ Backend/GHN API thành thông báo tiếng Việt thân thiện cho nhân viên hoặc khách hàng, đồng thời bật cờ needCooldown (khi 429) để UI khóa nút gửi dồn.
+ * Bước tiếp theo: trả về { msg, needCooldown, status, code } cho modal tạo/trả vận đơn hiển thị cảnh báo.
  */
 export const formatShippingError = (err, { isCustomer = false, defaultMessage = '' } = {}) => {
   const status = Number(err?.status ?? err?.response?.status ?? 0);

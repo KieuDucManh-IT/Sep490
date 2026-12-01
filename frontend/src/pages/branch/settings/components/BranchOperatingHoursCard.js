@@ -3,6 +3,10 @@ import { Form } from 'react-bootstrap';
 import { Clock } from 'lucide-react';
 import OpeningHoursInput from '../../../../components/OpeningHoursInput';
 
+/**
+ * [UC-12] Card cấu hình trạng thái vận hành (Đang mở / Tạm đóng -> ACTIVE / SUSPENDED) và khung giờ đón khách hàng tuần.
+ * - Không gọi API trực tiếp; thay đổi được đẩy qua onFieldChange('isOpen' | 'openingHours', ...) về useBranchSettingsForm().
+ */
 export default function BranchOperatingHoursCard({
   formData,
   formErrors,
@@ -26,7 +30,7 @@ export default function BranchOperatingHoursCard({
         </div>
       </div>
 
-      {/* Interactive Operational Status Switch Card */}
+      {/* Thẻ công tắc bật/tắt trạng thái mở cửa tiếp khách */}
       <div
         className={`branch-status-switch-card ${isActive ? 'open' : 'closed'}`}
       >
@@ -54,7 +58,7 @@ export default function BranchOperatingHoursCard({
         </div>
       </div>
 
-      {/* Opening Hours Input Component */}
+      {/* Bộ chọn khung giờ mở/đóng cửa theo ngày trong tuần */}
       <OpeningHoursInput
         value={formData.openingHours}
         onChange={(val) => onFieldChange('openingHours', val)}

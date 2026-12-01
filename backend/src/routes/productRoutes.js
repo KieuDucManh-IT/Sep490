@@ -15,6 +15,11 @@ router.get('/owner/pricing', authMiddleware, requireShopOwnerOnly, getOwnerPrici
 router.get('/', getProducts);
 router.get('/:id', getProductById);
 
+/**
+ * [UC-14] PATCH /api/products/:id/pricing
+ * - Chức năng: Shop Owner cấu hình Giá bán/Giá trị trang phục, Giá thuê theo ngày và Tiền cọc bảo đảm cho sản phẩm.
+ * - Bước tiếp theo: Xác thực quyền riêng Shop Owner (authMiddleware + requireShopOwnerOnly) -> gọi controller updateProductPricing -> pricingService.updateProductPricing().
+ */
 router.patch('/:id/pricing', authMiddleware, requireShopOwnerOnly, updateProductPricing);
 
 export default router;

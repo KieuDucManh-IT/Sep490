@@ -11,12 +11,15 @@ import { validateCalendarRentalRange } from '../../validations/sale&rental/renta
 import { validationError, validateObjectId } from '../../validations/shop/shopValidation.js';
 import { buildBranchLocation } from './branchLocationRules.js';
 
+// Chuẩn hóa chuỗi role của user (chữ thường, bỏ khoảng trắng / '_' / '-') để so sánh phân quyền đồng nhất.
 const cleanUserRole = (u) => String(u?.Role || u?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
+// Kiểm tra tài khoản hiện tại có phải Shop Owner (theo role hoặc khớp shop.ownerId) hay không.
 const isShopOwner = (u, s) => Boolean(u && (['shopowner', 'owner'].includes(cleanUserRole(u)) || (s?.ownerId && s.ownerId.toString() === u._id.toString())));
 
 /**
- * Kiểm tra tính duy nhất của tên chi nhánh (không phân biệt hoa/thường).
- * Bỏ qua các chi nhánh đã xóa mềm (isDeleted: true).
+ * [UC-13] Kiểm tra trùng lặp tên chi nhánh trên toàn hệ thống (so khớp chính xác không phân biệt hoa/thường, bỏ qua chi nhánh đã xóa mềm).
+ * - Được gọi từ: createNewBranch và updateBranchInfo (khi đổi tên).
+ * - Bước tiếp theo: Thoát regex an toàn và truy vấn Shop.findOne(); ném lỗi HTTP 400 nếu trùng với chi nhánh khác excludeShopId.
  */
 export const checkDuplicateBranchName = async (name, excludeShopId = null) => {
   if (!name || typeof name !== 'string') return;
@@ -43,8 +46,9 @@ export const checkDuplicateBranchName = async (name, excludeShopId = null) => {
 };
 
 /**
- * Kiểm tra ràng buộc 1:1 giữa Quản lý và Chi nhánh:
- * Mỗi chi nhánh chỉ được quản lý bởi 1 quản lý, và mỗi quản lý chỉ phụ trách duy nhất 1 chi nhánh.
+ * [UC-13] Kiểm tra ràng buộc 1:1 giữa Quản lý và Chi nhánh (mỗi chi nhánh chỉ 1 quản lý, mỗi quản lý chỉ phụ trách tối đa 1 chi nhánh).
+ * - Được gọi từ: createNewBranch và updateBranchInfo (khi Owner bổ nhiệm hoặc đổi managerId).
+ * - Bước tiếp theo: Truy vấn Shop chưa xóa mềm có cùng managerId (loại trừ excludeShopId); ném lỗi 400 nếu quản lý đã phụ trách cơ sở khác.
  */
 export const checkManagerAssignment1to1 = async (managerId, excludeShopId = null) => {
   if (!managerId) return;
@@ -71,7 +75,11 @@ export const checkManagerAssignment1to1 = async (managerId, excludeShopId = null
 };
 
 /**
- * Lấy danh sách hồ sơ chi nhánh có phân trang, bộ lọc và tìm kiếm đa năng
+ * [UC-13 / UC-43] Lấy danh sách hồ sơ chi nhánh có phân trang, bộ lọc (status, ownerId, city) và tìm kiếm đa năng.
+ * - Được gọi từ: shopController.getShopApplications (GET /api/shops).
+ * - Chức năng: Lọc bỏ bản ghi isDeleted; parse danh sách status; chuẩn hóa tiền tố Tỉnh/TP khi lọc city;
+ *   tìm theo tên/SĐT/địa chỉ Shop hoặc theo FullName/Email của chủ sở hữu (ownerId) và phân trang safePage/safeLimit.
+ * - Bước tiếp theo: Truy vấn MongoDB kết hợp populate ownerId, managerId và trả { data, total, page, totalPages }.
  */
 export const listShopApplications = async ({
   status,
@@ -260,7 +268,10 @@ export const listShopApplications = async ({
 };
 
 /**
- * Thống kê tổng hợp số lượng chi nhánh theo trạng thái hoạt động
+ * [UC-13] Thống kê tổng hợp số lượng chi nhánh theo trạng thái hoạt động (ACTIVE, SUSPENDED, PENDING, REJECTED).
+ * - Được gọi từ: shopController.getShopStats (GET /api/shops/stats).
+ * - Chức năng: Chạy MongoDB Aggregation $facet gồm statusCounts (nhóm theo status), total và newToday (hồ sơ PENDING tạo hôm nay).
+ * - Bước tiếp theo: Chuẩn hóa map countsMap và tính tỷ lệ duyệt (approvalRate) trả về controller.
  */
 export const getShopStatistics = async () => {
   const today = new Date();
@@ -316,7 +327,9 @@ export const getShopStatistics = async () => {
 };
 
 /**
- * Lấy chi tiết hồ sơ một chi nhánh theo ID
+ * [UC-13] Lấy thông tin chi tiết một chi nhánh theo ID (bỏ qua chi nhánh đã xóa mềm).
+ * - Được gọi từ: shopController.getShopById (GET /api/shops/:id).
+ * - Bước tiếp theo: Kiểm tra ObjectId -> truy vấn Shop kèm populate ownerId, managerId; ném 404 nếu không tồn tại.
  */
 export const getShopDetails = async (shopId) => {
   validateObjectId(shopId, 'hồ sơ gian hàng');
@@ -334,7 +347,10 @@ export const getShopDetails = async (shopId) => {
 };
 
 /**
- * Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh
+ * [UC-13] Chuyển đổi trạng thái hoạt động của chi nhánh giữa Đang hoạt động (ACTIVE) và Tạm ngưng (SUSPENDED).
+ * - Được gọi từ: shopController.toggleSuspendShop (PUT /api/shops/:id/toggle-suspend).
+ * - Chức năng: Kiểm tra quyền (Chủ shop, Admin hoặc Operation Staff) và kiểm tra shop đang ở trạng thái ACTIVE/SUSPENDED trước khi đảo trạng thái.
+ * - Bước tiếp theo: Lưu trạng thái mới vào MongoDB và trả về { shopId, status, message } cho controller.
  */
 export const toggleShopSuspension = async (shopId, currentUser) => {
   validateObjectId(shopId, 'hồ sơ gian hàng');
@@ -405,16 +421,20 @@ export const updateOperatingStatus = async (shopId, targetStatus) => {
 };
 
 /**
- * Tìm gian hàng gắn với người dùng hiện tại hoặc gian hàng mặc định của hệ thống
+ * [UC-13] Tìm gian hàng gắn với người dùng hiện tại hoặc gian hàng mặc định của hệ thống theo 5 tầng ưu tiên.
+ * - Được gọi từ: shopController.getMyShop (GET /api/shops/my-shop).
+ * - Bước tiếp theo: Populate ownerId, managerId và trả về document Shop đầu tiên tìm thấy (ném 404 nếu toàn hệ thống chưa có).
  */
 export const resolveMyShopProfile = async ({ ownerId, managerId, branchId }) => {
   let shop = null;
 
+  // Tầng 1: Ưu tiên đúng chi nhánh theo branchId truyền lên (nếu hợp lệ).
   if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
     shop = await Shop.findOne({ _id: branchId, isDeleted: { $ne: true } })
       .populate('ownerId', 'FullName Email Role Status phone')
       .populate('managerId', 'FullName Email Role Status Information Avatar phone')
       .lean();
+  // Tầng 2: Nếu có managerId thì tìm chi nhánh người này đang trực tiếp quản lý.
   } else if (managerId && mongoose.Types.ObjectId.isValid(managerId)) {
     shop = await Shop.findOne({
       managerId,
@@ -424,6 +444,7 @@ export const resolveMyShopProfile = async ({ ownerId, managerId, branchId }) => 
       .populate('ownerId', 'FullName Email Role Status phone')
       .populate('managerId', 'FullName Email Role Status Information Avatar phone')
       .lean();
+  // Tầng 3: Nếu truyền ownerId -> thử tìm chi nhánh mà user là managerId trước, nếu chưa có thì lấy chi nhánh lâu đời nhất thuộc ownerId.
   } else if (ownerId && mongoose.Types.ObjectId.isValid(ownerId)) {
     shop = await Shop.findOne({
       managerId: ownerId,
@@ -447,6 +468,7 @@ export const resolveMyShopProfile = async ({ ownerId, managerId, branchId }) => 
     }
   }
 
+  // Tầng 4: Dự phòng lấy chi nhánh ACTIVE lâu đời nhất trên toàn hệ thống.
   if (!shop) {
     shop = await Shop.findOne({ status: 'ACTIVE', isDeleted: { $ne: true } })
       .sort({ createdAt: 1, _id: 1 })
@@ -454,6 +476,7 @@ export const resolveMyShopProfile = async ({ ownerId, managerId, branchId }) => 
       .populate('managerId', 'FullName Email Role Status Information Avatar phone')
       .lean();
   }
+  // Tầng 5: Dự phòng cuối cùng lấy bất kỳ bản ghi Shop nào chưa bị xóa mềm.
   if (!shop) {
     shop = await Shop.findOne({ isDeleted: { $ne: true } })
       .populate('ownerId', 'FullName Email Role Status phone')
@@ -469,7 +492,12 @@ export const resolveMyShopProfile = async ({ ownerId, managerId, branchId }) => 
 };
 
 /**
- * Lấy chi nhánh được phân công cho người dùng đã xác thực
+ * [UC-12] Lấy chi nhánh được phân công cho tài khoản đã xác thực (được gọi từ shopController.getAssignedBranch).
+ * - Chức năng:
+ *   1) Tìm Shop theo managerId = userId (ưu tiên theo branchId nếu hợp lệ).
+ *   2) Nếu chưa có và user là Shop Owner / Admin thì fallback lấy chi nhánh thuộc quyền sở hữu/quản trị.
+ *   3) Truy vấn thêm danh sách toàn bộ chi nhánh user được gán (assignedBranches) để phục vụ chuyển đổi trên Header.
+ * - Bước tiếp theo: Trả về { shop, assignedBranches, hasAssignment } cho getAssignedBranch gửi về FE.
  */
 export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId }) => {
   if (!userId) {
@@ -533,9 +561,16 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
   };
 };
 
+/**
+ * [UC-12 / UC-13] Đồng bộ các trường mã địa giới hành chính GHN (provinceId, districtId, wardCode, isNewAddress) vào document Shop.
+ * - Được gọi từ: updateBranchAddress, updateBranchInfo và createNewBranch.
+ * - Chức năng: Kiểm tra đồng bộ cặp provinceId + wardCode (phân biệt mã GHN v3 2 cấp >= 1_000_000 với v2 3 cấp);
+ *   nếu địa chỉ thay đổi mà không gửi kèm mã GHN thì xóa trắng các mã GHN cũ để tránh lệch khi tính cước/tạo vận đơn.
+ */
 const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) => {
   const hasProv = source.provinceId !== undefined && source.provinceId !== null && source.provinceId !== '';
   const hasWard = source.wardCode !== undefined && source.wardCode !== null && source.wardCode !== '';
+  // Bắt buộc phải có đồng thời cả provinceId và wardCode (không nhận dữ liệu nửa vời).
   if (hasProv !== hasWard) {
     throw validationError('Cần cung cấp đồng bộ cả Tỉnh/Thành (provinceId) và Phường/Xã (wardCode) GHN.', 400);
   }
@@ -548,6 +583,7 @@ const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) 
 
   if (hasProv && hasWard) {
     const numProv = Number(source.provinceId);
+    // Quy ước mã GHN: >= 1_000_000 là Tỉnh/Thành mới 2 cấp (v3, không dùng districtId); < 1_000_000 là hệ 3 cấp cũ (v2).
     const isV3 = hasExplicitBoolNew ? parsedIsNew : numProv >= 1000000;
     if (!isV3 && numProv >= 1000000) {
       throw validationError('Mã Tỉnh/Thành GHN v3 yêu cầu isNewAddress: true.', 400);
@@ -558,6 +594,7 @@ const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) 
     target.provinceId = numProv;
     target.wardCode = String(source.wardCode);
     if (isV3) {
+      // Địa chỉ 2 cấp (v3) bỏ cấp quận/huyện nên xóa sạch districtId cũ nếu có.
       target.districtId = null;
     } else if (source.districtId !== undefined) {
       target.districtId = source.districtId != null ? Number(source.districtId) : null;
@@ -568,6 +605,7 @@ const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) 
   if (parsedIsNew) {
     throw validationError('Mã Tỉnh/Thành và Phường/Xã GHN v3 không được để trống khi isNewAddress: true.', 400);
   }
+  // Nếu văn bản địa chỉ/tọa độ thay đổi mà client không gửi mã GHN mới thì xóa mã cũ để tránh tính sai cước/gửi nhầm phường cũ.
   if (addressChanged) {
     target.provinceId = null;
     target.districtId = null;
@@ -577,7 +615,10 @@ const applyShopGhnLocationFields = (target, source = {}, addressChanged = true) 
 };
 
 /**
- * Cập nhật địa chỉ và tọa độ vị trí của chi nhánh
+ * [UC-12] Cập nhật riêng địa chỉ hành chính, tọa độ GPS và mã GHN của chi nhánh (được gọi từ shopController.updateShopAddress).
+ * - Chức năng: Kiểm tra Shop tồn tại & quyền sở hữu/quản lý (Owner, managerId của shop hoặc Admin) -> gán address, city, ward, latitude, longitude
+ *   -> đồng bộ mã GHN qua applyShopGhnLocationFields() -> lưu DB.
+ * - Bước tiếp theo: Populate thông tin ownerId và trả document shop mới cho controller.
  */
 export const updateBranchAddress = async (shopId, validatedData, currentUser) => {
   validateObjectId(shopId, 'hồ sơ gian hàng');
@@ -614,7 +655,13 @@ export const updateBranchAddress = async (shopId, validatedData, currentUser) =>
 };
 
 /**
- * Cập nhật thông tin chi tiết của chi nhánh và quản lý bổ nhiệm
+ * [UC-12 / UC-13] Cập nhật hồ sơ thông tin chi nhánh và quản lý bổ nhiệm (được gọi từ shopController.updateShopInfo).
+ * - Chức năng:
+ *   1) Kiểm tra tồn tại Shop và quyền cập nhật (Owner, Branch Manager đang phụ trách shop, hoặc Admin).
+ *   2) Chặn Branch Manager gửi managerId (403 - chỉ Owner/Admin được đổi quản lý).
+ *   3) Check trùng tên qua checkDuplicateBranchName(), cập nhật các trường hồ sơ, gọi applyShopGhnLocationFields() nếu đổi địa chỉ/mã GHN,
+ *      kiểm tra trạng thái (không đổi khi PENDING/REJECTED) và kiểm tra ràng buộc 1:1 qua checkManagerAssignment1to1() nếu Owner đổi managerId.
+ * - Bước tiếp theo: Lưu shop vào MongoDB, populate ownerId & managerId rồi trả về cho controller.
  */
 export const updateBranchInfo = async (shopId, validated, currentUser) => {
   validateObjectId(shopId, 'hồ sơ gian hàng');
@@ -707,12 +754,18 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
 };
 
 /**
- * Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng.
- * Kho cửa hàng (InventoryLocation) của chi nhánh được tạo trong cùng transaction: lỗi thì không tạo cả hai.
+ * [UC-13] Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng.
+ * - Được gọi từ: shopController.createBranch (POST /api/shops) sau khi validateCreateBranchInput().
+ * - Chức năng (phần quản lý chi nhánh): Kiểm tra trùng tên qua checkDuplicateBranchName(), xác định ownerId (Admin có thể truyền ownerId,
+ *   mặc định lấy currentUser._id hoặc fallback Owner đầu tiên), kiểm tra vai trò Branch Manager và ràng buộc 1:1 qua checkManagerAssignment1to1(),
+ *   gán ảnh mặc định nếu thiếu, lưu Shop + đồng bộ mã địa giới GHN qua applyShopGhnLocationFields().
+ * - Kho cửa hàng (InventoryLocation) của chi nhánh được tạo trong cùng transaction: lỗi thì không tạo cả hai.
+ * - Bước tiếp theo: Populate ownerId, managerId và trả về document newBranch cho controller.
  */
 export const createNewBranch = async (validated, currentUser) => {
   await checkDuplicateBranchName(validated.name);
 
+  // Xác định Shop Owner sở hữu chi nhánh (Admin có thể chỉ định ownerId qua payload).
   let resolvedOwnerId = currentUser?._id;
   if (cleanUserRole(currentUser) === 'admin' && validated.ownerId) {
     resolvedOwnerId = validated.ownerId;
@@ -731,6 +784,7 @@ export const createNewBranch = async (validated, currentUser) => {
     throw validationError('Không tìm thấy tài khoản Shop Owner để liên kết chi nhánh.', 400);
   }
 
+  // Nếu có bổ nhiệm Quản lý chi nhánh: kiểm tra tồn tại, đúng vai trò branchmanager và chưa phụ trách chi nhánh nào (1:1).
   let validManagerId = null;
   if (validated.managerId) {
     const managerUser = await User.findById(validated.managerId);
@@ -791,8 +845,10 @@ export const createNewBranch = async (validated, currentUser) => {
 };
 
 /**
- * Xóa mềm một chi nhánh khỏi chuỗi cửa hàng
- * Đảm bảo chuỗi duy trì tối thiểu 1 chi nhánh.
+ * [UC-13] Xóa mềm một chi nhánh khỏi chuỗi cửa hàng.
+ * - Được gọi từ: shopController.deleteBranch (DELETE /api/shops/:id).
+ * - Chức năng: Kiểm tra quyền (Owner sở hữu chi nhánh hoặc Admin) và bảo vệ ràng buộc chuỗi luôn duy trì tối thiểu 1 chi nhánh.
+ * - Bước tiếp theo: Đặt isDeleted = true, deletedAt, status = 'SUSPENDED' và gỡ managerId = null (giải phóng Quản lý), rồi trả { deletedId, branchName }.
  */
 export const removeBranch = async (shopId, currentUser) => {
   validateObjectId(shopId, 'chi nhánh');
@@ -831,7 +887,10 @@ export const removeBranch = async (shopId, currentUser) => {
 };
 
 /**
- * Lấy danh sách các tài khoản có vai trò Quản lý chi nhánh (Branch Manager) kèm số lượng chi nhánh đang phụ trách
+ * [UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đủ điều kiện bổ nhiệm kèm đếm số chi nhánh đang phụ trách.
+ * - Được gọi từ: shopController.getBranchManagers (GET /api/shops/managers).
+ * - Chức năng: Lọc User đang ACTIVE có vai trò Branch Manager -> chạy Aggregation Pipeline đếm số chi nhánh chưa xóa mềm theo managerId
+ *   -> chỉ giữ những tài khoản chưa phụ trách chi nhánh nào (ràng buộc 1:1) để trả về dropdown bổ nhiệm ở FE.
  */
 export const listEligibleBranchManagers = async () => {
   const users = await User.find(

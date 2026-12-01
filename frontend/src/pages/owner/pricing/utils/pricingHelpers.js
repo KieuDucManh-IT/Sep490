@@ -1,14 +1,11 @@
 /**
- * Tiện ích hỗ trợ tính toán và định dạng dữ liệu cho module Bảng Giá & Tiền Cọc
+ * [UC-14] Bộ hàm tiện ích tính toán tỷ lệ %, định dạng tiền tệ/ngày và tổng hợp KPI cho màn hình Cấu hình Bảng Giá & Tiền Cọc.
  */
 
 /**
- * Hàm tính số tiền tự động dựa trên tỷ lệ % nhân với Giá mặt hàng (Giá bán / Định giá trang phục).
- * Số tiền = Math.round((Giá mặt hàng * %) / 100)
- *
- * @param {number|string} itemPrice - Giá mặt hàng (Giá bán / Định giá trang phục)
- * @param {number|string} percent - Tỷ lệ % (ví dụ: 5, 10, 50, 70...)
- * @returns {number} Số tiền tương ứng
+ * [UC-14] Tính số tiền (giá thuê/ngày hoặc tiền cọc) theo tỷ lệ % trên Giá mặt hàng / Giá bán:
+ * Công thức: Math.round((Giá mặt hàng * %) / 100); trả về 0 nếu giá hoặc % <= 0.
+ * - Được gọi từ: usePricingData (handleOpenEdit, handleSalePriceChange, handleRentalPercentChange, handleDepositPercentChange).
  */
 export const calculateAmountByPercent = (itemPrice, percent) => {
   const price = Number(itemPrice) || 0;
@@ -17,15 +14,12 @@ export const calculateAmountByPercent = (itemPrice, percent) => {
   return Math.round((price * pct) / 100);
 };
 
-// Aliases cho tính tiền cọc và tiền thuê để duy trì ngữ nghĩa nghiệp vụ
+// Tên gọi riêng cho công thức tính tiền cọc và giá thuê theo % giúp dễ đọc theo ngữ cảnh nghiệp vụ.
 export const calculateDeposit = calculateAmountByPercent;
 export const calculateRentalPrice = calculateAmountByPercent;
 
 /**
- * Định dạng số tiền sang chuẩn tiền tệ VND
- *
- * @param {number|string} num - Giá trị số
- * @returns {string} Chuỗi hiển thị (vd: "1.500.000 VND")
+ * [UC-14] Định dạng số tiền sang chuẩn tiền tệ VND (ví dụ: "1.500.000 VND"; trả "0 VND" nếu rỗng/không hợp lệ).
  */
 export const fmtCurrency = (num) => {
   if (num === null || num === undefined || isNaN(Number(num))) return '0 VND';
@@ -34,10 +28,7 @@ export const fmtCurrency = (num) => {
 };
 
 /**
- * Định dạng ngày tháng theo chuẩn Việt Nam (DD/MM/YYYY)
- *
- * @param {string|Date} dateStr - Chuỗi ISO hoặc đối tượng Date
- * @returns {string} Chuỗi ngày định dạng hoặc "Mặc định"
+ * [UC-14] Định dạng ngày cập nhật bảng giá theo chuẩn Việt Nam (DD/MM/YYYY; trả "Mặc định" nếu không có ngày).
  */
 export const formatDate = (dateStr) => {
   if (!dateStr) return 'Mặc định';
@@ -68,9 +59,7 @@ export const requiredPriceText = (tag) => {
 };
 
 /**
- * Kiểm tra xem sản phẩm đã được cấu hình giá thuê và tiền cọc hay chưa
- * @param {Object} item
- * @returns {boolean}
+ * [UC-14] Kiểm tra sản phẩm đã có cả giá thuê mỗi ngày và tiền cọc (> 0) hay chưa.
  */
 export const isRentalConfigured = (item) => {
   if (!item) return false;
@@ -83,10 +72,7 @@ export const PRODUCT_NAME_MAX_LENGTH = 40;
 export const PRODUCT_CODE_MAX_LENGTH = 22;
 
 /**
- * Giới hạn số ký tự hiển thị cho chuỗi dài (kèm dấu ...)
- * @param {string} text
- * @param {number} maxLength
- * @returns {string}
+ * [UC-14] Cắt gọn chuỗi tên/mã trang phục dài kèm dấu '...' để hiển thị vừa khung cột trong PricingTable.
  */
 export const truncateText = (text, maxLength = PRODUCT_NAME_MAX_LENGTH) => {
   if (!text) return '';
@@ -96,9 +82,7 @@ export const truncateText = (text, maxLength = PRODUCT_NAME_MAX_LENGTH) => {
 };
 
 /**
- * Chuẩn hóa thông tin hiển thị loại hình kinh doanh của sản phẩm (đồ thuê / đồ mua)
- * @param {string} tag - 'rental' | 'sale' | 'both'
- * @returns {{ key: string, label: string, toneClass: string }}
+ * [UC-14] Ánh xạ trường tag ('rental' | 'sale' | 'both') sang nhãn hiển thị và lớp CSS màu sắc tương ứng trong bảng/modal.
  */
 export const getProductTagMeta = (tag) => {
   const normalized = String(tag || '').trim().toLowerCase();
@@ -115,10 +99,8 @@ export const getProductTagMeta = (tag) => {
 };
 
 /**
- * Kiểm tra sản phẩm có khớp bộ lọc loại hình (phân tách rạch ròi để số đếm cộng đúng bằng tổng)
- * @param {string} itemTag
- * @param {string} filterValue - 'ALL' | 'rental' | 'sale' | 'both' | 'unknown'
- * @returns {boolean}
+ * [UC-14] Kiểm tra sản phẩm có khớp bộ lọc loại hình ('ALL' | 'rental' | 'sale' | 'both' | 'unknown').
+ * Phân tách rõ nhóm 'unknown' để tổng số đếm từng loại hình cộng lại khớp tổng số trang phục.
  */
 export const matchesProductTagFilter = (itemTag, filterValue = 'ALL') => {
   const filter = String(filterValue || 'ALL').trim().toLowerCase();
@@ -129,9 +111,8 @@ export const matchesProductTagFilter = (itemTag, filterValue = 'ALL') => {
 };
 
 /**
- * Tính KPI bảng giá: chỉ chia trung bình trên các sản phẩm thực tế có giá thuê / tiền cọc (> 0)
- * @param {Array<Object>} items
- * @returns {{ total: number, rentalCount: number, depositCount: number, avgRental: number, avgDeposit: number }}
+ * [UC-14] Tính bộ chỉ số KPI trên OwnerPricingPage:
+ * Tổng số trang phục, số mẫu có giá thuê/cọc và mức trung bình (chỉ chia trên các mẫu có giá > 0).
  */
 export const computePricingKpis = (items = []) => {
   const total = items.length;

@@ -4,6 +4,13 @@ import { Upload, Camera, Image as ImageIcon } from 'lucide-react';
 import OpeningHoursInput from '../../../../components/OpeningHoursInput';
 import { DEFAULT_SHOP_BANNER } from '../../branches/utils/branchConstants';
 
+/**
+ * [UC-13] Thẻ biểu mẫu chỉnh sửa hồ sơ nhận diện gian hàng của Shop Owner (Logo, Ảnh bìa, Tên, Hotline, Giờ mở cửa, Mô tả & Trạng thái mở cửa).
+ * - Chức năng: Hiển thị giao diện nhập liệu và đẩy sự kiện thay đổi lên useShopSettingsForm():
+ *   + Đổi trạng thái mở cửa / tên / hotline / giờ mở / mô tả -> onFieldChange()
+ *   + Chọn ảnh Logo / Ảnh bìa -> onUploadImageFile() -> POST /api/shops/upload-image (và tự lưu nếu shop đã tồn tại)
+ *   + Bấm vào ảnh -> onOpenLightbox() phóng to xem chi tiết
+ */
 export default function ShopIdentityCard({
   formData,
   formErrors,
@@ -19,7 +26,7 @@ export default function ShopIdentityCard({
 }) {
   return (
     <div className="settings-section-card">
-      {/* Header */}
+      {/* Tiêu đề thẻ & công tắc bật/tắt trạng thái mở cửa */}
       <div className="settings-card-header">
         <div>
           <h5 className="settings-card-title">Hồ Sơ Gian Hàng & Liên Hệ</h5>
@@ -42,7 +49,7 @@ export default function ShopIdentityCard({
         </div>
       </div>
 
-      {/* Hidden File Inputs */}
+      {/* Input chọn tệp ảnh ẩn cho ảnh bìa và logo */}
       <input
         type="file"
         ref={bannerFileRef}
@@ -58,10 +65,10 @@ export default function ShopIdentityCard({
         onChange={(e) => onUploadImageFile(e, 'avatar')}
       />
 
-      {/* Visual Media Cards */}
+      {/* Khu vực tải lên và xem trước Logo / Ảnh bìa */}
       <div className="settings-media-box">
         <Row className="g-3">
-          {/* Logo Upload & Preview */}
+          {/* Cột tải lên & xem trước Logo */}
           <Col sm={5}>
             <div className="settings-media-label">
               <ImageIcon size={14} className="text-slate-500" />
@@ -106,7 +113,7 @@ export default function ShopIdentityCard({
             </div>
           </Col>
 
-          {/* Banner Upload & Preview */}
+          {/* Cột tải lên & xem trước Ảnh bìa (Banner) */}
           <Col sm={7}>
             <div className="settings-media-label">
               <Camera size={14} className="text-slate-500" />
@@ -157,7 +164,7 @@ export default function ShopIdentityCard({
         </Row>
       </div>
 
-      {/* Name & Phone */}
+      {/* Nhập Tên gian hàng và Hotline liên hệ */}
       <Row className="g-3 mb-3">
         <Col md={7}>
           <Form.Group controlId="shopName">
@@ -198,7 +205,7 @@ export default function ShopIdentityCard({
         </Col>
       </Row>
 
-      {/* Opening Hours Input */}
+      {/* Bộ nhập Giờ mở cửa theo ngày trong tuần */}
       <div className="mb-3">
         <OpeningHoursInput
           value={formData.openingHours}
@@ -208,7 +215,7 @@ export default function ShopIdentityCard({
         />
       </div>
 
-      {/* Description Textarea */}
+      {/* Ô nhập Mô tả giới thiệu gian hàng */}
       <Form.Group controlId="shopDescription" className="mb-0">
         <div className="d-flex justify-content-between align-items-center mb-1">
           <Form.Label className="settings-field-label mb-0">

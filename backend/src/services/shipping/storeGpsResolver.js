@@ -2,7 +2,7 @@ import { resolveReverseGeocode } from '../shop/geoService.js';
 import * as ghnService from './ghnService.js';
 
 /**
- * Tính khoảng cách đường chim bay giữa 2 tọa độ GPS theo công thức Haversine (km)
+ * [UC-53] Tính khoảng cách đường chim bay giữa 2 tọa độ GPS theo công thức Haversine (km).
  */
 export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
   if (!lat1 || !lon1 || !lat2 || !lon2) return null;
@@ -29,7 +29,8 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
 };
 
 /**
- * Tìm Cửa hàng gần nhất với tọa độ của khách hàng
+ * [UC-53] Tìm Cửa hàng/chi nhánh gần nhất với tọa độ khách hàng bằng khoảng cách Haversine (phục vụ định tuyến đơn hàng/thu hồi).
+ * - Bước tiếp theo: Trả về { store, distanceKm } cho shipmentHelpers / shipmentService hoặc null nếu thiếu tọa độ hợp lệ.
  */
 export const findNearestStore = (customerCoords = {}, storeList = []) => {
   const { latitude, longitude } = customerCoords;
@@ -54,7 +55,7 @@ export const findNearestStore = (customerCoords = {}, storeList = []) => {
 };
 
 /**
- * Chuẩn hóa xâu tiếng Việt không dấu để so khớp linh hoạt
+ * [UC-53] Chuẩn hóa tên hành chính tiếng Việt (chuyển 'đ' -> 'd', bỏ dấu NFD, bỏ tiền tố tp/tỉnh/quận/huyện/phường/xã và dấu câu) để so khớp linh hoạt.
  */
 const cleanString = (str) =>
   String(str || '')
@@ -65,6 +66,7 @@ const cleanString = (str) =>
     .replace(/^(tp\.?|t\.?|h\.?|q\.?|p\.?|tx\.?|tt\.?|xa|phuong|quan|huyen|thanh pho)\s+/i, '')
     .replace(/[\s\-_,.]/g, '');
 
+// [UC-53] Chuẩn hóa xâu giữ khoảng trắng giữa các từ không dấu để so khớp chính xác ranh giới tên Quận/Huyện trong địa chỉ đầy đủ.
 const normalizeRawAscii = (str) =>
   String(str || '')
     .replace(/đ/gi, 'd')
@@ -74,16 +76,21 @@ const normalizeRawAscii = (str) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+// [UC-53] Helper tìm phần tử khớp nhất trong danh mục: luôn ưu tiên khớp chính xác (isExact) trước, chỉ tìm gần đúng (isPartial) nếu chưa thấy.
 const findBestMatch = (list, isExact, isPartial) => {
   if (!Array.isArray(list) || list.length === 0) return null;
   return list.find(isExact) || (isPartial ? list.find(isPartial) : null) || null;
 };
 
 /**
- * Tự động chuyển đổi Tọa độ GPS (Vĩ độ, Kinh độ) của Cửa hàng sang mã Tỉnh/Huyện/Xã GHN
- * Hỗ trợ chuyển đổi mã v3 (1000000 Hà Nội) sang v2 phục vụ truy vấn quận huyện
+ * [UC-53] Tự động suy xuất bộ mã GHN v2 (provinceId, districtId, wardCode) từ tọa độ GPS và địa chỉ văn bản của Cửa hàng/Khách hàng.
+ * - Được gọi từ: shipmentHelpers.resolveBranchShippingInfo & shipmentService (tính cước / tạo đơn GHN).
+ * - Chức năng: Chuyển đổi tỉnh v3 (1000000 Hà Nội -> 201), gọi geoService.resolveReverseGeocode nếu có GPS,
+ *   lần lượt đối soát Tỉnh -> Quận/Huyện (hoặc tra ngược Quận từ Phường qua getWardsByProvince) -> Phường/Xã -> fallback Quận Ba Đình (1488) nếu là Hà Nội.
+ * - Bước tiếp theo: Trả về { provinceId, districtId, wardCode, districtName } để gọi API tính cước/tạo vận đơn GHN.
  */
 export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) => {
+  // Quy ước v3 -> v2: nếu provinceId >= 1.000.000 thì không thể dùng trực tiếp ở API District v2 (Hà Nội 1000000 đổi sang 201).
   const rawProvId = fallbackInfo.provinceId ? Number(fallbackInfo.provinceId) : null;
   let matchedProvinceId = rawProvId && rawProvId >= 1000000
     ? (rawProvId === 1000000 ? 201 : null)
@@ -132,7 +139,7 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
     const combinedRaw = `${fallbackInfo.address || ''} ${geoCity} ${geoDistrict} ${geoWard}`;
     const cleanCombined = cleanString(combinedRaw);
 
-    // 1. So khớp Tỉnh / Thành phố (exact trước, substring sau)
+    // 1. So khớp Tỉnh / Thành phố (ưu tiên khớp chính xác trước khi khớp chứa chuỗi con)
     const provinces = await ghnService.getProvinces();
     if (!matchedProvinceId && Array.isArray(provinces)) {
       const cleanCity = cleanString(geoCity);
@@ -172,7 +179,7 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
     // Ánh xạ provinceId v3 sang v2 để tra cứu District GHN (Hà Nội v3 là 1000000 -> v2 là 201)
     const v2ProvinceId = matchedProvinceId === 1000000 ? 201 : matchedProvinceId;
 
-    // 2. So khớp Quận / Huyện theo Tỉnh (exact trước, substring sau)
+    // 2. So khớp Quận / Huyện theo Tỉnh (khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedDistrictId && v2ProvinceId) {
       try {
         const districts = await ghnService.getDistricts(v2ProvinceId);
@@ -213,7 +220,7 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
       } catch {}
     }
 
-    // 2.1 Tra cứu Quận/Huyện từ Phường/Xã (nếu có xã mà chưa xác định được quận — exact trước, substring sau)
+    // 2.1 Tra cứu Quận/Huyện từ Phường/Xã (nếu có xã mà chưa xác định được quận — khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedDistrictId && v2ProvinceId && (geoWard || fallbackInfo.ward || fallbackInfo.wardCode)) {
       try {
         const provWards = await ghnService.getWardsByProvince(v2ProvinceId);
@@ -256,7 +263,7 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
       matchedDistrictName = 'Quận Ba Đình';
     }
 
-    // 3. So khớp Phường / Xã theo Quận (v2 — exact trước, substring sau)
+    // 3. So khớp Phường / Xã theo Quận (v2 — khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedWardCode && matchedDistrictId) {
       try {
         const wards = await ghnService.getWards(matchedDistrictId);

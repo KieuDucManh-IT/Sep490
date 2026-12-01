@@ -1,7 +1,9 @@
 import apiClient from './api';
 
 /**
- * Lấy cấu hình chính sách kinh doanh của chuỗi (Dành cho Shop Owner)
+ * [UC-15] Lấy toàn bộ danh sách chính sách kinh doanh của chuỗi VESTORA (kể cả bản ghi đang ẩn) cho Shop Owner.
+ * - Gọi API: GET /api/shops/policies/my-policy
+ * - Bước tiếp theo: Trả về mảng/dữ liệu chính sách cho OwnerPoliciesPage.fetchPoliciesData() nạp vào trình biên tập.
  */
 export const getMyPolicies = async () => {
   try {
@@ -13,7 +15,9 @@ export const getMyPolicies = async () => {
 };
 
 /**
- * Tạo mới một chính sách kinh doanh (Dành cho Shop Owner)
+ * [UC-15] Tạo mới một chính sách kinh doanh cho chuỗi (BE tự sinh slug key duy nhất từ tiêu đề).
+ * - Gọi API: POST /api/shops/policies (gửi { title, summary, content, isActive }).
+ * - Bước tiếp theo: Trả về document chính sách vừa tạo để OwnerPoliciesPage.handleCreatePolicy() thêm vào danh sách và chọn làm tab hiện tại.
  */
 export const createPolicy = async (policyData) => {
   try {
@@ -25,7 +29,9 @@ export const createPolicy = async (policyData) => {
 };
 
 /**
- * Cập nhật toàn bộ hoặc danh sách cấu hình chính sách kinh doanh (Dành cho Shop Owner)
+ * [UC-15] Lưu hàng loạt toàn bộ danh sách chính sách kinh doanh sau khi chỉnh sửa trên giao diện Shop Owner.
+ * - Gọi API: PUT /api/shops/policies/my-policy
+ * - Bước tiếp theo: Trả về danh sách chính sách mới nhất từ MongoDB để OwnerPoliciesPage đồng bộ lại initialPolicies và tắt trạng thái isDirty.
  */
 export const updateMyPolicies = async (policiesData) => {
   try {
@@ -37,7 +43,9 @@ export const updateMyPolicies = async (policiesData) => {
 };
 
 /**
- * Cập nhật một chính sách cụ thể theo ID (Dành cho Shop Owner)
+ * [UC-15] Cập nhật riêng một chính sách cụ thể theo ObjectId hoặc mã định danh slug key.
+ * - Gọi API: PUT /api/shops/policies/:id
+ * - Bước tiếp theo: Trả về bản ghi chính sách đã cập nhật.
  */
 export const updatePolicyByKey = async (id, policyData) => {
   try {
@@ -49,7 +57,9 @@ export const updatePolicyByKey = async (id, policyData) => {
 };
 
 /**
- * Xóa một chính sách theo ID (Dành cho Shop Owner)
+ * [UC-15] Xóa vĩnh viễn một chính sách theo ObjectId hoặc key khỏi danh mục chính sách chuỗi.
+ * - Gọi API: DELETE /api/shops/policies/:id
+ * - Bước tiếp theo: Trả về danh sách chính sách còn lại để OwnerPoliciesPage.handleDeletePolicy() cập nhật UI và chuyển tab đang chọn.
  */
 export const deletePolicy = async (id) => {
   try {
@@ -61,7 +71,9 @@ export const deletePolicy = async (id) => {
 };
 
 /**
- * Lấy danh sách chính sách công khai để hiển thị trên Cổng Khách Hàng
+ * [UC-71] Lấy danh sách chính sách kinh doanh công khai đang kích hoạt để hiển thị cho khách hàng.
+ * - Gọi API: GET /api/shops/policies/public (truyền kèm query `ownerId` nếu có).
+ * - Bước tiếp theo: Trả về danh sách chính sách cho `PolicyPage` lọc/hiển thị các tab nội dung đang bật (`isActive !== false`).
  */
 export const getPublicPolicies = async (ownerId) => {
   try {

@@ -13,20 +13,15 @@ import {
 } from 'lucide-react';
 import { fmtCurrency, requiredPriceText, getProductTagMeta } from '../utils/pricingHelpers';
 
+// [UC-14] Các mốc tỷ lệ % gợi ý nhanh cho Giá thuê/ngày và Tiền cọc dựa trên Giá trị trang phục.
 const RENTAL_PRESETS = [5, 8, 10, 15];
 const DEPOSIT_PRESETS = [30, 50, 70, 100];
 
 /**
- * Modal cấu hình biểu phí & tiền cọc cho sản phẩm (Shop Owner)
- * Đồng bộ hoàn toàn theo hệ thống Vestora Modal Specification:
- * - Thư viện: react-bootstrap Modal (đồng bộ với BranchFormModal, DeleteBranchModal, CreatePolicyModal)
- * - Container & Classes: vestora-modal-dialog, vestora-modal-header, vestora-modal-body, modal-section-card, vestora-modal-footer
- * - /ck:web-design-guidelines: WCAG AA, semantic HTML5 (<output>, <label>), tabular-nums, focus rings, auto-focus
- * - /ck:ui-ux-pro-max: Tailored luxury aesthetics, visual hierarchy, instant live calculation feedback
- * - /ck:ui-styling: Consistent tokens, subtle elevation, responsive dialog
- * - /ck:react-best-practices: Pure component, memoized props, zero re-render waste
- *
- * Lưu ý nghiêm ngặt: Giữ nguyên toàn bộ props, data fields và logic tính toán tự động.
+ * [UC-14] Hộp thoại cấu hình Giá bán / Giá thuê theo ngày & Tiền cọc cho từng mẫu trang phục (Shop Owner).
+ * - Chức năng: Nhập Giá trị định giá trang phục, chọn mốc % hoặc nhập % tùy chỉnh để hệ thống tự tính
+ *   Giá thuê/ngày và Tiền cọc (bảo đảm tiền cọc không vượt quá 100% giá trị trang phục).
+ * - Bước tiếp theo: Khi bấm "Lưu", gọi onSave -> usePricingData.handleSavePrice() -> PATCH /api/products/:id/pricing.
  */
 function PricingEditModal({
   editingItem,
@@ -44,7 +39,7 @@ function PricingEditModal({
 }) {
   const salePriceInputRef = useRef(null);
 
-  // Tự động focus vào ô nhập giá trị khi mở modal
+  // Tự động đưa con trỏ vào ô nhập Giá trị trang phục ngay khi modal mở hoàn tất.
   const handleEntered = () => {
     if (salePriceInputRef.current) {
       salePriceInputRef.current.focus();
@@ -172,7 +167,7 @@ function PricingEditModal({
                 </span>
               </div>
 
-              {/* % Selector Buttons + Custom Input cho Giá Thuê */}
+              {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Giá thuê/ngày */}
               <div className="pricing-calc-input-row">
                 <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý giá thuê">
                   <span className="pricing-preset-hint">Gợi ý nhanh:</span>
@@ -209,7 +204,7 @@ function PricingEditModal({
                 </div>
               </div>
 
-              {/* Kết quả tự tính: Output Card hiển thị giá thuê mỗi ngày */}
+              {/* Thẻ hiển thị Giá thuê mỗi ngày do hệ thống tự động tính (chỉ đọc) */}
               <div className="pricing-locked-card rental-card">
                 <div className="pricing-locked-card-top">
                   <span className="pricing-locked-label rental-label">
@@ -253,7 +248,7 @@ function PricingEditModal({
                 </span>
               </div>
 
-              {/* % Selector Buttons + Custom Input cho Tiền Cọc */}
+              {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Tiền cọc bảo đảm */}
               <div className="pricing-calc-input-row">
                 <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý tiền cọc">
                   <span className="pricing-preset-hint">Gợi ý nhanh:</span>
@@ -290,7 +285,7 @@ function PricingEditModal({
                 </div>
               </div>
 
-              {/* Kết quả tự tính: Output Card hiển thị số tiền cọc */}
+              {/* Thẻ hiển thị Tiền cọc bảo đảm do hệ thống tự động tính (chỉ đọc) */}
               <div className="pricing-locked-card deposit-card">
                 <div className="pricing-locked-card-top">
                   <span className="pricing-locked-label deposit-label">

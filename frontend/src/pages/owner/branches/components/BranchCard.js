@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { DEFAULT_SHOP_IMAGE, DEFAULT_SHOP_BANNER } from '../utils/branchConstants';
 
+/**
+ * [UC-13] Thẻ hiển thị tóm tắt một chi nhánh trong lưới quản lý của Shop Owner.
+ * - Chức năng: Hiển thị ảnh bìa/logo, trạng thái (Hoạt động/Tạm ngưng), địa chỉ, SĐT, Quản lý phụ trách
+ *   và các nút thao tác: Sửa (onOpenEdit), Tạm ngưng/Mở lại (onToggleSuspend -> PUT /api/shops/:id/toggle-suspend),
+ *   Xóa (onOpenDelete -> mở DeleteBranchModal) và Xem bản đồ (onOpenMap).
+ */
 export default function BranchCard({
   branch,
   onEdit,

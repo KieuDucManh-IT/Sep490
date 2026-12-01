@@ -20,7 +20,11 @@ export const RADIUS_OPTIONS = [
 ];
 
 /**
- * Custom hook managing all shop radar data, GPS sync, distance calculations, and filters
+ * [UC-43] Custom hook quản lý dữ liệu bản đồ showroom, đồng bộ vị trí khách hàng, tính khoảng cách đường bộ và lọc/sắp xếp chi nhánh gần nhất.
+ * - Gọi API:
+ *   + GET /api/shops (getShopsListApi) tải danh sách cửa hàng trong hệ thống.
+ *   + GET /api/shops/reverse-geocode (reverseGeocodeApi) nhận diện Tỉnh/Thành khi khách bấm định vị GPS nhanh (handleQuickGps).
+ * - Lắng nghe sự kiện toàn cục 'userLocationChanged' để tự tính lại khoảng cách khi khách đổi vị trí trên Header.
  */
 export function useShopRadarData(initialQuery = {}) {
   const [userLocation, setLocationState] = useState(getUserLocation);
@@ -28,7 +32,7 @@ export function useShopRadarData(initialQuery = {}) {
   const [rawShops, setRawShops] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
+  // Các state bộ lọc bán kính, tìm kiếm, cửa hàng đang chọn và thông báo GPS
   const [selectedRadius, setSelectedRadius] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -40,6 +44,7 @@ export function useShopRadarData(initialQuery = {}) {
   const productId = initialQuery.productId || '';
   const variantId = initialQuery.variantId || '';
 
+  //Hiện thông báo nhanh rồi tự động ẩn sau 4 giây
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -47,7 +52,7 @@ export function useShopRadarData(initialQuery = {}) {
     }, 4000);
   }, []);
 
-  // 1. Debounce search input
+  // 1. Trì hoãn từ khóa tìm kiếm 180ms sau khi ngừng gõ để tránh lọc lại liên tục
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
@@ -55,7 +60,11 @@ export function useShopRadarData(initialQuery = {}) {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // 2. Listen for global location changes
+  // 2. Đồng bộ vị trí người dùng vào trang bản đồ 
+  // Khi người dùng đổi tỉnh/thành hoặc bấm GPS ở nơi khác (như trên NavbarLocationWidget),
+  //  sự kiện 'userLocationChanged' được phát ra → handleLocationChange đọc lại getUserLocation()
+  //  và cập nhật userLocation cho hook này để tính lại khoảng cách & sắp xếp lại các cửa hàng gần nhất.
+  // Khi rời trang (unmount), removeEventListener gỡ lắng nghe để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     const handleLocationChange = () => {
       setLocationState(getUserLocation());
@@ -77,6 +86,7 @@ export function useShopRadarData(initialQuery = {}) {
           params.startDate = startDate;
           params.dueDate = dueDate;
         }
+        //Lấy danh sách shop
         const res = await getShopsListApi(params);
         if (isMounted && res?.success && Array.isArray(res.data)) {
           setRawShops(res.data);
@@ -93,7 +103,7 @@ export function useShopRadarData(initialQuery = {}) {
     };
   }, [productId, variantId, startDate, dueDate]);
 
-  // 4. Process shops: Compute distance, road distance, travel time & sort
+  // 4. Tính khoảng cách đường chim bay/đường bộ, thời gian di chuyển ước tính rồi lọc và sắp xếp các showroom gần nhất
   const processedShops = useMemo(() => {
     const userLat = userLocation?.latitude;
     const userLng = userLocation?.longitude;
@@ -135,7 +145,7 @@ export function useShopRadarData(initialQuery = {}) {
       };
     });
 
-    // Filter by search keyword
+    // Lọc danh sách theo từ khóa tìm kiếm (tên hoặc địa chỉ cửa hàng)
     const cleanSearch = debouncedSearch.trim().toLowerCase();
     const filtered = enriched.filter((s) => {
       if (onlyAvailable && (productId || variantId) && !s.availability?.hasStock) return false;
@@ -146,7 +156,7 @@ export function useShopRadarData(initialQuery = {}) {
       );
     });
 
-    // Filter by radius
+    // Lọc theo bán kính đường bộ được chọn (ALL sẽ giữ toàn bộ)
     const radiusConfig = RADIUS_OPTIONS.find((r) => r.id === selectedRadius);
     const radiusFiltered = filtered.filter((s) => {
       if (!radiusConfig || radiusConfig.id === 'ALL') return true;
@@ -154,7 +164,7 @@ export function useShopRadarData(initialQuery = {}) {
       return s.roadDistanceKm <= radiusConfig.km;
     });
 
-    // Sort: Nearest road distance first, then no GPS at the end
+    // Sắp xếp tăng dần theo khoảng cách đường bộ gần nhất; cơ sở chưa có GPS đẩy xuống cuối theo tên
     return radiusFiltered.sort((a, b) => {
       if (a.roadDistanceKm != null && b.roadDistanceKm != null) {
         return a.roadDistanceKm - b.roadDistanceKm;
@@ -165,7 +175,8 @@ export function useShopRadarData(initialQuery = {}) {
     });
   }, [rawShops, userLocation, debouncedSearch, selectedRadius, onlyAvailable, productId, variantId]);
 
-  // Set default selected store once loaded or when current selection is filtered out
+  // dùng để luôn giữ selectedStore hợp lệ với danh sách đang hiển thị 
+  // (Đảm bảo trên bản đồ và sidebar không bị kẹt trạng thái đang chọn một cửa hàng đã bị lọc ẩn đi.)
   useEffect(() => {
     if (processedShops.length === 0) {
       setSelectedStore(null);
@@ -177,7 +188,12 @@ export function useShopRadarData(initialQuery = {}) {
     }
   }, [processedShops, selectedStore]);
 
-  // 5. GPS Re-locate action
+  /**
+   * [UC-43] Định vị nhanh vị trí GPS hiện tại của khách hàng từ trình duyệt (Geolocation API):
+   * - Gọi API: GET /api/shops/reverse-geocode (reverseGeocodeApi) để nhận diện tên Tỉnh/Thành từ tọa độ.
+   * - Bước tiếp theo: Lưu tọa độ & thành phố qua setUserLocation() (đồng thời phát sự kiện toàn cục),
+   *   cập nhật userLocation trong state để useMemo tính lại khoảng cách tới từng showroom.
+   */
   const handleQuickGps = useCallback(() => {
     if (!navigator.geolocation) {
       showToast('Trình duyệt của bạn chưa hỗ trợ tính năng định vị.');
@@ -223,6 +239,10 @@ export function useShopRadarData(initialQuery = {}) {
     );
   }, [userLocation?.city, showToast]);
 
+  //Trả về (API) của custom hook: 
+  // gom toàn bộ state, dữ liệu cửa hàng đã tính toán/lọc (processedShops), 
+  // cờ trạng thái (locating, loading, hasProductFilter) 
+  // và các hàm điều khiển để ShopMapPage lấy ra render UI.
   return {
     userLocation,
     locating,

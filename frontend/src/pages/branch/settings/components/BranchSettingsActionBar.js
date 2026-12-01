@@ -2,6 +2,10 @@ import React from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { AlertCircle, CheckCircle2, RotateCcw, Save } from 'lucide-react';
 
+/**
+ * [UC-12] Thanh thao tác cố định phía dưới form cài đặt chi nhánh.
+ * - Hiển thị trạng thái thay đổi (isDirty), nút "Hoàn Tác" (onReset) và nút submit "Lưu Cập Nhật Cửa Hàng" (kích hoạt handleSubmit -> PUT /api/shops/:id/info).
+ */
 export default function BranchSettingsActionBar({ isDirty, saving, onReset }) {
   return (
     <div className="branch-action-bar">

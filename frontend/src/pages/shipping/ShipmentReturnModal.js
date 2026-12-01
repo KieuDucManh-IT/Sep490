@@ -64,6 +64,11 @@ const RETURN_APIS = {
   },
 };
 
+/**
+ * [UC-53] Modal tạo yêu cầu/vận đơn thu hồi hàng trả về cửa hàng qua GHN (dùng cho cả đơn thuê và đơn mua).
+ * API gọi tới: getGHNProvincesApi, getGHNWardsApi/getGHNWardsByProvinceApi (thông qua useAdministrativeDivisions) và createReturnShipmentApi (`POST /api/shipping/create-return`).
+ * Bước tiếp theo: chọn sản phẩm & số lượng hoàn -> xác thực địa chỉ/SĐT lấy hàng -> gửi createReturnShipmentApi -> gọi onSuccess và đóng modal.
+ */
 export default function ShipmentReturnModal({
   show,
   onClose,
@@ -79,6 +84,9 @@ export default function ShipmentReturnModal({
   const itemIdOf = (it) =>
     String(it._id || it.id || it.detailId || '');
 
+  /**
+   * [UC-53] Xác định số lượng tối đa cho phép chọn hoàn trả ở từng dòng sản phẩm (đơn mua dùng quantity, đơn thuê ưu tiên remainingQuantity).
+   */
   const getItemMaxQty = useCallback(
     (it) =>
       Math.max(
@@ -134,7 +142,7 @@ export default function ShipmentReturnModal({
     handleWardChange,
   } = useAdministrativeDivisions(show);
 
-  // Form State.
+  // Trạng thái biểu mẫu thông tin người trả, kích thước kiện hàng, chọn món trả và chống gửi dồn
   const [fromName, setFromName] = useState('');
   const [fromPhone, setFromPhone] = useState('');
   const [fromAddress, setFromAddress] = useState('');
@@ -150,7 +158,7 @@ export default function ShipmentReturnModal({
   const [cooldown, setCooldown] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Khóa nút chống gửi dồn, tránh rate-limit GHN.
+  // Đếm ngược thời gian chờ (cooldown) để khóa nút gửi khi GHN báo giới hạn tốc độ 429
   useEffect(() => {
     if (cooldown <= 0) return;
 
@@ -313,6 +321,11 @@ export default function ShipmentReturnModal({
     handleProvinceChange,
   ]);
 
+  /**
+   * [UC-53] Xử lý gửi biểu mẫu tạo yêu cầu/vận đơn thu hồi hàng qua GHN (hỗ trợ đơn thuê và đơn mua).
+   * API gọi tới: createReturnShipmentApi -> POST /api/shipping/create-return.
+   * Bước tiếp theo: kiểm tra tỉnh/xã, chuẩn hóa SĐT (+84/84), lọc sản phẩm được chọn -> dựng payload (kèm cờ isNewFromAddress cho GHN v3) -> gọi API, nếu thành công gọi onSuccess(res.data) và đóng modal, nếu 429 qua formatShippingError thì bật cooldown 5 giây.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -515,6 +528,9 @@ export default function ShipmentReturnModal({
       );
     });
 
+  /**
+   * [UC-53] Tính số lượng sản phẩm đang được chọn hoàn trả của một dòng đơn hàng (giới hạn trong khoảng 1..maxQty nếu đã tick chọn, ngược lại trả 0).
+   */
   const selectedQtyOf = (it) => {
     const sel = selectedMap[itemIdOf(it)];
 
@@ -592,6 +608,9 @@ export default function ShipmentReturnModal({
     0
   );
 
+  /**
+   * [UC-53] Ước tính tiền cọc hoàn lại cho từng dòng trang phục thuê theo số lượng khách chọn trả (ưu tiên đơn giá cọc từng sản phẩm, fallback phân bổ tỷ lệ theo giá trị đơn).
+   */
   const estimateRentalItemDeposit = (it, selQty) => {
     const perUnit = Number(it.depositPerUnit || 0);
 
@@ -680,7 +699,7 @@ export default function ShipmentReturnModal({
     >
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content border-0 shadow">
-          {/* Header */}
+          {/* Phần đầu modal: tiêu đề tạo/yêu cầu vận đơn thu hồi GHN, mã đơn và nút đóng */}
           <div className="modal-header bg-light border-bottom">
             <div className="d-flex align-items-center gap-2">
               <div className="p-2 rounded bg-warning text-dark">
@@ -716,7 +735,7 @@ export default function ShipmentReturnModal({
             />
           </div>
 
-          {/* Body */}
+          {/* Phần thân modal: cảnh báo lỗi, địa chỉ cửa hàng nhận hàng hoàn, người trả, địa giới GHN, danh sách món trả và thông số kiện hàng */}
           <div className="modal-body p-4">
             {errorMsg && (
               <div className="alert alert-danger py-2 px-3 small d-flex align-items-center gap-2 mb-3">
@@ -1223,7 +1242,7 @@ export default function ShipmentReturnModal({
             </form>
           </div>
 
-          {/* Footer */}
+          {/* Phần chân modal: nút Hủy bỏ và nút Gửi yêu cầu / Xác nhận tạo đơn thu hồi GHN (hiển thị trạng thái đang gửi & đếm ngược cooldown) */}
           <div className="modal-footer bg-light border-top">
             <button
               type="button"

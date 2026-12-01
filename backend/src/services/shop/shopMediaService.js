@@ -6,20 +6,15 @@ import { uploadToCloudinary } from '../../config/cloudinary.js';
 import { validationError } from '../../validations/shop/shopValidation.js';
 
 /**
- * Xử lý tối ưu hóa hình ảnh gian hàng (Logo chi nhánh hoặc Ảnh bìa cửa hàng):
- * 1. Kiểm tra kích thước và định dạng file (tối đa 10MB).
+ * [UC-12 / UC-13] Xử lý tối ưu hóa và lưu trữ ảnh Logo/Banner chi nhánh (được gọi từ shopController.uploadShopImage).
+ * - Route đầu vào: POST /api/shops/upload-image
+ * 1. Kiểm tra file buffer tồn tại và dung lượng tối đa 10MB.
  * 2. Nén và định cỡ bằng Sharp (WebP chất lượng 85%):
  *    - Logo chi nhánh (avatar): 512x512 pixels (fit cover).
  *    - Ảnh bìa cửa hàng (banner): 1920x1080 pixels (fit inside).
- * 3. Tải lên dịch vụ lưu trữ đám mây Cloudinary.
- * 4. Tự động dự phòng lưu cục bộ (Local fallback) nếu Cloudinary mất kết nối mạng.
- *
- * @param {object} params
- * @param {object} params.file - Đối tượng file từ Multer (có buffer và mimetype)
- * @param {string} params.imageType - Loại ảnh: 'avatar' | 'banner'
- * @param {string} params.host - Host name của ứng dụng (để sinh URL local nếu cần)
- * @param {string} params.protocol - Protocol http hoặc https
- * @returns {Promise<{ url: string, public_id?: string, message: string }>}
+ * 3. Tải lên dịch vụ lưu trữ đám mây Cloudinary (uploadToCloudinary).
+ * 4. Tự động dự phòng lưu cục bộ (/uploads/shops/...) nếu Cloudinary lỗi/mất mạng.
+ * - Bước tiếp theo: Trả về { success, url, public_id, message } cho controller trả về FE.
  */
 export const processAndUploadShopMedia = async ({ file, imageType = 'avatar', host = 'localhost:5001', protocol = 'http' }) => {
   if (!file || !file.buffer) {

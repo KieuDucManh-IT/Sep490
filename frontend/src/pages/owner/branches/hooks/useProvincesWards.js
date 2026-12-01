@@ -3,6 +3,9 @@ import { FALLBACK_PROVINCES } from '../utils/branchConstants';
 import { getGHNNewProvincesApi, getGHNNewWardsApi } from '../../../../services/shippingApi';
 import { extractV3ProvinceId, findBestAdminMatch } from '../utils/branchHelpers';
 
+/**
+ * [UC-12 / UC-13] Chuẩn hóa một bản ghi Tỉnh/Thành từ API GHN v3 (gán thống nhất code, _id, provinceId, name).
+ */
 const normalizeProvince = (p) => ({
   ...p,
   _id: p._id,
@@ -11,6 +14,9 @@ const normalizeProvince = (p) => ({
   name: p.name,
 });
 
+/**
+ * [UC-12 / UC-13] Chuẩn hóa một bản ghi Phường/Xã từ API GHN v3 (giữ chuỗi wardCode đồng nhất để gửi về BE).
+ */
 const normalizeWard = (w) => ({
   ...w,
   _id: w._id,
@@ -19,6 +25,14 @@ const normalizeWard = (w) => ({
   name: w.name,
 });
 
+/**
+ * [UC-12 / UC-13] Hook dùng chung tải danh mục Tỉnh/Thành phố & Phường/Xã chuẩn GHN v3 (có cache & chống race condition).
+ * - Gọi API:
+ *   + GET /api/shipping/master-data/provinces-new (1 lần khi mount)
+ *   + GET /api/shipping/master-data/wards-new/:provinceId (khi chọn Tỉnh hoặc đối soát địa chỉ)
+ * - Bước tiếp theo: Trả về { provinces, wards, loadingProvinces, loadingWards, fetchWardsByProvince, setWards }.
+ */
+//GET /api/shipping/master-data/provinces-new
 export function useProvincesWards() {
   const [provinces, setProvinces] = useState([]);
   const [loadingProvinces, setLoadingProvinces] = useState(false);
@@ -31,6 +45,7 @@ export function useProvincesWards() {
   const wardCache = useRef({});
   const latestWardReqRef = useRef(0);
 
+  // Khởi tạo danh mục Tỉnh/Thành GHN v3 1 lần khi mount (gọi GET /api/shipping/master-data/provinces-new, lỗi thì dùng FALLBACK_PROVINCES).
   useEffect(() => {
     let isMounted = true;
     setLoadingProvinces(true);
@@ -65,6 +80,11 @@ export function useProvincesWards() {
     };
   }, []);
 
+  /**
+   * [UC-12 / UC-13] Tải danh sách Phường/Xã theo Tỉnh/Thành đang chọn.
+   * - Kiểm tra bộ nhớ đệm wardCache trước; nếu chưa có thì gọi GET /api/shipping/master-data/wards-new/:provinceId.
+   * - Dùng latestWardReqRef đánh số thứ tự request để hủy kết quả cũ nếu người dùng đổi tỉnh liên tục (tránh race condition).
+   */
   const fetchWardsByProvince = useCallback(
     async (provinceName, provinceOption) => {
       const reqId = ++latestWardReqRef.current;

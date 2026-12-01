@@ -37,8 +37,14 @@ import {
 
 export { resolveBranchShippingInfo };
 
+// Tập khóa theo dõi các đơn đang xử lý tạo vận đơn in-flight nhằm chặn bấm đúp/gọi song song gây trùng vận đơn GHN
 const inFlightOrderLocks = new Set();
 
+/**
+ * [UC-53] Khóa tuần tự theo lockKey cho thao tác tạo vận đơn đi/thu hồi trên cùng một đơn hàng.
+ * Gọi từ: createOutboundShipment, createReturnShipment.
+ * Bước tiếp theo: nếu lockKey đang tồn tại trả về HTTP 409; ngược lại thực thi fn() và luôn giải phóng lock trong finally.
+ */
 const withOrderLock = async (lockKey, fn) => {
   if (inFlightOrderLocks.has(lockKey)) {
     throw fail('Đang xử lý tạo vận đơn GHN cho đơn hàng này, vui lòng đợi.', 409);
@@ -51,7 +57,10 @@ const withOrderLock = async (lockKey, fn) => {
   }
 };
 
-/** Gọi GHN tạo đơn và tăng ghnCreateAttempts khi timeout để lần retry sinh mã mới tránh trùng. */
+/**
+ * [UC-53] Gọi GHN API tạo đơn và tăng ghnCreateAttempts khi bị timeout để lần thử lại sinh clientOrderCode mới, tránh GHN chặn trùng mã.
+ * Gọi từ: executeShipment (trong createOutboundShipment), executeReturnShipment.
+ */
 const createGhnOrderWithTimeoutTracking = async ({ OrderModel, orderId, payload }) => {
   try {
     return await ghnService.createGHNOrder(payload);
@@ -63,6 +72,10 @@ const createGhnOrderWithTimeoutTracking = async ({ OrderModel, orderId, payload 
   }
 };
 
+/**
+ * [UC-53] Hoàn tác hủy vận đơn vừa tạo trên GHN khi bước lưu DB hoặc cập nhật trạng thái đơn hàng sau đó gặp lỗi.
+ * Bước tiếp theo: nếu GHN báo quá tải ("too many"/"processing") thì đợi 1.2s rồi thử hủy lại một lần nữa; nếu vẫn lỗi thì ghi log cảnh báo vận đơn mồ côi.
+ */
 const rollbackGhnOrder = async (orderCode, shopId) => {
   if (!orderCode) return true;
   try {
@@ -85,6 +98,10 @@ const rollbackGhnOrder = async (orderCode, shopId) => {
   }
 };
 
+/**
+ * [UC-53] Hoàn tác đồng bộ cả vận đơn trên GHN và bản ghi OrderShipment trong MongoDB khi cập nhật Order sau đó thất bại.
+ * Bước tiếp theo: chỉ xóa OrderShipment sau khi GHN hủy thành công; nếu GHN hủy thất bại thì giữ bản ghi để đối soát và tăng ghnCreateAttempts.
+ */
 const rollbackSavedShipmentAndGhn = async ({ savedShipmentId, orderCode, shopId, OrderModel, orderId }) => {
   const ghnCanceled = await rollbackGhnOrder(orderCode, shopId);
   if (ghnCanceled) {
@@ -96,6 +113,10 @@ const rollbackSavedShipmentAndGhn = async ({ savedShipmentId, orderCode, shopId,
   }
 };
 
+/**
+ * [UC-53] Kiểm tra điều kiện gán hiện vật kho của đơn thuê trước khi tạo vận đơn GHN chiều đi.
+ * Chú ý: chỉ chặn khi đơn đã bắt đầu gán dở dang (0 < assignedCount < totalRequired); đơn chưa gán mã vạch (0/N) vẫn cho phép tạo vận đơn.
+ */
 const assertRentalItemsAssignedIfPresent = async (orderId) => {
   const rawQuery = RentalOrderDetail.find({ rentalOrderId: orderId });
   const details = typeof rawQuery?.lean === 'function'
@@ -116,6 +137,9 @@ const assertRentalItemsAssignedIfPresent = async (orderId) => {
   }
 };
 
+/**
+ * [UC-53] Chuẩn hóa và kiểm tra thông số kiện hàng (khối lượng/dài/rộng/cao) phải là số hữu hạn lớn hơn 0, áp dụng giá trị mặc định nếu bỏ trống.
+ */
 const parsePositiveMeasure = (val, defaultVal, label) => {
   const num = val === undefined || val === null || val === '' ? defaultVal : Number(val);
   if (!Number.isFinite(num) || num <= 0) {
@@ -124,7 +148,10 @@ const parsePositiveMeasure = (val, defaultVal, label) => {
   return num;
 };
 
-/** Lưu vận đơn vào DB; hoàn tác hủy đơn trên GHN nếu ghi DB thất bại để tránh đơn mồ côi. */
+/**
+ * [UC-53] Lưu bản ghi OrderShipment vào MongoDB; tự động hoàn tác hủy đơn trên GHN nếu ghi DB lỗi để tránh tạo đơn mồ côi.
+ * Nếu gặp lỗi trùng khóa unique E11000 thì trả về HTTP 409 yêu cầu người dùng tải lại.
+ */
 const saveShipmentOrRollbackGhn = async (recordParams, shopId = undefined) => {
   try {
     return await saveShipmentRecord(recordParams);
@@ -138,7 +165,9 @@ const saveShipmentOrRollbackGhn = async (recordParams, shopId = undefined) => {
 };
 
 /**
- * 1. Tính cước phí giao hàng ước tính theo vị trí Cửa hàng chi nhánh (Hỗ trợ GHN v3)
+ * [UC-53] Tính cước phí giao hàng ước tính theo vị trí Cửa hàng chi nhánh (hỗ trợ cả GHN v3 và v2).
+ * Gọi từ: calculateFeeHandler (`POST /api/shipping/calculate-fee`).
+ * Bước tiếp theo: kiểm tra input qua calculateFeeSchema -> lấy thông tin chi nhánh từ DB -> chuẩn hóa điểm đi/đến (v3 hoặc fallback resolveGpsToGhn) -> gọi ghnService.calculateShippingFee.
  */
 export const calculateOrderShippingFee = async (user, params = {}) => {
   const validParams = validateShippingInput(calculateFeeSchema, params);
@@ -286,7 +315,9 @@ export const calculateOrderShippingFee = async (user, params = {}) => {
 };
 
 /**
- * 2. Tạo vận đơn xuất hàng (Outbound: Cửa hàng -> Khách hàng) (Hỗ trợ GHN v3)
+ * [UC-53] Tạo vận đơn xuất hàng chiều đi (Outbound: Cửa hàng -> Khách hàng) qua GHN (hỗ trợ cả GHN v3 và v2).
+ * Gọi từ: createOutboundHandler (`POST /api/shipping/create-outbound`).
+ * Bước tiếp theo: khóa đơn theo orderId -> kiểm tra điều kiện giao/nhận showroom & trạng thái đơn -> chuẩn hóa người gửi/nhận -> gọi GHN tạo đơn & lưu OrderShipment (hoàn tác nếu lỗi DB) -> cập nhật shippingAddress/orderStatus về đơn hàng.
  */
 export const createOutboundShipment = async (user, payload = {}) => {
   const validPayload = validateShippingInput(createOutboundSchema, payload);
@@ -599,7 +630,9 @@ export const createOutboundShipment = async (user, payload = {}) => {
 };
 
 /**
- * 3. Tạo vận đơn thu hồi (Return: Khách hàng -> Cửa hàng) cho Đơn thuê & Đơn mua (Hỗ trợ GHN v3)
+ * [UC-53] Tạo vận đơn thu hồi hàng trả về cửa hàng (Return: Khách hàng -> Cửa hàng) cho Đơn thuê và Đơn mua (hỗ trợ GHN v3 và v2).
+ * Gọi từ: createReturnHandler (`POST /api/shipping/create-return`).
+ * Bước tiếp theo: khóa tuần tự theo `return:<orderType>:<orderId>` qua withOrderLock rồi gọi executeReturnShipment.
  */
 export const createReturnShipment = async (user, payload = {}) => {
   const { orderId, orderType = 'rental' } = payload;
@@ -611,6 +644,9 @@ export const createReturnShipment = async (user, payload = {}) => {
   );
 };
 
+/**
+ * [UC-53] Luồng thực thi tạo vận đơn thu hồi qua GHN: kiểm tra trạng thái đơn/vận đơn đang chạy -> chuẩn bị dữ liệu trả (sale/rental) -> suy luận địa chỉ lấy hàng v3/v2 -> đảo chiều gửi (Khách)/nhận (Cửa hàng) -> tạo đơn GHN (phí chiều thu hồi shop chịu `paymentTypeId: 2`) -> lưu DB hoặc hoàn tác GHN nếu lỗi.
+ */
 const executeReturnShipment = async (user, payload = {}) => {
   const {
     orderId,
@@ -794,6 +830,7 @@ const executeReturnShipment = async (user, payload = {}) => {
     ? `RET-${order.orderCode}-R${returnAttemptOffset}`
     : `RET-${order.orderCode}`;
 
+  // Khóa lạc quan (optimistic lock) theo returnFlowVersion cho đơn thuê để chặn 2 request tạo đơn thu hồi chạy song song sau khi vượt qua check ban đầu
   if (!isSale && RentalOrder.db?.readyState === 1) {
     const versionFilter = order.returnFlowVersion == null
       ? { $or: [{ returnFlowVersion: 0 }, { returnFlowVersion: null }, { returnFlowVersion: { $exists: false } }] }
@@ -871,6 +908,7 @@ const executeReturnShipment = async (user, payload = {}) => {
     }, storeReceiver.ghnShopId);
   }
 
+  // Với đơn mua (sale): mở MongoDB transaction tạo phiếu SalesReturn + SalesReturnDetail, khóa trạng thái SalesOrder.returnStatus từ 'none' -> 'requested' và lưu OrderShipment
   try {
     return await inTransaction(async (session) => {
       const locId = order.locationId?._id || order.locationId;
@@ -935,13 +973,16 @@ const executeReturnShipment = async (user, payload = {}) => {
       });
     });
   } catch (dbErr) {
+    // Hoàn tác hủy vận đơn trên GHN nếu lưu SalesReturn/OrderShipment vào DB thất bại để tránh tạo đơn mồ côi
     await rollbackGhnOrder(ghnRes?.order_code, storeReceiver.ghnShopId);
     throw dbErr;
   }
 };
 
 /**
- * 4. Hủy vận đơn trên GHN
+ * [UC-53] Hủy vận đơn đang ở trạng thái chuẩn bị lấy hàng (`preparing`) trên cổng GHN và cập nhật DB.
+ * Gọi từ: cancelShipmentHandler (`PUT /api/shipping/:id/cancel`).
+ * Bước tiếp theo: xác thực quyền chi nhánh -> chặn vận đơn mô phỏng hoặc khác `preparing` -> gọi ghnService.cancelGHNOrder (bỏ qua nếu GHN đã hủy/không tồn tại) -> lưu trạng thái `cancelled` và đồng bộ `syncSalesReturnShipmentStatus` nếu là đơn hoàn hàng mua.
  */
 export const cancelShipment = async (user, shipmentId, reason = '') => {
   if (!mongoose.isValidObjectId(shipmentId)) {
@@ -1002,7 +1043,9 @@ export const cancelShipment = async (user, shipmentId, reason = '') => {
 };
 
 /**
- * 5. Lấy danh sách vận đơn theo Order ID
+ * [UC-53] Lấy danh sách toàn bộ vận đơn (outbound & return) theo Order ID và tự động đồng bộ trạng thái mới nhất từ GHN cho các vận đơn đang xử lý/đang giao (`preparing`, `shipped`).
+ * Gọi từ: getShipmentsByOrderHandler (`GET /api/shipping/order/:orderType/:orderId`).
+ * Bước tiếp theo: kiểm tra quyền truy cập đơn hàng -> truy vấn OrderShipment sắp xếp mới nhất -> gọi song song `syncSingleShipmentFromGHN` (thuộc UC-72) -> trả về danh sách vận đơn.
  */
 export const getShipmentsByOrderId = async (user, orderType, orderId) => {
   await fetchOrderAndValidateScope(user, orderType, orderId);

@@ -484,6 +484,7 @@ export default function RentalOrderDetailModal({
               const hasActiveOutbound = shipments.some(
                 (s) => s.shipmentType === 'outbound' && ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)
               );
+              // Kiểm tra còn vận đơn thu hồi GHN đang chạy hoặc đã giao về shop nhưng chưa nghiệm thu (settled)
               const hasActiveReturn = shipments.some(
                 (s) =>
                   s.shipmentType === 'return' &&
@@ -492,6 +493,7 @@ export default function RentalOrderDetailModal({
               );
               const isFinished = ['returned', 'cancelled'].includes(order.rentalStatus || order.status);
               const canCreateOutbound = !isReadOnly && !isPickup && !hasActiveOutbound && !isFinished && (order.rentalStatus || order.status) === 'confirmed';
+              // Cho phép tạo vận đơn thu hồi đồ thuê qua GHN khi chưa có vận đơn thu hồi đang chạy và đơn đang thuê/trả dở/quá hạn
               const canCreateReturn = !isReadOnly && !hasActiveReturn && !isFinished && ['renting', 'partially_returned', 'overdue'].includes(order.rentalStatus || order.status);
 
               return (
@@ -700,7 +702,7 @@ export default function RentalOrderDetailModal({
         onSuccess={() => refetchOrder()}
       />
 
-      {/* Shipment Return Modal */}
+      {/* [Đồng phụ trách - Trả hàng GHN] Modal tạo mới hoặc tạo lại (initialShipment={retryShipment}) vận đơn thu hồi đồ thuê qua GHN (gọi createReturnShipmentApi -> POST /api/shipping/create-return) rồi tải lại đơn */}
       <ShipmentReturnModal
         show={isReturnShipmentOpen}
         onClose={() => {

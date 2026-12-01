@@ -19,7 +19,8 @@ import '../../styles/AdminDashboard.css';
 import '../../styles/OwnerPolicies.css';
 
 /**
- * Chuẩn hóa danh sách chính sách thành mảng các đối tượng chính sách
+ * [UC-15] Chuẩn hóa dữ liệu chính sách trả về từ Backend (hỗ trợ cả dạng mảng hoặc object key-value cũ)
+ * thành danh sách đồng nhất phục vụ trình biên tập.
  */
 const normalizePoliciesArray = (raw) => {
   if (Array.isArray(raw)) {
@@ -43,6 +44,16 @@ const normalizePoliciesArray = (raw) => {
   return [];
 };
 
+/**
+ * [UC-15] Trang Cấu hình Chính sách Kinh doanh toàn chuỗi dành cho Shop Owner.
+ * - Kết nối API thông qua businessPolicyService:
+ *   + GET /api/shops/policies/my-policy (tải toàn bộ danh sách chính sách)
+ *   + POST /api/shops/policies (tạo chính sách mới qua CreatePolicyModal)
+ *   + PUT /api/shops/policies/my-policy (lưu hàng loạt thay đổi trên các tab)
+ *   + DELETE /api/shops/policies/:id (xóa chính sách)
+ * - Bước tiếp theo: Điều phối giao diện gồm danh mục tab (PolicyNavList), trình soạn thảo (PolicyEditorCard)
+ *   và thanh lưu nổi (ShopSettingsActionBar).
+ */
 export default function OwnerPoliciesPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeId, setActiveId] = useState('');
@@ -56,7 +67,11 @@ export default function OwnerPoliciesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Tải dữ liệu chính sách từ Backend
+  /**
+   * [UC-15] Tải toàn bộ chính sách chuỗi từ máy chủ và thiết lập tab đang chọn mặc định.
+   * - Gọi API: GET /api/shops/policies/my-policy (getMyPolicies).
+   * - Bước tiếp theo: Sao chép bản gốc sang initialPolicies để theo dõi thay đổi chưa lưu (isDirty).
+   */
   const fetchPoliciesData = useCallback(async () => {
     setLoading(true);
     try {
@@ -91,13 +106,13 @@ export default function OwnerPoliciesPage() {
     fetchPoliciesData();
   }, [fetchPoliciesData]);
 
-  // Kiểm tra trạng thái có thay đổi dữ liệu chưa lưu (isDirty)
+  // So sánh dữ liệu đang chỉnh sửa với bản gốc để xác định có thay đổi chưa lưu hay không.
   const isDirty = useMemo(() => {
     if (!policies || !initialPolicies) return false;
     return JSON.stringify(policies) !== JSON.stringify(initialPolicies);
   }, [policies, initialPolicies]);
 
-  // Cảnh báo người dùng khi cố đóng tab / rời trang khi còn thay đổi chưa lưu
+  // Cảnh báo trình duyệt nếu Shop Owner đóng/tải lại trang khi vẫn còn chỉnh sửa chưa lưu.
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
@@ -111,14 +126,18 @@ export default function OwnerPoliciesPage() {
     };
   }, [isDirty]);
 
-  // Cập nhật từng trường của chính sách đang chọn
+  /**
+   * [UC-15] Cập nhật một trường (title, summary, content, isActive) của chính sách theo ID trong state cục bộ.
+   */
   const handleFieldChange = useCallback((id, field, value) => {
     setPolicies((prev) =>
       prev.map((item) => (item._id === id ? { ...item, [field]: value } : item))
     );
   }, []);
 
-  // Khôi phục về dữ liệu ban đầu
+  /**
+   * [UC-15] Hoàn tác toàn bộ chỉnh sửa chưa lưu về lại trạng thái initialPolicies ban đầu.
+   */
   const handleReset = useCallback(() => {
     if (initialPolicies) {
       setPolicies(JSON.parse(JSON.stringify(initialPolicies)));
@@ -130,7 +149,11 @@ export default function OwnerPoliciesPage() {
     }
   }, [initialPolicies]);
 
-  // Lưu các chỉnh sửa chính sách lên máy chủ
+  /**
+   * [UC-15] Kiểm tra hợp lệ toàn bộ danh sách chính sách (không rỗng, không trùng tên) và gửi lưu hàng loạt lên máy chủ.
+   * - Gọi API: PUT /api/shops/policies/my-policy (updateMyPolicies).
+   * - Bước tiếp theo: Cập nhật đồng bộ policies + initialPolicies theo kết quả từ server và hiện thông báo Toast.
+   */
   const handleSave = async (e) => {
     if (e) e.preventDefault();
     if (!isDirty || saving) return;
@@ -147,7 +170,7 @@ export default function OwnerPoliciesPage() {
       return;
     }
 
-    // Validate tên chính sách không được trùng lặp
+    // Kiểm tra trùng tiêu đề trên toàn bộ danh sách (không phân biệt hoa/thường); nếu trùng sẽ chuyển tab về mục bị trùng.
     const seenTitles = new Map();
     for (let i = 0; i < policies.length; i++) {
       const p = policies[i];
@@ -187,7 +210,11 @@ export default function OwnerPoliciesPage() {
     }
   };
 
-  // Tạo mới chính sách (Create Policy)
+  /**
+   * [UC-15] Tạo mới chính sách kinh doanh từ dữ liệu của CreatePolicyModal.
+   * - Gọi API: POST /api/shops/policies (createPolicy).
+   * - Bước tiếp theo: Nối mục vừa tạo vào policies & initialPolicies, chuyển activeId sang mục mới và đóng modal.
+   */
   const handleCreatePolicy = async (newPolicyData) => {
     setCreating(true);
     try {
@@ -226,7 +253,11 @@ export default function OwnerPoliciesPage() {
     }
   };
 
-  // Xóa chính sách (Delete Policy)
+  /**
+   * [UC-15] Xóa một chính sách khỏi hệ thống chuỗi theo ID.
+   * - Gọi API: DELETE /api/shops/policies/:id (deletePolicy).
+   * - Bước tiếp theo: Cập nhật danh sách còn lại vào policies/initialPolicies; nếu tab đang xem bị xóa thì tự chuyển về tab đầu tiên.
+   */
   const handleDeletePolicy = async (idToDelete) => {
     if (!idToDelete || deleting) return;
 
@@ -263,6 +294,7 @@ export default function OwnerPoliciesPage() {
     }
   };
 
+  // Bản ghi chính sách đang được chọn để hiển thị bên PolicyEditorCard.
   const activePolicyData = useMemo(() => {
     return policies.find((p) => p._id === activeId) || policies[0] || null;
   }, [policies, activeId]);
@@ -378,7 +410,7 @@ export default function OwnerPoliciesPage() {
                   </Col>
                 </Row>
 
-                {/* Thanh tác vụ nổi (Sticky Bottom Action Bar) */}
+                {/* Thanh tác vụ nổi cuối trang (hiển thị trạng thái thay đổi, Hoàn tác & Lưu) */}
                 <ShopSettingsActionBar
                   isDirty={isDirty}
                   saving={saving}

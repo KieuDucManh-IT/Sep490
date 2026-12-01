@@ -989,45 +989,20 @@ export const getMySalesOrders = async ({
   }
 
   const shipmentsByOrder = new Map();
-
-  for (const shipment of shipments) {
-    const orderId = String(shipment.orderId);
-
-    if (!shipmentsByOrder.has(orderId)) {
-      shipmentsByOrder.set(orderId, []);
-    }
-
-    shipmentsByOrder.get(orderId).push(shipment);
+  for (const s of shipments) {
+    const oid = String(s.orderId);
+    if (!shipmentsByOrder.has(oid)) shipmentsByOrder.set(oid, []);
+    shipmentsByOrder.get(oid).push(s);
   }
 
-  const enrichedOrders = orders.map(order => {
-    const orderItemsList =
-      detailsByOrder.get(String(order._id)) || [];
-
-    const orderReturnDetails = order.returnId
-      ? returnDetailsByReturn.get(String(order.returnId)) || []
-      : [];
-
-    const returnItems = mapSalesReturnItems(
-      orderReturnDetails,
-      orderItemsList
-    );
-
-    const orderShipments = (
-      shipmentsByOrder.get(String(order._id)) || []
-    ).map(shipment => {
-      if (
-        shipment.shipmentType === 'return' &&
-        (
-          !Array.isArray(shipment.items) ||
-          !shipment.items.length
-        ) &&
-        returnItems.length
-      ) {
-        return {
-          ...shipment,
-          items: returnItems,
-        };
+  const enrichedOrders = orders.map((o) => {
+    const orderItemsList = detailsByOrder.get(String(o._id)) || [];
+    const rDetails = o.returnId ? (returnDetailsByReturn.get(String(o.returnId)) || []) : [];
+    const returnItems = mapSalesReturnItems(rDetails, orderItemsList);
+    // [Đồng phụ trách - Trả hàng GHN] Gắn danh sách vận đơn GHN vào từng đơn mua; nếu vận đơn chiều trả (return) thiếu snapshot items thì bù từ returnItems
+    const ordShipments = (shipmentsByOrder.get(String(o._id)) || []).map((s) => {
+      if (s.shipmentType === 'return' && (!Array.isArray(s.items) || !s.items.length) && returnItems.length) {
+        return { ...s, items: returnItems };
       }
 
       return shipment;
@@ -1443,15 +1418,13 @@ export const saleReturnable = order =>
   order.paymentStatus === 'paid' &&
   order.returnStatus !== 'completed';
 
-export const getSalesReturnWindow = (
-  order,
-  outboundShipment = null
-) => {
-  const deliveredAt =
-    outboundShipment?.deliveredAt ||
-    order?.completedAt ||
-    null;
-
+/**
+ * [Đồng phụ trách - Trả hàng GHN] Tính mốc thời hạn 24 giờ được phép tạo yêu cầu/vận đơn trả hàng mua qua GHN.
+ * - Mốc bắt đầu tính từ `outboundShipment.deliveredAt` (thời điểm GHN giao hàng thành công) hoặc fallback `order.completedAt`.
+ * - Gọi từ: `prepareSalesReturnRequest` và `getSalesReturnFlow`.
+ */
+export const getSalesReturnWindow = (order, outboundShipment = null) => {
+  const deliveredAt = outboundShipment?.deliveredAt || order?.completedAt || null;
   if (!deliveredAt) {
     return {
       deliveredAt: null,
@@ -1473,7 +1446,9 @@ export const getSalesReturnWindow = (
 };
 
 /**
- * Chuẩn bị danh sách hàng khách yêu cầu trả.
+ * [Đồng phụ trách - Trả hàng GHN] Kiểm tra điều kiện, phân bổ danh sách sản phẩm trả hàng mua + tiền hoàn dự kiến và dựng payload `ghnItems` gửi sang GHN.
+ * - Gọi từ: `shipmentService.executeReturnShipment` (từ API `POST /api/shipping/create-return`).
+ * - Bước tiếp theo: Kiểm tra hạn 24h qua `getSalesReturnWindow` -> chống trùng yêu cầu `SalesReturn` -> kiểm tra hiện vật `sold` -> trả về `{ reason, isFullReturn, expectedRefundAmount, selectedLines, ghnItems }` để gọi GHN tạo vận đơn thu hồi và lưu DB.
  */
 export async function prepareSalesReturnRequest(
   order,
@@ -1863,20 +1838,26 @@ const saleId = value =>
 const saleMoney = value =>
   Number.isSafeInteger(value) && value >= 0;
 
-/**
- * Phân bổ tiền nguyên VND, bảo đảm tổng bằng total.
- */
-function allocateSaleMoney(total, weights) {
-  if (
-    !saleMoney(total) ||
-    !weights.length ||
-    weights.some(value => !saleMoney(value))
-  ) {
-    throw new ServiceError(
-      409,
-      'Dữ liệu phân bổ tiền hàng không hợp lệ.'
-    );
-  }
+  // [Đồng phụ trách - Trả hàng GHN] Truy vấn song song vận đơn chiều trả, vận đơn chiều giao đi (lấy mốc deliveredAt tính hạn 24h) và chi tiết trả hàng
+  const [shipment, outboundShipment, returnDetails] = await Promise.all([
+    OrderShipment.findOne({
+      orderId: id,
+      orderType: 'sale',
+      shipmentType: 'return',
+    })
+      .sort({ createdAt: -1 })
+      .lean(),
+    OrderShipment.findOne({
+      orderId: id,
+      orderType: 'sale',
+      shipmentType: 'outbound',
+    })
+      .sort({ createdAt: -1 })
+      .lean(),
+    order.returnId
+      ? SalesReturnDetail.find({ salesReturnId: order.returnId }).lean()
+      : Promise.resolve([]),
+  ]);
 
   const sum = weights.reduce(
     (result, value) => result + BigInt(value),
@@ -1920,8 +1901,14 @@ function allocateSaleMoney(total, weights) {
     ranked[index].amount++;
   }
 
-  return rows.map(row => row.amount);
-}
+    shipment,
+    canManage: isBM,
+    simulatorEnabled: salesReturnSimulatorEnabled() && isBM,
+    // [Đồng phụ trách - Trả hàng GHN] Chỉ cho phép tạo vận đơn trả hàng GHN khi đủ điều kiện, trong hạn 24h sau giao và chưa có vận đơn trả đang chạy
+    canRequest:
+      saleReturnable(order) &&
+      within24h &&
+      (!shipment || ['cancelled', 'failed'].includes(shipment.shipmentStatus)),
 
 /**
  * Tạo các dòng nghiệm thu theo phiếu trả.

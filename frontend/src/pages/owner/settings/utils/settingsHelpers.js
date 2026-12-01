@@ -1,5 +1,9 @@
 import { parseOpeningHours, DAY_OPTIONS } from '../../../../components/OpeningHoursInput';
 
+/**
+ * [UC-13] Giá trị khởi tạo mặc định cho form Cài đặt gian hàng (OwnerSettingsPage).
+ * Bao gồm các trường thông tin cơ bản, tọa độ GPS và bộ ba trường địa giới GHN (provinceId, wardCode, isNewAddress).
+ */
 export const INITIAL_SETTINGS_FORM_DATA = {
   name: '',
   description: '',
@@ -19,8 +23,9 @@ export const INITIAL_SETTINGS_FORM_DATA = {
 };
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu form cài đặt gian hàng:
- * Xử lý tuần tự từng bước, câu lệnh điều kiện rõ ràng và dễ bảo trì.
+ * [UC-13] Kiểm tra tính hợp lệ dữ liệu form Cài đặt gian hàng trước khi gửi API cập nhật (PUT /api/shops/:id/info).
+ * - Được gọi từ: handleSubmit trong useShopSettingsForm().
+ * - Bước tiếp theo: Kiểm tra tuần tự Tên -> SĐT -> Tỉnh/Thành -> Địa chỉ -> GPS -> Giờ mở cửa -> Mô tả; trả về object errors theo từng trường.
  */
 export function validateShopSettingsForm(formData) {
   const errors = {};

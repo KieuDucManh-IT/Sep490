@@ -17,6 +17,12 @@ import SearchableSelect from '../../../../components/SearchableSelect';
 import OpeningHoursInput from '../../../../components/OpeningHoursInput';
 import { FALLBACK_PROVINCES } from '../utils/branchConstants';
 
+/**
+ * [UC-13] Modal biểu mẫu Tạo mới hoặc Chỉnh sửa chi nhánh (Tên, Logo/Banner, SĐT, Giờ mở, Bổ nhiệm Quản lý 1:1, Địa chỉ GHN v3 & GPS).
+ * - Chức năng: Tiếp nhận dữ liệu & callback từ useBranchForm(), hỗ trợ kéo-thả ảnh bìa, lọc danh sách Branch Manager chưa phụ trách chi nhánh khác
+ *   và gọi invalidateSize() cho Leaflet sau hiệu ứng mở modal.
+ * - Bước tiếp theo: Khi submit gọi onSubmit -> OwnerBranchesPage.handleFormSubmit -> useBranchForm.handleSubmitForm().
+ */
 export default function BranchFormModal({
   show,
   onHide,
@@ -48,6 +54,9 @@ export default function BranchFormModal({
   const avatarFileInputRef = useRef(null);
   const bannerFileInputRef = useRef(null);
 
+  /**
+   * [UC-13] Đọc tệp ảnh Logo/Banner từ input file và chuyển cho onUploadFile(file, imageType) xử lý kiểm tra & tải lên.
+   */
   const handleFileSelected = (e, imageType) => {
     const file = e.target.files?.[0];
     if (file) {

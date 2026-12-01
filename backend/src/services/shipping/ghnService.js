@@ -14,6 +14,10 @@ let cachedNewProvinces = null;
 let cachedNewProvincesTime = 0;
 const cachedNewWardsByProvince = new Map(); // provinceId -> { data, timestamp }
 
+/**
+ * [UC-53] Kiểm tra và ép kiểu ID hành chính GHN (tỉnh/quận) thành số nguyên dương hợp lệ.
+ * Gọi từ: getDistricts, getWards, getWardsByProvince, getNewWards trước khi gọi GHN Master Data API.
+ */
 const parsePositiveIntId = (raw, label) => {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) {
@@ -22,6 +26,10 @@ const parsePositiveIntId = (raw, label) => {
   return id;
 };
 
+/**
+ * [UC-53] Lưu dữ liệu danh mục GHN vào Map cache có giới hạn kích thước FIFO.
+ * Nếu cache đạt ngưỡng MAX_CACHE_ENTRIES thì xóa mục cũ nhất trước khi ghi mới để tránh tràn RAM.
+ */
 const setBoundedCache = (cacheMap, key, data) => {
   if (!cacheMap.has(key) && cacheMap.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = cacheMap.keys().next().value;
@@ -30,6 +38,10 @@ const setBoundedCache = (cacheMap, key, data) => {
   cacheMap.set(key, { data, timestamp: Date.now() });
 };
 
+/**
+ * [UC-53] Xóa toàn bộ cache danh mục địa giới hành chính GHN (v2 và v3) trong bộ nhớ tiến trình.
+ * Bước tiếp theo: các lần tra cứu tỉnh/quận/phường sau đó sẽ tải lại dữ liệu mới nhất từ GHN.
+ */
 export const clearMasterDataCache = () => {
   cachedProvinces = null;
   cachedProvincesTime = 0;
@@ -105,8 +117,9 @@ export const getNewWards = async (provinceId) => {
 };
 
 /**
- * Lấy danh sách Tỉnh/Thành từ GHN API thực tế
- * (Đã làm sạch các tỉnh test/rác trên Sandbox & sắp xếp chuẩn bảng chữ cái)
+ * [UC-53] Lấy danh sách Tỉnh/Thành từ GHN v2 API (Endpoint: master-data/province) kèm cache 24h.
+ * Gọi từ: getProvincesHandler (`GET /api/shipping/provinces`), resolveGpsToGhn.
+ * Bước tiếp theo: loại bỏ các tỉnh test/rác trên Sandbox và ưu tiên Hà Nội, TP.HCM, Đà Nẵng lên đầu danh sách.
  */
 export const getProvinces = async () => {
   if (cachedProvinces && Date.now() - cachedProvincesTime < CACHE_TTL_MS) {
@@ -152,7 +165,9 @@ export const getProvinces = async () => {
 };
 
 /**
- * Lấy danh sách Quận/Huyện theo Tỉnh/Thành từ GHN API
+ * [UC-53] Lấy danh sách Quận/Huyện theo Tỉnh/Thành từ GHN v2 API (Endpoint: master-data/district) kèm cache 24h theo provinceId.
+ * Gọi từ: getDistrictsHandler (`GET /api/shipping/districts/:provinceId`), getWardsByProvince, resolveGpsToGhn.
+ * Bước tiếp theo: làm sạch dữ liệu thử nghiệm và sắp xếp theo thứ tự bảng chữ cái tiếng Việt.
  */
 export const getDistricts = async (provinceId) => {
   const pId = parsePositiveIntId(provinceId, 'Mã Tỉnh/Thành phố không hợp lệ.');
@@ -183,7 +198,9 @@ export const getDistricts = async (provinceId) => {
 };
 
 /**
- * Lấy danh sách Phường/Xã theo Quận/Huyện từ GHN API
+ * [UC-53] Lấy danh sách Phường/Xã theo Quận/Huyện từ GHN v2 API (Endpoint: master-data/ward) kèm cache 24h theo districtId.
+ * Gọi từ: getWardsHandler (`GET /api/shipping/wards/:districtId`), getWardsByProvince, resolveGpsToGhn.
+ * Bước tiếp theo: sắp xếp danh sách Phường/Xã theo bảng chữ cái tiếng Việt và chuẩn hóa WardCode dạng chuỗi.
  */
 export const getWards = async (districtId) => {
   const dId = parsePositiveIntId(districtId, 'Mã Quận/Huyện không hợp lệ.');
@@ -214,8 +231,9 @@ export const getWards = async (districtId) => {
 };
 
 /**
- * Lấy toàn bộ danh sách Phường/Xã theo Tỉnh/Thành (gộp mọi Quận/Huyện)
- * Sử dụng bộ nhớ đệm 24h trên server, gom nhóm tránh nghẽn tải song song
+ * [UC-53] Lấy toàn bộ danh sách Phường/Xã theo Tỉnh/Thành bằng cách tải song song danh sách Quận/Huyện theo từng chunk (tối đa 6 request/lượt) kèm cache 24h.
+ * Gọi từ: getWardsByProvinceHandler (`GET /api/shipping/wards-by-province/:provinceId`), resolveGpsToGhn.
+ * Bước tiếp theo: gộp, gắn kèm DistrictID/DistrictName và sắp xếp A-Z để FE hiển thị chọn xã theo tỉnh.
  */
 export const getWardsByProvince = async (provinceId) => {
   const pId = parsePositiveIntId(provinceId, 'Mã Tỉnh/Thành phố không hợp lệ.');
@@ -338,6 +356,10 @@ const GHN_CREATE_ERRORS = [
   GHN_TECHNICAL_FALLBACK_RULE,
 ];
 
+/**
+ * [UC-53] Ánh xạ mã lỗi hoặc thông báo kỹ thuật từ GHN API thành lỗi HTTP tiếng Việt thân thiện dựa trên bảng quy tắc (rate-limit 429 -> timeout cổng -> quy tắc theo nghiệp vụ -> fallback 502).
+ * Gọi từ: mapGhnFeeError, mapGhnCreateError.
+ */
 const mapGhnErrorByTable = (err, rules) => {
   if (!err || err.code === 'GHN_TIMEOUT' || err.code === 'GHN_UPSTREAM_ERROR') return err;
   const rawMsg = String(err.message || '');
@@ -362,7 +384,9 @@ export const mapGhnFeeError = (err) => mapGhnErrorByTable(err, GHN_FEE_ERRORS);
 export const mapGhnCreateError = (err) => mapGhnErrorByTable(err, GHN_CREATE_ERRORS);
 
 /**
- * Tính cước phí vận chuyển thực tế qua GHN API
+ * [UC-53] Tính cước phí vận chuyển thực tế qua GHN API (Endpoint: v2/shipping-order/fee).
+ * Gọi từ: shipmentService.calculateOrderShippingFee (`POST /api/shipping/calculate-fee`).
+ * Bước tiếp theo: dựng payload theo chế độ GHN v3 (is_new_from_address/is_new_to_address) hoặc v2 (DistrictID/WardCode), gọi ghnRequest và ánh xạ lỗi qua mapGhnFeeError nếu thất bại.
  */
 export const calculateShippingFee = async ({
   shopId,
@@ -461,8 +485,7 @@ export const calculateShippingFee = async ({
 };
 
 /**
- * Tạo vận đơn thực tế trên hệ thống GHN API
- * Dữ liệu người gửi và người nhận lấy 100% từ MongoDB Atlas (Shop & Order)
+ * [UC-53] Chuẩn hóa xâu địa danh tiếng Việt (bỏ dấu NFD, bỏ tiền tố phường/xã/thành phố) phục vụ kiểm tra trùng lắp trong appendNewAddressSuffix.
  */
 const normGeoToken = (str) =>
   String(str || '')
@@ -472,6 +495,11 @@ const normGeoToken = (str) =>
     .toLowerCase()
     .trim();
 
+/**
+ * [UC-53] Bổ sung tên Phường/Xã và Tỉnh/Thành vào cuối địa chỉ chi tiết khi gửi GHN v3 nếu địa chỉ gốc chưa chứa các đơn vị hành chính này.
+ * Gọi từ: shipmentService.calculateOrderShippingFee, createGHNOrder.
+ * Mục đích: tránh lỗi phân giải địa giới của GHN v3 (`to ward not found`, `TO_ADDRESS_CONFLICT`) khi địa chỉ chỉ ghi số nhà ngắn.
+ */
 export const appendNewAddressSuffix = (rawAddress, wardName, provinceName) => {
   const raw = String(rawAddress || '').trim();
   // GHN v3 parser trả `to ward not found` / `TO_ADDRESS_CONFLICT` tại xã ngoại thành nếu địa chỉ chỉ là số nhà trần (vd: "12")
@@ -489,6 +517,12 @@ export const appendNewAddressSuffix = (rawAddress, wardName, provinceName) => {
   return parts.filter(Boolean).join(', ');
 };
 
+/**
+ * [UC-53] Tạo vận đơn thực tế trên hệ thống GHN API (Endpoint: v2/shipping-order/create).
+ * Dữ liệu người gửi (Shop) và người nhận (Khách hàng/Chi nhánh) lấy 100% từ MongoDB Atlas, hỗ trợ cả địa chỉ mới GHN v3 (`from_ward_name`/`to_ward_name`) và v2 (`district_id`/`ward_code`).
+ * Gọi từ: shipmentService.createGhnOrderWithTimeoutTracking -> createOutboundShipment / executeReturnShipment.
+ * Bước tiếp theo: gắn `appendNewAddressSuffix` cho địa chỉ v3 để tránh lỗi `TO_ADDRESS_CONFLICT`, gửi request timeout 40s và ánh xạ lỗi qua `mapGhnCreateError`.
+ */
 export const createGHNOrder = async (orderPayload) => {
   const {
     shopId,
@@ -674,7 +708,8 @@ export const createGHNOrder = async (orderPayload) => {
 };
 
 /**
- * Tra cứu chi tiết vận đơn trực tiếp từ GHN API
+ * [UC-53] Tra cứu chi tiết vận đơn trực tiếp từ GHN API (Endpoint: v2/shipping-order/detail).
+ * Gọi từ: shipmentSyncService để đối soát trạng thái và log hành trình thực tế từ GHN.
  */
 export const getGHNOrderDetail = async (orderCode) => {
   if (!orderCode) throw new Error('Mã vận đơn không được để trống.');
@@ -691,7 +726,8 @@ export const getGHNOrderDetail = async (orderCode) => {
 };
 
 /**
- * Hủy đơn hàng trực tiếp trên hệ thống GHN API
+ * [UC-53] Hủy vận đơn trực tiếp trên hệ thống GHN API (Endpoint: v2/shipping-order/cancel).
+ * Gọi từ: shipmentService.cancelShipment (`PUT /api/shipping/:id/cancel`), rollbackGhnOrder (khi ghi DB thất bại sau khi đã tạo đơn GHN).
  */
 export const cancelGHNOrder = async (orderCode, shopId = undefined) => {
   if (!orderCode) throw new Error('Mã vận đơn cần hủy không được để trống.');
@@ -709,7 +745,9 @@ export const cancelGHNOrder = async (orderCode, shopId = undefined) => {
 };
 
 /**
- * Tạo token in phiếu giao hàng A5 trực tiếp từ GHN API
+ * [UC-53] Tạo token in phiếu gửi hàng khổ A5 trực tiếp từ GHN API (Endpoint: v2/a5/gen-token).
+ * Gọi từ: getPrintTokenHandler (`GET /api/shipping/print-token/:trackingCode`).
+ * Bước tiếp theo: trả về token và đường dẫn in phiếu gửi hàng khổ A5 để Frontend mở tab in trực tiếp từ GHN.
  */
 export const generatePrintToken = async (orderCodes, shopId = undefined) => {
   const codes = (Array.isArray(orderCodes) ? orderCodes : [orderCodes])

@@ -24,6 +24,7 @@ export default function NavbarLocationWidget() {
   const [searchTerm, setSearchTerm] = useState('');
   const popoverRef = useRef(null);
 
+  // Tự động đọc lại vị trí mới và cập nhật giao diện mỗi khi vị trí người dùng thay đổi; đồng thời hủy lắng nghe khi component biến mất (unmount) để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     const handleUpdate = () => {
       setCurrentLocation(getUserLocation());
@@ -32,6 +33,7 @@ export default function NavbarLocationWidget() {
     return () => window.removeEventListener('userLocationChanged', handleUpdate);
   }, []);
 
+  // Tự động đóng hộp thoại/menu chọn vị trí (setIsOpen(false)) khi người dùng click chuột ra bên ngoài vùng của nó.
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target)) {
@@ -44,6 +46,7 @@ export default function NavbarLocationWidget() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
+  // Chọn vị trí từ dropdown
   const handleSelectCity = (city) => {
     setUserLocation({ city, isExactGps: false });
     setIsOpen(false);
@@ -51,40 +54,46 @@ export default function NavbarLocationWidget() {
     setErrorMessage(null);
   };
 
+  //Nút "Lấy vị trí hiện tại (GPS)"
   const handleQuickGps = () => {
+    // Kiểm tra trình duyệt có hỗ trợ định vị hay k
     if (!navigator.geolocation) {
       setErrorMessage('Trình duyệt của bạn không hỗ trợ định vị Geolocation.');
       return;
     }
 
     setLocating(true);
-    setErrorMessage(null);
+    setErrorMessage(null); //xóa lỗi cũ
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          const { latitude, longitude } = pos.coords;
-          let detectedCity = '';
+          const { latitude, longitude } = pos.coords; //Lấy trực tiếp vĩ độ, kinh độ từ trình duyệt trả về.
+          let detectedCity = ''; //Khởi tạo chuỗi rỗng chứa tên tỉnh/thành sau khi dịch ngược tọa độ
           try {
             const res = await reverseGeocodeApi(latitude, longitude);
+
+            // Kiểm tra an toàn bằng optional chaining; chỉ gán detectedCity khi API thành công và có city.
             if (res?.success && res.data?.city) {
               detectedCity = res.data.city;
             }
-          } catch (_) {}
+          } catch (_) {} //Nuốt lỗi gọi reverseGeocodeApi
 
+          // Lưu tọa độ GPS vào localStorage
           setUserLocation({
             city: detectedCity || currentLocation.city,
             latitude,
             longitude,
             isExactGps: true,
           });
-          setIsOpen(false);
-          setSearchTerm('');
+          setIsOpen(false);//Đóng popup
+          setSearchTerm('');//Reset ô tìm kiếm
         } catch (err) {
           console.warn('Lỗi xử lý GPS:', err);
         } finally {
-          setLocating(false);
+          setLocating(false);//Luôn tắt trạng thái loading dù thành công hay gặp lỗi ở bước xử lý
         }
       },
+      //Callback khi trình duyệt từ chối hoặc không lấy được GPS
       (err) => {
         setLocating(false);
         setErrorMessage(
@@ -93,6 +102,7 @@ export default function NavbarLocationWidget() {
             : 'Không thể nhận tín hiệu GPS lúc này.'
         );
       },
+      //Giới hạn chờ tối đa 8 giây và tắt chế độ độ chính xác cao (dùng Wi-Fi/IP/cell tower thay vì ép chip GPS), giúp phản hồi nhanh trên cả laptop/desktop.
       { timeout: 8000, enableHighAccuracy: false }
     );
   };

@@ -6,8 +6,9 @@ import {
 import { autoMatchWard, filterHanoiProvinces } from '../shippingUtils';
 
 /**
- * Custom hook quản lý danh mục địa giới hành chính GHN phiên bản V3 (Mô hình địa chỉ 2 cấp Tỉnh/Thành -> Phường/Xã)
- * Tuân thủ quy chuẩn dùng 100% API V3 cho danh mục và tạo đơn; bản V2 chỉ dùng duy nhất để tính phí COD/cước.
+ * [UC-53] Hook quản lý danh mục địa giới hành chính GHN v3 (mô hình 2 cấp Tỉnh/Thành -> Phường/Xã) dùng trong modal tạo/trả vận đơn.
+ * - Gọi API: GET /api/shipping/master-data/provinces-new (1 lần khi enabled = true) và GET /api/shipping/master-data/wards-new/:provinceId.
+ * - Bước tiếp theo: Khi có wardHint/wardCodeHint/fullAddr thì gọi autoMatchWard() chọn sẵn Phường/Xã và trả về state + handler cho modal.
  */
 export function useAdministrativeDivisions(enabled = true) {
   const [provinces, setProvinces] = useState([]);

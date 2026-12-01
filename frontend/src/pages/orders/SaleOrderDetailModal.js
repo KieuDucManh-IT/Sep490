@@ -673,6 +673,7 @@ export default function SaleOrderDetailModal({
                   s.shipmentType === 'outbound' &&
                   ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)
               );
+              // Kiểm tra vận đơn thu hồi hàng mua GHN đang xử lý & giới hạn trả hàng trong 24 giờ kể từ lúc GHN giao thành công
               const hasActiveReturn = shipments.some(
                 (s) =>
                   s.shipmentType === 'return' &&
@@ -691,6 +692,7 @@ export default function SaleOrderDetailModal({
                 ['draft', 'confirmed', 'processing'].includes(
                   order.orderStatus || order.status
                 );
+              // Chỉ cho phép tạo vận đơn thu hồi hàng mua GHN khi đã giao & thanh toán đủ, chưa hoàn tất trả và còn trong hạn 24h
               const canCreateReturn =
                 !isReadOnly &&
                 !hasActiveReturn &&
@@ -894,7 +896,7 @@ export default function SaleOrderDetailModal({
         onSuccess={() => refetchOrder()}
       />
 
-      {/* Shipment Return Modal (GHN v3 cho đơn mua) */}
+      {/* [Đồng phụ trách - Trả hàng GHN] Modal tạo mới hoặc tạo lại vận đơn thu hồi hàng mua qua GHN v3 trong hạn 24h (gọi createReturnShipmentApi -> POST /api/shipping/create-return) rồi tải lại đơn */}
       <ShipmentReturnModal
         show={isReturnShipmentOpen}
         onClose={() => {

@@ -6,6 +6,7 @@ import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
 import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
 import { readyWallet, changeFunds } from '../walletService.js';
 import { closeReservations, releaseReserved } from '../warehouse/orderStockService.js';
+import { releaseSalesInventory } from './salesInventoryService.js';
 
 const cancellableStatuses = ['draft', 'confirmed', 'processing'];
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
@@ -16,7 +17,7 @@ export const canCancelSalesOrder = (order, shipments = []) =>
   !order.outboundCreationPending && !hasOutbound(shipments);
 
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-007 */
-export async function withSalesShipmentCreation(orderId, operation) {
+export async function withSalesShipmentCreation(orderId, operation, validate = async () => {}) {
   const claimed = await SalesOrder.updateOne({
     _id: orderId,
     orderStatus: { $in: cancellableStatuses },
@@ -35,6 +36,13 @@ export async function withSalesShipmentCreation(orderId, operation) {
     if (existing) {
       await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
       throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn đang xử lý.');
+    }
+    // Thất bại kiểm tra nội bộ chắc chắn chưa gọi hãng vận chuyển: nhả claim.
+    try {
+      await validate();
+    } catch (error) {
+      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      throw error;
     }
     const result = await operation(() => { providerAccepted = true; });
     await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
@@ -96,6 +104,7 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
     }, { $set: fields }, { session });
     if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
 
+    await releaseSalesInventory(order, session);
     const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
     await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
     if (totalRefunded > 0) {

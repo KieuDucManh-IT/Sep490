@@ -724,6 +724,8 @@ export default function SaleOrderDetailModal({
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                          disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
+                          title="Chọn đủ hiện vật và tải video đóng hàng ở mục 5 trước khi tạo vận đơn"
                           onClick={() => {
                             setRetryShipment(null);
                             setIsCreateShipmentOpen(true);
@@ -755,7 +757,7 @@ export default function SaleOrderDetailModal({
                       {shipments.map((s, idx) => {
                         const canRetryThis = s.shipmentType === 'return'
                           ? (!hasActiveReturn && within24h && order.returnStatus !== 'completed')
-                          : (!hasActiveOutbound && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
+                          : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
                         return (
                           <ShipmentTrackingTimeline
                             key={s._id}
@@ -858,9 +860,11 @@ export default function SaleOrderDetailModal({
                     background: '#059669',
                     borderColor: '#059669',
                   }}
-                  disabled={!deliveryEvidence?.packingVideo}
+                  disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
                   title={
-                    !deliveryEvidence?.packingVideo
+                    !deliveryEvidence?.inventoryReady
+                      ? 'Xác nhận đủ hiện vật tại mục 5 trước'
+                      : !deliveryEvidence?.packingVideo
                       ? 'Tải video đóng hàng tại mục 5 trước'
                       : ''
                   }

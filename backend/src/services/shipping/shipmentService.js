@@ -17,6 +17,7 @@ import { inTransaction } from '../walletService.js';
 import { recordSalesDelivery, prepareSalesReturnRequest } from '../sale&rental/salesOrderService.js';
 import { prepareRentalReturnRequest } from '../sale&rental/rentalReturnService.js';
 import { withSalesShipmentCreation } from '../sale&rental/salesCancellationService.js';
+import { assertSalesInventoryReady } from '../sale&rental/salesInventoryService.js';
 import {
   validateShippingInput,
   calculateFeeSchema,
@@ -330,6 +331,13 @@ export const createOutboundShipment = async (user, payload = {}) => {
       throw fail(`Không thể tạo vận đơn giao cho đơn bán đang ở trạng thái "${order.orderStatus}".`, 400);
     }
 
+    if (orderType === 'sale') {
+      await assertSalesInventoryReady(order);
+      if (!await SalesOrder.exists({ _id: order._id, 'packingVideo.publicId': { $type: 'string' } })) {
+        throw fail('Tải video đóng hàng ở mục 5 trước khi tạo vận đơn.', 422);
+      }
+    }
+
     // Kiểm tra vận đơn GHN thật đang active (bao gồm cả delivered, loại bỏ các mã tạm SHP-/TRK-)
     const activeShipment = await OrderShipment.findOne({
       orderType,
@@ -585,7 +593,7 @@ export const createOutboundShipment = async (user, payload = {}) => {
       getToken();
     }
     return orderType === 'sale'
-      ? withSalesShipmentCreation(order._id, executeShipment)
+      ? withSalesShipmentCreation(order._id, executeShipment, () => assertSalesInventoryReady(order))
       : executeShipment();
   });
 };
@@ -1264,12 +1272,16 @@ export const updateManualShipmentStatus = async (user, shipmentId, newStatus, re
   }
 
   // 1. Phân quyền chi nhánh (BOLA protection)
-  await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
+  const order = await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
   if (shipment.isSimulated) {
     throw fail(
       'Hãy cập nhật vận chuyển mô phỏng trong cửa sổ trả hàng.',
       409
     );
+  }
+
+  if (shipment.orderType === 'sale' && shipment.shipmentType === 'outbound' && newStatus === 'shipped') {
+    await assertSalesInventoryReady(order);
   }
 
   if (
@@ -1326,7 +1338,7 @@ export const updateManualShipmentStatus = async (user, shipmentId, newStatus, re
       shipment.shipmentType === 'outbound'
     ) {
       await SalesOrder.findOneAndUpdate(
-        { _id: shipment.orderId, orderStatus: { $nin: ['cancelled'] } },
+        { _id: shipment.orderId, orderStatus: { $in: ['draft', 'confirmed', 'processing', 'shipped'] } },
         { orderStatus: 'shipped' }
       );
     }

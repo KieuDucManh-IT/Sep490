@@ -33,6 +33,11 @@ tests/
 test/
 *.test.js
 *.spec.js
+!tests/
+tests/*
+!tests/sales/
+tests/sales/*
+!tests/sales/salesInventory.test.js
 coverage/
 .nyc_output/
 

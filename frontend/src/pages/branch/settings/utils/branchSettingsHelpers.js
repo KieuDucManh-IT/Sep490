@@ -3,6 +3,11 @@ import { INITIAL_SETTINGS_FORM_DATA } from '../../../owner/settings/utils/settin
 
 export { INITIAL_SETTINGS_FORM_DATA };
 
+/**
+ * [UC-12] Ánh xạ dữ liệu bản ghi Shop từ API thành object formData chuẩn để hiển thị và theo dõi thay đổi (isDirty).
+ * - Không gọi API.
+ * - Bước tiếp theo: Kết quả được nạp vào state formData trong useBranchSettingsForm().
+ */
 export const shopToFormData = (s) => ({
   name: s?.name || '',
   description: s?.description || '',
@@ -22,7 +27,9 @@ export const shopToFormData = (s) => ({
 });
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu form cài đặt chi nhánh showroom
+ * [UC-12] Kiểm tra tính hợp lệ của dữ liệu form cài đặt chi nhánh showroom trước khi gửi lên Backend.
+ * - Không gọi API (validate thuần ở FE: tên 3-100 ký tự, hotline 10 số VN, tỉnh bắt buộc, địa chỉ <= 255 ký tự, tọa độ [-90..90]/[-180..180], giờ đóng > giờ mở & thứ kết thúc >= thứ bắt đầu, mô tả rỗng hoặc 10-1000 ký tự).
+ * - Bước tiếp theo: Trả về object errors; nếu rỗng thì handleSubmit() tiếp tục gọi PUT /api/shops/:id/info.
  */
 export function validateBranchSettingsForm(formData) {
   const errors = {};

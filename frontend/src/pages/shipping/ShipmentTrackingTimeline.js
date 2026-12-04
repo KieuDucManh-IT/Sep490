@@ -133,6 +133,11 @@ export default function ShipmentTrackingTimeline({
     }
   };
 
+  /**
+   * [UC-53] Lấy token in phiếu gửi hàng A5 từ GHN và mở trang in ở tab mới.
+   * API gọi tới: getPrintTokenApi -> GET /api/shipping/print-token/:trackingCode.
+   * Bước tiếp theo: mở tab trống trước để tránh trình duyệt chặn popup; gán printUrl khi API trả về hoặc hiện nút fallback "Mở phiếu A5" nếu bị chặn.
+   */
   const handlePrintA5 = async () => {
     if (!shipment.trackingCode || printing) return;
     setPrinting(true);

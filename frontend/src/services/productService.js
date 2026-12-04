@@ -44,6 +44,11 @@ export const productService = {
     }
   },
 
+  /**
+   * [UC-14] Cập nhật giá bán/giá trị trang phục, giá thuê theo ngày và tiền cọc cho một sản phẩm (Shop Owner).
+   * - Gọi API: PATCH /api/products/:id/pricing (truyền { salePrice, rentalPricePerDay, deposit }).
+   * - Bước tiếp theo: Trả về response chứa sản phẩm sau khi cập nhật cho handleSavePrice() trong usePricingData().
+   */
   updatePricing: async (id, pricingData) => {
     try {
       const response = await apiClient.patch(`/products/${id}/pricing`, pricingData);

@@ -23,6 +23,12 @@ import {
   shopToFormData,
 } from '../utils/branchSettingsHelpers';
 
+/**
+ * [UC-12] Custom hook quản lý toàn bộ form cài đặt chi nhánh của Branch Manager.
+ * - API sử dụng: GET /api/shops/assigned-branch, PUT /api/shops/:id/info, POST /api/shops/upload-image,
+ *   GET /api/shops/reverse-geocode và danh mục hành chính GHN v3 (qua useProvincesWards).
+ * - Bước tiếp theo: Trả về state, ref và các handler để BranchSettingsPage render UI và gửi cập nhật.
+ */
 export function useBranchSettingsForm() {
   const formRef = useRef(null);
 
@@ -55,11 +61,14 @@ export function useBranchSettingsForm() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
 
+  // Không gọi API: hiển thị thông báo toast ở đầu trang và tự động ẩn sau 4 giây.
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   }, []);
 
+  // Không gọi API: đồng bộ thông tin chi nhánh vừa lưu vào localStorage ('vestora_branch_cache', 'vestora_managed_branches_cache'),
+  // sau đó phát sự kiện 'vestora_branch_changed' để Header/Sidebar cập nhật tên và trạng thái chi nhánh mà không tự kích hoạt reload form.
   const syncBranchStorage = useCallback((updatedShop) => {
     if (!updatedShop?._id) return;
     try {
@@ -87,6 +96,12 @@ export function useBranchSettingsForm() {
     }
   }, []);
 
+  /**
+   * Tải thông tin chi nhánh được phân công cho Branch Manager hiện tại.
+   * - Gọi API: getAssignedBranchApi(targetBranchId) -> GET /api/shops/assigned-branch
+   * - Bước tiếp theo: Nếu thành công, lưu vào state shop, reset cờ location và đổ dữ liệu sang formData qua shopToFormData();
+   *   nếu chưa được phân công thì đặt shop = null để hiển thị BranchEmptyState.
+   */
   const fetchAssignedBranch = useCallback(
     async (targetBranchId) => {
       try {
@@ -111,10 +126,13 @@ export function useBranchSettingsForm() {
     [showToast]
   );
 
+  // Tự động gọi fetchAssignedBranch() khi màn hình BranchSettingsPage được mount lần đầu.
   useEffect(() => {
     fetchAssignedBranch();
   }, [fetchAssignedBranch]);
 
+  // Lắng nghe sự kiện chuyển chi nhánh từ Header/Sidebar ('vestora_branch_changed'),
+  // bỏ qua nếu sự kiện do chính form này vừa phát ra, ngược lại gọi lại fetchAssignedBranch(branchId) để tải chi nhánh mới.
   useEffect(() => {
     const handleBranchChanged = (e) => {
       if (selfSyncingRef.current || e.detail?.source === 'branch_settings_form') return;
@@ -124,8 +142,12 @@ export function useBranchSettingsForm() {
     return () => window.removeEventListener('vestora_branch_changed', handleBranchChanged);
   }, [fetchAssignedBranch]);
 
+  // Không gọi trực tiếp API lưu: sau khi có danh sách tỉnh GHN v3 và dữ liệu shop, gọi resolveGhnLocationForShop
+  // (có thể gọi GET /api/shipping/master-data/wards-new/:provinceId) để đối chiếu city/ward sang mã GHN chuẩn,
+  // lưu mốc chuẩn vào reconciledBaselineRef cho isDirty và tự điền form nếu người dùng chưa tự chạm vào vùng địa chỉ.
   useEffect(() => {
     if (!shop?._id || !provinces.length || !shop.city) return;
+    // Khóa định danh chống chạy lặp đối soát nhiều lần cho cùng một trạng thái dữ liệu shop + danh sách tỉnh.
     const key = `${shop._id}:${shop.city}:${shop.ward || ''}:${shop.provinceId ?? ''}:${shop.wardCode || ''}:${Boolean(shop.isNewAddress)}:${provinces.length}`;
     if (lastReconciledKeyRef.current === key) return;
 
@@ -133,9 +155,11 @@ export function useBranchSettingsForm() {
     resolveGhnLocationForShop(shop.city, shop.ward, provinces, fetchWardsByProvince).then((resolved) => {
       if (cancelled) return;
       lastReconciledKeyRef.current = key;
+      // Tạo mốc chuẩn sau đối soát để so sánh isDirty chính xác, tránh báo "chưa lưu" giả do khác chính tả tên hành chính.
       const baseline = buildReconciledShopBaseline(shop, resolved);
       if (!baseline) return;
       reconciledBaselineRef.current = baseline;
+      // Nếu người dùng đã tự tay chọn Tỉnh/Xã trên form trước khi API trả về thì không ghi đè lựa chọn của họ.
       if (userTouchedLocationRef.current) return;
 
       setFormData((prev) => ({
@@ -152,11 +176,17 @@ export function useBranchSettingsForm() {
     };
   }, [provinces, shop, fetchWardsByProvince]);
 
+  // Không gọi API: cập nhật giá trị một trường nhập liệu trên formData và xóa lỗi inline (nếu có) của trường đó.
   const handleFieldChange = useCallback((fieldName, value) => {
     setFormData((prev) => ({ ...prev, [fieldName]: value }));
     setFormErrors((prev) => (prev[fieldName] ? { ...prev, [fieldName]: '' } : prev));
   }, []);
 
+  /**
+   * Xử lý khi người dùng chọn Tỉnh/Thành phố mới trên dropdown.
+   * - Gọi API (gián tiếp): fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId
+   * - Bước tiếp theo: Lưu provinceId GHN v3, xóa trắng ward/wardCode cũ, tự điền tọa độ tâm tỉnh nếu chưa có GPS, rồi tải danh sách Phường/Xã tương ứng.
+   */
   const handleProvinceChange = useCallback(
     (cityName, opt) => {
       const provName = cityName || opt?.value || opt?.label || opt?.name || '';
@@ -186,6 +216,7 @@ export function useBranchSettingsForm() {
     [provinces, fetchWardsByProvince]
   );
 
+  // Không gọi API: cập nhật Phường/Xã, wardCode và cờ isNewAddress (qua buildWardSelectionState) khi người dùng chọn xã mới.
   const handleWardChange = useCallback((wardName, opt) => {
     userTouchedLocationRef.current = true;
     setFormData((prev) => ({
@@ -194,6 +225,7 @@ export function useBranchSettingsForm() {
     }));
   }, []);
 
+  // Không gọi API: nhận tọa độ GPS mới khi người dùng click hoặc kéo ghim trên LeafletMapPicker, cập nhật latitude/longitude và xóa lỗi coordinates.
   const handleMapLocationChange = useCallback((coords) => {
     if (!coords) return;
     const lat = coords.latitude !== undefined ? coords.latitude : coords.lat;
@@ -207,6 +239,11 @@ export function useBranchSettingsForm() {
     setFormErrors((prev) => (prev.coordinates ? { ...prev, coordinates: '' } : prev));
   }, []);
 
+  /**
+   * Ánh xạ dữ liệu địa chỉ từ kết quả reverse-geocode (city, ward, street) sang bộ danh mục GHN v3 của form.
+   * - Gọi API (gián tiếp): fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId
+   * - Bước tiếp theo: Cập nhật Tỉnh/Thành, số nhà qua buildGeoLocationState(), khớp tiếp Phường/Xã qua findBestAdminMatch() và bật thông báo toast.
+   */
   const applyGeoAddress = useCallback(
     async (geoData, successMsg) => {
       const { city, ward: geoWard, street } = geoData || {};
@@ -244,6 +281,11 @@ export function useBranchSettingsForm() {
     [provinces, fetchWardsByProvince, showToast]
   );
 
+  /**
+   * Nút "Đồng Bộ Địa Chỉ Từ Ghim": dịch ngược tọa độ ghim đang chọn trên bản đồ sang Tỉnh/Phường/Số nhà.
+   * - Gọi API: reverseGeocodeApi(lat, lng) -> GET /api/shops/reverse-geocode?lat=...&lng=...
+   * - Bước tiếp theo: Nếu API trả về địa chỉ hợp lệ, gọi applyGeoAddress() để tự điền vào dropdown Tỉnh/Xã và ô địa chỉ chi tiết.
+   */
   const handleSyncAddressFromPin = useCallback(async () => {
     const lat = parseFloat(formData.latitude);
     const lng = parseFloat(formData.longitude);
@@ -274,6 +316,12 @@ export function useBranchSettingsForm() {
     }
   }, [formData.latitude, formData.longitude, applyGeoAddress, showToast]);
 
+  /**
+   * Nút "Lấy GPS Thiết Bị": lấy tọa độ thực tế từ trình duyệt (W3C Geolocation) cho chi nhánh.
+   * - Gọi API: navigator.geolocation.getCurrentPosition -> gọi reverseGeocodeApi(lat, lng) (GET /api/shops/reverse-geocode)
+   * - Bước tiếp theo: Cập nhật latitude/longitude lên form & bản đồ, rồi gọi applyGeoAddress() điền địa chỉ;
+   *   nếu người dùng từ chối quyền hoặc timeout, fallback về tọa độ tâm Tỉnh/Thành (PROVINCE_DEFAULT_COORDS).
+   */
   const handleGetDeviceLocation = useCallback(() => {
     if (!navigator.geolocation) {
       showToast('Trình duyệt của bạn không hỗ trợ định vị GPS.', 'warning');
@@ -321,6 +369,13 @@ export function useBranchSettingsForm() {
     );
   }, [formData.city, applyGeoAddress, showToast]);
 
+  /**
+   * Xử lý tải ảnh Logo hoặc Ảnh bìa chi nhánh khi người dùng chọn file.
+   * - Gọi API:
+   *   1) uploadShopImageApi(file, imageType) -> POST /api/shops/upload-image (nén Sharp & lưu Cloudinary/local)
+   *   2) updateShopInfoApi(shop._id, { [updateField]: res.url }) -> PUT /api/shops/:id/info (tự động lưu URL ảnh vào DB ngay)
+   * - Bước tiếp theo: Cập nhật state shop, formData, syncBranchStorage() (localStorage + sự kiện đổi chi nhánh) và hiện toast.
+   */
   const handleUploadImageFile = useCallback(
     async (e, imageType) => {
       const file = e.target.files && e.target.files[0];
@@ -337,6 +392,7 @@ export function useBranchSettingsForm() {
 
       const updateField = imageType === 'banner' ? 'bannerUrl' : 'imageUrl';
       const setUploading = imageType === 'banner' ? setUploadingBanner : setUploadingAvatar;
+      // Tạo URL tạm từ bộ nhớ trình duyệt (blob:) để hiển thị xem trước tức thì trong lúc chờ tải lên máy chủ.
       const localPreviewUrl = URL.createObjectURL(file);
 
       setFormData((prev) => ({ ...prev, [updateField]: localPreviewUrl }));
@@ -345,9 +401,11 @@ export function useBranchSettingsForm() {
       try {
         const res = await uploadShopImageApi(file, imageType);
         if (res?.success && res.url) {
+          // Giải phóng blob URL tạm và thay bằng URL ảnh thật từ Cloudinary/local để tránh rò rỉ bộ nhớ.
           URL.revokeObjectURL(localPreviewUrl);
           setFormData((prev) => ({ ...prev, [updateField]: res.url }));
 
+          // Nếu chi nhánh đã tồn tại trong DB, tự động lưu luôn trường ảnh mới qua PUT /api/shops/:id/info (không cần bấm nút Lưu).
           if (shop?._id) {
             try {
               const updatedRes = await updateShopInfoApi(shop._id, { [updateField]: res.url });
@@ -378,9 +436,11 @@ export function useBranchSettingsForm() {
     [shop, syncBranchStorage, showToast]
   );
 
+  // Không gọi API: so sánh formData hiện tại với dữ liệu shop gốc (và baseline GHN đã đối soát) để xác định form có thay đổi chưa lưu hay không.
   const isDirty = useMemo(() => {
     if (!shop) return false;
     const initial = shopToFormData(shop);
+    // Ưu tiên so sánh phần địa chỉ theo baseline đã chuẩn hóa với danh mục GHN v3 (nếu đã đối soát xong cho shop hiện tại).
     const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
       ? reconciledBaselineRef.current
       : {
@@ -407,6 +467,7 @@ export function useBranchSettingsForm() {
     );
   }, [formData, shop]);
 
+  // Không gọi API: bật cảnh báo xác nhận của trình duyệt khi người dùng đóng tab/tải lại trang lúc form vẫn còn thay đổi chưa lưu (isDirty).
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
@@ -418,6 +479,12 @@ export function useBranchSettingsForm() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
+  /**
+   * Xử lý submit nút "Lưu Cập Nhật Cửa Hàng" để lưu toàn bộ thông tin chi nhánh.
+   * - Gọi API: updateShopInfoApi(shop._id, payload) -> PUT /api/shops/:id/info
+   * - Bước tiếp theo: Kiểm tra không có ảnh đang upload -> validate form qua validateBranchSettingsForm() (cuộn tới lỗi đầu tiên nếu sai)
+   *   -> chuẩn hóa SĐT & gắn mã địa chỉ GHN (buildShopGhnSubmitFields) -> gọi API lưu -> cập nhật shop, formData, reconciledBaselineRef, syncBranchStorage() và hiện toast.
+   */
   const handleSubmit = useCallback(
     async (e) => {
       if (e) e.preventDefault();
@@ -453,6 +520,7 @@ export function useBranchSettingsForm() {
           .trim()
           .replace(/\s+/g, '')
           .replace(/^\+84/, '0');
+        // Đọc cấu hình GHN (provinceId, wardCode, isNewAddress) chỉ gắn đủ khi hợp lệ hoặc khi người dùng vừa chỉnh địa chỉ.
         const payload = {
           name: (formData.name || '').trim(),
           description: (formData.description || '').trim() || 'Chưa cập nhật mô tả',
@@ -493,6 +561,11 @@ export function useBranchSettingsForm() {
     [formData, shop, saving, provinces.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
   );
 
+  /**
+   * Nút "Hoàn Tác": khôi phục toàn bộ formData về trạng thái đã lưu gần nhất của shop (kèm baseline GHN đã đối soát).
+   * - Gọi API (gián tiếp): fetchWardsByProvince(resetCity) -> GET /api/shipping/master-data/wards-new/:provinceId để nạp lại danh sách Phường/Xã gốc.
+   * - Bước tiếp theo: Xóa toàn bộ lỗi validate và hiển thị toast thông báo đã hoàn tác.
+   */
   const handleReset = useCallback(() => {
     if (shop) {
       userTouchedLocationRef.current = false;

@@ -2,8 +2,9 @@ import { memo } from 'react';
 import { Search, X, SlidersHorizontal, RotateCcw } from 'lucide-react';
 
 /**
- * Thanh tìm kiếm & bộ lọc dạng dropdown (trạng thái định giá, đồ thuê/đồ mua, danh mục)
- * Memoized để tránh re-render không cần thiết khi dữ liệu bảng thay đổi
+ * [UC-14] Thanh tìm kiếm & bộ lọc dropdown (trạng thái định giá, loại hình Đồ thuê/Đồ mua, danh mục trang phục) cho OwnerPricingPage.
+ * - Chức năng: Dùng React.memo tránh render dư thừa; nhận state & callback từ usePricingData() để lọc danh sách trực tiếp trên client.
+ * - Bước tiếp theo: Khi đổi ô tìm kiếm hoặc bộ lọc sẽ gọi onSearchChange / onSelectPricingFilter / onSelectTagFilter / onSelectCategory và reset về trang 1.
  */
 function PricingFilterBar({
   search,
@@ -23,12 +24,14 @@ function PricingFilterBar({
   hasActiveFilters = false,
   onResetFilters,
 }) {
+  // Tập lựa chọn trạng thái định giá hiển thị kèm số đếm từng nhóm.
   const statusOptions = [
     { value: 'all', label: 'Tất cả trạng thái', count: pricingCounts?.all ?? totalCount },
     { value: 'unset', label: 'Chưa định giá', count: pricingCounts?.unset ?? 0 },
     { value: 'set', label: 'Đã định giá', count: pricingCounts?.set ?? 0 },
   ];
 
+  // Tập lựa chọn loại hình trang phục; chỉ hiện mục "Chưa phân loại" nếu thực tế có sản phẩm chưa gắn tag.
   const tagOptions = [
     { value: 'ALL', label: 'Tất cả loại hình', count: tagCounts?.all ?? totalCount },
     { value: 'rental', label: 'Đồ thuê', count: tagCounts?.rental ?? 0 },

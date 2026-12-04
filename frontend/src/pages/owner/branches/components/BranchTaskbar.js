@@ -1,6 +1,12 @@
 import React from 'react';
 import { Search, RefreshCw, Plus } from 'lucide-react';
 
+/**
+ * [UC-13] Thanh công cụ tìm kiếm, lọc và thao tác nhanh trên trang Quản lý mạng lưới chi nhánh (Shop Owner).
+ * - Chức năng: Lọc danh sách chi nhánh theo từ khóa (tên/địa chỉ/SĐT/quản lý), theo Tỉnh/Thành, theo trạng thái (ACTIVE/SUSPENDED),
+ *   kèm nút làm mới (gọi lại GET /api/shops & /api/shops/managers) và nút mở modal tạo chi nhánh mới.
+ * - Bước tiếp theo: Truyền sự kiện thay đổi bộ lọc về state ở OwnerBranchesPage để useBranchesData tính toán lại danh sách hiển thị.
+ */
 export default function BranchTaskbar({
   searchTerm,
   onSearchChange,

@@ -19,6 +19,10 @@ import { appError as fail } from '../warehouse/shared/errors.js';
 
 export { fail };
 
+/**
+ * [UC-53] Chuẩn hóa và kiểm tra định dạng số điện thoại Việt Nam (chuyển +84/84 về 0, hỗ trợ di động và cố định).
+ * Bước tiếp theo: số điện thoại sau chuẩn hóa được dùng trong senderInfo/receiverInfo gửi GHN API.
+ */
 export const normalizeAndValidateVnPhone = (rawPhone, partyLabel = 'người nhận') => {
   let phone = String(rawPhone || '').trim().replace(/[\s.-]/g, '');
   if (!phone) throw fail(`Số điện thoại ${partyLabel} không được để trống.`, 400);
@@ -62,7 +66,9 @@ export const formatPartyInfo = ({
 });
 
 /**
- * Lấy đơn hàng và kiểm tra quyền quản lý theo chi nhánh
+ * [UC-53] Lấy chi tiết đơn hàng (bán/thuê) từ DB và kiểm tra quyền thao tác theo chủ đơn hoặc phạm vi chi nhánh.
+ * Gọi từ: calculateOrderShippingFee, createOutboundShipment, executeReturnShipment, cancelShipment, getShipmentsByOrderId.
+ * Bước tiếp theo: trả về document đơn hàng đã populate customerId và locationId->shopId để lấy địa chỉ gửi/nhận.
  */
 export const fetchOrderAndValidateScope = async (user, orderType, orderId) => {
   if (!['sale', 'rental'].includes(orderType)) {
@@ -124,7 +130,9 @@ export const fetchOrderAndValidateScope = async (user, orderType, orderId) => {
 };
 
 /**
- * Xác định thông tin Cửa hàng gửi/nhận hàng và tọa độ GHN
+ * [UC-53] Xác định thông tin Cửa hàng gửi/nhận hàng (SĐT, địa chỉ, tọa độ GPS và mã hành chính GHN v2/v3).
+ * Gọi từ: calculateOrderShippingFee, createOutboundShipment, executeReturnShipment, cancelShipment.
+ * Bước tiếp theo: ưu tiên fast-path GHN v3 nếu shop đủ tên Tỉnh/Xã hợp lệ; nếu thiếu mã v2 thì gọi resolveGpsToGhn và tự động cập nhật lại vào DB (không ghi đè shop v3).
  */
 export const resolveBranchShippingInfo = async (order) => {
   const loc = order?.locationId || {};
@@ -201,14 +209,14 @@ export const resolveBranchShippingInfo = async (order) => {
         const provs = await ghnService.getNewProvinces();
         const foundProv = Array.isArray(provs) && provs.find((p) => Number(p._id) === Number(provinceId));
         if (foundProv?.name) resolvedProvName = foundProv.name;
-      } catch {}
+      } catch { }
     }
     if ((!resolvedWardName || resolvedWardName === trimmedWardCode) && Number(provinceId) > 0 && /^\d+$/.test(trimmedWardCode)) {
       try {
         const wards = await ghnService.getNewWards(provinceId);
         const foundWard = Array.isArray(wards) && wards.find((w) => String(w._id) === trimmedWardCode);
         if (foundWard?.name) resolvedWardName = foundWard.name;
-      } catch {}
+      } catch { }
     }
     if (resolvedProvName && resolvedWardName) {
       return {
@@ -282,7 +290,9 @@ export const resolveBranchShippingInfo = async (order) => {
 };
 
 /**
- * Lấy danh sách sản phẩm của đơn hàng để đóng gói gửi GHN
+ * [UC-53] Lấy danh sách sản phẩm từ chi tiết đơn hàng (bán/thuê) để đóng gói danh sách items khai báo với GHN và lưu snapshot vận đơn.
+ * Gọi từ: createOutboundShipment.
+ * Bước tiếp theo: ánh xạ tên, SKU, số lượng, đơn giá từng sản phẩm (dùng item mặc định nếu đơn không có chi tiết).
  */
 export const fetchOrderItemsForGHN = async (orderType, orderId) => {
   const DetailModel = orderType === 'rental' ? RentalOrderDetail : SalesOrderDetail;
@@ -320,7 +330,9 @@ export const fetchOrderItemsForGHN = async (orderType, orderId) => {
 };
 
 /**
- * Tính số tiền thu hộ COD của đơn hàng
+ * [UC-53] Tính số tiền thu hộ (COD) gửi GHN dựa trên loại đơn, trạng thái thanh toán và số tiền customCod (nếu có).
+ * Gọi từ: createOutboundShipment.
+ * Bước tiếp theo: trả về 0 nếu đơn đã thanh toán đủ (chặn customCod > 0); ngược lại trả customCod hoặc số tiền còn thiếu của đơn.
  */
 export const calculateCodAmount = (order, orderType, customCod) => {
   if (!['sale', 'rental'].includes(orderType)) {
@@ -359,7 +371,9 @@ export const calculateCodAmount = (order, orderType, customCod) => {
 };
 
 /**
- * Lưu bản ghi vận đơn vào MongoDB
+ * [UC-53] Lưu bản ghi vận đơn (OrderShipment) vào MongoDB (hỗ trợ chạy trong transaction session nếu truyền vào).
+ * Gọi từ: saveShipmentOrRollbackGhn (trong shipmentService.js).
+ * Bước tiếp theo: sinh mã vận đơn nội bộ `SHP-...`, khởi tạo `statusHistory` với trạng thái `preparing`, lưu thông tin gửi/nhận, COD, kích thước kiện và danh sách sản phẩm snapshot.
  */
 export const saveShipmentRecord = async ({
   user,
@@ -434,6 +448,9 @@ export const saveShipmentRecord = async ({
   return await OrderShipment.create(doc);
 };
 
+/**
+ * [UC-53/UC-72] Helper thực thi Mongoose query ở chế độ lean bên trong transaction session (tương thích mock query không có `.session`/`.lean`).
+ */
 const runLeanInSession = async (query, selectFields = '', session = null) => {
   if (!query) return [];
   let q = session && typeof query.session === 'function' ? query.session(session) : query;
@@ -441,6 +458,10 @@ const runLeanInSession = async (query, selectFields = '', session = null) => {
   return typeof q.lean === 'function' ? await q.lean() : await q;
 };
 
+/**
+ * [UC-53/UC-72] Thực thi hàm công việc trong MongoDB transaction session (ưu tiên `session.withTransaction` khi replica set đã kết nối, fallback `startTransaction`/`commitTransaction` thủ công).
+ * Gọi từ: activateRentalDeliveryIfEligible để cập nhật đơn thuê, hiện vật kho và biến động tồn kho nguyên tử.
+ */
 const runRentalDeliveryTxn = async (workFn) => {
   const session = await mongoose.startSession();
   try {
@@ -457,7 +478,7 @@ const runRentalDeliveryTxn = async (workFn) => {
       return out;
     } catch (err) {
       if (typeof session.inTransaction !== 'function' || session.inTransaction()) {
-        await session.abortTransaction?.().catch(() => {});
+        await session.abortTransaction?.().catch(() => { });
       }
       throw err;
     }
@@ -467,8 +488,9 @@ const runRentalDeliveryTxn = async (workFn) => {
 };
 
 /**
- * Kích hoạt trạng thái đang thuê và bàn giao hiện vật kho (nếu đơn đã gán mã kho) khi GHN giao thành công.
- * Dùng chung cho webhook/manual delivery và auto-sync; chạy trọn vẹn trong transaction để chống split-brain & lệch tồn.
+ * [UC-53/UC-72] Kích hoạt trạng thái đang thuê (`renting`) và bàn giao hiện vật kho (nếu đơn đã gán mã kho) khi GHN giao thành công.
+ * Gọi từ: dùng chung cho webhook/manual delivery và auto-sync (UC-72); chạy trọn vẹn trong transaction để chống split-brain & lệch tồn kho.
+ * Bước tiếp theo: claim nguyên tử RentalOrder từ `confirmed` -> `renting`, chuyển InventoryItem `reserved` -> `rented`, ghi StockMovement (`rental_out`) và làm mới trạng thái hết hàng.
  */
 export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new Date()) => {
   const precheck = await RentalOrder.findOne({ _id: orderId });
@@ -500,24 +522,62 @@ export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new
     }
 
     const details = await runLeanInSession(
-      RentalOrderDetail.find({ rentalOrderId: precheck._id }),
-      '_id variantId',
+      RentalOrderDetail.find({
+        rentalOrderId: precheck._id,
+      }),
+      '_id variantId quantity',
       session
     );
-    const detailIds = Array.isArray(details) ? details.map((d) => d._id).filter(Boolean) : [];
+
+    const detailIds = Array.isArray(details)
+      ? details.map(detail => detail._id).filter(Boolean)
+      : [];
 
     const assignedItems = detailIds.length
       ? await runLeanInSession(
-          RentalOrderItem.find({ rentalOrderDetailId: { $in: detailIds }, status: 'assigned' }),
-          '',
-          session
-        )
+        RentalOrderItem.find({
+          rentalOrderDetailId: {
+            $in: detailIds,
+          },
+          status: 'assigned',
+        }),
+        '',
+        session
+      )
       : [];
 
-    if (!Array.isArray(assignedItems) || assignedItems.length === 0) {
-      return deliveryUpdate;
-    }
+    const assigned = Array.isArray(assignedItems)
+      ? assignedItems
+      : [];
 
+    const incomplete =
+      !details.length ||
+      new Set(
+        assigned.map(row => String(row.itemId))
+      ).size !== assigned.length ||
+      assigned.some(
+        row =>
+          !details.some(
+            detail =>
+              String(detail._id) ===
+              String(row.rentalOrderDetailId)
+          )
+      ) ||
+      details.some(
+        detail =>
+          assigned.filter(
+            row =>
+              String(row.rentalOrderDetailId) ===
+              String(detail._id)
+          ).length !== detail.quantity
+      );
+
+    if (incomplete) {
+      throw fail(
+        'Chưa gán đủ hiện vật cho đơn thuê; cần đối soát trước khi xác nhận bàn giao.',
+        409
+      );
+    }
     const itemIds = assignedItems.map((a) => a.itemId).filter(Boolean);
     const invQuery = InventoryItem.find({ _id: { $in: itemIds } });
     const invItems = itemIds.length
@@ -580,9 +640,9 @@ export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new
           .filter(Boolean)
       )];
       if (productIds.length > 0) {
-        refreshOutOfStockStatus(productIds).catch(() => {});
+        refreshOutOfStockStatus(productIds).catch(() => { });
       }
-    } catch {}
+    } catch { }
   }
 
   return activated;

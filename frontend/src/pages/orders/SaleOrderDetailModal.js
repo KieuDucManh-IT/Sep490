@@ -673,6 +673,7 @@ export default function SaleOrderDetailModal({
                   s.shipmentType === 'outbound' &&
                   ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)
               );
+              // Kiểm tra vận đơn thu hồi hàng mua GHN đang xử lý & giới hạn trả hàng trong 24 giờ kể từ lúc GHN giao thành công
               const hasActiveReturn = shipments.some(
                 (s) =>
                   s.shipmentType === 'return' &&
@@ -691,6 +692,7 @@ export default function SaleOrderDetailModal({
                 ['draft', 'confirmed', 'processing'].includes(
                   order.orderStatus || order.status
                 );
+              // Chỉ cho phép tạo vận đơn thu hồi hàng mua GHN khi đã giao & thanh toán đủ, chưa hoàn tất trả và còn trong hạn 24h
               const canCreateReturn =
                 !isReadOnly &&
                 !hasActiveReturn &&
@@ -724,6 +726,8 @@ export default function SaleOrderDetailModal({
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                          disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
+                          title="Chọn đủ hiện vật và tải video đóng hàng ở mục 5 trước khi tạo vận đơn"
                           onClick={() => {
                             setRetryShipment(null);
                             setIsCreateShipmentOpen(true);
@@ -755,7 +759,7 @@ export default function SaleOrderDetailModal({
                       {shipments.map((s, idx) => {
                         const canRetryThis = s.shipmentType === 'return'
                           ? (!hasActiveReturn && within24h && order.returnStatus !== 'completed')
-                          : (!hasActiveOutbound && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
+                          : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
                         return (
                           <ShipmentTrackingTimeline
                             key={s._id}
@@ -858,9 +862,11 @@ export default function SaleOrderDetailModal({
                     background: '#059669',
                     borderColor: '#059669',
                   }}
-                  disabled={!deliveryEvidence?.packingVideo}
+                  disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
                   title={
-                    !deliveryEvidence?.packingVideo
+                    !deliveryEvidence?.inventoryReady
+                      ? 'Xác nhận đủ hiện vật tại mục 5 trước'
+                      : !deliveryEvidence?.packingVideo
                       ? 'Tải video đóng hàng tại mục 5 trước'
                       : ''
                   }
@@ -890,7 +896,7 @@ export default function SaleOrderDetailModal({
         onSuccess={() => refetchOrder()}
       />
 
-      {/* Shipment Return Modal (GHN v3 cho đơn mua) */}
+      {/* [Đồng phụ trách - Trả hàng GHN] Modal tạo mới hoặc tạo lại vận đơn thu hồi hàng mua qua GHN v3 trong hạn 24h (gọi createReturnShipmentApi -> POST /api/shipping/create-return) rồi tải lại đơn */}
       <ShipmentReturnModal
         show={isReturnShipmentOpen}
         onClose={() => {

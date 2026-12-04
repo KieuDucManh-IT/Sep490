@@ -2,6 +2,11 @@ import React from 'react';
 import { Modal, Spinner } from 'react-bootstrap';
 import { Trash2, AlertTriangle, Building2, MapPin } from 'lucide-react';
 
+/**
+ * [UC-13] Hộp thoại xác nhận xóa mềm một chi nhánh trong mạng lưới cửa hàng (Shop Owner).
+ * - Chức năng: Hiển thị cảnh báo dữ liệu, địa chỉ và Quản lý chi nhánh đang phụ trách (sẽ bị hủy liên kết khi xóa).
+ * - Bước tiếp theo: Khi người dùng bấm "Xác Nhận Xóa", gọi callback onConfirm -> handleDeleteBranch() -> DELETE /api/shops/:id.
+ */
 export default function DeleteBranchModal({
   show,
   onHide,

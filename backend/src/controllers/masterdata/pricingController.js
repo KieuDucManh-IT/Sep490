@@ -2,6 +2,11 @@ import { pricingService } from '../../services/masterdata/pricingService.js';
 
 const errorStatus = (error) => (error.statusCode && error.statusCode >= 400 && error.statusCode < 600 ? error.statusCode : 500);
 
+/**
+ * [UC-14] Cập nhật Giá bán / Giá trị trang phục, Giá thuê mỗi ngày và Tiền cọc bảo đảm cho sản phẩm (chỉ Shop Owner).
+ * - Route: PATCH /api/products/:id/pricing
+ * - Bước tiếp theo: Nhận salePrice, rentalPricePerDay, deposit từ req.body -> gọi pricingService.updateProductPricing() -> trả JSON data: result.product.
+ */
 export const updateProductPricing = async (req, res) => {
   try {
     const { id } = req.params;

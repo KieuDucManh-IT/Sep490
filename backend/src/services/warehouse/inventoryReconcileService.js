@@ -12,6 +12,8 @@ import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js'
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
+import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import {
   balanceKey,
   checkBalanceInvariant,
@@ -120,6 +122,22 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
     )
     : [];
   const assignedToOrder = new Set(assignedItemIds.map(String));
+  const saleLines = notHeld.length
+    ? await withSession(SalesOrderDetail.find({ reservedItemIds: { $in: notHeld } })
+      .select('salesOrderId reservedItemIds').lean(), session)
+    : [];
+  const activeSaleIds = saleLines.length
+    ? await withSession(SalesOrder.find({
+      _id: { $in: saleLines.map(line => line.salesOrderId) },
+      orderStatus: { $in: ['draft', 'confirmed', 'processing', 'shipped'] },
+    }).distinct('_id'), session)
+    : [];
+  const activeSales = new Set(activeSaleIds.map(String));
+  for (const line of saleLines) {
+    if (activeSales.has(String(line.salesOrderId))) {
+      for (const id of line.reservedItemIds || []) assignedToOrder.add(String(id));
+    }
+  }
   const orphanReservedItemIds = notHeld.filter((id) => !assignedToOrder.has(String(id)));
 
   const storeIds = await withSession(

@@ -12,6 +12,15 @@ import ShopSettingsActionBar from './settings/components/ShopSettingsActionBar';
 import '../../styles/ShopDashboard.css';
 import '../../styles/ShopBranches.css';
 
+/**
+ * [UC-13] Trang Cài đặt & Quản lý thông tin gian hàng dành cho Shop Owner (tổng quan hồ sơ, hotline, giờ mở cửa, ảnh, địa chỉ GHN & GPS).
+ * - Khởi tạo dữ liệu và xử lý qua hook useShopSettingsForm():
+ *   + GET /api/shops/my-shop (tải hồ sơ gian hàng theo tài khoản đăng nhập)
+ *   + PUT /api/shops/:shopId/info (lưu thay đổi hồ sơ & mã địa giới GHN)
+ *   + POST /api/shops/upload-image (tải logo / ảnh bìa)
+ *   + GET /api/shops/reverse-geocode (đồng bộ địa chỉ từ tọa độ ghim/GPS)
+ * - Kết xuất giao diện gồm 2 cột (ShopIdentityCard, ShopLocationCard) và thanh lưu nổi ShopSettingsActionBar.
+ */
 export default function OwnerSettingsPage() {
   const { user } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);

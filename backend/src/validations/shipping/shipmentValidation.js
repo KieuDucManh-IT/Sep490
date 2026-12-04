@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { objectIdSchema } from '../sale&rental/salesOrderValidation.js';
 import { appError as fail } from '../../services/warehouse/shared/errors.js';
 
+// [UC-53] Bộ kiểm tra kiểu dữ liệu tùy chọn dùng chung cho các schema Zod của vận đơn GHN:
+// - optionalNonNegativeIntOrEmpty: cho phép rỗng/undefined hoặc số nguyên >= 0 (tiền thu hộ COD).
 const optionalNonNegativeIntOrEmpty = (label) =>
   z.any().refine(
     (val) => {
@@ -14,6 +16,7 @@ const optionalNonNegativeIntOrEmpty = (label) =>
     { message: `${label} không hợp lệ.` }
   ).optional();
 
+// - optionalPositiveMeasure: kiểm tra kích thước/khối lượng > 0 và không vượt trần GHN (gram <= 50.000, cm <= 200).
 const optionalPositiveMeasure = (label, max) =>
   z.any().refine(
     (val) => {
@@ -25,12 +28,14 @@ const optionalPositiveMeasure = (label, max) =>
     { message: `${label} phải lớn hơn 0 và không vượt quá ${max}.` }
   ).optional();
 
+// - optionalStringField: chuỗi tùy chọn giới hạn độ dài tối đa.
 const optionalStringField = (label, max = 500) =>
   z.any().refine(
     (val) => val === undefined || val === null || (typeof val === 'string' && val.length <= max),
     { message: `${label} không hợp lệ (tối đa ${max} ký tự).` }
   ).optional();
 
+// - optionalIdLike: số nguyên dương đại diện cho mã Tỉnh/Quận GHN.
 const optionalIdLike = (label) =>
   z.any().refine(
     (val) => {
@@ -42,6 +47,7 @@ const optionalIdLike = (label) =>
     { message: `${label} không hợp lệ.` }
   ).optional();
 
+// - optionalCodeLike: chuỗi hoặc số đại diện cho mã Phường/Xã GHN (<= 50 ký tự).
 const optionalCodeLike = (label) =>
   z.any().refine(
     (val) =>
@@ -51,6 +57,10 @@ const optionalCodeLike = (label) =>
     { message: `${label} không hợp lệ.` }
   ).optional();
 
+/**
+ * [UC-53] Schema Zod kiểm tra dữ liệu đầu vào khi tính trước cước vận chuyển (POST /api/shipping/calculate-fee).
+ * Nếu có truyền orderId thì superRefine bắt buộc phải kèm orderType ('sale' hoặc 'rental').
+ */
 export const calculateFeeSchema = z
   .object({
     orderType: z.enum(['sale', 'rental'], { message: 'Loại đơn hàng (orderType) phải là sale hoặc rental.' }).optional(),
@@ -79,6 +89,9 @@ export const calculateFeeSchema = z
     }
   });
 
+/**
+ * [UC-53] Schema Zod kiểm tra payload khi Branch Manager tạo vận đơn chiều giao đi (POST /api/shipping/create-outbound).
+ */
 export const createOutboundSchema = z
   .object({
     orderType: z.enum(['sale', 'rental'], { message: 'Loại đơn hàng (orderType) phải là sale hoặc rental.' }),
@@ -101,6 +114,10 @@ export const createOutboundSchema = z
   })
   .passthrough();
 
+/**
+ * [UC-53] Hàm chạy kiểm tra Zod tổng quát cho controller vận đơn (gọi từ shipmentController.calculateFeeHandler & createOutboundHandler).
+ * - Bước tiếp theo: Trả về result.data đã xác thực; nếu sai định dạng thì ném lỗi HTTP 400 gộp toàn bộ thông báo lỗi.
+ */
 export const validateShippingInput = (schema, rawInput) => {
   if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
     throw fail('Dữ liệu yêu cầu tạo/tính phí vận đơn không hợp lệ.', 400);

@@ -33,6 +33,13 @@ router.get('/:id/return-flow', handle(async (req, res) => {
   });
 }));
 
+router.post('/:id/inventory', requireRole('branchmanager'), handle(async (req, res) => {
+  res.json({
+    success: true,
+    data: await salesFlow.linkSalesInventory(req.user, req.params.id, req.body.assignments),
+  });
+}));
+
 router.post('/:id/return/request', handle(async (req, res) => {
   const data = await salesFlow.requestSalesReturn(
     req.user,
@@ -59,15 +66,14 @@ router.post('/:id/return/simulate', handle(async (req, res) => {
 }));
 
 router.post('/:id/return/complete', handle(async (req, res) => {
-  if (req.body.confirmed !== true) {
-    return res.status(400).json({
-      message: 'Cần xác nhận đã nhận đủ hàng nguyên vẹn.',
-    });
-  }
-
   res.json({
     success: true,
-    data: await salesFlow.completeSalesReturn(req.user, req.params.id),
+
+    data: await salesFlow.completeSalesReturn(
+      req.user,
+      req.params.id,
+      req.body
+    ),
   });
 }));
 

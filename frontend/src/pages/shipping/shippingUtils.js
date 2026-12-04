@@ -31,14 +31,23 @@ export const formatDate = (dateStr) => {
   });
 };
 
-// [UC-53 / UC-72] Làm sạch mô tả sự kiện vận chuyển: ẩn cụm "(Sandbox)" và mã ShopID kỹ thuật trước khi hiển thị ra UI.
+// [UC-53 / UC-72] Làm sạch mô tả sự kiện vận chuyển: ẩn các thẻ nội bộ/Sandbox/Simulate và mã ShopID kỹ thuật trước khi hiển thị ra UI.
 export const sanitizeTimelineText = (text) => {
   if (!text) return 'Cập nhật tiến trình';
   return String(text)
+    .replace(/\s*\((?:[^()]*\([^()]*\))*[^()]*Shipper Simulate[^()]*\)/gi, '')
+    .replace(/\s*\(Shipper Simulate\)/gi, '')
     .replace(/\s*\(Cập nhật trạng thái vận chuyển qua Sandbox\)/gi, '')
+    .replace(/\s*\(Cập nhật trạng thái giao hàng\)/gi, '')
+    .replace(/\s*\(Giao hàng thành công(?:\s*\(Có ảnh xác nhận\))?\)/gi, '')
+    .replace(/\s*\(Đang giao hàng\)/gi, '')
+    .replace(/\s*\(Có ảnh xác nhận\)/gi, '')
     .replace(/\s*\(Sandbox\)/gi, '')
+    .replace(/\s*\(mô phỏng\)/gi, '')
+    .replace(/Cập nhật thủ công:\s*/gi, '')
     .replace(/trên Shop (ID )?\d+/gi, 'tại cửa hàng')
     .replace(/sang Shop (ID )?\d+/gi, 'sang thông tin mới')
+    .replace(/\s*\(\s*\)/g, '')
     .trim();
 };
 

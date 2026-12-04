@@ -18,6 +18,7 @@ function getHome(role) {
   if (normalized === "branchmanager") return "/branch/dashboard";
   if (normalized === "warehousestaff") return "/warehousestaff/inbound-receipts";
   if (normalized === "warehousemanager") return "/warehousemanager";
+  if (normalized === "shipper") return "/shipper/shipments";
 
   return "/";
 }
@@ -87,7 +88,9 @@ export default function LoginPage() {
 
       const destination = (rawRole === "admin")
         ? "/admin/accounts"
-        : (typeof from === "string" &&
+        : (rawRole === "shipper")
+          ? "/shipper/shipments"
+          : (typeof from === "string" &&
             from.startsWith("/") &&
             !from.startsWith("//") &&
             from !== "/login" &&
@@ -121,9 +124,7 @@ export default function LoginPage() {
 
     try {
       const loggedUser = await loginGoogle(response.credential);
-      const rawRole = (loggedUser?.role || loggedUser?.Role || "").toLowerCase().replace(/[\s_-]/g, "");
-
-      navigate(rawRole === "admin" ? "/admin/accounts" : "/", { replace: true });
+      navigate(getHome(loggedUser?.role || loggedUser?.Role), { replace: true });
     } catch (error) {
       setErrors({
         server:
@@ -146,7 +147,7 @@ export default function LoginPage() {
   }
 
   if (user && !submitting) {
-    return <Navigate to={getHome(user.role)} replace />;
+    return <Navigate to={getHome(user.role || user.Role)} replace />;
   }
 
   return (

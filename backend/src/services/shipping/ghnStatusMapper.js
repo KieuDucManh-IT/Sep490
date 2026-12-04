@@ -82,35 +82,48 @@ export const GHN_STATUS_MAP = {
   },
 };
 
+const RETURN_DESCRIPTIONS = {
+  preparing: 'Đã tiếp nhận yêu cầu thu hồi, đang chờ bưu tá GHN đến lấy hàng',
+  shipped: 'Bưu tá GHN đã lấy hàng thu hồi, đang chuyển về cửa hàng',
+  delivered: 'Đơn hàng thu hồi đã giao về cửa hàng',
+  failed: 'Thu hồi hàng không thành công (người gửi hẹn lại hoặc không liên lạc được)',
+  cancelled: 'Vận đơn thu hồi đã được hủy',
+};
+
 /**
  * Map a raw GHN status code to internal status and friendly text
  * @param {string} ghnStatus - e.g. "ready_to_pick", "delivering", "delivered"
+ * @param {string} [shipmentType='outbound'] - `'outbound'` | `'return'` để trả câu chữ đúng chiều giao/thu hồi
  * @returns {{ internalStatus: string, description: string }}
  */
-export const mapGhnStatus = (ghnStatus) => {
+export const mapGhnStatus = (ghnStatus, shipmentType = 'outbound') => {
   const normalized = String(ghnStatus || '').toLowerCase().trim();
+  let resolved;
+
   if (GHN_STATUS_MAP[normalized]) {
-    return GHN_STATUS_MAP[normalized];
+    resolved = GHN_STATUS_MAP[normalized];
+  } else if (normalized.includes('deliver') && !normalized.includes('fail')) {
+    resolved = { internalStatus: 'delivered', description: 'Giao hàng thành công' };
+  } else if (normalized.includes('cancel') || normalized.includes('return')) {
+    resolved = { internalStatus: 'cancelled', description: 'Đơn vận chuyển đã hủy/hoàn' };
+  } else if (normalized.includes('fail')) {
+    resolved = { internalStatus: 'failed', description: 'Giao hàng thất bại' };
+  } else if (normalized.includes('pick')) {
+    resolved = { internalStatus: 'preparing', description: 'Đang chuẩn bị lấy hàng' };
+  } else {
+    resolved = {
+      internalStatus: 'shipped',
+      description: `Trạng thái GHN: ${ghnStatus}`,
+    };
   }
 
-  // Fallback defaults
-  if (normalized.includes('deliver') && !normalized.includes('fail')) {
-    return { internalStatus: 'delivered', description: 'Giao hàng thành công' };
+  if (shipmentType === 'return' && RETURN_DESCRIPTIONS[resolved.internalStatus]) {
+    return {
+      internalStatus: resolved.internalStatus,
+      description: RETURN_DESCRIPTIONS[resolved.internalStatus],
+    };
   }
-  if (normalized.includes('cancel') || normalized.includes('return')) {
-    return { internalStatus: 'cancelled', description: 'Đơn vận chuyển đã hủy/hoàn' };
-  }
-  if (normalized.includes('fail')) {
-    return { internalStatus: 'failed', description: 'Giao hàng thất bại' };
-  }
-  if (normalized.includes('pick')) {
-    return { internalStatus: 'preparing', description: 'Đang chuẩn bị lấy hàng' };
-  }
-
-  return {
-    internalStatus: 'shipped',
-    description: `Trạng thái GHN: ${ghnStatus}`,
-  };
+  return resolved;
 };
 
 const VALID_SIMULATED_TRANSITIONS = {

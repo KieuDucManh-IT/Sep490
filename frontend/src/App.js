@@ -75,7 +75,8 @@ import OwnerPoliciesPage from './pages/owner/OwnerPoliciesPage';
 import OwnerRentalOrdersPage from './pages/owner/OwnerRentalOrdersPage';
 import OwnerSaleOrdersPage from './pages/owner/OwnerSaleOrdersPage';
 
-// 6. Role System Admin (UC-09, UC-10, UC-11)
+// 6. Role Shipper Simulate & System Admin
+import ShipperShipmentsPage from './pages/shipper/ShipperShipmentsPage';
 import AdminAccountsPage from './pages/admin/AdminAccountsPage';
 import { NotificationProvider } from './context/NotificationContext';
 import { useAuth } from './context/AuthContext';
@@ -92,6 +93,9 @@ function CustomerHomeRoute() {
   const rawRole = String(user?.Role || user?.role || "").trim().toUpperCase();
   if (rawRole === "ADMIN") {
     return <Navigate to="/admin/accounts" replace />;
+  }
+  if (rawRole === "SHIPPER") {
+    return <Navigate to="/shipper/shipments" replace />;
   }
   return <HomePage />;
 }
@@ -423,6 +427,18 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
               <OwnerSaleOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* ========================================================
+            ROLE: SHIPPER SIMULATE (Chuyển trạng thái vận đơn độc lập)
+            ======================================================== */}
+        <Route
+          path="/shipper/shipments"
+          element={
+            <ProtectedRoute allowedRoles={['SHIPPER']} allowAdmin={false}>
+              <ShipperShipmentsPage />
             </ProtectedRoute>
           }
         />

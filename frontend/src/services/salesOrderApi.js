@@ -168,11 +168,6 @@ export const requestSalesReturn = (id, reason = '') =>
     reason,
   });
 
-export const advanceSalesReturn = (id, newStatus) =>
-  apiClient.post('/sales-orders/' + id + '/return/simulate', {
-    newStatus,
-  });
-
 export const completeSalesReturn = id =>
   apiClient.post('/sales-orders/' + id + '/return/complete', {
     confirmed: true,

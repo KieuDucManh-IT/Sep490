@@ -32,6 +32,9 @@ import {
   calculateCodAmount,
   saveShipmentRecord,
   activateRentalDeliveryIfEligible,
+  stripInternalReasonTags,
+  syncSalesOutboundShippedStatus,
+  executeShipmentTransitionCas,
 } from './shipmentHelpers.js';
 
 export { resolveBranchShippingInfo };
@@ -880,8 +883,34 @@ const executeReturnShipment = async (user, payload = {}) => {
     ? 'Đã tạo yêu cầu trả hàng mua qua GHN, đang chờ bưu tá đến lấy hàng'
     : 'Đã tạo yêu cầu thu hồi trang phục, đang chờ bưu tá đến lấy đồ từ khách hàng';
 
+  const closeFailedReturnShipments = async (session = null) => {
+    if (OrderShipment.db?.readyState !== 1) return;
+    await OrderShipment.updateMany(
+      {
+        orderId: order._id,
+        orderType,
+        shipmentType: 'return',
+        shipmentStatus: 'failed',
+      },
+      {
+        $set: {
+          shipmentStatus: 'cancelled',
+          cancellationReason: 'Đã tạo vận đơn thu hồi mới thay thế',
+        },
+        $push: {
+          statusHistory: {
+            status: 'cancelled',
+            description: 'Đã đóng vận đơn thất bại cũ để tạo vận đơn thu hồi mới',
+            timestamp: new Date(),
+          },
+        },
+      },
+      session ? { session } : {}
+    );
+  };
+
   if (!isSale) {
-    return await saveShipmentOrRollbackGhn({
+    const savedRentalReturn = await saveShipmentOrRollbackGhn({
       user,
       order,
       orderType: 'rental',
@@ -898,11 +927,46 @@ const executeReturnShipment = async (user, payload = {}) => {
       items: rentalPrep?.snapshotItems || [],
       initialDescription,
     }, storeReceiver.ghnShopId);
+    await closeFailedReturnShipments().catch(() => {});
+    return savedRentalReturn;
   }
 
   // Với đơn mua (sale): mở MongoDB transaction tạo phiếu SalesReturn + SalesReturnDetail, khóa trạng thái SalesOrder.returnStatus từ 'none' -> 'requested' và lưu OrderShipment
   try {
     return await inTransaction(async (session) => {
+      const freshOrder = await SalesOrder.findById(order._id)
+        .select('returnStatus returnFlowVersion')
+        .session(session);
+      if (!freshOrder) {
+        throw fail('Không tìm thấy đơn mua.', 404);
+      }
+
+      const isRetryingFailedReturn = ['requested', 'returning'].includes(freshOrder.returnStatus);
+      if (freshOrder.returnStatus !== 'none') {
+        const hasActiveReturn = await OrderShipment.exists({
+          orderId: order._id,
+          orderType: 'sale',
+          shipmentType: 'return',
+          shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+        }).session(session);
+        const hasFailedReturn = await OrderShipment.exists({
+          orderId: order._id,
+          orderType: 'sale',
+          shipmentType: 'return',
+          shipmentStatus: 'failed',
+        }).session(session);
+        if (!isRetryingFailedReturn || hasActiveReturn || !hasFailedReturn) {
+          throw fail('Đơn mua vừa được tạo yêu cầu trả hàng trước đó, vui lòng tải lại.', 409);
+        }
+        // Đóng phiếu trả & vận đơn thất bại cũ trước khi phát hành vận đơn thu hồi mới.
+        await SalesReturn.updateMany(
+          { salesOrderId: order._id, returnStatus: 'requested' },
+          { $set: { returnStatus: 'cancelled' } },
+          { session }
+        );
+        await closeFailedReturnShipments(session);
+      }
+
       const locId = order.locationId?._id || order.locationId;
       const [receipt] = await SalesReturn.create([{
         returnCode: `RET-SO-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
@@ -925,8 +989,15 @@ const executeReturnShipment = async (user, payload = {}) => {
         { session }
       );
 
+      const claimedFilter = {
+        _id: order._id,
+        returnStatus: freshOrder.returnStatus,
+        ...(freshOrder.returnFlowVersion == null
+          ? { $or: [{ returnFlowVersion: 0 }, { returnFlowVersion: null }, { returnFlowVersion: { $exists: false } }] }
+          : { returnFlowVersion: freshOrder.returnFlowVersion }),
+      };
       const claimedOrder = await SalesOrder.updateOne(
-        { _id: order._id, returnStatus: 'none' },
+        claimedFilter,
         {
           $set: { returnId: receipt._id, returnStatus: 'requested' },
           $inc: { returnFlowVersion: 1 },
@@ -1015,23 +1086,35 @@ export const cancelShipment = async (user, shipmentId, reason = '') => {
     }
   }
 
-  shipment.shipmentStatus = 'cancelled';
-  shipment.cancellationReason = reason || 'Quản lý chi nhánh hủy đơn';
-  shipment.statusHistory.push({
+  const cancelReason = reason || 'Quản lý chi nhánh hủy đơn';
+  const cancelEntry = {
     status: 'cancelled',
     ghnStatus: 'cancel',
     description: `Đã hủy vận đơn: ${reason || 'Theo yêu cầu của cửa hàng'}`,
     timestamp: new Date(),
+  };
+
+  const { updated, conflicted } = await executeShipmentTransitionCas({
+    shipment,
+    previousStatus: 'preparing',
+    nextStatus: 'cancelled',
+    setFields: {
+      shipmentStatus: 'cancelled',
+      cancellationReason: cancelReason,
+    },
+    historyEntry: cancelEntry,
   });
 
-  await shipment.save();
-
-  // Đồng bộ hủy vận đơn thu hồi (return) sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng.
-  if (shipment.shipmentType === 'return' && shipment.orderType === 'sale') {
-    await syncSalesReturnShipmentStatus(shipment, 'cancelled');
+  if (conflicted || !updated) {
+    throw fail('Vận đơn vừa thay đổi trạng thái bởi thao tác khác, không thể hủy.', 409);
   }
 
-  return shipment;
+  // Đồng bộ hủy vận đơn thu hồi (return) sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng.
+  if (updated.shipmentType === 'return' && updated.orderType === 'sale') {
+    await syncSalesReturnShipmentStatus(updated, 'cancelled');
+  }
+
+  return updated;
 };
 
 /**
@@ -1063,9 +1146,10 @@ export const getShipmentsByOrderId = async (user, orderType, orderId) => {
 // ============================================================================
 
 /**
- * Đồng bộ trạng thái vận đơn hoàn trả đơn mua sang SalesOrder & SalesReturn
+ * Đồng bộ trạng thái vận đơn hoàn trả đơn mua sang SalesOrder & SalesReturn.
+ * Export để `shipperService.updateManualShipmentStatus` tái sử dụng không bị lặp code.
  */
-const syncSalesReturnShipmentStatus = async (shipment, internalStatus) => {
+export const syncSalesReturnShipmentStatus = async (shipment, internalStatus) => {
   if (shipment?.orderType !== 'sale' || shipment?.shipmentType !== 'return') return;
 
   if (internalStatus === 'shipped') {
@@ -1091,9 +1175,10 @@ const syncSalesReturnShipmentStatus = async (shipment, internalStatus) => {
 };
 
 /**
- * Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công
+ * Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công.
+ * Export để cả webhook GHN lẫn `shipperService` dùng chung một nguồn sự thật.
  */
-const updateOrderStatusOnDelivered = async (shipment, actionTime) => {
+export const updateOrderStatusOnDelivered = async (shipment, actionTime) => {
   if (shipment.orderType === 'sale') {
     if (shipment.shipmentType === 'return') {
       await syncSalesReturnShipmentStatus(shipment, 'delivered');
@@ -1110,7 +1195,7 @@ const updateOrderStatusOnDelivered = async (shipment, actionTime) => {
 };
 
 /** Đồng bộ hủy vận đơn return từ GHN sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng. */
-const updateOrderStatusOnCancelled = async (shipment) => {
+export const updateOrderStatusOnCancelled = async (shipment) => {
   if (shipment.shipmentType === 'return' && shipment.orderType === 'sale') {
     await syncSalesReturnShipmentStatus(shipment, 'cancelled');
   }
@@ -1148,10 +1233,13 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     );
   }
 
+  const mapped = mapGhnStatus(status, shipment.shipmentType);
+
   if (
     isSimulated &&
     shipment.orderType === 'sale' &&
     shipment.shipmentType === 'outbound' &&
+    ['shipped', 'delivered'].includes(mapped.internalStatus) &&
     !await SalesOrder.exists({
       _id: shipment.orderId,
       'packingVideo.publicId': { $type: 'string' },
@@ -1163,7 +1251,6 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     );
   }
 
-  const mapped = mapGhnStatus(status);
   const actionTime = time ? new Date(time) : new Date();
 
   // 1. Rollback Guard & Terminal Guard
@@ -1223,160 +1310,76 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     return { success: true, message: 'Sự kiện trùng lặp đã được ghi nhận trước đó' };
   }
 
-  // Cập nhật bản ghi vận đơn
-  shipment.shipmentStatus = mapped.internalStatus;
+  const previousStatus = shipment.shipmentStatus;
+  const setFields = {
+    shipmentStatus: mapped.internalStatus,
+    lastSyncedAt: new Date(),
+  };
   if (fee && typeof fee.total === 'number') {
-    shipment.shippingFee = fee.total;
+    setFields.shippingFee = fee.total;
   }
   if (mapped.internalStatus === 'shipped' && !shipment.shippedAt) {
-    shipment.shippedAt = actionTime;
+    setFields.shippedAt = actionTime;
   }
   if (mapped.internalStatus === 'delivered') {
-    if (!shipment.deliveredAt) shipment.deliveredAt = actionTime;
-    if (evidenceImage) shipment.deliveryProofImage = evidenceImage;
+    if (!shipment.deliveredAt) setFields.deliveredAt = actionTime;
+    if (evidenceImage) setFields.deliveryProofImage = evidenceImage;
   }
-  if (mapped.internalStatus === 'failed') {
-    if (failReason || reason) shipment.failureReason = failReason || reason;
+  if (mapped.internalStatus === 'failed' && (failReason || reason)) {
+    setFields.failureReason = failReason || reason;
   }
+  if (mapped.internalStatus === 'cancelled' && reason) {
+    setFields.cancellationReason = reason;
+  }
+
+  const displayReason = stripInternalReasonTags(failReason || reason || '');
 
   let finalDescription = mapped.description;
-  if (mapped.internalStatus === 'failed' && (failReason || reason)) {
-    finalDescription = `Giao hàng thất bại: ${failReason || reason}`;
-  } else if (reason) {
-    finalDescription = `${mapped.description} (${reason})`;
+  if (mapped.internalStatus === 'failed' && displayReason) {
+    finalDescription = `${shipment.shipmentType === 'return' ? 'Thu hồi thất bại' : 'Giao hàng thất bại'}: ${displayReason}`;
+  } else if (displayReason && !displayReason.includes(mapped.description)) {
+    finalDescription = `${mapped.description} (${displayReason})`;
   }
 
-  shipment.statusHistory.push({
+  const historyEntry = {
     status: mapped.internalStatus,
     ghnStatus: status,
     description: finalDescription,
     timestamp: actionTime,
     evidenceImage: evidenceImage || null,
-    failReason: failReason || (mapped.internalStatus === 'failed' ? reason : null),
+    failReason: failReason || (mapped.internalStatus === 'failed' ? displayReason || null : null),
+  };
+
+  // Chốt CAS trạng thái vận đơn trước khi đồng bộ sang đơn hàng; hoàn tác bù trừ nếu đồng bộ giao hàng thất bại.
+  const { updated: updatedShipment, conflicted } = await executeShipmentTransitionCas({
+    shipment,
+    previousStatus,
+    nextStatus: mapped.internalStatus,
+    setFields,
+    historyEntry,
+    actionTime,
+    onDelivered: updateOrderStatusOnDelivered,
   });
 
-  shipment.lastSyncedAt = new Date();
-  // Đồng bộ đơn trước khi chốt trạng thái terminal `delivered` để tránh lệch vĩnh viễn nếu transaction giao hàng thất bại/xung đột.
-  if (mapped.internalStatus === 'delivered') {
-    await updateOrderStatusOnDelivered(shipment, actionTime);
-  }
-
-  try {
-    await shipment.save();
-  } catch {
-    await OrderShipment.updateOne(
-      { _id: shipment._id },
-      {
-        $set: {
-          shipmentStatus: shipment.shipmentStatus,
-          shippingFee: shipment.shippingFee,
-          shippedAt: shipment.shippedAt,
-          deliveredAt: shipment.deliveredAt,
-          lastSyncedAt: shipment.lastSyncedAt,
-          statusHistory: shipment.statusHistory,
-        },
-      }
-    );
+  if (conflicted || !updatedShipment) {
+    if (isSimulated) {
+      throw fail('Trạng thái vận đơn vừa thay đổi bởi thao tác khác, vui lòng tải lại trang.', 409);
+    }
+    return {
+      success: true,
+      message: 'Bỏ qua webhook: trạng thái vận đơn vừa thay đổi bởi luồng khác',
+    };
   }
 
   // Kích hoạt cập nhật trạng thái đơn hàng theo bước vận đơn
   if (mapped.internalStatus === 'shipped') {
-    await syncSalesReturnShipmentStatus(shipment, 'shipped');
+    await syncSalesOutboundShippedStatus(updatedShipment, actionTime);
+    await syncSalesReturnShipmentStatus(updatedShipment, 'shipped');
   } else if (mapped.internalStatus === 'cancelled') {
-    await updateOrderStatusOnCancelled(shipment, actionTime);
+    await updateOrderStatusOnCancelled(updatedShipment, actionTime);
   }
 
-  return { success: true, message: 'Webhook đã được xử lý thành công', shipment };
+  return { success: true, message: 'Webhook đã được xử lý thành công', shipment: updatedShipment };
 };
 
-/**
- * 7. Branch Manager cập nhật trạng thái vận đơn thủ công (FSM & Enum Safe)
- */
-export const updateManualShipmentStatus = async (user, shipmentId, newStatus, reason = '') => {
-  const VALID_MANUAL_TRANSITIONS = {
-    preparing: ['shipped', 'failed', 'cancelled'],
-    shipped: ['delivered', 'failed'],
-    failed: ['shipped', 'cancelled'],
-    delivered: [],
-    cancelled: [],
-  };
-
-  const shipment = await OrderShipment.findById(shipmentId);
-  if (!shipment) {
-    throw fail('Không tìm thấy thông tin vận đơn', 404);
-  }
-
-  // 1. Phân quyền chi nhánh (BOLA protection)
-  await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
-  if (shipment.isSimulated) {
-    throw fail(
-      'Hãy cập nhật vận chuyển mô phỏng trong cửa sổ trả hàng.',
-      409
-    );
-  }
-
-  if (
-    shipment.orderType === 'sale' &&
-    shipment.shipmentType === 'outbound' &&
-    ['shipped', 'delivered'].includes(newStatus) &&
-    !await SalesOrder.exists({
-      _id: shipment.orderId,
-      'packingVideo.publicId': { $type: 'string' },
-    })
-  ) {
-    throw fail(
-      'Chi nhánh phải tải video đóng hàng ở mục 5 trước khi giao hàng.',
-      422
-    );
-  }
-
-  // 2. Kiểm tra quy tắc chuyển dịch FSM
-  const allowedTransitions = VALID_MANUAL_TRANSITIONS[shipment.shipmentStatus] || [];
-  if (!allowedTransitions.includes(newStatus)) {
-    throw fail(`Không thể chuyển trạng thái từ [${shipment.shipmentStatus}] sang [${newStatus}]`, 400);
-  }
-
-  const actionTime = new Date();
-
-  shipment.shipmentStatus = newStatus;
-  if (newStatus === 'shipped' && !shipment.shippedAt) {
-    shipment.shippedAt = actionTime;
-  }
-  if (newStatus === 'delivered' && !shipment.deliveredAt) {
-    shipment.deliveredAt = actionTime;
-  }
-
-  const managerName = user?.FullName || user?.name || 'Quản lý chi nhánh';
-  shipment.statusHistory.push({
-    status: newStatus,
-    ghnStatus: `MANUAL_${newStatus.toUpperCase()}`,
-    description: reason ? `Cập nhật thủ công: ${reason}` : `Cập nhật thủ công bởi ${managerName}`,
-    timestamp: actionTime,
-  });
-
-  shipment.lastSyncedAt = actionTime;
-  if (newStatus === 'delivered') {
-    await updateOrderStatusOnDelivered(shipment, actionTime);
-  }
-  await shipment.save();
-
-  // 3. Đồng bộ trạng thái đơn hàng an toàn (Enum Safety Guard)
-  if (newStatus === 'shipped') {
-    if (shipment.orderType === 'sale' && shipment.shipmentType === 'return') {
-      await syncSalesReturnShipmentStatus(shipment, 'shipped');
-    } else if (
-      shipment.orderType === 'sale' &&
-      shipment.shipmentType === 'outbound'
-    ) {
-      await SalesOrder.findOneAndUpdate(
-        { _id: shipment.orderId, orderStatus: { $nin: ['cancelled'] } },
-        { orderStatus: 'shipped' }
-      );
-    }
-    // RentalOrder giữ 'confirmed' (không có enum 'shipped')
-  } else if (newStatus === 'cancelled') {
-    await updateOrderStatusOnCancelled(shipment, actionTime);
-  }
-
-  return shipment;
-};
+// Nghiệp vụ riêng cho Shipper (listShipperShipments, updateManualShipmentStatus) đã tách sang `services/shipper/shipperService.js`.

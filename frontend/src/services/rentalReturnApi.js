@@ -162,12 +162,6 @@ export const getRentalReturnFlow = id =>
 export const requestRentalReturn = id =>
   apiClient.post(`/rental-returns/orders/${id}/request`, {});
 
-export const advanceRentalReturn = (id, newStatus) =>
-  apiClient.post(
-    `/rental-returns/orders/${id}/simulate`,
-    { newStatus }
-  );
-
 export const completeRentalReturn = (
   id,
   payload = {}

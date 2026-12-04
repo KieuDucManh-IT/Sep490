@@ -42,15 +42,24 @@ export default function ProtectedRoute({ children, allowedRoles = [], allowAdmin
     );
   }
 
-  if (allowedRoles && allowedRoles.length > 0) {
-    let rawRole = String(user.Role || user.role || "").trim().toUpperCase();
-    if (rawRole === "SHOPOWNER" || rawRole === "SHOP-OWNER") {
-      rawRole = "SHOP_OWNER";
-    }
-    const normalizedAllowed = allowedRoles.map((r) => String(r).trim().toUpperCase());
+  let rawRole = String(user.Role || user.role || "").trim().toUpperCase();
+  if (rawRole === "SHOPOWNER" || rawRole === "SHOP-OWNER") {
+    rawRole = "SHOP_OWNER";
+  }
+  const normalizedAllowed = (allowedRoles || []).map((r) => String(r).trim().toUpperCase());
+
+  // Shipper chỉ sử dụng cổng /shipper/shipments, tự động chuyển hướng nếu truy cập các trang khách hàng/quản lý.
+  if (rawRole === "SHIPPER" && !normalizedAllowed.includes("SHIPPER")) {
+    return <Navigate to="/shipper/shipments" replace />;
+  }
+
+  if (normalizedAllowed.length > 0) {
     const hasPermission = (allowAdmin && rawRole === "ADMIN") || normalizedAllowed.includes(rawRole);
 
     if (!hasPermission) {
+      if (rawRole === "ADMIN") {
+        return <Navigate to="/admin/accounts" replace />;
+      }
       if (rawRole === "BRANCH_MANAGER") {
         return <Navigate to="/branch/dashboard" replace />;
       }
@@ -59,6 +68,9 @@ export default function ProtectedRoute({ children, allowedRoles = [], allowAdmin
       }
       if (rawRole === "SHOP_OWNER" || rawRole === "OWNER") {
         return <Navigate to="/owner/branches" replace />;
+      }
+      if (rawRole === "SHIPPER") {
+        return <Navigate to="/shipper/shipments" replace />;
       }
 
       return <Navigate to="/" replace />;

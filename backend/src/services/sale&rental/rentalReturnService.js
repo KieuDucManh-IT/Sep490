@@ -18,6 +18,10 @@ import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import {
+  fetchOrderAndValidateScope,
+  isSimulatorEnabled,
+} from '../shipping/shipmentHelpers.js';
+import {
   returnItems,
   closeReservations,
   releaseReserved,
@@ -38,7 +42,6 @@ import {
 import { Wallet } from '../../models/finance/Wallet.js';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
-import { fetchOrderAndValidateScope } from '../shipping/shipmentHelpers.js';
 import { createReturnShipment } from '../shipping/shipmentService.js';
 import cloudinary from '../../config/cloudinary.js';
 
@@ -728,9 +731,7 @@ export const createReturnReceiptAndSettle = async ({
   }
 };
 
-export const returnSimulatorEnabled = () =>
-  process.env.NODE_ENV !== 'production' &&
-  process.env.ENABLE_GHN_SIMULATOR === 'true';
+export const returnSimulatorEnabled = () => isSimulatorEnabled();
 
 const returnable = order =>
   ['renting', 'partially_returned', 'overdue'].includes(
@@ -1493,8 +1494,7 @@ export async function getReturnFlow(user, id) {
     videoPermissions,
     shipment,
     canManage: isBM,
-    simulatorEnabled:
-      returnSimulatorEnabled() && isBM,
+    simulatorEnabled: false,
     canRequest:
       returnable(order) &&
       progress.totalRemainingQuantity > 0 &&
@@ -1597,107 +1597,7 @@ export async function requestSimulatedReturn(
   });
 }
 
-export async function simulateReturnProgress(
-  user,
-  id,
-  newStatus
-) {
-  if (!returnSimulatorEnabled()) {
-    throw new ServiceError(
-      403,
-      'Mô phỏng chỉ được phép trên dev.'
-    );
-  }
-
-  const userRole = String(
-    user?.Role || user?.role || ''
-  )
-    .toLowerCase()
-    .replace(/[\s_-]/g, '')
-    .replace('brandmanager', 'branchmanager');
-
-  if (userRole !== 'branchmanager') {
-    throw new ServiceError(
-      403,
-      'Chỉ có Quản lý chi nhánh (Branch Manager) mới có quyền mô phỏng trạng thái vận đơn.'
-    );
-  }
-
-  await accessReturnOrder(user, id, true);
-
-  const transitions = {
-    preparing: 'shipped',
-    shipped: 'delivered',
-  };
-
-  const shipment = await OrderShipment.findOne({
-    orderId: id,
-    orderType: 'rental',
-    shipmentType: 'return',
-  }).sort({ createdAt: -1 });
-
-  if (!shipment) {
-    throw new ServiceError(
-      404,
-      'Chưa có vận đơn trả đồ.'
-    );
-  }
-
-  if (shipment.shipmentStatus === newStatus) {
-    return shipment;
-  }
-
-  if (
-    transitions[shipment.shipmentStatus] !== newStatus
-  ) {
-    throw new ServiceError(
-      409,
-      'Không được bỏ bước hoặc lùi trạng thái.'
-    );
-  }
-
-  const now = new Date();
-
-  const updated = await OrderShipment.findOneAndUpdate(
-    {
-      _id: shipment._id,
-      shipmentStatus: shipment.shipmentStatus,
-    },
-    {
-      $set: {
-        shipmentStatus: newStatus,
-        [
-          newStatus === 'shipped'
-            ? 'shippedAt'
-            : 'deliveredAt'
-        ]: now,
-      },
-      $push: {
-        statusHistory: {
-          status: newStatus,
-          timestamp: now,
-          description:
-            newStatus === 'shipped'
-              ? 'Đã lấy đồ từ khách, đang chuyển về shop (mô phỏng)'
-              : 'Đã giao đồ về shop, chờ nghiệm thu (mô phỏng)',
-        },
-      },
-    },
-    {
-      returnDocument: 'after',
-      runValidators: true,
-    }
-  );
-
-  if (!updated) {
-    throw new ServiceError(
-      409,
-      'Trạng thái vừa thay đổi, hãy tải lại.'
-    );
-  }
-
-  return updated;
-}
+// `simulateReturnProgress` dành riêng cho role `shipper` đã tách sang `services/shipper/shipperService.js`.
 
 export async function releaseSimulatedReservations(
   order,

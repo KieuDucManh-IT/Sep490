@@ -114,20 +114,6 @@ router.post(
 );
 
 router.post(
-  '/orders/:id/simulate',
-  handle(async (req, res) => {
-    res.json({
-      success: true,
-      data: await returnFlow.simulateReturnProgress(
-        req.user,
-        req.params.id,
-        req.body.newStatus
-      ),
-    });
-  })
-);
-
-router.post(
   '/orders/:id/complete',
   handle(async (req, res) => {
     if (req.body.confirmed !== true) {

@@ -47,16 +47,6 @@ router.post('/:id/return/request', handle(async (req, res) => {
   });
 }));
 
-router.post('/:id/return/simulate', handle(async (req, res) => {
-  res.json({
-    success: true,
-    data: await salesFlow.advanceSalesReturn(
-      req.user,
-      req.params.id,
-      req.body.newStatus
-    ),
-  });
-}));
 
 router.post('/:id/return/complete', handle(async (req, res) => {
   if (req.body.confirmed !== true) {

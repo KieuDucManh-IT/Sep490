@@ -3,7 +3,10 @@ import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import * as ghnService from './ghnService.js';
 import { mapGhnStatus } from './ghnStatusMapper.js';
 import { recordSalesDelivery } from '../sale&rental/salesOrderService.js';
-import { activateRentalDeliveryIfEligible } from './shipmentHelpers.js';
+import {
+  activateRentalDeliveryIfEligible,
+  syncSalesOutboundShippedStatus,
+} from './shipmentHelpers.js';
 
 const delay = (ms) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -150,7 +153,7 @@ export const syncSingleShipmentFromGHN = async (
       return shipment;
     }
 
-    const mapped = mapGhnStatus(ghnData.status);
+    const mapped = mapGhnStatus(ghnData.status, shipment.shipmentType);
     let hasChanged = false;
 
     // Không để dữ liệu GHN kéo lùi trạng thái đang có trong DB.
@@ -207,28 +210,23 @@ export const syncSingleShipmentFromGHN = async (
       return shipment;
     }
 
-    if (
-      mapped.internalStatus !== shipment.shipmentStatus
-    ) {
+    const previousStatus = shipment.shipmentStatus;
+    const statusChanged = mapped.internalStatus !== previousStatus;
+    let actionTime = null;
+
+    if (statusChanged) {
       shipment.shipmentStatus = mapped.internalStatus;
       hasChanged = true;
 
-      const actionTime = new Date();
+      actionTime = new Date();
 
       if (mapped.internalStatus === 'delivered') {
         shipment.deliveredAt =
           shipment.deliveredAt || actionTime;
-
-        if (shipment.orderType === 'sale') {
-          await recordSalesDelivery(shipment, actionTime);
-        } else if (shipment.orderType === 'rental' && shipment.shipmentType === 'outbound') {
-          await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
+      } else if (mapped.internalStatus === 'shipped') {
+        if (!shipment.shippedAt) {
+          shipment.shippedAt = actionTime;
         }
-      } else if (
-        mapped.internalStatus === 'shipped' &&
-        !shipment.shippedAt
-      ) {
-        shipment.shippedAt = actionTime;
       } else if (mapped.internalStatus === 'cancelled') {
         shipment.cancelledAt = shipment.cancelledAt || actionTime;
       }
@@ -277,12 +275,13 @@ export const syncSingleShipmentFromGHN = async (
 
     shipment.lastSyncedAt = new Date();
 
+    let fallbackMatched = true;
     try {
       await shipment.save();
     } catch {
-      // Fallback nếu dữ liệu cũ không đáp ứng validation của schema.
-      await OrderShipment.updateOne(
-        { _id: shipment._id },
+      // Fallback nếu dữ liệu cũ không đáp ứng validation của schema (chỉ cập nhật khi status chưa bị luồng khác đổi).
+      const fallbackRes = await OrderShipment.updateOne(
+        { _id: shipment._id, shipmentStatus: previousStatus },
         {
           $set: {
             shipmentStatus: shipment.shipmentStatus,
@@ -297,6 +296,20 @@ export const syncSingleShipmentFromGHN = async (
           },
         }
       );
+      fallbackMatched = (fallbackRes?.matchedCount ?? 1) === 1;
+    }
+
+    // Chỉ đồng bộ trạng thái sang đơn hàng khi vận đơn đã được ghi nhận thành công (tránh lệch nếu CAS fallback trượt).
+    if (statusChanged && fallbackMatched) {
+      if (mapped.internalStatus === 'delivered') {
+        if (shipment.orderType === 'sale') {
+          await recordSalesDelivery(shipment, actionTime);
+        } else if (shipment.orderType === 'rental' && shipment.shipmentType === 'outbound') {
+          await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
+        }
+      } else if (mapped.internalStatus === 'shipped') {
+        await syncSalesOutboundShippedStatus(shipment, actionTime);
+      }
     }
 
     return shipment;

@@ -1717,8 +1717,8 @@ export default function OrderTrackingDetailModal({
 
                       <TrackingProofAndFailureAlerts
                         deliveryProofImage={latestOutbound.deliveryProofImage}
-                        failureReason={latestOutbound.failureReason}
-                        cancellationReason={latestOutbound.cancellationReason}
+                        failureReason={latestOutbound.shipmentStatus === 'failed' ? latestOutbound.failureReason : null}
+                        cancellationReason={latestOutbound.shipmentStatus === 'cancelled' ? latestOutbound.cancellationReason : null}
                         onImageClick={(img) => setSelectedEvidenceImage(img)}
                       />
 
@@ -1811,6 +1811,8 @@ export default function OrderTrackingDetailModal({
                           ? 'Đang chuyển về shop'
                           : latestReturn.shipmentStatus === 'preparing'
                           ? 'Chờ shipper lấy hàng trả'
+                          : latestReturn.shipmentStatus === 'failed'
+                          ? 'Thu hồi thất bại'
                           : latestReturn.shipmentStatus === 'cancelled'
                           ? 'Vận đơn trả đã hủy'
                           : latestReturn.shipmentStatus}

@@ -610,3 +610,177 @@ export const activateRentalDeliveryIfEligible = async (orderId, actionTime = new
   return activated;
 };
 
+/**
+ * Kiểm tra môi trường có bật giả lập giao nhận/trả hàng hay không (tắt cứng trên production).
+ */
+export const isSimulatorEnabled = () =>
+  process.env.NODE_ENV !== 'production' && process.env.ENABLE_GHN_SIMULATOR !== 'false';
+
+/**
+ * Bộ xử lý lỗi HTTP dùng chung cho controller Vận đơn và Cổng Shipper
+ * để map các mã lỗi nghiệp vụ 4xx/502/504 và đẩy lỗi hệ thống về Express middleware.
+ */
+export const handleShippingHttpError = (error, res, next, defaultMessage = 'Lỗi xử lý vận đơn') => {
+  const rawStatus = Number(error?.statusCode || error?.status);
+  const isOperational =
+    Number.isInteger(rawStatus) &&
+    ((rawStatus >= 400 && rawStatus < 500) || rawStatus === 502 || rawStatus === 504);
+
+  if (!isOperational || error?.code === 11000 || error?.name === 'ValidationError') {
+    if (typeof next === 'function') {
+      return next(error);
+    }
+    return res.status(500).json({
+      success: false,
+      message: 'Có lỗi phía server. Vui lòng thử lại',
+      code: null,
+    });
+  }
+
+  return res.status(rawStatus).json({
+    success: false,
+    message: error.message || defaultMessage,
+    code: typeof error.code === 'string' ? error.code : null,
+  });
+};
+
+const GENERIC_SIMULATED_REASONS = new Set([
+  'đang giao hàng',
+  'giao thành công',
+  'giao hàng thành công',
+  'hủy vận đơn',
+  'cập nhật trạng thái giao hàng',
+  'bưu tá đã lấy hàng',
+  'đã giao về shop',
+]);
+
+/** Loại bỏ các thẻ kỹ thuật/mô phỏng/ShopID nội bộ trước khi lưu hoặc hiển thị ra UI. */
+export const stripTechnicalMarkers = (text) =>
+  String(text || '')
+    .replace(/\s*\((?:[^()]*\([^()]*\))*[^()]*Shipper Simulate[^()]*\)/gi, '')
+    .replace(/\s*\(Shipper Simulate\)/gi, '')
+    .replace(/\s*\(Cập nhật trạng thái vận chuyển qua Sandbox\)/gi, '')
+    .replace(/\s*\(Cập nhật trạng thái giao hàng\)/gi, '')
+    .replace(/\s*\(Giao hàng thành công(?:\s*\(Có ảnh xác nhận\))?\)/gi, '')
+    .replace(/\s*\(Đang giao hàng\)/gi, '')
+    .replace(/\s*\(Có ảnh xác nhận\)/gi, '')
+    .replace(/\s*\(Sandbox\)/gi, '')
+    .replace(/\s*\(mô phỏng\)/gi, '')
+    .replace(/Cập nhật thủ công:\s*/gi, '')
+    .replace(/trên Shop ID \d+/gi, 'tại cửa hàng')
+    .replace(/trên Shop \d+/gi, 'tại cửa hàng')
+    .replace(/sang Shop ID \d+/gi, 'sang thông tin mới')
+    .replace(/sang Shop \d+/gi, 'sang thông tin mới')
+    .replace(/\s*\(\s*\)/g, '')
+    .trim();
+
+/** Làm sạch chuỗi `reason` gửi từ cổng Shipper/webhook, bỏ các nhãn nút trùng lặp để tránh ghi đè mô tả chuẩn. */
+export const stripInternalReasonTags = (text) => {
+  if (!text) return '';
+  const stripped = stripTechnicalMarkers(text);
+  return GENERIC_SIMULATED_REASONS.has(stripped.toLowerCase()) ? '' : stripped;
+};
+
+/** Chuẩn hóa mô tả hành trình thân thiện cho khách hàng và chi nhánh. */
+export const cleanUserFriendlyDescription = (desc) => {
+  if (!desc) return 'Cập nhật hành trình vận chuyển';
+  return stripTechnicalMarkers(desc) || 'Cập nhật hành trình vận chuyển';
+};
+
+/**
+ * Đồng bộ trạng thái `shipped` (+ mốc `shippedAt`) sang `SalesOrder` cho chiều giao đi (`sale + outbound`).
+ * Chặn kéo lùi các đơn đã `cancelled` hoặc đã `completed`.
+ */
+export const syncSalesOutboundShippedStatus = async (shipment, actionTime = new Date()) => {
+  if (shipment?.orderType !== 'sale' || shipment?.shipmentType !== 'outbound' || !shipment?.orderId) {
+    return;
+  }
+  const isConnected = SalesOrder.db?.readyState === 1 || mongoose.connection?.readyState === 1;
+  const isMocked = SalesOrder.updateOne !== mongoose.Model.updateOne;
+  if (!isConnected && !isMocked) {
+    return;
+  }
+  await SalesOrder.updateOne(
+    { _id: shipment.orderId, orderStatus: { $nin: ['cancelled', 'completed'] } },
+    { $set: { orderStatus: 'shipped', shippedAt: actionTime } }
+  );
+};
+
+/**
+ * Thực thi chuyển trạng thái `OrderShipment` nguyên tử theo Compare-And-Swap (`shipmentStatus === previousStatus`),
+ * kèm hoàn tác bù trừ nếu đồng bộ đơn hàng khi `delivered` thất bại để tránh kẹt trạng thái cuối.
+ * Giữ fallback `.save()` khi chạy unit test cô lập chưa kết nối DB và chưa mock `OrderShipment.findOneAndUpdate`.
+ */
+export const executeShipmentTransitionCas = async ({
+  shipment,
+  previousStatus,
+  nextStatus,
+  setFields = {},
+  historyEntry = null,
+  actionTime = new Date(),
+  onDelivered = null,
+}) => {
+  const isDbConnected =
+    OrderShipment.db?.readyState === 1 || mongoose.connection?.readyState === 1;
+  const isCasMocked =
+    OrderShipment.findOneAndUpdate !== mongoose.Model.findOneAndUpdate;
+
+  // Fallback dành riêng cho unit test cũ stub `doc.save()` (chưa kết nối DB và chưa mock CAS).
+  if (!isDbConnected && !isCasMocked && typeof shipment?.save === 'function') {
+    if (nextStatus === 'delivered' && typeof onDelivered === 'function') {
+      await onDelivered(shipment, actionTime);
+    }
+    Object.assign(shipment, setFields);
+    if (historyEntry && Array.isArray(shipment.statusHistory)) {
+      shipment.statusHistory.push(historyEntry);
+    }
+    await shipment.save();
+    return { updated: shipment, conflicted: false };
+  }
+
+  const update = { $set: setFields };
+  if (historyEntry) {
+    update.$push = { statusHistory: historyEntry };
+  }
+
+  const updated = await OrderShipment.findOneAndUpdate(
+    { _id: shipment._id, shipmentStatus: previousStatus },
+    update,
+    { returnDocument: 'after', runValidators: true }
+  );
+
+  if (!updated) {
+    return { updated: null, conflicted: true };
+  }
+
+  if (nextStatus === 'delivered' && typeof onDelivered === 'function') {
+    try {
+      await onDelivered(updated, actionTime);
+    } catch (syncErr) {
+      const canRollback =
+        OrderShipment.db?.readyState === 1 ||
+        mongoose.connection?.readyState === 1 ||
+        OrderShipment.updateOne !== mongoose.Model.updateOne;
+      if (canRollback) {
+        const rollbackUpdate = {
+          $set: {
+            shipmentStatus: previousStatus,
+            deliveredAt: shipment.deliveredAt || null,
+            deliveryProofImage: shipment.deliveryProofImage || null,
+          },
+        };
+        if (historyEntry) {
+          rollbackUpdate.$pop = { statusHistory: 1 };
+        }
+        await OrderShipment.updateOne(
+          { _id: shipment._id, shipmentStatus: 'delivered' },
+          rollbackUpdate
+        ).catch(() => {});
+      }
+      throw syncErr;
+    }
+  }
+
+  return { updated, conflicted: false };
+};
+

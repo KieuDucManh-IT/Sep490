@@ -5,6 +5,7 @@ export const ROLE_LABELS = {
   branch_manager: 'Quản lý chi nhánh',
   warehouse_manager: 'Quản lý kho',
   warehouse_staff: 'Nhân viên kho',
+  shipper: 'Nhân viên giao hàng (Shipper)',
   admin: 'Quản trị viên'
 };
 
@@ -15,6 +16,7 @@ export const normalizeRole = (raw) => {
   if (r === 'branchmanager') return 'branch_manager';
   if (r === 'warehousemanager') return 'warehouse_manager';
   if (r === 'warehousestaff') return 'warehouse_staff';
+  if (r === 'shipper') return 'shipper';
   return 'customer';
 };
 
@@ -24,6 +26,7 @@ export const roleColor = (role) => {
   if (role === 'branch_manager') return '#7E22CE';
   if (role === 'warehouse_manager' || role === 'warehouseManager') return '#0E7490';
   if (role === 'warehouse_staff' || role === 'warehousestaff') return '#047857';
+  if (role === 'shipper') return '#2563EB';
   return '#0369A1';
 };
 
@@ -37,6 +40,12 @@ export const isCustomer = (u) => {
   if (!u) return false;
   const r = (u.role || u.Role || '').toLowerCase().replace(/[_\s-]/g, '');
   return r === 'customer';
+};
+
+export const isShipperUser = (u) => {
+  if (!u) return false;
+  const r = (u.role || u.Role || '').toLowerCase().replace(/[_\s-]/g, '');
+  return r === 'shipper';
 };
 
 export const isSelf = (u, currentUser) => {

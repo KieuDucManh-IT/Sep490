@@ -47,7 +47,8 @@ function buildNewStaffEmailText(user, rawPassword) {
     shopOwner: 'Chủ cửa hàng (Shop Owner)',
     branch_manager: 'Quản lý chi nhánh (Branch Manager)',
     warehouse_manager: 'Quản lý kho (Warehouse Manager)',
-    warehouse_staff: 'Nhân viên kho (Warehouse Staff)'
+    warehouse_staff: 'Nhân viên kho (Warehouse Staff)',
+    shipper: 'Nhân viên giao hàng (Shipper)'
   };
   const roleName = roleDisplayNames[user.Role] || user.Role;
 
@@ -449,6 +450,7 @@ export const createUser = async (req, res) => {
       if (clean === 'branchmanager') return 'branch_manager';
       if (clean === 'warehousemanager') return 'warehouse_manager';
       if (clean === 'warehousestaff') return 'warehouse_staff';
+      if (clean === 'shipper') return 'shipper';
       return clean || 'warehouse_staff';
     };
 
@@ -643,6 +645,7 @@ export const updateUser = async (req, res) => {
         updateData.Role = 'warehouse_manager';
       } else if (clean === 'branchmanager') updateData.Role = 'branch_manager';
       else if (clean === 'warehousestaff') updateData.Role = 'warehouse_staff';
+      else if (clean === 'shipper') updateData.Role = 'shipper';
     }
 
     if (Status !== undefined) {

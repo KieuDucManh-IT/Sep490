@@ -98,6 +98,27 @@ export function requireRole(...allowedRoles) {
 
 export const requireRoles = requireRole;
 
+/**
+ * Kiểm tra chính xác role được phép (không cho Admin tự động bypass).
+ * Dùng để tách biệt cổng Shipper giả lập khỏi các role nội bộ của hệ thống.
+ */
+export function requireExactRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });
+    }
+    const userRole = normalizeRole(req.user.Role || req.user.role);
+    const normalizedAllowed = allowedRoles.map(normalizeRole);
+    if (!normalizedAllowed.includes(userRole)) {
+      return res.status(403).json({
+        success: false,
+        message: "Bạn không có quyền thực hiện thao tác này.",
+      });
+    }
+    return next();
+  };
+}
+
 export function requireShopOwnerOnly(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });

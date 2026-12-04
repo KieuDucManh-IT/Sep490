@@ -1,5 +1,5 @@
 import React from 'react';
-import { ROLE_LABELS } from './accountHelpers';
+import { ROLE_LABELS, isShipperUser as defaultIsShipperUser } from './accountHelpers';
 
 export default function AdminAccountDrawer({
   isOpen,
@@ -12,6 +12,7 @@ export default function AdminAccountDrawer({
   onOpenResetPassword,
   isUserAdmin,
   isCustomer,
+  isShipperUser = defaultIsShipperUser,
   isGoogleUser
 }) {
   if (!isOpen || !user) return null;
@@ -94,7 +95,7 @@ export default function AdminAccountDrawer({
               <div>
                 <div className="admin-acc-sec-header">
                   <h4 className="admin-acc-sec-title">Thông tin cơ bản</h4>
-                  {!isUserAdmin(user) && !isCustomer(user) && (
+                  {!isUserAdmin(user) && !isCustomer(user) && !isShipperUser(user) && (
                     <button
                       type="button"
                       className="btn-acc-sec-edit"
@@ -329,7 +330,7 @@ export default function AdminAccountDrawer({
 
                 <div className="admin-acc-quick-actions">
                   <div className="admin-acc-btn-row">
-                    {!isUserAdmin(user) && !isCustomer(user) && (
+                    {!isUserAdmin(user) && !isCustomer(user) && !isShipperUser(user) && (
                       <button
                         type="button"
                         className="btn-acc-action-primary"

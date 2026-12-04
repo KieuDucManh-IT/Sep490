@@ -1,6 +1,5 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import multer from 'multer';
 import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
 import {
   calculateFeeHandler,
@@ -16,18 +15,10 @@ import {
   getNewWardsHandler,
   getWardsByProvinceHandler,
   ghnWebhookHandler,
-  updateManualStatusHandler,
-  simulateGhnHandler,
-  uploadProofHandler,
   trackShipmentHandler,
 } from '../controllers/shipping/shipmentController.js';
 
 const router = express.Router();
-
-const proofUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
-});
 
 // 1. Webhook tiếp nhận sự kiện từ GHN (bảo vệ bởi secret token URL / query / header)
 router.post('/webhook/ghn/:secretKey', ghnWebhookHandler);
@@ -85,18 +76,17 @@ router.get(
   getPrintTokenHandler
 );
 
-// Giả lập GHN sandbox & toàn bộ nghiệp vụ thao tác vận đơn: CHỈ CHO PHÉP Branch Manager
+// Các API của cổng Shipper (`/api/shipper/...`) đã tách sang `shipperRoutes.js`.
+
+// Nghiệp vụ tạo/tính cước/hủy vận đơn GHN tại chi nhánh: CHỈ CHO PHÉP Branch Manager
 router.use(requireRoles('branch_manager'));
 
-router.post('/dev/simulate-ghn', simulateGhnHandler);
 // [UC-53] POST /api/shipping/calculate-fee: Tính cước dự kiến GHN -> validateShippingInput(calculateFeeSchema) -> shipmentService.previewShippingFee().
 router.post('/calculate-fee', calculateFeeHandler);
 // [UC-53] POST /api/shipping/create-outbound: Tạo vận đơn giao đi GHN -> validateShippingInput(createOutboundSchema) -> shipmentService.createOutboundShipment().
 router.post('/create-outbound', createOutboundHandler);
 // [UC-53] PUT /api/shipping/:id/cancel: Hủy vận đơn trên GHN và cập nhật trạng thái cancelled -> cancelShipmentHandler.
 router.put('/:id/cancel', cancelShipmentHandler);
-router.put('/:id/manual-status', updateManualStatusHandler);
-router.post('/upload-proof', proofUpload.single('image'), uploadProofHandler);
 
 export default router;
 

@@ -22,6 +22,7 @@ import {
   autoMatchProvince,
   extractOrderAddressInfo,
   formatShippingError,
+  sanitizeTimelineText,
 } from './shippingUtils';
 
 import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
@@ -33,7 +34,6 @@ import { Modal as ReturnFlowModal } from 'react-bootstrap';
 import {
   getRentalReturnFlow,
   requestRentalReturn,
-  advanceRentalReturn,
   completeRentalReturn,
   uploadRentalEvidence,
   linkRentalInventory,
@@ -42,7 +42,6 @@ import {
 import {
   getSalesReturnFlow,
   requestSalesReturn,
-  advanceSalesReturn,
   completeSalesReturn,
   uploadSalesEvidence,
 } from '../../services/salesOrderApi';
@@ -51,14 +50,12 @@ const RETURN_APIS = {
   rental: {
     get: getRentalReturnFlow,
     request: requestRentalReturn,
-    advance: advanceRentalReturn,
     complete: completeRentalReturn,
     upload: uploadRentalEvidence,
   },
   sale: {
     get: getSalesReturnFlow,
     request: requestSalesReturn,
-    advance: advanceSalesReturn,
     complete: completeSalesReturn,
     upload: uploadSalesEvidence,
   },
@@ -2791,15 +2788,7 @@ function RentalReturnWorkflowBody({
 
             {shipment && (
               <section className="border rounded p-3 mb-3">
-                <h6>
-                  {shipment.carrierName}{' '}
-
-                  {shipment.isSimulated && (
-                    <span className="badge bg-warning text-dark">
-                      Mô phỏng
-                    </span>
-                  )}
-                </h6>
+                <h6>{shipment.carrierName}</h6>
 
                 <div style={{ overflowWrap: 'anywhere' }}>
                   Mã vận đơn: {shipment.trackingCode}
@@ -2828,7 +2817,7 @@ function RentalReturnWorkflowBody({
                     .reverse()
                     .map((event, i) => (
                       <li key={i} className="mb-2">
-                        {event.description}
+                        {sanitizeTimelineText(event.description)}
 
                         <div className="small text-muted">
                           {date(event.timestamp)}
@@ -3191,45 +3180,11 @@ function RentalReturnWorkflowBody({
                       </button>
                     </>
                   ) : (
-                    data.simulatorEnabled &&
-                    shipment?.isSimulated
-                  ) ? (
-                    <>
-                      {status === 'preparing' && (
-                        <button
-                          className="btn btn-outline-primary"
-                          disabled={busy}
-                          onClick={() =>
-                            run(() =>
-                              api.advance(orderId, 'shipped')
-                            )
-                          }
-                        >
-                          Mô phỏng: đã lấy đồ
-                        </button>
-                      )}
-
-                      {status === 'shipped' && (
-                        <button
-                          className="btn btn-outline-primary"
-                          disabled={busy}
-                          onClick={() =>
-                            run(() =>
-                              api.advance(orderId, 'delivered')
-                            )
-                          }
-                        >
-                          Mô phỏng: đã giao về shop
-                        </button>
-                      )}
-                    </>
-                  ) : (
                     shipment &&
-                    ['preparing', 'shipped'].includes(status) &&
-                    !data.simulatorEnabled
+                    ['preparing', 'shipped'].includes(status)
                   ) ? (
                     <p className="text-muted mb-0">
-                      Mô phỏng trả đồ chưa được bật trên máy chủ.
+                      Vận đơn đang được Shipper xử lý; thao tác nghiệm thu sẽ mở sau khi hàng được giao về shop.
                     </p>
                   ) : null}
                 </div>

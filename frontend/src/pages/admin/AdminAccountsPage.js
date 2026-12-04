@@ -10,6 +10,7 @@ import {
   roleColor,
   isUserAdmin,
   isCustomer,
+  isShipperUser,
   isSelf,
   cannotLock,
   isGoogleUser
@@ -518,6 +519,10 @@ export default function AdminAccountsPage() {
       showToast('Tài khoản khách hàng (Customer) không hỗ trợ chỉnh sửa!', 'warning');
       return;
     }
+    if (isShipperUser(user)) {
+      showToast('Tài khoản Shipper giả lập cố định của hệ thống không hỗ trợ chỉnh sửa từ Quản trị viên!', 'warning');
+      return;
+    }
     setEditForm({
       name: user.name || '',
       email: user.email || '',
@@ -933,6 +938,7 @@ export default function AdminAccountsPage() {
             onOpenResetPassword={openResetPasswordModal}
             isUserAdmin={(u) => isUserAdmin(u)}
             isCustomer={(u) => isCustomer(u)}
+            isShipperUser={(u) => isShipperUser(u)}
             isGoogleUser={(u) => isGoogleUser(u)}
             currentPage={currentPage}
             totalPages={totalPages}
@@ -958,6 +964,7 @@ export default function AdminAccountsPage() {
         onOpenResetPassword={openResetPasswordModal}
         isUserAdmin={(u) => isUserAdmin(u)}
         isCustomer={(u) => isCustomer(u)}
+        isShipperUser={(u) => isShipperUser(u)}
         isGoogleUser={(u) => isGoogleUser(u)}
       />
 

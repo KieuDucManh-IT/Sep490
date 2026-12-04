@@ -15,6 +15,7 @@ export const ALLOWED_ROLES = [
   'branch_manager',
   'warehouse_manager',
   'warehouse_staff',
+  'shipper',
   'admin'
 ];
 

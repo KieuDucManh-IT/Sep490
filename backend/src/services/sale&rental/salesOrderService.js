@@ -60,13 +60,8 @@ import { SalesReturn } from '../../models/sale&rental/SalesReturn.js';
 import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { moveItems } from '../warehouse/itemStateService.js';
-import { fetchOrderAndValidateScope } from '../shipping/shipmentHelpers.js';
-
-import {
-  createNotification,
-  notifyRoles,
-} from '../system/notificationService.js';
-
+import { fetchOrderAndValidateScope, isSimulatorEnabled } from '../shipping/shipmentHelpers.js';
+import { createNotification, notifyRoles } from '../system/notificationService.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
@@ -1421,9 +1416,7 @@ export const SALES_EVIDENCE_FIELDS = Object.freeze({
   'return-received': 'returnReceivedVideo',
 });
 
-export const salesReturnSimulatorEnabled = () =>
-  process.env.NODE_ENV !== 'production' &&
-  process.env.ENABLE_GHN_SIMULATOR === 'true';
+export const salesReturnSimulatorEnabled = () => isSimulatorEnabled();
 
 const normalizeSaleRole = user =>
   String(user?.Role || user?.role || '')
@@ -1520,10 +1513,24 @@ export async function prepareSalesReturnRequest(
   });
 
   if (anotherReturn) {
-    throw new ServiceError(
-      409,
-      'Đơn mua đã có yêu cầu trả hàng đang xử lý.'
-    );
+    // Cho phép tạo lại vận đơn thu hồi mới nếu lần trước chỉ bị `failed` và không còn vận đơn nào đang hoạt động.
+    const [hasActiveReturn, hasFailedReturn] = await Promise.all([
+      OrderShipment.exists({
+        orderId: order._id,
+        orderType: 'sale',
+        shipmentType: 'return',
+        shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+      }),
+      OrderShipment.exists({
+        orderId: order._id,
+        orderType: 'sale',
+        shipmentType: 'return',
+        shipmentStatus: 'failed',
+      }),
+    ]);
+    if (hasActiveReturn || !hasFailedReturn) {
+      throw new ServiceError(409, 'Đơn mua đã có yêu cầu trả hàng đang xử lý.');
+    }
   }
 
   const details = await SalesOrderDetail.find({
@@ -2565,10 +2572,8 @@ export async function getSalesReturnFlow(user, id) {
     salesSettlement,
 
     canManage: isBM,
-
-    simulatorEnabled:
-      salesReturnSimulatorEnabled() && isBM,
-
+    simulatorEnabled: false,
+    // [Đồng phụ trách - Trả hàng GHN] Chỉ cho phép tạo vận đơn trả hàng GHN khi đủ điều kiện, trong hạn 24h sau giao và chưa có vận đơn trả đang chạy
     canRequest:
       saleReturnable(order) &&
       within24h &&
@@ -2666,17 +2671,34 @@ export async function requestSalesReturn(
     );
   }
 
-  if (
-    typeof reason !== 'string' ||
-    reason.length > 1000
-  ) {
-    throw new ServiceError(
-      400,
-      'Lý do trả hàng tối đa 1.000 ký tự.'
-    );
+  if (typeof reason !== 'string' || reason.length > 1000) {
+    throw new ServiceError(400, 'Lý do trả hàng tối đa 1.000 ký tự.');
   }
 
-  await accessSalesReturnOrder(user, id);
+  const { order: initialOrder } = await accessSalesReturnOrder(user, id);
+
+  if (!saleReturnable(initialOrder)) {
+    throw new ServiceError(409, 'Chỉ trả đơn đã giao và đã thanh toán đủ.');
+  }
+
+  // Dùng cùng hạn 24 giờ như getSalesReturnWindow / prepareSalesReturnRequest để tránh lệch chính sách.
+  const outboundShipment = await OrderShipment.findOne({
+    orderId: id,
+    orderType: 'sale',
+    shipmentType: 'outbound',
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+  const { within24h, deadlineAt } = getSalesReturnWindow(initialOrder, outboundShipment);
+
+  if (!within24h) {
+    throw new ServiceError(
+      400,
+      deadlineAt
+        ? `Yêu cầu bị từ chối: Đơn hàng đã quá thời hạn đổi/trả 24 giờ (hạn chót: ${deadlineAt.toLocaleString('vi-VN')}).`
+        : 'Không xác định được thời gian nhận hàng để đối chiếu thời hạn đổi/trả 24 giờ.'
+    );
+  }
 
   return inTransaction(async session => {
     const { order } = await accessSalesReturnOrder(
@@ -2707,11 +2729,19 @@ export async function requestSalesReturn(
       orderId: id,
       orderType: 'sale',
       shipmentType: 'return',
+      shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
     }).session(session);
 
     if (existing && order.returnId) {
       return existing;
     }
+
+    const failedReturnShipment = await OrderShipment.exists({
+      orderId: id,
+      orderType: 'sale',
+      shipmentType: 'return',
+      shipmentStatus: 'failed',
+    }).session(session);
 
     const anotherReturn = await SalesReturn.exists({
       salesOrderId: id,
@@ -2720,30 +2750,35 @@ export async function requestSalesReturn(
       },
     }).session(session);
 
-    if (existing || anotherReturn) {
+    if (existing || (anotherReturn && !failedReturnShipment)) {
       throw new ServiceError(
         409,
         'Đơn đã có yêu cầu trả hàng khác; cần đối soát trước.'
       );
     }
 
-    const outboundShipment = await OrderShipment.findOne({
-      orderId: id,
-      orderType: 'sale',
-      shipmentType: 'outbound',
-    })
-      .sort({ createdAt: -1 })
-      .session(session);
-
-    const { within24h } = getSalesReturnWindow(
-      order,
-      outboundShipment
-    );
-
-    if (!within24h) {
-      throw new ServiceError(
-        400,
-        'Đã quá thời hạn 24 giờ kể từ lúc nhận hàng thành công, không thể tạo yêu cầu trả hàng.'
+    if (failedReturnShipment) {
+      await SalesReturn.updateMany(
+        { salesOrderId: id, returnStatus: 'requested' },
+        { $set: { returnStatus: 'cancelled' } },
+        { session }
+      );
+      await OrderShipment.updateMany(
+        { orderId: id, orderType: 'sale', shipmentType: 'return', shipmentStatus: 'failed' },
+        {
+          $set: {
+            shipmentStatus: 'cancelled',
+            cancellationReason: 'Đã hủy để tạo yêu cầu trả hàng mới',
+          },
+          $push: {
+            statusHistory: {
+              status: 'cancelled',
+              description: 'Đã đóng vận đơn thất bại cũ để tạo yêu cầu mới',
+              timestamp: new Date(),
+            },
+          },
+        },
+        { session }
       );
     }
 
@@ -2798,15 +2833,12 @@ export async function requestSalesReturn(
         {
           returnCode:
             'RET-SO-' + crypto.randomUUID(),
-
           salesOrderId: id,
           locationId: order.locationId._id,
           createdBy: user._id,
-
           returnReason:
             reason.trim() ||
             'Khách hàng yêu cầu trả toàn bộ đơn mua.',
-
           returnStatus: 'requested',
         },
       ],
@@ -2818,17 +2850,14 @@ export async function requestSalesReturn(
         salesReturnId: receipt._id,
         salesOrderDetailId: line.detailId,
         quantityReturned: line.quantity,
-
         itemIds: line.candidates.map(
           item => item.itemId
         ),
-
         unitRefundAmount:
           line.candidates.reduce(
             (sum, item) => sum + item.baseAmount,
             0
           ) / line.quantity,
-
         note: 'Chờ nghiệm thu từng hiện vật.',
       })),
       { session }
@@ -2842,20 +2871,16 @@ export async function requestSalesReturn(
           orderType: 'sale',
           shipmentType: 'return',
           isSimulated: true,
-
           trackingCode:
             'SIM-SRET-' + crypto.randomUUID(),
-
-          carrierName: 'Vận chuyển mô phỏng',
+          carrierName: 'Vận chuyển nội bộ',
           shipmentStatus: 'preparing',
           codAmount: 0,
           fromLocationId: order.locationId._id,
           createdBy: user._id,
-
           senderInfo: {
             name: address.receiverName,
             phone: address.phone,
-
             address: [
               address.street,
               address.ward,
@@ -2865,18 +2890,15 @@ export async function requestSalesReturn(
               .filter(Boolean)
               .join(', '),
           },
-
           receiverInfo: {
             name: shop.name,
             phone: shop.phone,
             address: shop.address,
           },
-
           statusHistory: [
             {
               status: 'preparing',
-              description:
-                'Đã tạo đơn trả hàng mua, chờ lấy hàng (mô phỏng)',
+              description: 'Đã tạo đơn trả hàng mua, chờ bưu tá lấy hàng',
             },
           ],
         },
@@ -2899,146 +2921,7 @@ export async function requestSalesReturn(
   });
 }
 
-export async function advanceSalesReturn(
-  user,
-  id,
-  newStatus
-) {
-  if (!salesReturnSimulatorEnabled()) {
-    throw new ServiceError(
-      403,
-      'Mô phỏng chỉ được phép trên dev.'
-    );
-  }
-
-  if (!isSalesBranchManager(user)) {
-    throw new ServiceError(
-      403,
-      'Chỉ có Quản lý chi nhánh (Branch Manager) mới có quyền mô phỏng trạng thái vận đơn.'
-    );
-  }
-
-  await accessSalesReturnOrder(
-    user,
-    id,
-    true
-  );
-
-  return inTransaction(async session => {
-    const { order } = await accessSalesReturnOrder(
-      user,
-      id,
-      true,
-      session
-    );
-
-    if (!saleReturnable(order)) {
-      throw new ServiceError(
-        409,
-        'Đơn không còn ở trạng thái có thể trả hàng.'
-      );
-    }
-
-    const shipment = await OrderShipment.findOne({
-      orderId: id,
-      orderType: 'sale',
-      shipmentType: 'return',
-      isSimulated: true,
-    }).session(session);
-
-    if (!shipment) {
-      throw new ServiceError(
-        404,
-        'Chưa có vận đơn trả hàng mô phỏng.'
-      );
-    }
-
-    if (shipment.shipmentStatus === newStatus) {
-      return shipment;
-    }
-
-    const nextStatus = {
-      preparing: 'shipped',
-      shipped: 'delivered',
-    };
-
-    if (
-      nextStatus[shipment.shipmentStatus] !== newStatus
-    ) {
-      throw new ServiceError(
-        409,
-        'Không được bỏ bước hoặc lùi trạng thái.'
-      );
-    }
-
-    const now = new Date();
-
-    await SalesOrder.updateOne(
-      { _id: id },
-      {
-        $inc: {
-          returnFlowVersion: 1,
-        },
-
-        $set: {
-          returnStatus:
-            newStatus === 'shipped'
-              ? 'returning'
-              : 'received',
-        },
-      },
-      { session }
-    );
-
-    const updated = await OrderShipment.findOneAndUpdate(
-      {
-        _id: shipment._id,
-        shipmentStatus: shipment.shipmentStatus,
-      },
-      {
-        $set: {
-          shipmentStatus: newStatus,
-
-          [
-            newStatus === 'shipped'
-              ? 'shippedAt'
-              : 'deliveredAt'
-          ]: now,
-        },
-
-        $push: {
-          statusHistory: {
-            status: newStatus,
-            timestamp: now,
-
-            description:
-              newStatus === 'shipped'
-                ? 'Đã lấy hàng từ khách, đang chuyển về shop (mô phỏng)'
-                : 'Đã giao hàng về shop, chờ nghiệm thu (mô phỏng)',
-          },
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-        session,
-      }
-    );
-
-    if (!updated) {
-      throw new ServiceError(
-        409,
-        'Vận đơn vừa thay đổi; vui lòng tải lại.'
-      );
-    }
-
-    return updated;
-  });
-}
-
-/**
- * Đối soát thanh toán gốc trước khi hoàn tiền.
- */
+// `advanceSalesReturn` dành riêng cho role `shipper` đã tách sang `services/shipper/shipperService.js`.
 export async function validateSalesRefundPayment(
   order,
   wallet,

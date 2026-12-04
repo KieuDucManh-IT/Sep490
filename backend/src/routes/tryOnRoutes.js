@@ -130,31 +130,7 @@ const SAMPLE_MODELS = [
     size: "S",
     imageUrl:
       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    id: "female-m",
-    label: "Nữ - Size M (1m68, 54kg)",
-    gender: "female",
-    size: "M",
-    imageUrl:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    id: "male-m",
-    label: "Nam - Size M (1m75, 68kg)",
-    gender: "male",
-    size: "M",
-    imageUrl:
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    id: "male-l",
-    label: "Nam - Size L (1m80, 75kg)",
-    gender: "male",
-    size: "L",
-    imageUrl:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80",
-  },
+  }
 ];
 
 /**
@@ -239,9 +215,8 @@ router.post("/generate", upload.single("photo"), async (req, res, next) => {
 
           // Lấy ảnh trang phục từ database nếu frontend chưa truyền hoặc chưa tìm được theo màu
           if (!garmentImageUrl) {
-            // Ảnh chính chung → ảnh chính của màu đầu tiên → ảnh đầu tiên (TASK-007)
-            garmentImageUrl =
-              product.primaryImageUrl ||
+            // Ảnh chính chung → ảnh chính của màu đầu tiên → ảnh đầu tiên 
+            product.primaryImageUrl ||
               product.imageUrl ||
               pickRepresentativeImage(records)?.imageUrl ||
               (Array.isArray(product.images) && product.images[0]) ||

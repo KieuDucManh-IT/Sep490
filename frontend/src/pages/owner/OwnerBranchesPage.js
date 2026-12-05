@@ -44,6 +44,7 @@ export default function OwnerBranchesPage() {
     provinces,
     wards,
     setWards,
+    loadingProvinces,
     loadingWards,
     fetchWardsByProvince,
   } = useProvincesWards();
@@ -278,6 +279,7 @@ export default function OwnerBranchesPage() {
                 onRefresh={loadData}
                 onOpenCreateModal={handleOpenCreateModal}
                 provinces={provinces}
+                loadingProvinces={loadingProvinces}
               />
             </div>
 

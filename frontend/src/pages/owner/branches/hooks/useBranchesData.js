@@ -6,6 +6,7 @@ import {
   toggleSuspendShopApi,
   deleteBranchApi,
 } from '../../../../services/shopApi';
+import { cleanName } from '../utils/branchHelpers';
 
 /**
  * [UC-13] Hook quản lý dữ liệu mạng lưới chi nhánh, lọc/thống kê và bổ nhiệm Quản lý cho chi nhánh mới tạo.
@@ -101,7 +102,14 @@ export function useBranchesData() {
       if (selectedCity !== 'ALL') {
         const branchCity = (branch.city || '').toLowerCase();
         const filterCity = selectedCity.toLowerCase();
-        if (!branchCity.includes(filterCity) && !filterCity.includes(branchCity)) {
+        const rawMatched = branchCity.includes(filterCity) || filterCity.includes(branchCity);
+        const normalizedBranchCity = cleanName(branch.city || '');
+        const normalizedFilterCity = cleanName(selectedCity);
+        const cleanMatched =
+          Boolean(normalizedBranchCity && normalizedFilterCity) &&
+          (normalizedBranchCity.includes(normalizedFilterCity) ||
+            normalizedFilterCity.includes(normalizedBranchCity));
+        if (!rawMatched && !cleanMatched) {
           return false;
         }
       }

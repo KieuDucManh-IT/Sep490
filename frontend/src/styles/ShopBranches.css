@@ -1115,20 +1115,33 @@
   padding: 2px 4px;
 }
 
-.taskbar-select-filter {
-  padding: 6px 12px;
-  font-size: 13px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  background: #F8FAFC;
-  color: #334155;
-  outline: none;
-  cursor: pointer;
+.taskbar-city-select-wrap {
+  min-width: 215px;
+  max-width: 260px;
 }
 
-.taskbar-select-filter:focus {
-  background: #FFFFFF;
-  border-color: #0F172A;
+.taskbar-city-select-wrap .vestora-select-control {
+  min-height: 34px !important;
+  padding: 5px 12px !important;
+  border-radius: 8px !important;
+  border-color: #E2E8F0 !important;
+  background: #F8FAFC !important;
+}
+
+.taskbar-city-select-wrap .vestora-select-control.active {
+  background: #FFFFFF !important;
+  border-color: #D97706 !important;
+}
+
+.taskbar-city-select-wrap .vestora-select-dropdown {
+  min-width: 270px;
+}
+
+@media (max-width: 640px) {
+  .taskbar-city-select-wrap {
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .taskbar-status-segmented {

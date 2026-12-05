@@ -33,6 +33,20 @@ export const checkNotAdmin = (userRole) => {
 };
 
 /**
+ * Chỉ tài khoản Khách hàng (Customer) mới được khởi tạo cuộc trò chuyện với chi nhánh/Shop.
+ * Chặn các role quản lý / nhân viên nội bộ tự mở chat với nhau hoặc chat với chi nhánh.
+ */
+export const checkCustomerOnlyCreate = (userRole) => {
+  checkNotAdmin(userRole);
+  const r = cleanRole(userRole);
+  if (r !== 'customer') {
+    const error = new Error('Chỉ tài khoản Khách hàng (Customer) mới có thể bắt đầu cuộc trò chuyện với chi nhánh.');
+    error.status = 403;
+    throw error;
+  }
+};
+
+/**
  * Kiểm tra quyền của User đối với một Shop cụ thể
  */
 export const isUserShopManagerOrOwner = async (userId, shopId) => {
@@ -108,7 +122,7 @@ export const getOrCreateConversation = async ({
   branchId,
   branchName,
 }) => {
-  checkNotAdmin(userRole);
+  checkCustomerOnlyCreate(userRole);
 
   let targetShopId = null;
   if (shopId) {

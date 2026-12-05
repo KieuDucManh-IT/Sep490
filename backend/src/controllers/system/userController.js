@@ -1,17 +1,25 @@
-import mongoose from 'mongoose';
-import { User } from '../../models/system/User.js';
-import { Shop } from '../../models/shop/Shop.js';
-import bcrypt from 'bcryptjs';
-import { sendEmail } from '../../utils/sendEmail.js';
-import { validateUserUpdate, validateUserCreate } from '../../utils/userValidation.js';
-import { notifyRoles } from '../../services/system/notificationService.js';
+import {
+  listUsers,
+  findUserDetailById,
+  toggleUserLockStatus,
+  fetchUserStats,
+  createStaffUser,
+  updateStaffUser,
+  resetStaffPassword,
+} from '../../services/system/userService.js';
 
-// Mẫu email thông báo khóa tài khoản dạng văn bản thuần (plain text)
-function buildLockEmailText(user, reason) {
-  const name = user.FullName || user.Email;
-  const lockTime = new Date().toLocaleString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour12: false
+function handleControllerError(res, error, fallbackMessage, logLabel) {
+  if (error?.status) {
+    return res.status(error.status).json({
+      success: false,
+      message: error.message,
+      ...(error.errors ? { errors: error.errors } : {}),
+    });
+  }
+  if (logLabel) console.error(logLabel, error);
+  return res.status(500).json({
+    success: false,
+    message: error?.message || fallbackMessage,
   });
 
   return [
@@ -121,289 +129,52 @@ function buildResetPasswordEmailText(user, newPassword) {
 // Lấy danh sách tài khoản
 export const getUsers = async (req, res) => {
   try {
-    const { role, status, search } = req.query;
-    const filter = {};
-
-    if (role && role !== 'ALL') {
-      const clean = role.toString().trim().toLowerCase().replace(/[_\s-]/g, '');
-      if (clean === 'warehousemanager') {
-        filter.Role = { $regex: /^(warehouse_manager|warehouseManager)$/i };
-      } else if (clean === 'warehousestaff') {
-        filter.Role = { $regex: /^(warehouse_staff|warehousestaff)$/i };
-      } else if (clean === 'shopowner' || clean === 'owner') {
-        filter.Role = { $regex: /^(shop_owner|shopOwner|SHOP_OWNER|owner)$/i };
-      } else if (clean === 'branchmanager') {
-        filter.Role = { $regex: /^branch_manager$/i };
-      } else {
-        filter.Role = { $regex: new RegExp(`^${role}$`, 'i') };
-      }
-    }
-
-    if (status) {
-      filter.Status = { $regex: new RegExp(`^${status}$`, 'i') };
-    }
-
-    if (search) {
-      filter.$or = [
-        { FullName: { $regex: search, $options: 'i' } },
-        { Email: { $regex: search, $options: 'i' } }
-      ];
-    }
-
-    const users = await User.find(filter)
-      .select('-PasswordHash') // Không trả về mật khẩu
-      .populate('ShopId', 'name address city')
-      .sort({ createdAt: -1 })
-      .lean();
-
-    const userIds = users.map(u => u._id);
-    const managedShops = await Shop.find({
-      $or: [
-        { ownerId: { $in: userIds } },
-        { managerId: { $in: userIds } }
-      ],
-      isDeleted: { $ne: true }
-    }).select('_id name address city ownerId managerId').lean();
-
-    const shopByUserId = new Map();
-    managedShops.forEach(s => {
-      if (s.ownerId) shopByUserId.set(String(s.ownerId), s);
-      if (s.managerId) shopByUserId.set(String(s.managerId), s);
-    });
-
-    const enrichedUsers = users.map(u => {
-      const cleanRole = (u.Role || '').toLowerCase().replace(/[_\s-]/g, '');
-      const isOwner = cleanRole === 'shopowner' || cleanRole === 'owner';
-
-      if (isOwner) {
-        return {
-          ...u,
-          shopId: null,
-          shopName: 'Tất cả chi nhánh',
-          shopAddress: 'Toàn hệ thống',
-          shopCity: null,
-          isAllBranches: true
-        };
-      }
-
-      const isBranchManager = cleanRole === 'branchmanager';
-      if (!isBranchManager) {
-        return {
-          ...u,
-          shopId: null,
-          shopName: null,
-          shopAddress: null,
-          shopCity: null
-        };
-      }
-
-      const shop = u.ShopId || shopByUserId.get(String(u._id)) || null;
-      return {
-        ...u,
-        shopId: shop?._id || null,
-        shopName: shop?.name || null,
-        shopAddress: shop?.address || null,
-        shopCity: shop?.city || null
-      };
-    });
-
-    res.json({
+    const data = await listUsers(req.query);
+    return res.json({
       success: true,
-      count: enrichedUsers.length,
-      data: enrichedUsers
+      count: data.length,
+      data,
     });
   } catch (error) {
-    console.error('Error in getUsers:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return handleControllerError(res, error, 'Lỗi hệ thống', 'Error in getUsers:');
   }
 };
 
 // Chi tiết tài khoản
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id)
-      .select('-PasswordHash')
-      .populate('ShopId', 'name address city')
-      .lean();
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng' });
-    }
-
-    const managedShop = await Shop.findOne({
-      $or: [
-        { ownerId: user._id },
-        { managerId: user._id }
-      ],
-      isDeleted: { $ne: true }
-    }).select('_id name address city').lean();
-
-    const cleanRole = (user.Role || '').toLowerCase().replace(/[_\s-]/g, '');
-    const isOwner = cleanRole === 'shopowner' || cleanRole === 'owner';
-    const isBranchManager = cleanRole === 'branchmanager';
-    const shop = isBranchManager ? (user.ShopId || managedShop || null) : null;
-
-    res.json({
-      success: true,
-      data: {
-        ...user,
-        shopId: isOwner ? null : (shop?._id || null),
-        shopName: isOwner ? 'Tất cả chi nhánh' : (shop?.name || null),
-        shopAddress: isOwner ? 'Toàn hệ thống' : (shop?.address || null),
-        shopCity: isOwner ? null : (shop?.city || null),
-        isAllBranches: isOwner
-      }
-    });
+    const data = await findUserDetailById(req.params.id);
+    return res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleControllerError(res, error, 'Lỗi hệ thống');
   }
 };
 
 // Khóa / Mở khóa tài khoản người dùng
 export const toggleLockUser = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng' });
-    }
-
-    // Không cho phép khóa tài khoản Quản trị viên (Admin)
-    if (user.Role && user.Role.toLowerCase() === 'admin') {
-      return res.status(400).json({
-        success: false,
-        message: 'Không thể khóa tài khoản Quản trị viên (Admin) để bảo vệ quyền truy cập hệ thống!'
-      });
-    }
-
-    const isCurrentlyLocked = user.Status?.toLowerCase() === 'locked';
-    const newStatus = isCurrentlyLocked ? 'active' : 'locked';
-
-    // Khi KHÓA: bắt buộc phải có lý do
-    if (!isCurrentlyLocked) {
-      const reason = req.body?.reason?.trim();
-      if (!reason || reason.length < 5) {
-        return res.status(400).json({
-          success: false,
-          message: 'Vui lòng cung cấp lý do khóa tài khoản (tối thiểu 5 ký tự).'
-        });
-      }
-
-      const rawAdminId = req.body?.adminId || req.user?._id || req.user?.id || null;
-      const adminId = (rawAdminId && mongoose.Types.ObjectId.isValid(rawAdminId)) ? rawAdminId : null;
-      const adminName = req.body?.adminName || req.user?.FullName || 'Quản trị viên';
-      const adminEmail = req.body?.adminEmail || req.user?.Email || '';
-
-      const lockRecord = {
-        action: 'LOCK',
-        reason,
-        performedBy: adminId,
-        performedByName: adminName,
-        performedByEmail: adminEmail,
-        createdAt: new Date()
-      };
-
-      // Cập nhật trạng thái và ghi nhận lịch sử khóa
-      const updatedUser = await User.findByIdAndUpdate(
-        req.params.id,
-        {
-          $set: { Status: newStatus, LastWarning: new Date() },
-          $inc: { WarningsCount: 1 },
-          $push: { LockHistory: lockRecord }
-        },
-        { new: true }
-      );
-
-      // Gửi email thông báo dạng văn bản thuần (plain text)
-      const toEmail = user.Email;
-      try {
-        await sendEmail(
-          toEmail,
-          '[VESTORA] Thông báo: Tài khoản của bạn đã bị khóa',
-          buildLockEmailText(user, reason)
-        );
-      } catch (emailErr) {
-        console.error('Gửi email khóa tài khoản thất bại:', emailErr.message);
-        // Không throw — vẫn trả về thành công dù email lỗi
-      }
-
-      return res.json({
-        success: true,
-        message: `Đã khóa tài khoản và gửi email thông báo tới ${toEmail}`,
-        data: {
-          id: user._id,
-          Status: newStatus,
-          Email: user.Email,
-          FullName: user.FullName,
-          WarningsCount: updatedUser ? updatedUser.WarningsCount : ((user.WarningsCount || 0) + 1),
-          LockHistory: updatedUser?.LockHistory || [lockRecord]
-        }
-      });
-    }
-
-    // Khi MỞ KHÓA: ghi nhận lịch sử mở khóa
-    const rawAdminId = req.body?.adminId || req.user?._id || req.user?.id || null;
-    const adminId = (rawAdminId && mongoose.Types.ObjectId.isValid(rawAdminId)) ? rawAdminId : null;
-    const adminName = req.body?.adminName || req.user?.FullName || 'Quản trị viên';
-    const adminEmail = req.body?.adminEmail || req.user?.Email || '';
-    const unlockReason = req.body?.reason?.trim() || 'Quản trị viên mở khóa tài khoản';
-
-    const unlockRecord = {
-      action: 'UNLOCK',
-      reason: unlockReason,
-      performedBy: adminId,
-      performedByName: adminName,
-      performedByEmail: adminEmail,
-      createdAt: new Date()
-    };
-
-    const updatedUser = await User.findByIdAndUpdate(
-      req.params.id,
-      {
-        $set: { Status: newStatus },
-        $push: { LockHistory: unlockRecord }
-      },
-      { new: true }
-    );
-
-    res.json({
+    const result = await toggleUserLockStatus({
+      id: req.params.id,
+      body: req.body,
+      actor: req.user,
+    });
+    return res.json({
       success: true,
-      message: 'Đã mở khóa tài khoản thành công',
-      data: {
-        id: updatedUser?._id || user._id,
-        Status: updatedUser?.Status || newStatus,
-        Email: updatedUser?.Email || user.Email,
-        FullName: updatedUser?.FullName || user.FullName,
-        LockHistory: updatedUser?.LockHistory || [unlockRecord]
-      }
+      message: result.message,
+      data: result.data,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleControllerError(res, error, 'Lỗi hệ thống');
   }
 };
-
 
 // Thống kê người dùng cho Admin Dashboard
 export const getUserStats = async (req, res) => {
   try {
-    const total = await User.countDocuments();
-    const customers = await User.countDocuments({ Role: { $regex: /^customer$/i } });
-    const shopOwners = await User.countDocuments({ Role: { $regex: /^(shop_owner|shopOwner|SHOP_OWNER|owner)$/i } });
-    const admins = await User.countDocuments({ Role: { $regex: /^admin$/i } });
-    const active = await User.countDocuments({ Status: { $regex: /^active$/i } });
-    const locked = await User.countDocuments({ Status: { $regex: /^locked$/i } });
-
-    res.json({
-      success: true,
-      data: {
-        total,
-        customers,
-        shopOwners,
-        admins,
-        active,
-        locked
-      }
-    });
+    const data = await fetchUserStats();
+    return res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleControllerError(res, error, 'Lỗi hệ thống');
   }
 };
 
@@ -540,19 +311,11 @@ export const createUser = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: `Đã tạo tài khoản nhân viên thành công và gửi mật khẩu tới ${newUser.Email}!`,
-      data: {
-        id: newUser._id,
-        Email: newUser.Email,
-        FullName: newUser.FullName,
-        Role: newUser.Role,
-        Status: newUser.Status,
-        Avatar: newUser.Avatar
-      }
+      message: result.message,
+      data: result.data,
     });
   } catch (error) {
-    console.error('Error in createUser:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return handleControllerError(res, error, 'Lỗi hệ thống', 'Error in createUser:');
   }
 };
 
@@ -715,105 +478,24 @@ export const updateUser = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Cập nhật thông tin tài khoản thành công',
-      data: {
-        ...user.toObject(),
-        shopId: isTargetBranchMgr ? (currentShop?._id || null) : null,
-        shopName: isTargetOwner ? 'Tất cả chi nhánh' : (isTargetBranchMgr ? (currentShop?.name || null) : null),
-        shopAddress: isTargetOwner ? 'Toàn hệ thống' : (isTargetBranchMgr ? (currentShop?.address || null) : null),
-        shopCity: isTargetOwner ? null : (isTargetBranchMgr ? (currentShop?.city || null) : null),
-        isAllBranches: isTargetOwner
-      }
+      message: result.message,
+      data: result.data,
     });
   } catch (error) {
-    console.error('Error in updateUser:', error);
-    res.status(500).json({ success: false, message: error.message || 'Lỗi hệ thống khi cập nhật tài khoản' });
+    return handleControllerError(res, error, 'Lỗi hệ thống khi cập nhật tài khoản', 'Error in updateUser:');
   }
 };
 
 // Đặt lại mật khẩu từ Admin Console, gửi email và yêu cầu đổi mật khẩu
 export const resetUserPassword = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { password } = req.body;
-
-    const user = await User.findById(id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng' });
-    }
-
-    // Bảo vệ tài khoản Quản trị viên
-    const isTargetAdmin = user.Role && user.Role.toLowerCase() === 'admin';
-    if (isTargetAdmin) {
-      return res.status(400).json({
-        success: false,
-        message: 'Không thể đặt lại mật khẩu cho tài khoản Quản trị viên (Admin) qua tính năng này!'
-      });
-    }
-
-    // Không cho phép đặt lại mật khẩu đối với tài khoản đăng nhập Google
-    const isGoogleAccount = (user.AuthProvider && user.AuthProvider.toLowerCase() === 'google') || Boolean(user.GoogleId);
-    if (isGoogleAccount) {
-      return res.status(400).json({
-        success: false,
-        message: 'Tài khoản đăng nhập bằng Google không hỗ trợ đặt lại mật khẩu qua hệ thống VESTORA!'
-      });
-    }
-
-    // Không cho phép đặt lại mật khẩu đối với khách hàng (Customer)
-    const cleanRole = (user.Role || '').toString().trim().toLowerCase().replace(/[_\s-]/g, '');
-    if (cleanRole === 'customer') {
-      return res.status(400).json({
-        success: false,
-        message: 'Chức năng đặt lại mật khẩu từ Quản trị viên chỉ áp dụng cho tài khoản nhân viên/quản trị, không áp dụng cho khách hàng (Customer)!'
-      });
-    }
-
-    const rawPassword = (password || '').trim() || `Vestora@${Math.floor(1000 + Math.random() * 9000)}`;
-
-    if (rawPassword.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'Mật khẩu mới phải có tối thiểu 6 ký tự'
-      });
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(rawPassword, salt);
-
-    user.PasswordHash = passwordHash;
-    user.MustChangePassword = true;
-    await user.save();
-
-    // Gửi email thông báo mật khẩu mới và yêu cầu đổi mật khẩu
-    let emailSent = false;
-    try {
-      await sendEmail(
-        user.Email,
-        '[VESTORA] Thông báo đặt lại mật khẩu và yêu cầu đổi mật khẩu mới',
-        buildResetPasswordEmailText(user, rawPassword)
-      );
-      emailSent = true;
-    } catch (emailErr) {
-      console.error('Gửi email đặt lại mật khẩu thất bại:', emailErr.message);
-    }
-
-    res.json({
+    const result = await resetStaffPassword(req.params.id, req.body?.password);
+    return res.json({
       success: true,
-      message: emailSent
-        ? `Đã đặt lại mật khẩu và gửi email thành công tới ${user.Email}!`
-        : `Đã đặt lại mật khẩu cho ${user.Email} (nhưng gửi email thông báo thất bại: hệ thống chưa kết nối SMTP)!`,
-      data: {
-        id: user._id,
-        email: user.Email,
-        mustChangePassword: true,
-        emailSent
-      }
+      message: result.message,
+      data: result.data,
     });
   } catch (error) {
-    console.error('Error in resetUserPassword:', error);
-    res.status(500).json({ success: false, message: error.message || 'Lỗi hệ thống khi đặt lại mật khẩu' });
+    return handleControllerError(res, error, 'Lỗi hệ thống khi đặt lại mật khẩu', 'Error in resetUserPassword:');
   }
 };
-
-

@@ -1334,6 +1334,20 @@ export const updateSalesOrderStatus = async ({
   session.startTransaction();
 
   try {
+    const activeOutboundShipment = await OrderShipment.exists({
+      orderId: order._id,
+      orderType: 'sale',
+      shipmentType: 'outbound',
+      shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+    }).session(session);
+
+    if (activeOutboundShipment) {
+      throw new ServiceError(
+        409,
+        'Đơn mua đang có vận đơn GHN xử lý hoặc đã giao; không thể cập nhật trạng thái thủ công.'
+      );
+    }
+
     const claimed = await SalesOrder.updateOne(
       {
         _id: order._id,

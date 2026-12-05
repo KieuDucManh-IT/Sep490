@@ -39,6 +39,9 @@ export default function ShipmentTrackingTimeline({
 }) {
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [actionError, setActionError] = useState('');
   const [printing, setPrinting] = useState(false);
   const [fallbackPrintUrl, setFallbackPrintUrl] = useState('');
   const [selectedImageModal, setSelectedImageModal] = useState(null);
@@ -90,18 +93,33 @@ export default function ShipmentTrackingTimeline({
     }
   };
 
-  const handleCancelClick = async () => {
-    const reason = window.prompt('Nhập lý do hủy vận đơn:');
-    if (reason === null) return;
+  const handleCancelClick = () => {
+    setActionError('');
+    setConfirmingCancel((prev) => !prev);
+  };
 
-    if (onCancel) {
-      setCancelling(true);
-
-      try {
-        await onCancel(shipment._id, reason);
-      } finally {
-        setCancelling(false);
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    if (!onCancel || cancelling) return;
+    const trimmedReason = cancelReason.trim();
+    if (trimmedReason.length < 3 || trimmedReason.length > 500) {
+      setActionError('Lý do hủy vận đơn phải từ 3 đến 500 ký tự.');
+      return;
+    }
+    setActionError('');
+    setCancelling(true);
+    try {
+      const res = await onCancel(shipment._id, trimmedReason);
+      if (res?.success === false) {
+        setActionError(res.message || 'Không thể hủy vận đơn.');
+        return;
       }
+      setConfirmingCancel(false);
+      setCancelReason('');
+    } catch (err) {
+      setActionError(err?.message || 'Lỗi khi hủy vận đơn.');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -113,6 +131,7 @@ export default function ShipmentTrackingTimeline({
   const handlePrintA5 = async () => {
     if (!shipment.trackingCode || printing) return;
     setPrinting(true);
+    setActionError('');
     setFallbackPrintUrl('');
     const printTab = window.open('', '_blank');
     try {
@@ -120,7 +139,7 @@ export default function ShipmentTrackingTimeline({
       const printUrl = res?.data?.printUrl;
       if (!printUrl) {
         if (printTab && !printTab.closed) printTab.close();
-        alert(res?.message || 'Không lấy được link in phiếu GHN A5.');
+        setActionError(res?.message || 'Không lấy được link in phiếu GHN A5.');
         return;
       }
       if (printTab && !printTab.closed) {
@@ -131,7 +150,7 @@ export default function ShipmentTrackingTimeline({
       }
     } catch (err) {
       if (printTab && !printTab.closed) printTab.close();
-      alert(
+      setActionError(
         err?.data?.message ||
         err?.response?.data?.message ||
         err?.message ||
@@ -269,6 +288,52 @@ export default function ShipmentTrackingTimeline({
             )}
         </div>
       </div>
+
+      {actionError && (
+        <div role="alert" className="alert alert-danger py-2 px-3 small mb-2 d-flex justify-content-between align-items-center gap-2">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="btn-close btn-sm"
+            aria-label="Đóng thông báo"
+            onClick={() => setActionError('')}
+          />
+        </div>
+      )}
+
+      {isBranchManager && !shipment.isSimulated && isPreparing && confirmingCancel && (
+        <form onSubmit={handleConfirmCancel} className="p-2 mb-3 bg-light border rounded-2 d-flex flex-wrap align-items-center gap-2">
+          <input
+            type="text"
+            className="form-control form-control-sm flex-grow-1"
+            style={{ minWidth: '180px' }}
+            placeholder="Nhập lý do hủy vận đơn (bắt buộc, 3-500 ký tự)..."
+            aria-label="Lý do hủy vận đơn"
+            maxLength={500}
+            value={cancelReason}
+            onChange={(e) => {
+              setCancelReason(e.target.value);
+              if (actionError) setActionError('');
+            }}
+            disabled={cancelling}
+          />
+          <button type="submit" className="btn btn-sm btn-danger" disabled={cancelling}>
+            {cancelling ? 'Đang hủy...' : 'Xác nhận hủy'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            disabled={cancelling}
+            onClick={() => {
+              setConfirmingCancel(false);
+              setCancelReason('');
+              setActionError('');
+            }}
+          >
+            Đóng
+          </button>
+        </form>
+      )}
 
       {/* Meta Specs Grid */}
       <div className="row g-2 small text-muted mb-3 bg-light rounded-2 p-2">

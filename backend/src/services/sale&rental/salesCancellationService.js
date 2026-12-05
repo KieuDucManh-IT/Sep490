@@ -16,15 +16,26 @@ export const canCancelSalesOrder = (order, shipments = []) =>
   cancellableStatuses.includes(order.orderStatus) &&
   !order.outboundCreationPending && !hasOutbound(shipments);
 
+export const OUTBOUND_LOCK_TTL_MS = 45 * 1000;
+
+const releaseSalesShipmentClaim = (orderId) =>
+  SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false, outboundCreationPendingAt: null } });
+
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-007 */
 export async function withSalesShipmentCreation(orderId, operation, validate = async () => {}) {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - OUTBOUND_LOCK_TTL_MS);
   const claimed = await SalesOrder.updateOne({
     _id: orderId,
     orderStatus: { $in: cancellableStatuses },
-    outboundCreationPending: { $ne: true },
-  }, { $set: { outboundCreationPending: true } });
+    $or: [
+      { outboundCreationPending: { $ne: true } },
+      { outboundCreationPendingAt: { $lte: staleBefore } },
+      { outboundCreationPendingAt: null, updatedAt: { $lte: staleBefore } },
+    ],
+  }, { $set: { outboundCreationPending: true, outboundCreationPendingAt: now } });
   if (claimed.matchedCount !== 1) {
-    throw fail(409, 'SHIPMENT_CREATION_CONFLICT', 'Đơn mua đã thay đổi hoặc đang xử lý vận đơn. Vui lòng tải lại; nếu lần tạo trước bị gián đoạn, cần đối soát vận đơn.');
+    throw fail(409, 'SHIPMENT_CREATION_CONFLICT', 'Đơn mua đang xử lý vận đơn hoặc vừa gặp gián đoạn kết nối. Vui lòng đợi tối đa 45 giây rồi thử lại (hệ thống sẽ tự đối soát).');
   }
   let providerAccepted = false;
   try {
@@ -34,25 +45,26 @@ export async function withSalesShipmentCreation(orderId, operation, validate = a
       shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
     });
     if (existing) {
-      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      await releaseSalesShipmentClaim(orderId);
       throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn đang xử lý.');
     }
     // Thất bại kiểm tra nội bộ chắc chắn chưa gọi hãng vận chuyển: nhả claim.
     try {
       await validate();
     } catch (error) {
-      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      await releaseSalesShipmentClaim(orderId);
       throw error;
     }
     const result = await operation(() => { providerAccepted = true; });
-    await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+    await releaseSalesShipmentClaim(orderId);
     return result;
   } catch (error) {
     // Only a definite validation/rejection before acceptance permits releasing the claim.
     // Timeouts, storage failures and crashes retain it until the provider outcome is reconciled.
-    if (!providerAccepted && [400, 422].includes(error.status) &&
+    const errStatus = error?.status ?? error?.statusCode;
+    if (!providerAccepted && [400, 422].includes(errStatus) &&
         !['GHN_TIMEOUT', 'GHN_UPSTREAM_ERROR'].includes(error.code)) {
-      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      await releaseSalesShipmentClaim(orderId);
     }
     throw error;
   }

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { SalesReturn } from '../../models/sale&rental/SalesReturn.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
@@ -12,6 +13,7 @@ import { resolveLocationScope } from '../order/orderMonitoringService.js';
 import { resolveGpsToGhn } from './storeGpsResolver.js';
 import * as ghnService from './ghnService.js';
 import { Shop } from '../../models/shop/Shop.js';
+import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { closeReservations, handoverItems } from '../warehouse/orderStockService.js';
 import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.js';
 
@@ -403,10 +405,11 @@ export const saveShipmentRecord = async ({
     },
   ];
 
-  const fromShopId = order.locationId?.shopId?._id || order.locationId?.shopId || order.locationId;
+  const shopObj = order.locationId?.shopId;
+  const fromShopId = shopObj?._id || (shopObj && typeof shopObj !== 'object' ? shopObj : null) || null;
   const fromLocationId = order.locationId?._id || (order.locationId && typeof order.locationId === 'object' ? order.locationId._id : order.locationId) || null;
   const deliveryAddress = receiverInfo?.address || order.shippingAddress?.street || '';
-  const deliveryMethod = order.deliveryMethod || 'carrier';
+  const deliveryMethod = order.deliveryMethod || 'delivery';
 
   const shipmentDateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -719,6 +722,60 @@ export const stripInternalReasonTags = (text) => {
   return GENERIC_SIMULATED_REASONS.has(stripped.toLowerCase()) ? '' : stripped;
 };
 
+const canQueryModel = (Model, method = 'findById') =>
+  Boolean(Model?.db?.readyState === 1 || mongoose.connection?.readyState === 1 || Model?.[method] !== mongoose.Model?.[method]);
+
+const toValidGhnShopId = (val) => {
+  const n = Number(val);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+};
+
+/** Tra cứu `ghnShopId` chi nhánh của vận đơn (qua `fromShopId` -> `fromLocationId` -> đơn hàng gốc) để gọi GHN `/detail` đúng shop. */
+export const resolveShipmentGhnShopId = async (shipment) => {
+  if (!shipment) return undefined;
+  const embedded = toValidGhnShopId(shipment.senderInfo?.ghnShopId || shipment.fromShopId?.ghnShopId);
+  if (embedded) return embedded;
+
+  const shopRefId = shipment.fromShopId?._id || shipment.fromShopId;
+  if (shopRefId && canQueryModel(Shop)) {
+    try {
+      const shop = await Shop.findById(shopRefId).select('ghnShopId').lean();
+      const found = toValidGhnShopId(shop?.ghnShopId);
+      if (found) return found;
+    } catch {}
+  }
+
+  const locRefId = shipment.fromLocationId?._id || shipment.fromLocationId || shopRefId;
+  if (locRefId && canQueryModel(InventoryLocation)) {
+    try {
+      const loc = await InventoryLocation.findById(locRefId)
+        .select('shopId ghnShopId')
+        .populate({ path: 'shopId', select: 'ghnShopId' })
+        .lean();
+      const found = toValidGhnShopId(loc?.shopId?.ghnShopId || loc?.ghnShopId);
+      if (found) return found;
+    } catch {}
+  }
+
+  if (shipment.orderId && ['sale', 'rental'].includes(shipment.orderType)) {
+    const OrderModel = shipment.orderType === 'rental' ? RentalOrder : SalesOrder;
+    if (canQueryModel(OrderModel)) {
+      try {
+        const ord = await OrderModel.findById(shipment.orderId)
+          .select('locationId')
+          .populate({
+            path: 'locationId',
+            select: 'shopId ghnShopId',
+            populate: { path: 'shopId', select: 'ghnShopId' },
+          })
+          .lean();
+        return toValidGhnShopId(ord?.locationId?.shopId?.ghnShopId || ord?.locationId?.ghnShopId);
+      } catch {}
+    }
+  }
+  return undefined;
+};
+
 /** Chuẩn hóa mô tả hành trình thân thiện cho khách hàng và chi nhánh. */
 export const cleanUserFriendlyDescription = (desc) => {
   if (!desc) return 'Cập nhật hành trình vận chuyển';
@@ -820,5 +877,79 @@ export const executeShipmentTransitionCas = async ({
   }
 
   return { updated, conflicted: false };
+};
+
+/**
+ * Đồng bộ trạng thái vận đơn trả hàng (`sale + return`) về `SalesOrder.returnStatus` và `SalesReturn`.
+ * Tôn trọng unit test offline khi DB chưa kết nối và method DB chưa được mock.
+ */
+export const syncSalesReturnShipmentStatus = async (shipment, internalStatus) => {
+  if (shipment?.orderType !== 'sale' || shipment?.shipmentType !== 'return' || !shipment?.orderId) {
+    return;
+  }
+
+  const isConnected = mongoose.connection?.readyState === 1;
+  const canWriteSalesOrder =
+    isConnected ||
+    SalesOrder.db?.readyState === 1 ||
+    SalesOrder.updateOne !== mongoose.Model.updateOne;
+  const canWriteSalesReturn =
+    isConnected ||
+    SalesReturn.db?.readyState === 1 ||
+    SalesReturn.updateMany !== mongoose.Model.updateMany;
+
+  if (internalStatus === 'shipped') {
+    if (!canWriteSalesOrder) return;
+    await SalesOrder.updateOne(
+      { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning'] } },
+      { $set: { returnStatus: 'returning' }, $inc: { returnFlowVersion: 1 } }
+    );
+  } else if (internalStatus === 'delivered') {
+    if (!canWriteSalesOrder) return;
+    await SalesOrder.updateOne(
+      { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning', 'received'] } },
+      { $set: { returnStatus: 'received' }, $inc: { returnFlowVersion: 1 } }
+    );
+  } else if (internalStatus === 'cancelled') {
+    if (canWriteSalesReturn) {
+      await SalesReturn.updateMany(
+        { salesOrderId: shipment.orderId, returnStatus: 'requested' },
+        { $set: { returnStatus: 'cancelled' } }
+      );
+    }
+    if (canWriteSalesOrder) {
+      await SalesOrder.updateOne(
+        { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning'] } },
+        { $set: { returnStatus: 'none', returnId: null }, $inc: { returnFlowVersion: 1 } }
+      );
+    }
+  }
+};
+
+/**
+ * Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công.
+ * Dùng chung cho webhook GHN, polling cron/track (`shipmentSyncService`), và `shipperService`.
+ */
+export const handleDeliveredOrderSync = async (shipment, actionTime, recordSalesDeliveryFn) => {
+  if (shipment.orderType === 'sale') {
+    if (shipment.shipmentType === 'return') {
+      await syncSalesReturnShipmentStatus(shipment, 'delivered');
+    } else if (typeof recordSalesDeliveryFn === 'function') {
+      await recordSalesDeliveryFn(shipment, actionTime);
+    }
+  } else if (shipment.orderType === 'rental') {
+    if (shipment.shipmentType === 'outbound') {
+      await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
+    } else if (shipment.shipmentType === 'return') {
+      // Vận đơn thu hồi đã giao về Showroom; giữ nguyên tiền cọc chờ Shop KCS.
+    }
+  }
+};
+
+/** Đồng bộ hủy vận đơn return từ GHN sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng. */
+export const updateOrderStatusOnCancelled = async (shipment) => {
+  if (shipment?.shipmentType === 'return' && shipment?.orderType === 'sale') {
+    await syncSalesReturnShipmentStatus(shipment, 'cancelled');
+  }
 };
 

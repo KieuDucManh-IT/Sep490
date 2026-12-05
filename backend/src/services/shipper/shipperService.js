@@ -16,6 +16,7 @@ import {
   ServiceError as SalesServiceError,
   saleReturnable,
 } from '../sale&rental/salesOrderService.js';
+import { assertSalesInventoryReady } from '../sale&rental/salesInventoryService.js';
 import {
   fail,
   fetchOrderAndValidateScope,
@@ -74,8 +75,9 @@ const assertParentOrderAllowsTransition = (order, orderType, shipmentType = 'out
 const loadParentOrderForShipper = async (orderType, orderId, shipmentType = 'outbound') => {
   const OrderModel = orderType === 'sale' ? SalesOrder : RentalOrder;
   const statusField = orderType === 'sale' ? 'orderStatus' : 'rentalStatus';
-  const order = await OrderModel.findById(orderId).select(`_id ${statusField}`).lean();
-  return assertParentOrderAllowsTransition(order, orderType, shipmentType);
+  const order = await OrderModel.findById(orderId).select(`_id locationId ${statusField}`).lean();
+  assertParentOrderAllowsTransition(order, orderType, shipmentType);
+  return order;
 };
 
 /**
@@ -302,11 +304,13 @@ export const updateManualShipmentStatus = async (user, shipmentId, newStatus, re
     throw fail('Không tìm thấy thông tin vận đơn', 404);
   }
 
+  let parentOrder = null;
   if (isShipper(user)) {
-    await loadParentOrderForShipper(shipment.orderType, shipment.orderId, shipment.shipmentType);
+    parentOrder = await loadParentOrderForShipper(shipment.orderType, shipment.orderId, shipment.shipmentType);
   } else {
     const scopedOrder = await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
     assertParentOrderAllowsTransition(scopedOrder, shipment.orderType, shipment.shipmentType);
+    parentOrder = scopedOrder;
   }
 
   if (shipment.isSimulated) {
@@ -316,13 +320,15 @@ export const updateManualShipmentStatus = async (user, shipmentId, newStatus, re
   if (
     shipment.orderType === 'sale' &&
     shipment.shipmentType === 'outbound' &&
-    ['shipped', 'delivered'].includes(newStatus) &&
-    !await SalesOrder.exists({
+    ['shipped', 'delivered'].includes(newStatus)
+  ) {
+    if (!await SalesOrder.exists({
       _id: shipment.orderId,
       'packingVideo.publicId': { $type: 'string' },
-    })
-  ) {
-    throw fail('Chi nhánh phải tải video đóng hàng ở mục 5 trước khi giao hàng.', 422);
+    })) {
+      throw fail('Chi nhánh phải tải video đóng hàng ở mục 5 trước khi giao hàng.', 422);
+    }
+    await assertSalesInventoryReady(parentOrder);
   }
 
   const allowedTransitions = VALID_MANUAL_TRANSITIONS[shipment.shipmentStatus] || [];

@@ -344,6 +344,55 @@ export const normalizeShipmentDisplayItems = (items = [], orderItems = []) => {
 };
 
 /**
+ * [UC-53] Kiểm tra và chuẩn hóa số điện thoại Việt Nam dùng chung cho chiều đi và thu hồi (di động 10 số & cố định 02x 10-11 số, hỗ trợ +84/84).
+ */
+export const validateVnShippingPhone = (
+  rawPhone,
+  emptyMessage = 'Vui lòng nhập số điện thoại.'
+) => {
+  const trimmed = String(rawPhone || '').trim();
+  if (!trimmed) {
+    return { valid: false, cleanPhone: '', error: emptyMessage };
+  }
+  let cleanPhone = trimmed.replace(/[\s.-]/g, '');
+  if (cleanPhone.startsWith('+84')) cleanPhone = '0' + cleanPhone.slice(3);
+  else if (cleanPhone.startsWith('84') && cleanPhone.length >= 11) {
+    cleanPhone = '0' + cleanPhone.slice(2);
+  }
+
+  const vnPhoneRegex = /^(0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])[0-9]{7}|02[0-9]{8,9})$/;
+  if (!vnPhoneRegex.test(cleanPhone)) {
+    return {
+      valid: false,
+      cleanPhone,
+      error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động 10 số hoặc số cố định 02x hợp lệ tại Việt Nam.',
+    };
+  }
+  return { valid: true, cleanPhone, error: '' };
+};
+
+/**
+ * [UC-53] Kiểm tra khối lượng (1..50.000g) và kích thước 3 chiều (1..200cm) kiện hàng GHN.
+ */
+export const validateShippingPackageMeasures = ({ weight, length, width, height }) => {
+  const w = Number(weight);
+  if (!Number.isFinite(w) || w <= 0) {
+    return 'Khối lượng kiện hàng phải lớn hơn 0 (gram).';
+  }
+  if (w > 50000) {
+    return 'Khối lượng kiện hàng không vượt quá 50.000 (gram).';
+  }
+  const dims = [length, width, height].map((d) => Number(d));
+  if (dims.some((d) => !Number.isFinite(d) || d <= 0)) {
+    return 'Kích thước kiện hàng (Dài, Rộng, Cao) phải lớn hơn 0 cm.';
+  }
+  if (dims.some((d) => d > 200)) {
+    return 'Kích thước kiện hàng (Dài, Rộng, Cao) không vượt quá 200 cm.';
+  }
+  return '';
+};
+
+/**
  * [UC-53] Chuẩn hóa lỗi từ Backend/GHN API thành thông báo tiếng Việt thân thiện cho nhân viên hoặc khách hàng, đồng thời bật cờ needCooldown (khi 429) để UI khóa nút gửi dồn.
  * Bước tiếp theo: trả về { msg, needCooldown, status, code } cho modal tạo/trả vận đơn hiển thị cảnh báo.
  */

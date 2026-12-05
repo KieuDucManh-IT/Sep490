@@ -21,7 +21,7 @@ export const getToken = () => {
 export const getShopId = () => process.env.GHN_SHOP_ID || '';
 
 // [UC-53 / UC-72] Lấy chuỗi bí mật xác thực Webhook GHN gửi về hệ thống.
-export const getWebhookSecret = () => process.env.GHN_WEBHOOK_SECRET || 'vestora_ghn_webhook_secret_2026';
+export const getWebhookSecret = () => process.env.GHN_WEBHOOK_SECRET;
 
 // [UC-53] Gom getter cấu hình GHN động từ biến môi trường mỗi lần truy cập.
 export const ghnConfig = {
@@ -103,6 +103,7 @@ export const ghnRequest = async (endpoint, { method = 'GET', data, params, heade
       const upstreamError = new Error('Cổng vận chuyển GHN đang gặp sự cố xác thực hoặc kết nối, vui lòng thử lại sau.');
       upstreamError.status = 502;
       upstreamError.statusCode = 502;
+      upstreamError.upstreamStatus = httpStatus;
       upstreamError.code = 'GHN_UPSTREAM_ERROR';
       upstreamError.data = responseData;
       throw upstreamError;

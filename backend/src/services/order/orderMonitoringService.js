@@ -493,7 +493,7 @@ export const getRentalOrderById = async (user, id) => {
       select: 'name code address type shopId',
       populate: {
         path: 'shopId',
-        select: 'name code address phone managerId',
+        select: 'name code address phone latitude longitude managerId',
       },
     })
     .lean();
@@ -544,7 +544,7 @@ export const getRentalOrderById = async (user, id) => {
       .populate({
         path: 'locationId',
         select: 'name code address type shopId',
-        populate: { path: 'shopId', select: 'name code address phone' },
+        populate: { path: 'shopId', select: 'name code address phone latitude longitude' },
       })
       .lean();
     if (freshOrder) order = freshOrder;
@@ -761,7 +761,7 @@ export const getSalesOrderById = async (user, id) => {
       select: 'name code address type shopId',
       populate: {
         path: 'shopId',
-        select: 'name code address phone managerId',
+        select: 'name code address phone latitude longitude managerId',
       },
     })
     .populate({
@@ -820,7 +820,7 @@ export const getSalesOrderById = async (user, id) => {
       .populate({
         path: 'locationId',
         select: 'name code address type shopId',
-        populate: { path: 'shopId', select: 'name code address phone managerId' },
+        populate: { path: 'shopId', select: 'name code address phone latitude longitude managerId' },
       })
       .populate({
         path: 'returnId',

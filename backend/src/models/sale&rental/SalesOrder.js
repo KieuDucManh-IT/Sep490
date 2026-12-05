@@ -77,6 +77,7 @@ const salesOrderSchema = new mongoose.Schema({
   cancelReason: { type: String, trim: true, default: null },
   ghnCreateAttempts: { type: Number, default: 0, min: 0 },
   outboundCreationPending: { type: Boolean, default: false },
+  outboundCreationPendingAt: { type: Date, default: null },
   inventorySelectionVersion: { type: Number, default: 0 },
   note: { type: String, trim: true },
 }, { timestamps: true });

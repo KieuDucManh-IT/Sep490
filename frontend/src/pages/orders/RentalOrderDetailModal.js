@@ -5,7 +5,6 @@ import {
   Truck,
   ShieldCheck,
   Printer,
-  CheckCircle2,
   Search,
   CalendarRange,
   Clock,
@@ -72,11 +71,11 @@ export default function RentalOrderDetailModal({
       const res = await cancelShipmentApi(shipmentId, reason);
       if (res?.success) {
         refetchOrder();
-      } else {
-        alert(res?.message || 'Không thể hủy vận đơn.');
+        return { success: true };
       }
+      return { success: false, message: res?.message || 'Không thể hủy vận đơn.' };
     } catch (err) {
-      alert(err.message || 'Lỗi khi hủy vận đơn');
+      return { success: false, message: err?.message || 'Lỗi khi hủy vận đơn.' };
     }
   };
 
@@ -652,17 +651,6 @@ export default function RentalOrderDetailModal({
                 <Printer size={15} />
                 <span>In Phiếu Bàn Giao</span>
               </button>
-
-              {order.rentalStatus === 'draft' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  onClick={() => onAction('confirm', order)}
-                >
-                  <CheckCircle2 size={15} />
-                  <span>Xác Nhận Đơn</span>
-                </button>
-              )}
 
               {order.rentalStatus !== 'cancelled' && (
                 <button

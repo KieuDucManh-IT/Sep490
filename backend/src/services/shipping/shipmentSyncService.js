@@ -117,7 +117,6 @@ export const syncSingleShipmentFromGHN = async (
           {
             $set: {
               shipmentStatus: 'cancelled',
-              cancelledAt: shipment.cancelledAt || now,
               lastSyncedAt: now,
             },
             $push: {
@@ -133,7 +132,6 @@ export const syncSingleShipmentFromGHN = async (
 
         if ((notFoundRes?.matchedCount ?? 1) === 1) {
           shipment.shipmentStatus = 'cancelled';
-          shipment.cancelledAt = shipment.cancelledAt || now;
           shipment.lastSyncedAt = now;
           await updateOrderStatusOnCancelled(shipment);
         }
@@ -241,8 +239,6 @@ export const syncSingleShipmentFromGHN = async (
         if (!shipment.shippedAt) {
           setFields.shippedAt = actionTime;
         }
-      } else if (mapped.internalStatus === 'cancelled') {
-        setFields.cancelledAt = shipment.cancelledAt || actionTime;
       }
     }
 

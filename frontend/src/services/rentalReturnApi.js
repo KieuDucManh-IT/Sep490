@@ -82,19 +82,6 @@ export async function returnDisputeRequest(endpoint = '', options = {}) {
 // -------------------------------------------------------------
 
 /**
- * Lập biên bản nghiệm thu trả đồ & quyết toán cọc.
- * TASK-016: `items: [{ itemId, inspectionResult: 'ok' | 'needs_service' | 'missing', damageFee?, note? }]`
- * (Đạt / Cần xử lý / Mất).
- * @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-013..REQ-RENT-017
- */
-export async function createRentalReturn(rentalOrderId, returnPayload) {
-  return returnDisputeRequest(`/rental-returns/orders/${rentalOrderId}/return`, {
-    method: 'POST',
-    body: returnPayload,
-  });
-}
-
-/**
  * Lấy chi tiết biên bản trả đồ theo ID
  */
 export async function getRentalReturnById(returnId) {

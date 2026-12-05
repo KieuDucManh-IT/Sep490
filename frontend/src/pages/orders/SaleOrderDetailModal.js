@@ -5,8 +5,6 @@ import {
   Truck,
   CreditCard,
   Printer,
-  PackageCheck,
-  CheckCircle2,
   AlertCircle,
   ShieldCheck,
   ShoppingBag,
@@ -72,11 +70,11 @@ export default function SaleOrderDetailModal({
 
       if (res?.success) {
         refetchOrder();
-      } else {
-        alert(res?.message || 'Không thể hủy vận đơn.');
+        return { success: true };
       }
+      return { success: false, message: res?.message || 'Không thể hủy vận đơn.' };
     } catch (err) {
-      alert(err.message || 'Lỗi khi hủy vận đơn');
+      return { success: false, message: err?.message || 'Lỗi khi hủy vận đơn.' };
     }
   };
 
@@ -754,6 +752,12 @@ export default function SaleOrderDetailModal({
                     </div>
                   </div>
 
+                  {order.outboundCreationPending && !hasActiveOutbound && (
+                    <div role="alert" className="alert alert-warning py-2 px-3 small mb-0 mt-2">
+                      Đơn mua đang trong tiến trình tạo vận đơn GHN (hoặc vừa gặp gián đoạn kết nối). Nếu bị khóa khi tạo lại, vui lòng đợi tối đa 45 giây để hệ thống tự mở khóa &amp; đối soát.
+                    </div>
+                  )}
+
                   {shipments.length > 0 ? (
                     <div className="mt-3">
                       {shipments.map((s, idx) => {
@@ -842,40 +846,6 @@ export default function SaleOrderDetailModal({
                 <Printer size={15} />
                 <span>In Hóa Đơn</span>
               </button>
-
-              {order.orderStatus === 'confirmed' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  onClick={() => onAction('start_packing', order)}
-                >
-                  <PackageCheck size={15} />
-                  <span>Bắt Đầu Đóng Gói</span>
-                </button>
-              )}
-
-              {order.orderStatus === 'processing' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  style={{
-                    background: '#059669',
-                    borderColor: '#059669',
-                  }}
-                  disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
-                  title={
-                    !deliveryEvidence?.inventoryReady
-                      ? 'Xác nhận đủ hiện vật tại mục 5 trước'
-                      : !deliveryEvidence?.packingVideo
-                      ? 'Tải video đóng hàng tại mục 5 trước'
-                      : ''
-                  }
-                  onClick={() => onAction('complete', order)}
-                >
-                  <CheckCircle2 size={15} />
-                  <span>Xác Nhận Đã Giao</span>
-                </button>
-              )}
             </div>
           </div>
         )}

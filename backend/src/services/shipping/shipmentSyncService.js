@@ -4,8 +4,12 @@ import * as ghnService from './ghnService.js';
 import { mapGhnStatus } from './ghnStatusMapper.js';
 import { recordSalesDelivery } from '../sale&rental/salesOrderService.js';
 import {
-  activateRentalDeliveryIfEligible,
   syncSalesOutboundShippedStatus,
+  syncSalesReturnShipmentStatus,
+  handleDeliveredOrderSync,
+  updateOrderStatusOnCancelled,
+  executeShipmentTransitionCas,
+  resolveShipmentGhnShopId,
 } from './shipmentHelpers.js';
 
 const delay = (ms) =>
@@ -88,41 +92,51 @@ export const syncSingleShipmentFromGHN = async (
       return shipment;
     }
 
+    const branchShopId = await resolveShipmentGhnShopId(shipment);
     let ghnData;
 
     try {
       ghnData = await ghnService.getGHNOrderDetail(
-        shipment.trackingCode
+        shipment.trackingCode,
+        branchShopId
       );
     } catch (apiErr) {
-      const errMsg = String(apiErr?.message || '');
+      const lowerMsg = String(apiErr?.message || '').toLowerCase();
+      const missingShopContext = !branchShopId && Boolean(shipment.fromShopId || shipment.fromLocationId);
 
       const isNotFound =
-        errMsg.includes('không tồn tại') ||
-        errMsg.includes('tenant_order_detail') ||
-        apiErr?.status === 400;
+        lowerMsg.includes('không tồn tại') ||
+        lowerMsg.includes('không tìm thấy') ||
+        (!missingShopContext && lowerMsg.includes('tenant_order_detail')) ||
+        lowerMsg.includes('order not found');
 
       if (isNotFound) {
-        await OrderShipment.updateOne(
-          { _id: shipment._id },
+        const now = new Date();
+        const notFoundRes = await OrderShipment.updateOne(
+          { _id: shipment._id, shipmentStatus: shipment.shipmentStatus },
           {
             $set: {
               shipmentStatus: 'cancelled',
-              lastSyncedAt: new Date(),
+              cancelledAt: shipment.cancelledAt || now,
+              lastSyncedAt: now,
             },
             $push: {
               statusHistory: {
                 status: 'cancelled',
                 description:
                   'Đơn hàng không tồn tại trên hệ thống GHN',
-                timestamp: new Date(),
+                timestamp: now,
               },
             },
           }
         );
 
-        shipment.shipmentStatus = 'cancelled';
-        shipment.lastSyncedAt = new Date();
+        if ((notFoundRes?.matchedCount ?? 1) === 1) {
+          shipment.shipmentStatus = 'cancelled';
+          shipment.cancelledAt = shipment.cancelledAt || now;
+          shipment.lastSyncedAt = now;
+          await updateOrderStatusOnCancelled(shipment);
+        }
 
         return shipment;
       }
@@ -212,107 +226,98 @@ export const syncSingleShipmentFromGHN = async (
 
     const previousStatus = shipment.shipmentStatus;
     const statusChanged = mapped.internalStatus !== previousStatus;
-    let actionTime = null;
+    const now = new Date();
+    const actionTime = statusChanged ? now : null;
+    const setFields = {
+      lastSyncedAt: now,
+    };
 
     if (statusChanged) {
-      shipment.shipmentStatus = mapped.internalStatus;
       hasChanged = true;
-
-      actionTime = new Date();
-
+      setFields.shipmentStatus = mapped.internalStatus;
       if (mapped.internalStatus === 'delivered') {
-        shipment.deliveredAt =
-          shipment.deliveredAt || actionTime;
+        setFields.deliveredAt = shipment.deliveredAt || actionTime;
       } else if (mapped.internalStatus === 'shipped') {
         if (!shipment.shippedAt) {
-          shipment.shippedAt = actionTime;
+          setFields.shippedAt = actionTime;
         }
       } else if (mapped.internalStatus === 'cancelled') {
-        shipment.cancelledAt = shipment.cancelledAt || actionTime;
+        setFields.cancelledAt = shipment.cancelledAt || actionTime;
       }
     }
 
-    if (
-      ghnData.total_fee &&
-      typeof ghnData.total_fee === 'number'
-    ) {
-      shipment.shippingFee = ghnData.total_fee;
+    if (ghnData.total_fee && typeof ghnData.total_fee === 'number') {
+      setFields.shippingFee = ghnData.total_fee;
     }
 
     if (ghnData.leadtime) {
-      const expDate = new Date(
-        ghnData.leadtime * 1000
-      );
-
+      const expDate = new Date(ghnData.leadtime * 1000);
       if (!isNaN(expDate.getTime())) {
-        shipment.expectedDeliveryTime = expDate;
+        setFields.expectedDeliveryTime = expDate;
       }
     }
 
     // Ghi lịch sử nếu trạng thái mới chưa được lưu gần nhất.
     const lastHistory =
-      shipment.statusHistory &&
-      shipment.statusHistory.length > 0
-        ? shipment.statusHistory[
-            shipment.statusHistory.length - 1
-          ]
+      shipment.statusHistory && shipment.statusHistory.length > 0
+        ? shipment.statusHistory[shipment.statusHistory.length - 1]
         : null;
 
-    if (
+    const historyEntry =
       !lastHistory ||
       lastHistory.status !== mapped.internalStatus ||
       lastHistory.ghnStatus !== ghnData.status
-    ) {
-      shipment.statusHistory.push({
-        status: mapped.internalStatus,
-        ghnStatus: ghnData.status,
-        description: mapped.description,
-        timestamp: new Date(),
-      });
+        ? {
+            status: mapped.internalStatus,
+            ghnStatus: ghnData.status,
+            description: mapped.description,
+            timestamp: now,
+          }
+        : null;
 
+    if (historyEntry) {
       hasChanged = true;
     }
 
-    shipment.lastSyncedAt = new Date();
-
-    let fallbackMatched = true;
-    try {
-      await shipment.save();
-    } catch {
-      // Fallback nếu dữ liệu cũ không đáp ứng validation của schema (chỉ cập nhật khi status chưa bị luồng khác đổi).
-      const fallbackRes = await OrderShipment.updateOne(
-        { _id: shipment._id, shipmentStatus: previousStatus },
-        {
-          $set: {
-            shipmentStatus: shipment.shipmentStatus,
-            shippingFee: shipment.shippingFee,
-            expectedDeliveryTime:
-              shipment.expectedDeliveryTime,
-            shippedAt: shipment.shippedAt,
-            deliveredAt: shipment.deliveredAt,
-            cancelledAt: shipment.cancelledAt,
-            lastSyncedAt: shipment.lastSyncedAt,
-            statusHistory: shipment.statusHistory,
-          },
-        }
-      );
-      fallbackMatched = (fallbackRes?.matchedCount ?? 1) === 1;
-    }
-
-    // Chỉ đồng bộ trạng thái sang đơn hàng khi vận đơn đã được ghi nhận thành công (tránh lệch nếu CAS fallback trượt).
-    if (statusChanged && fallbackMatched) {
-      if (mapped.internalStatus === 'delivered') {
-        if (shipment.orderType === 'sale') {
-          await recordSalesDelivery(shipment, actionTime);
-        } else if (shipment.orderType === 'rental' && shipment.shipmentType === 'outbound') {
-          await activateRentalDeliveryIfEligible(shipment.orderId, actionTime);
-        }
-      } else if (mapped.internalStatus === 'shipped') {
-        await syncSalesOutboundShippedStatus(shipment, actionTime);
+    if (!statusChanged) {
+      Object.assign(shipment, setFields);
+      if (historyEntry && Array.isArray(shipment.statusHistory)) {
+        shipment.statusHistory.push(historyEntry);
       }
+      try {
+        await shipment.save();
+      } catch {
+        const fallbackUpdate = { $set: setFields };
+        if (historyEntry) {
+          fallbackUpdate.$push = { statusHistory: historyEntry };
+        }
+        await OrderShipment.updateOne({ _id: shipment._id }, fallbackUpdate).catch(() => {});
+      }
+      return shipment;
     }
 
-    return shipment;
+    const { updated: updatedShipment, conflicted } = await executeShipmentTransitionCas({
+      shipment,
+      previousStatus,
+      nextStatus: mapped.internalStatus,
+      setFields,
+      historyEntry,
+      actionTime,
+      onDelivered: (target, at) => handleDeliveredOrderSync(target, at, recordSalesDelivery),
+    });
+
+    if (conflicted || !updatedShipment) {
+      return null;
+    }
+
+    if (mapped.internalStatus === 'shipped') {
+      await syncSalesOutboundShippedStatus(updatedShipment, actionTime);
+      await syncSalesReturnShipmentStatus(updatedShipment, 'shipped');
+    } else if (mapped.internalStatus === 'cancelled') {
+      await updateOrderStatusOnCancelled(updatedShipment);
+    }
+
+    return updatedShipment;
   } catch {
     return null;
   }

@@ -57,7 +57,7 @@ export const createReturnHandler = async (req, res, next) => {
     const result = await shipmentService.createReturnShipment(req.user, req.body);
     return res.status(201).json({
       success: true,
-      message: 'Tạo vận đơn thu hồi đồ thuê thành công',
+      message: 'Tạo vận đơn thu hồi thành công',
       data: result,
     });
   } catch (error) {
@@ -72,10 +72,11 @@ export const createReturnHandler = async (req, res, next) => {
  */
 export const cancelShipmentHandler = async (req, res, next) => {
   try {
-    const result = await shipmentService.cancelShipment(req.user, req.params.id, req.body.reason);
+    const reason = req.body?.reason;
+    const result = await shipmentService.cancelShipment(req.user, req.params.id, reason);
     if (result) {
       notifyCustomerOnShipmentStatusChange(result, 'cancelled', {
-        reason: req.body?.reason,
+        reason: result.cancellationReason || reason,
       }).catch((err) => console.error('[Notification] Lỗi thông báo hủy vận đơn:', err.message));
     }
     return res.json({
@@ -125,7 +126,7 @@ export const getShipmentsByOrderHandler = async (req, res, next) => {
 export const getPrintTokenHandler = async (req, res, next) => {
   try {
     const userRole = String(req.user?.Role || req.user?.role || '').toLowerCase().replace(/[\s_-]/g, '');
-    if (!['branchmanager', 'shopowner', 'owner', 'admin'].includes(userRole)) {
+    if (!['branchmanager', 'shopowner', 'owner'].includes(userRole)) {
       return res.status(403).json({
         success: false,
         message: 'Bạn không có quyền in phiếu vận đơn GHN.',
@@ -293,7 +294,7 @@ export const ghnWebhookHandler = async (req, res, next) => {
 
 /**
  * Tra cứu tiến trình vận chuyển cho người dùng đã xác thực (100% Authenticated In-App Tracking)
- * Chỉ chính chủ đơn hàng hoặc nhân viên (Branch Manager / Shop Owner / Admin) mới có quyền truy cập.
+ * Chỉ chính chủ đơn hàng hoặc nhân viên (Branch Manager / Shop Owner) mới có quyền truy cập.
  */
 export const trackShipmentHandler = async (req, res, next) => {
   try {
@@ -318,7 +319,7 @@ export const trackShipmentHandler = async (req, res, next) => {
     }
 
     const userRole = String(currentUser?.Role || currentUser?.role || '').trim().toLowerCase();
-    const isStaffOrAdmin = /branch_?manager|shop_?owner|owner|admin/i.test(userRole);
+    const isStaffRole = /branch_?manager|shop_?owner|owner/i.test(userRole);
 
     // 1. Tìm trong bảng OrderShipment theo mã vận đơn GHN HOẶC mã đơn sàn (hỗ trợ hoa/thường)
     const shipmentQuery = {
@@ -352,7 +353,7 @@ export const trackShipmentHandler = async (req, res, next) => {
       const parentOrder = await OrderModel.findById(shipment.orderId).select('customerId').lean();
 
       // Kiểm tra quyền: Khách hàng chỉ được phép xem đơn của chính mình
-      if (!isStaffOrAdmin) {
+      if (!isStaffRole) {
         const isOwner = parentOrder && String(parentOrder.customerId) === String(currentUser._id);
         if (!isOwner) {
           return res.status(403).json({
@@ -467,7 +468,7 @@ export const trackShipmentHandler = async (req, res, next) => {
     }
 
     // Kiểm tra quyền: Khách hàng chỉ được phép xem đơn của chính mình
-    if (!isStaffOrAdmin) {
+    if (!isStaffRole) {
       const isOwner = String(order.customerId?._id || order.customerId) === String(currentUser._id);
       if (!isOwner) {
         return res.status(403).json({

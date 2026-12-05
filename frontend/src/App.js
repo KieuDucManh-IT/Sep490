@@ -177,7 +177,7 @@ function App() {
         <Route
           path="/branch/rental-orders"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <BranchRentalOrdersPage />
             </ProtectedRoute>
           }
@@ -185,7 +185,7 @@ function App() {
         <Route
           path="/branch/sale-orders"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <BranchSaleOrdersPage />
             </ProtectedRoute>
           }

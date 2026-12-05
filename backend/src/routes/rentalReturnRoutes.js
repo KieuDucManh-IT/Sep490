@@ -5,8 +5,8 @@
  */
 
 import express from 'express';
-import { authMiddleware, requireRole } from '../middlewares/errorMiddleware.js';
 import * as rentalReturnController from '../controllers/sale&rental/rentalReturnController.js';
+import { authMiddleware } from '../middlewares/errorMiddleware.js';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { randomUUID } from 'node:crypto';
@@ -321,26 +321,7 @@ router.post(
   })
 );
 
-// 1. Nghiệm thu trả đồ & quyết toán cọc (Nhân viên showroom/kho)
-router.post(
-  '/orders/:id/return',
-  requireRole('branchmanager', 'shopowner', 'owner', 'admin'),
-  async (req, res, next) => {
-    try {
-      await returnFlow.accessReturnOrder(
-        req.user,
-        req.params.id,
-        true
-      );
-      next();
-    } catch (error) {
-      next(error);
-    }
-  },
-  rentalReturnController.createReturn
-);
-
-// 2. Chi tiết biên bản trả đồ
+// Chi tiết biên bản trả đồ
 router.get('/:id', rentalReturnController.getReturnById);
 
 export default router;

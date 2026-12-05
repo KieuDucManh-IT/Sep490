@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, CalendarRange, ChevronRight, CircleHelp, Menu, RefreshCw, Search, ShoppingBag, Store, Users, X } from 'lucide-react';
 import OwnerSidebar from '../../components/OwnerSidebar';
@@ -51,7 +51,7 @@ function BranchDirectory({ report }) {
         const row = branchMetrics.get(branch.shopId);
         return <li key={branch.shopId}>
         <span className="od-branch-avatar" aria-hidden="true"><Store size={20} /></span>
-        <div className="od-branch-name"><h3>{branch.name || 'Chi nhánh chưa đặt tên'}</h3><span>{branch.isHQ ? 'Trụ sở chính' : 'Chi nhánh trong chuỗi'}</span></div>
+        <div className="od-branch-name"><h3>{branch.name || 'Chi nhánh chưa đặt tên'}</h3><span>Chi nhánh trong chuỗi</span></div>
         <span className={`od-badge ${branch.status === 'ACTIVE' ? 'is-active' : ''}`}><span aria-hidden="true" />{branch.status === 'ACTIVE' ? 'Hoạt động' : branch.status === 'SUSPENDED' ? 'Tạm ngưng' : 'Chưa xác định'}</span>
         <div className="od-branch-orders"><span>Đơn thuê <strong><ReportValue compact value={row?.metrics?.orders?.rental} availability={row?.metricAvailability?.['orders.rental']?.availability || row?.metrics?.orders?.availability || row?.metricAvailability?.orders?.availability} /></strong></span>
           <span>Đơn mua <strong><ReportValue compact value={row?.metrics?.orders?.sales} availability={row?.metricAvailability?.['orders.sales']?.availability || row?.metrics?.orders?.availability || row?.metricAvailability?.orders?.availability} /></strong></span>

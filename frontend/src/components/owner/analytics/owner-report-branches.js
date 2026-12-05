@@ -9,7 +9,7 @@ export default function OwnerReportBranches({ report }) {
     <div className="owner-report-table-wrap" role="region" aria-label="Cuộn bảng so sánh cửa hàng" tabIndex={0}><table><caption>Tất cả cửa hàng trong phạm vi sở hữu</caption>
       <thead><tr><th scope="col">Cửa hàng</th><th scope="col">Trạng thái</th>{FIELDS.map(([field, label]) => <th scope="col" key={field}>{label}</th>)}</tr></thead>
       <tbody>{branches.map((branch) => { const row = values.get(branch.shopId); return <tr key={branch.shopId}>
-        <th scope="row">{branch.name || 'Cửa hàng'}{branch.isHQ && ' · HQ'}<AvailabilityNote note={row?.metricAvailability?.orderValue} /></th><td>{branch.status === 'SUSPENDED' ? 'Tạm ngưng' : 'Hoạt động'}</td>
+        <th scope="row">{branch.name || 'Cửa hàng'}<AvailabilityNote note={row?.metricAvailability?.orderValue} /></th><td>{branch.status === 'SUSPENDED' ? 'Tạm ngưng' : 'Hoạt động'}</td>
         {FIELDS.map(([field, , money]) => <td key={field}><ReportValue compact value={row?.metrics?.[field]?.total} money={money}
           availability={row?.metrics?.[field]?.availability || row?.metricAvailability?.[field]?.availability} /></td>)}
       </tr>; })}</tbody>

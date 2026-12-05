@@ -61,7 +61,7 @@ export function getProvinceCoords(provinceName) {
  * Viết theo từng bước rõ ràng, dễ hiểu.
  * Trả về object chứa lỗi của từng trường (nếu có).
  */
-export function validateBranchForm(formData) {
+export function validateBranchForm(formData, { requireWard = false } = {}) {
   const errors = {};
 
   // 1. Kiểm tra Tên chi nhánh
@@ -87,10 +87,12 @@ export function validateBranchForm(formData) {
     errors.phone = 'Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09).';
   }
 
-  // 3. Kiểm tra Tỉnh / Thành phố
+  // 3. Kiểm tra Tỉnh / Thành phố & Phường / Xã
   const selectedCity = (formData.city || '').trim();
   if (selectedCity.length === 0 || selectedCity === 'ALL') {
     errors.city = 'Vui lòng chọn Tỉnh / Thành phố.';
+  } else if (requireWard && (formData.ward || '').trim().length === 0) {
+    errors.ward = 'Vui lòng chọn Phường / Xã.';
   }
 
   // 4. Kiểm tra Địa chỉ chi tiết
@@ -150,6 +152,51 @@ export function validateBranchForm(formData) {
   }
 
   return errors;
+}
+
+/**
+ * [UC-13] Chuẩn hóa danh sách Quản lý chi nhánh rảnh (hoặc quản lý hiện tại khi sửa chi nhánh) thành options cho SearchableSelect.
+ */
+export function buildManagerSelectOptions(
+  managers = [],
+  { includeUnassignedOption = true, currentManager = null } = {}
+) {
+  const eligibleManagers = (Array.isArray(managers) ? managers : []).filter(
+    (m) => (m.assignedBranchesCount || 0) === 0
+  );
+
+  const list = [...eligibleManagers];
+  if (
+    currentManager?._id &&
+    !list.some((m) => String(m._id) === String(currentManager._id))
+  ) {
+    list.unshift({
+      ...currentManager,
+      _isCurrentAssigned: true,
+    });
+  }
+
+  const mapped = list.map((m) => ({
+    value: String(m._id),
+    label: m.FullName || 'Quản lý chi nhánh',
+    subLabel: m._isCurrentAssigned ? 'Đang phụ trách chi nhánh này' : 'Sẵn sàng nhận chi nhánh',
+    email: m.Email || '',
+    avatar: m.Avatar || '',
+    phone: m.phone || '',
+  }));
+
+  if (!includeUnassignedOption) {
+    return mapped;
+  }
+
+  return [
+    {
+      value: '',
+      label: '— Chưa phân công quản lý —',
+      subLabel: 'Có thể bổ nhiệm sau từ danh sách chi nhánh',
+    },
+    ...mapped,
+  ];
 }
 
 /**
@@ -291,7 +338,7 @@ export function buildReconciledShopBaseline(shop, resolved) {
 
 /**
  * [UC-12 / UC-13] Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và nạp sẵn danh sách Phường/Xã.
- * - Được gọi từ: useShopSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh.
+ * - Được gọi từ: useBranchSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh.
  * - Bước tiếp theo: Khớp tỉnh qua findBestAdminMatch() -> gọi fetchWardsByProvince() -> khớp phường -> trả bộ mã GHN v3.
  */
 export async function resolveGhnLocationForShop(city, ward, provinces, fetchWardsByProvince) {

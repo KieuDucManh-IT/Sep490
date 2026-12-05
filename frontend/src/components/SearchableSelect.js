@@ -233,6 +233,7 @@ export default function SearchableSelect({
                 handleClear();
               }}
               title="Xóa lựa chọn"
+              aria-label="Xóa lựa chọn"
               style={{
                 border: 'none',
                 background: 'none',

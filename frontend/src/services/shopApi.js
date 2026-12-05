@@ -51,7 +51,7 @@ async function fetchJson(endpoint, options = {}) {
 /**
  * [UC-13] Lấy thông tin gian hàng mặc định gắn với tài khoản Shop Owner (hoặc chi nhánh đầu tiên).
  * - Gọi API: GET /api/shops/my-shop?ownerId=...
- * - Bước tiếp theo: Trả về { success, data } cho useShopSettingsForm() nạp vào biểu mẫu cài đặt gian hàng.
+ * - Bước tiếp theo: Trả về { success, data } thông tin gian hàng mặc định gắn với tài khoản.
  */
 export const getMyShopApi = async (ownerId) => {
   const query = ownerId ? `?ownerId=${encodeURIComponent(ownerId)}` : '';
@@ -128,30 +128,34 @@ export const getShopByIdApi = async (shopId) => {
   return fetchJson(`/api/shops/${shopId}`);
 };
 
-export const getAdminShopsStatsApi = async () => {
-  return fetchJson('/api/admin/shops/stats');
-};
-
-export const getAdminShopsListApi = async (params = {}) => {
-  const qs = new URLSearchParams();
-  Object.entries(params).forEach(([key, val]) => {
-    if (val !== undefined && val !== null && val !== '') {
-      qs.set(key, String(val));
-    }
+/**
+ * [UC-13] Bổ nhiệm Quản lý cho chi nhánh (chỉ Shop Owner sở hữu).
+ * - Gọi API: PATCH /api/shops/:shopId/manager
+ */
+export const assignBranchManagerApi = async (shopId, managerId) => {
+  return fetchJson(`/api/shops/${shopId}/manager`, {
+    method: 'PATCH',
+    body: JSON.stringify({ managerId }),
   });
-  const queryString = qs.toString() ? `?${qs.toString()}` : '';
-  return fetchJson(`/api/admin/shops${queryString}`);
 };
 
 /**
- * [UC-13] Tạm ngưng hoặc kích hoạt hoạt động trở lại cho một chi nhánh.
+ * [UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED).
  * - Gọi API: PUT /api/shops/:shopId/toggle-suspend
- * - Bước tiếp theo: Trả về { success, data: { shopId, status }, message } để useBranchesData cập nhật danh sách.
  */
-export const toggleSuspendShopApi = async (shopId, payload) => {
+export const toggleSuspendShopApi = async (shopId) => {
   return fetchJson(`/api/shops/${shopId}/toggle-suspend`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+  });
+};
+
+/**
+ * [UC-13] Xóa mềm chi nhánh khỏi hệ thống (bảo vệ tối thiểu 1 cơ sở).
+ * - Gọi API: DELETE /api/shops/:shopId
+ */
+export const deleteBranchApi = async (shopId) => {
+  return fetchJson(`/api/shops/${shopId}`, {
+    method: 'DELETE',
   });
 };
 
@@ -180,20 +184,9 @@ export const createBranchApi = async (branchData) => {
 };
 
 /**
- * [UC-13] Xóa mềm một chi nhánh theo ID (hủy liên kết Branch Manager và tạm ngưng giao dịch; BE bảo vệ tối thiểu 1 cơ sở).
- * - Gọi API: DELETE /api/shops/:branchId
- * - Bước tiếp theo: Trả về { success, deletedId, message } để useBranchesData loại khỏi UI và đồng bộ danh sách.
- */
-export const deleteBranchApi = async (branchId) => {
-  return fetchJson(`/api/shops/${branchId}`, {
-    method: 'DELETE',
-  });
-};
-
-/**
  * [UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đang khả dụng (chưa phụ trách chi nhánh nào).
  * - Gọi API: GET /api/shops/managers (gắn timestamp _t chống cache trình duyệt).
- * - Bước tiếp theo: Trả về mảng manager cho BranchFormModal hiển thị trong dropdown bổ nhiệm 1:1.
+ * - Bước tiếp theo: Trả về mảng manager cho BranchFormModal hiển thị trong dropdown phân công quản lý.
  */
 export const getBranchManagersApi = async () => {
   return fetchJson(`/api/shops/managers?_t=${Date.now()}`);

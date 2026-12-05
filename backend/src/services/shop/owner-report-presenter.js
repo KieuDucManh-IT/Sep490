@@ -58,7 +58,6 @@ export function calculateReturningRate(returning, unique) {
 const amount = (value) => { const parsed = integer(value); return parsed === null ? null : Number(parsed); };
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-003 */
 const percent = (value) => typeof value === 'number' && Number.isFinite(value) && /^-?\d+(\.\d{1,2})?$/.test(String(value)) ? value : null;
-const flag = (value) => typeof value === 'boolean' ? value : null;
 const text = (value) => typeof value === 'string' ? value : null;
 const id = (value) => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value) ? value.toLowerCase() : null;
 const timestamp = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
@@ -71,7 +70,7 @@ const METRICS = {
   heldDepositsSnapshot: amount, orders: MONEY,
   customers: { unique: amount, new: amount, returning: amount, returningRate: percent, ...META },
 };
-const LABEL = { shopId: id, name: text, status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null, isHQ: flag };
+const LABEL = { shopId: id, name: text, status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null };
 const INVENTORY = { available: amount, renting: amount, reserved: amount, maintenance: amount, unavailable: amount, inTransit: amount, ...META };
 const PRODUCT = { productId: id, name: text, quantity: amount, orderCount: amount, orderValue: amount, ...META };
 const OPERATIONS = { overdue: amount, upcomingReturns: amount, inspection: amount, openDisputes: amount, pendingHandover: amount, incomingTransfers: amount, failedShipments: amount, ...META };

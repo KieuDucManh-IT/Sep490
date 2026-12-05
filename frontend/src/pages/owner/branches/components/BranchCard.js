@@ -5,26 +5,26 @@ import {
   Clock,
   MapPin,
   Compass,
-  Edit2,
-  Trash2,
   CheckCircle2,
   AlertCircle,
   UserCheck,
+  UserPlus,
+  Edit3,
+  Power,
+  Trash2,
 } from 'lucide-react';
 import { DEFAULT_SHOP_IMAGE, DEFAULT_SHOP_BANNER } from '../utils/branchConstants';
 
 /**
- * [UC-13] Thẻ hiển thị tóm tắt một chi nhánh trong lưới quản lý của Shop Owner.
- * - Chức năng: Hiển thị ảnh bìa/logo, trạng thái (Hoạt động/Tạm ngưng), địa chỉ, SĐT, Quản lý phụ trách
- *   và các nút thao tác: Sửa (onOpenEdit), Tạm ngưng/Mở lại (onToggleSuspend -> PUT /api/shops/:id/toggle-suspend),
- *   Xóa (onOpenDelete -> mở DeleteBranchModal) và Xem bản đồ (onOpenMap).
+ * [UC-13] Thẻ hiển thị chi nhánh cho Shop Owner (hỗ trợ xem bản đồ, bổ nhiệm quản lý, chỉnh sửa, tạm dừng/mở lại và xóa).
  */
 export default function BranchCard({
   branch,
   onEdit,
   onToggleSuspend,
-  onViewMap,
   onDelete,
+  onAssignManager,
+  onViewMap,
   onOpenLightbox,
 }) {
   const bannerImage = branch.bannerUrl || DEFAULT_SHOP_BANNER;
@@ -150,24 +150,41 @@ export default function BranchCard({
         </div>
 
         <div className="branch-card-actions-row">
-          <button
-            type="button"
-            className="branch-card-btn primary"
-            onClick={() => onEdit(branch)}
-            title="Chỉnh sửa chi nhánh"
-          >
-            <Edit2 size={13} />
-            <span>Sửa</span>
-          </button>
+          {!manager && onAssignManager && (
+            <button
+              type="button"
+              className="branch-card-btn primary"
+              onClick={() => onAssignManager(branch)}
+              title="Bổ nhiệm quản lý cho chi nhánh này"
+            >
+              <UserPlus size={13} />
+              <span>Bổ nhiệm quản lý</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            className="branch-card-btn"
-            onClick={() => onToggleSuspend(branch)}
-            title={isActive ? 'Tạm ngưng nhận khách' : 'Kích hoạt lại'}
-          >
-            {isActive ? 'Tạm dừng' : 'Kích hoạt'}
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              className="branch-card-btn"
+              onClick={() => onEdit(branch)}
+              title="Chỉnh sửa thông tin chi nhánh"
+            >
+              <Edit3 size={13} />
+              <span>Sửa</span>
+            </button>
+          )}
+
+          {onToggleSuspend && (
+            <button
+              type="button"
+              className="branch-card-btn"
+              onClick={() => onToggleSuspend(branch)}
+              title={isActive ? 'Tạm dừng hoạt động chi nhánh' : 'Mở lại hoạt động chi nhánh'}
+            >
+              <Power size={13} />
+              <span>{isActive ? 'Tạm dừng' : 'Mở lại'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -179,15 +196,17 @@ export default function BranchCard({
             <span>Bản đồ</span>
           </button>
 
-          <button
-            type="button"
-            className="branch-card-btn danger"
-            onClick={() => onDelete(branch)}
-            title="Xóa chi nhánh này"
-          >
-            <Trash2 size={13} />
-            <span>Xóa</span>
-          </button>
+          {onDelete && (
+            <button
+              type="button"
+              className="branch-card-btn danger"
+              onClick={() => onDelete(branch)}
+              title="Xóa chi nhánh"
+            >
+              <Trash2 size={13} />
+              <span>Xóa</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -168,7 +168,6 @@ export const validateCreateBranchInput = (body) => {
     bannerUrl,
     openingHours,
     managerId,
-    ownerId,
   } = body;
 
   const trimmedName = name?.trim();
@@ -181,6 +180,12 @@ export const validateCreateBranchInput = (body) => {
 
   if (!city || !city.trim()) {
     throw validationError('Tỉnh/Thành phố của chi nhánh là bắt buộc.', 400);
+  }
+
+  const trimmedWard = ward ? ward.trim() : '';
+  const hasProvinceCode = body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+  if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+    throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
   }
 
   // Kiểm tra kinh độ/vĩ độ nếu có truyền lên (khi tạo chi nhánh cho phép bỏ trống tọa độ).
@@ -196,26 +201,36 @@ export const validateCreateBranchInput = (body) => {
     validateObjectId(managerId, 'người quản lý (managerId)');
   }
 
-  if (ownerId) {
-    validateObjectId(ownerId, 'chủ sở hữu (ownerId)');
-  }
-
   return {
     name: trimmedName,
     description: description?.trim() || 'Cửa hàng thời trang dạ tiệc và thiết kế cao cấp Vestora.',
     phone: cleanPhone,
     address: trimmedAddress,
     city: city.trim(),
-    ward: ward ? ward.trim() : '',
+    ward: trimmedWard,
     latitude: coords.latitude,
     longitude: coords.longitude,
     imageUrl: imageUrl?.trim() || '',
     bannerUrl: bannerUrl?.trim() || '',
     openingHours: openingHours?.trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
     managerId: (managerId && managerId !== 'null' && managerId !== 'none') ? managerId : null,
-    ownerId: ownerId || null,
     ...parseGhnLocationFields(body),
   };
+};
+
+/**
+ * [UC-13] Kiểm tra đầu vào khi Shop Owner bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách (PATCH /api/shops/:id/manager).
+ */
+export const validateAssignManagerInput = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Dữ liệu yêu cầu phải là một object.', 400);
+  }
+  const { managerId } = body;
+  if (!managerId || managerId === 'null' || managerId === 'none') {
+    throw validationError('Vui lòng chọn Quản lý chi nhánh để bổ nhiệm.', 400);
+  }
+  validateObjectId(managerId, 'người quản lý (managerId)');
+  return { managerId: String(managerId).trim() };
 };
 
 /**
@@ -301,7 +316,13 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.ward !== undefined) {
-    result.ward = body.ward ? body.ward.trim() : '';
+    const trimmedWard = body.ward ? body.ward.trim() : '';
+    const hasProvinceCode =
+      body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+    if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+      throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
+    }
+    result.ward = trimmedWard;
   }
 
   if (body.latitude !== undefined || body.longitude !== undefined) {
@@ -342,17 +363,6 @@ export const validateUpdateShopInfoInput = (body) => {
   Object.assign(result, parseGhnLocationFields(body, { partial: true }));
 
   return result;
-};
-
-/**
- * Validate operating status transitions
- */
-export const validateOperatingStatus = (status) => {
-  const allowed = ['ACTIVE', 'SUSPENDED', 'PENDING', 'REJECTED'];
-  if (!status || !allowed.includes(String(status).toUpperCase())) {
-    throw validationError(`Trạng thái không hợp lệ. Cho phép: ${allowed.join(', ')}`, 400);
-  }
-  return String(status).toUpperCase();
 };
 
 /**

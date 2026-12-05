@@ -1,9 +1,9 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import {
   getShopApplications,
   toggleSuspendShop,
-  updateShopOperatingStatus,
   getShopStats,
   getShopById,
   getMyShop,
@@ -13,6 +13,7 @@ import {
   updateShopInfo,
   reverseGeocodeAddress,
   createBranch,
+  assignManager,
   deleteBranch,
   getBranchManagers,
   uploadShopImage,
@@ -25,11 +26,26 @@ import {
   deletePolicy,
   getPublicPolicies,
 } from '../controllers/shop/businessPolicyController.js';
-import { authMiddleware, requireRole } from '../middlewares/errorMiddleware.js';
+import {
+  authMiddleware,
+  requireRole,
+  requireExactRole,
+} from '../middlewares/errorMiddleware.js';
 import { ownerPerformanceAuthentication, getOwnerPerformanceReportController } from '../controllers/shop/owner-performance-controller.js';
 import { Shop } from '../models/shop/Shop.js';
 
 const router = express.Router();
+
+const reverseGeocodeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Quá nhiều yêu cầu giải mã tọa độ, vui lòng thử lại sau 1 phút.',
+  },
+});
 
 // [UC-12 / UC-13] Cấu hình Multer nhận tối đa 1 file ảnh (JPG/PNG/WEBP, <= 10MB) vào RAM trước khi đưa sang Sharp xử lý.
 const shopUpload = multer({
@@ -57,7 +73,7 @@ router.post(
   authMiddleware,
   async (req, res, next) => {
     const userRole = String(req.user?.Role || req.user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
-    if (['admin', 'shopowner', 'owner', 'branchmanager'].includes(userRole)) {
+    if (['shopowner', 'owner', 'branchmanager'].includes(userRole)) {
       return next();
     }
     try {
@@ -87,7 +103,7 @@ router.post(
 router.get(
   '/managers',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   getBranchManagers
 );
 
@@ -96,14 +112,14 @@ router.get(
  * - Chức năng: Lấy số liệu thống kê tổng quan chi nhánh theo trạng thái (ACTIVE, SUSPENDED, PENDING, REJECTED).
  * - Bước tiếp theo: Gọi controller getShopStats -> shopBranchService.getShopStatistics().
  */
-router.get('/stats', getShopStats);
+router.get('/stats', authMiddleware, requireExactRole('shop_owner', 'owner'), getShopStats);
 
 /**
  * [UC-13] GET /api/shops/my-shop
  * - Chức năng: Lấy thông tin gian hàng mặc định gắn với Shop Owner (hoặc theo query ownerId/managerId/branchId).
  * - Bước tiếp theo: Gọi controller getMyShop -> shopBranchService.resolveMyShopProfile().
  */
-router.get('/my-shop', getMyShop);
+router.get('/my-shop', authMiddleware, requireExactRole('shop_owner', 'owner', 'branch_manager'), getMyShop);
 /**
  * [UC-12] GET /api/shops/assigned-branch
  * - Chức năng: Lấy thông tin chi nhánh được phân công cho Branch Manager (hoặc nhánh mặc định của Owner/Admin).
@@ -112,7 +128,7 @@ router.get('/my-shop', getMyShop);
 router.get(
   '/assigned-branch',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner', 'branch_manager'),
+  requireExactRole('shop_owner', 'owner', 'branch_manager'),
   getAssignedBranch
 );
 router.get(
@@ -123,11 +139,10 @@ router.get(
 router.get(
   '/reports/branch-performance',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner', 'branch_manager'),
+  requireExactRole('branch_manager'),
   getBranchPerformanceReport
 );
-// [UC-12 / UC-74] GET /api/shops/reverse-geocode: Giải mã tọa độ GPS (lat, lng) sang Tỉnh/Thành & Phường/Xã qua controller reverseGeocodeAddress.
-router.get('/reverse-geocode', reverseGeocodeAddress); //dịch ngược
+router.get('/reverse-geocode', reverseGeocodeLimiter, reverseGeocodeAddress);
 
 // ==========================================
 // [UC-15] CHÍNH SÁCH KINH DOANH CHUỖI (Shop Owner)
@@ -207,78 +222,73 @@ router.get('/', getShopApplications);
 
 /**
  * [UC-13] GET /api/shops/:id
- * - Chức năng: Lấy thông tin chi tiết một chi nhánh theo ObjectId.
- * - Bước tiếp theo: Gọi controller getShopById -> shopBranchService.getShopDetails().
+ * - Chức năng: Lấy thông tin chi tiết một chi nhánh theo ObjectId (bao gồm thông tin liên hệ công khai).
  */
 router.get('/:id', getShopById);
 
 /**
  * [UC-13] POST /api/shops
- * - Chức năng: Tạo chi nhánh mới cho mạng lưới cửa hàng (kèm bổ nhiệm Branch Manager theo ràng buộc 1:1).
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi controller createBranch -> validateCreateBranchInput() -> shopBranchService.createNewBranch().
+ * - Chức năng: Chỉ Shop Owner được tạo chi nhánh mới (không tạo kho, kèm bổ nhiệm Branch Manager 1:1).
  */
 router.post(
   '/',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   createBranch
 );
+
 /**
- * [UC-12] PUT /api/shops/:id/address
- * - Chức năng: Cập nhật địa chỉ hành chính, mã địa giới GHN và tọa độ GPS của chi nhánh.
- * - Bước tiếp theo: Gọi controller updateShopAddress -> validateUpdateShopAddressInput() -> shopBranchService.updateBranchAddress().
+ * [UC-13] PATCH /api/shops/:id/manager
+ * - Chức năng: Chỉ Shop Owner được bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách.
+ */
+router.patch(
+  '/:id/manager',
+  authMiddleware,
+  requireExactRole('shop_owner', 'owner'),
+  assignManager
+);
+
+/**
+ * [UC-12 / UC-13] PUT /api/shops/:id/address
+ * - Chức năng: Shop Owner sở hữu chi nhánh hoặc Branch Manager phụ trách được cập nhật địa chỉ hành chính, mã địa giới GHN và tọa độ GPS.
  */
 router.put(
   '/:id/address',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner', 'branch_manager'),
+  requireExactRole('shop_owner', 'owner', 'branch_manager'),
   updateShopAddress
 );
 /**
  * [UC-12 / UC-13] PUT /api/shops/:id/info & PUT /api/shops/:id (alias)
- * - Chức năng: Cập nhật hồ sơ chi nhánh (tên, SĐT, mô tả, giờ mở cửa, trạng thái, địa chỉ, ảnh, mã GHN; riêng managerId chỉ Owner/Admin được sửa).
- * - Bước tiếp theo: Gọi controller updateShopInfo -> validateUpdateShopInfoInput() -> shopBranchService.updateBranchInfo().
+ * - Chức năng: Shop Owner hoặc Branch Manager được cập nhật hồ sơ chi nhánh (chỉ Shop Owner mới được thay đổi managerId).
  */
 router.put(
   '/:id/info',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner', 'branch_manager'),
+  requireExactRole('shop_owner', 'owner', 'branch_manager'),
   updateShopInfo
 );
 router.put(
   '/:id',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner', 'branch_manager'),
+  requireExactRole('shop_owner', 'owner', 'branch_manager'),
   updateShopInfo
 );
 /**
- * [UC-13] DELETE /api/shops/:id
- * - Chức năng: Xóa mềm chi nhánh (đánh dấu isDeleted, tạm ngưng hoạt động, gỡ bỏ managerId và đảm bảo giữ tối thiểu 1 cơ sở).
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi controller deleteBranch -> shopBranchService.removeBranch().
+ * [UC-13] DELETE /api/shops/:id & PUT /api/shops/:id/toggle-suspend
+ * - Chức năng: Shop Owner được xóa mềm chi nhánh (bảo vệ tối thiểu 1 cơ sở) và tạm ngưng/mở lại chi nhánh (chặn Admin & Branch Manager).
  */
 router.delete(
   '/:id',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   deleteBranch
 );
-
-/**
- * [UC-13] PUT /api/shops/:id/toggle-suspend
- * - Chức năng: Chuyển đổi qua lại trạng thái chi nhánh giữa ACTIVE (Hoạt động) và SUSPENDED (Tạm ngưng).
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi controller toggleSuspendShop -> shopBranchService.toggleShopSuspension().
- */
 router.put(
   '/:id/toggle-suspend',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   toggleSuspendShop
-);
-router.put(
-  '/:id/operating-status',
-  authMiddleware,
-  requireRole('admin'),
-  updateShopOperatingStatus
 );
 
 export default router;

@@ -1,37 +1,46 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   getBranchesListApi,
   getBranchManagersApi,
+  assignBranchManagerApi,
   toggleSuspendShopApi,
   deleteBranchApi,
 } from '../../../../services/shopApi';
 
 /**
- * [UC-13] Hook quản lý dữ liệu mạng lưới chi nhánh, lọc/thống kê và thao tác trạng thái/xóa cho OwnerBranchesPage.
- * - Gọi API qua shopApi:
- *   + GET /api/shops & GET /api/shops/managers (tải danh sách chi nhánh và Quản lý đủ điều kiện)
- *   + PUT /api/shops/:id/toggle-suspend (tạm ngưng / kích hoạt chi nhánh)
- *   + DELETE /api/shops/:id (xóa mềm chi nhánh, BE giữ tối thiểu 1 cơ sở)
- * - Bước tiếp theo: Trả về state, danh sách đã lọc, thống kê và các hàm xử lý cho OwnerBranchesPage.
+ * [UC-13] Hook quản lý dữ liệu mạng lưới chi nhánh, lọc/thống kê và bổ nhiệm Quản lý cho chi nhánh mới tạo.
  */
 export function useBranchesData() {
   const [branches, setBranches] = useState([]);
   const [managers, setManagers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCity, setSelectedCity] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
 
   /**
-   * [UC-13] Hiển thị thông báo Toast và tự động ẩn sau 4,5 giây.
+   * [UC-13] Hiển thị thông báo Toast và tự động ẩn sau 3,5 giây (hủy timer cũ nếu có).
    */
   const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast({ message, type });
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToast(null);
+      toastTimerRef.current = null;
     }, 3500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   /**
@@ -141,44 +150,62 @@ export function useBranchesData() {
   }, [branches]);
 
   /**
-   * [UC-13] Bật/tắt trạng thái hoạt động (ACTIVE <-> SUSPENDED) của một chi nhánh.
-   * - Gọi API: PUT /api/shops/:id/toggle-suspend (toggleSuspendShopApi).
-   * - Bước tiếp theo: Cập nhật trạng thái chi nhánh trong state và hiển thị thông báo Toast.
+   * [UC-13] Bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách.
+   * - Gọi API: PATCH /api/shops/:id/manager (assignBranchManagerApi).
    */
-  const handleToggleSuspend = useCallback(async (branch) => {
-    if (!branch || !branch._id) return;
+  const handleAssignManager = useCallback(async (branchId, managerId) => {
+    if (!branchId || !managerId) return false;
 
     try {
-      const response = await toggleSuspendShopApi(branch._id, {});
+      const response = await assignBranchManagerApi(branchId, managerId);
       if (response?.success) {
-        showToast(response.message || 'Thay đổi trạng thái chi nhánh thành công!', 'success');
+        showToast(response.message || 'Bổ nhiệm Quản lý chi nhánh thành công!', 'success');
         await loadData();
-      } else {
-        throw new Error(response?.message || 'Có lỗi khi thay đổi trạng thái.');
+        return true;
       }
+      throw new Error(response?.message || 'Không thể bổ nhiệm Quản lý chi nhánh.');
     } catch (err) {
-      showToast(err.message || 'Lỗi khi cập nhật trạng thái chi nhánh.', 'warning');
+      showToast(err.message || 'Lỗi khi bổ nhiệm Quản lý chi nhánh.', 'warning');
+      return false;
     }
   }, [loadData, showToast]);
 
   /**
-   * [UC-13] Thực hiện xóa mềm một chi nhánh khỏi mạng lưới hoạt động.
-   * - Gọi API: DELETE /api/shops/:id (deleteBranchApi).
-   * - Bước tiếp theo: Loại chi nhánh khỏi state và gọi lại loadData() để đồng bộ danh sách Quản lý được giải phóng (ràng buộc 1:1).
+   * [UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED).
+   * - Gọi API: PUT /api/shops/:id/toggle-suspend (toggleSuspendShopApi).
    */
-  const handleDeleteBranch = useCallback(async (branchOrId) => {
-    const id = typeof branchOrId === 'object' ? branchOrId?._id : branchOrId;
-    if (!id) return false;
+  const handleToggleSuspend = useCallback(async (branch) => {
+    if (!branch?._id) return false;
 
     try {
-      const response = await deleteBranchApi(id);
+      const response = await toggleSuspendShopApi(branch._id);
       if (response?.success) {
-        showToast(response.message || 'Đã xóa chi nhánh thành công.', 'success');
+        showToast(response.message || 'Cập nhật trạng thái chi nhánh thành công!', 'success');
         await loadData();
         return true;
-      } else {
-        throw new Error(response?.message || 'Không thể xóa chi nhánh.');
       }
+      throw new Error(response?.message || 'Không thể thay đổi trạng thái chi nhánh.');
+    } catch (err) {
+      showToast(err.message || 'Lỗi khi thay đổi trạng thái chi nhánh.', 'warning');
+      return false;
+    }
+  }, [loadData, showToast]);
+
+  /**
+   * [UC-13] Xóa mềm chi nhánh (bảo vệ tối thiểu 1 cơ sở trên toàn chuỗi).
+   * - Gọi API: DELETE /api/shops/:id (deleteBranchApi).
+   */
+  const handleDeleteBranch = useCallback(async (branchId) => {
+    if (!branchId) return false;
+
+    try {
+      const response = await deleteBranchApi(branchId);
+      if (response?.success) {
+        showToast(response.message || 'Đã xóa chi nhánh thành công!', 'success');
+        await loadData();
+        return true;
+      }
+      throw new Error(response?.message || 'Không thể xóa chi nhánh.');
     } catch (err) {
       showToast(err.message || 'Lỗi khi xóa chi nhánh.', 'warning');
       return false;
@@ -201,6 +228,7 @@ export function useBranchesData() {
     setSelectedStatus,
     branchStats,
     loadData,
+    handleAssignManager,
     handleToggleSuspend,
     handleDeleteBranch,
   };

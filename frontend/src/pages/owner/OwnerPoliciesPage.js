@@ -6,7 +6,7 @@ import OwnerTopHeader from '../../components/OwnerTopHeader';
 import PolicyNavList from './policies/components/PolicyNavList';
 import PolicyEditorCard from './policies/components/PolicyEditorCard';
 import CreatePolicyModal from './policies/components/CreatePolicyModal';
-import ShopSettingsActionBar from './settings/components/ShopSettingsActionBar';
+import PolicyActionBar from './policies/components/PolicyActionBar';
 import {
   getMyPolicies,
   updateMyPolicies,
@@ -52,7 +52,7 @@ const normalizePoliciesArray = (raw) => {
  *   + PUT /api/shops/policies/my-policy (lưu hàng loạt thay đổi trên các tab)
  *   + DELETE /api/shops/policies/:id (xóa chính sách)
  * - Bước tiếp theo: Điều phối giao diện gồm danh mục tab (PolicyNavList), trình soạn thảo (PolicyEditorCard)
- *   và thanh lưu nổi (ShopSettingsActionBar).
+ *   và thanh lưu nổi (PolicyActionBar).
  */
 export default function OwnerPoliciesPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -411,7 +411,7 @@ export default function OwnerPoliciesPage() {
                 </Row>
 
                 {/* Thanh tác vụ nổi cuối trang (hiển thị trạng thái thay đổi, Hoàn tác & Lưu) */}
-                <ShopSettingsActionBar
+                <PolicyActionBar
                   isDirty={isDirty}
                   saving={saving}
                   onReset={handleReset}

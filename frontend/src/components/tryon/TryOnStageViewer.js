@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Download, Layers, Eye, Check } from 'lucide-react';
+import { Sparkles, Download, Layers, Eye } from 'lucide-react';
 
 export default function TryOnStageViewer({
   product,

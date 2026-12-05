@@ -897,6 +897,15 @@ export default function ProductDetailPage() {
       return;
     }
 
+    const normalizedUserRole = String(user.Role || user.role || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, '');
+    if (normalizedUserRole !== 'customer') {
+      showToast('Chỉ tài khoản Khách hàng mới có thể nhắn tin tư vấn với chi nhánh!');
+      return;
+    }
+
     try {
       const branchLabel = currentSelectedBranch?.name
         ? `cơ sở ${currentSelectedBranch.name}`
@@ -1793,26 +1802,32 @@ export default function ProductDetailPage() {
             </button>
           </div>
 
-          {/* Tertiary Chat Action */}
-          <div>
-            <button
-              type="button"
-              className="pdetail-btn-chat-shop"
-              onClick={handleChatWithShop}
-              title={
-                currentSelectedBranch?.name
-                  ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
-                  : 'Nhắn tin tư vấn với Shop'
-              }
-            >
-              <MessageCircle size={15} />
-              <span>
-                {currentSelectedBranch?.name
-                  ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
-                  : 'Nhắn tin tư vấn với Shop'}
-              </span>
-            </button>
-          </div>
+          {/* Tertiary Chat Action — chỉ hiển thị cho Khách hàng (hoặc khách chưa đăng nhập) */}
+          {(!user ||
+            String(user.Role || user.role || '')
+              .trim()
+              .toLowerCase()
+              .replace(/[\s_-]/g, '') === 'customer') && (
+            <div>
+              <button
+                type="button"
+                className="pdetail-btn-chat-shop"
+                onClick={handleChatWithShop}
+                title={
+                  currentSelectedBranch?.name
+                    ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
+                    : 'Nhắn tin tư vấn với Shop'
+                }
+              >
+                <MessageCircle size={15} />
+                <span>
+                  {currentSelectedBranch?.name
+                    ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
+                    : 'Nhắn tin tư vấn với Shop'}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

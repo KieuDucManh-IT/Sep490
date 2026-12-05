@@ -438,10 +438,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/admin/dashboard"
-          element={<Navigate to="/admin/accounts" replace />}
-        />
         <Route path="/admin/shops" element={<Navigate to="/owner/branches" replace />} />
         <Route
           path="/admin/moderation"

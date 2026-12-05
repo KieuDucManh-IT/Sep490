@@ -8,6 +8,8 @@ export default function TryOnModelUploader({
   onFileChange,
   onResetUserPhoto,
   onOpenGuideModal,
+  isAuthenticated = true,
+  onRequireLogin,
 }) {
   return (
     <div className="panel-dark-box">
@@ -43,22 +45,34 @@ export default function TryOnModelUploader({
 
       <div
         className={`dropzone-box ${userUploadedFile ? 'has-file' : ''}`}
-        onClick={() => fileInputRef.current?.click()}
+        onClick={() => {
+          if (!isAuthenticated) {
+            onRequireLogin?.();
+            return;
+          }
+          fileInputRef.current?.click();
+        }}
       >
         <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '2px', color: '#1f2421' }}>
-          {userUploadedFile ? 'Đã tải ảnh cá nhân thành công' : 'Bấm để tải ảnh toàn thân của bạn'}
+          {!isAuthenticated
+            ? 'Đăng nhập để tải ảnh cá nhân'
+            : userUploadedFile
+              ? 'Đã tải ảnh cá nhân thành công'
+              : 'Bấm để tải ảnh toàn thân của bạn'}
         </div>
         <div style={{ fontSize: '10px', color: '#6e7569', marginBottom: '8px' }}>
-          {userUploadedFile
-            ? `${userUploadedFile.name} (${(userUploadedFile.size / 1024 / 1024).toFixed(1)}MB)`
-            : 'Hỗ trợ ảnh JPG, PNG chụp rõ toàn thân, phông trơn'}
+          {!isAuthenticated
+            ? 'Bạn cần đăng nhập tài khoản trước khi tải ảnh lên và ghép đồ AI'
+            : userUploadedFile
+              ? `${userUploadedFile.name} (${(userUploadedFile.size / 1024 / 1024).toFixed(1)}MB)`
+              : 'Hỗ trợ ảnh JPG, PNG chụp rõ toàn thân, phông trơn'}
         </div>
         <button
           type="button"
           className="btn-secondary"
           style={{ height: '28px', padding: '0 12px', fontSize: '10px', pointerEvents: 'none' }}
         >
-          {userUploadedFile ? 'Chọn ảnh khác' : 'Tải ảnh toàn thân'}
+          {!isAuthenticated ? 'Đăng nhập để thử đồ' : userUploadedFile ? 'Chọn ảnh khác' : 'Tải ảnh toàn thân'}
         </button>
       </div>
 

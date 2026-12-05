@@ -101,28 +101,11 @@ export const trackShipmentApi = async (trackingCode, options = {}) => {
 
 export const trackPublicShipmentApi = trackShipmentApi;
 
-export const updateManualShipmentStatusApi = async (id, payload) => {
-  return await api.put(`/shipping/${id}/manual-status`, payload);
-};
-
-export const uploadShipmentProofApi = async (file) => {
-  const formData = new FormData();
-  formData.append('image', file);
-  return await api.post('/shipping/upload-proof', formData);
-};
-
-export const simulateGhnApi = async (payload) => {
-  return await api.post('/shipping/dev/simulate-ghn', payload);
-};
-
 const shippingApi = {
   calculateShippingFeeApi,
   createOutboundShipmentApi,
   createReturnShipmentApi,
   cancelShipmentApi,
-  updateManualShipmentStatusApi,
-  simulateGhnApi,
-  uploadShipmentProofApi,
   getShipmentsByOrderApi,
   getPrintTokenApi,
   getGHNProvincesApi,

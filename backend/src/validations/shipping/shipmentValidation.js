@@ -65,7 +65,7 @@ export const calculateFeeSchema = z
   .object({
     orderType: z.enum(['sale', 'rental'], { message: 'Loại đơn hàng (orderType) phải là sale hoặc rental.' }).optional(),
     orderId: objectIdSchema.nullish(),
-    toAddress: optionalStringField('Địa chỉ nhận hàng', 255),
+    toAddress: optionalStringField('Địa chỉ nhận hàng', 500),
     fromDistrictId: optionalIdLike('Mã Quận/Huyện gửi hàng'),
     toProvinceId: optionalIdLike('Mã Tỉnh/Thành'),
     toDistrictId: optionalIdLike('Mã Quận/Huyện'),
@@ -111,6 +111,40 @@ export const createOutboundSchema = z
     height: optionalPositiveMeasure('Chiều cao kiện hàng (cm)', 200),
     note: optionalStringField('Ghi chú giao hàng', 500),
     customCodAmount: optionalNonNegativeIntOrEmpty('Số tiền thu hộ COD'),
+  })
+  .passthrough();
+
+/**
+ * [UC-53] Schema Zod kiểm tra payload khi tạo vận đơn thu hồi / hoàn trả hàng (POST /api/shipping/create-return).
+ */
+export const createReturnSchema = z
+  .object({
+    orderType: z
+      .enum(['sale', 'rental'], {
+        message: 'Loại đơn hàng thu hồi không hợp lệ (rental hoặc sale).',
+      })
+      .optional()
+      .default('rental'),
+    orderId: objectIdSchema,
+    fromName: optionalStringField('Tên người trả hàng', 150),
+    fromPhone: optionalStringField('Số điện thoại người trả', 30),
+    fromAddress: optionalStringField('Địa chỉ lấy hàng trả', 500),
+    fromProvinceId: optionalIdLike('Mã Tỉnh/Thành lấy hàng'),
+    fromDistrictId: optionalIdLike('Mã Quận/Huyện lấy hàng'),
+    fromWardCode: optionalCodeLike('Mã Phường/Xã lấy hàng'),
+    fromProvinceName: optionalStringField('Tên Tỉnh/Thành lấy hàng', 150),
+    fromWardName: optionalStringField('Tên Phường/Xã lấy hàng', 150),
+    isNewFromAddress: z
+      .boolean()
+      .nullish()
+      .transform((val) => (typeof val === 'boolean' ? val : undefined)),
+    weight: optionalPositiveMeasure('Khối lượng kiện hàng (gram)', 50000),
+    length: optionalPositiveMeasure('Chiều dài kiện hàng (cm)', 200),
+    width: optionalPositiveMeasure('Chiều rộng kiện hàng (cm)', 200),
+    height: optionalPositiveMeasure('Chiều cao kiện hàng (cm)', 200),
+    note: optionalStringField('Ghi chú thu hồi', 500),
+    reason: optionalStringField('Lý do trả hàng', 1000),
+    items: z.array(z.any()).optional(),
   })
   .passthrough();
 

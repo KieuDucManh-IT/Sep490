@@ -1,5 +1,5 @@
 import React from 'react';
-import { ROLE_LABELS } from './accountHelpers';
+import { ROLE_LABELS, isShipperUser as defaultIsShipperUser } from './accountHelpers';
 
 export default function AdminAccountTable({
   isLoading,
@@ -18,6 +18,7 @@ export default function AdminAccountTable({
   onOpenResetPassword,
   isUserAdmin,
   isCustomer,
+  isShipperUser = defaultIsShipperUser,
   isGoogleUser,
   currentPage,
   totalPages,
@@ -225,7 +226,7 @@ export default function AdminAccountTable({
                             <span>Xem chi tiết</span>
                           </button>
 
-                          {!isUserAdmin(u) && !isCustomer(u) && (
+                          {!isUserAdmin(u) && !isCustomer(u) && !isShipperUser(u) && (
                             <button
                               type="button"
                               className="admin-acc-action-dropdown-item"

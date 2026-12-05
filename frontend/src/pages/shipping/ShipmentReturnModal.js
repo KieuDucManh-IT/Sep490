@@ -22,6 +22,9 @@ import {
   autoMatchProvince,
   extractOrderAddressInfo,
   formatShippingError,
+  sanitizeTimelineText,
+  validateVnShippingPhone,
+  validateShippingPackageMeasures,
 } from './shippingUtils';
 
 import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
@@ -33,7 +36,6 @@ import { Modal as ReturnFlowModal } from 'react-bootstrap';
 import {
   getRentalReturnFlow,
   requestRentalReturn,
-  advanceRentalReturn,
   completeRentalReturn,
   uploadRentalEvidence,
   linkRentalInventory,
@@ -42,7 +44,6 @@ import {
 import {
   getSalesReturnFlow,
   requestSalesReturn,
-  advanceSalesReturn,
   completeSalesReturn,
   uploadSalesEvidence,
 } from '../../services/salesOrderApi';
@@ -51,14 +52,12 @@ const RETURN_APIS = {
   rental: {
     get: getRentalReturnFlow,
     request: requestRentalReturn,
-    advance: advanceRentalReturn,
     complete: completeRentalReturn,
     upload: uploadRentalEvidence,
   },
   sale: {
     get: getSalesReturnFlow,
     request: requestSalesReturn,
-    advance: advanceSalesReturn,
     complete: completeSalesReturn,
     upload: uploadSalesEvidence,
   },
@@ -135,11 +134,14 @@ export default function ShipmentReturnModal({
     provinces,
     wards,
     loadingWards,
+    divisionsError,
     provinceId: fromProvinceId,
     districtId: fromDistrictId,
     wardCode: fromWardCode,
     handleProvinceChange,
     handleWardChange,
+    resetDivisions,
+    reloadDivisions,
   } = useAdministrativeDivisions(show);
 
   // Trạng thái biểu mẫu thông tin người trả, kích thước kiện hàng, chọn món trả và chống gửi dồn
@@ -157,6 +159,33 @@ export default function ShipmentReturnModal({
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
+  const [outOfScopeWarning, setOutOfScopeWarning] = useState('');
+  const autoMatchedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const addressInputRef = useRef(null);
+
+  const clearError = () => {
+    if (errorMsg) setErrorMsg('');
+  };
+
+  // Tự động focus vào ô Số nhà/Tên đường khi GHN hoặc backend báo xung đột địa chỉ.
+  const focusAddressOnConflict = (errLike) => {
+    const errCode = String(
+      errLike?.code || errLike?.data?.code || errLike?.response?.data?.code || ''
+    ).toUpperCase();
+    const errMsg = String(errLike?.message || '').toLowerCase();
+    const isAddressConflict =
+      errCode === 'FROM_ADDRESS_CONFLICT' ||
+      errCode === 'TO_ADDRESS_CONFLICT' ||
+      errCode === 'SEND_WARD_IS_INVALID' ||
+      errMsg.includes('from address conflict') ||
+      errMsg.includes('to address conflict') ||
+      errMsg.includes('địa chỉ lấy hàng bị xung đột') ||
+      errMsg.includes('địa chỉ nhận hàng bị xung đột') ||
+      errMsg.includes('không tra cứu được cước phí cho phường/xã');
+    if (!isAddressConflict) return;
+    setTimeout(() => addressInputRef.current?.focus(), 0);
+  };
 
   // Đếm ngược thời gian chờ (cooldown) để khóa nút gửi khi GHN báo giới hạn tốc độ 429
   useEffect(() => {
@@ -169,9 +198,20 @@ export default function ShipmentReturnModal({
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  // Khởi tạo dữ liệu form khi mở modal hoặc đổi đơn.
+  // 1. Khởi tạo dữ liệu text/outbound và reset khóa khi mở modal hoặc đổi đơn.
   useEffect(() => {
-    if (!show || !order) return;
+    if (!show || !order) {
+      submittingRef.current = false;
+      autoMatchedRef.current = false;
+      setOutOfScopeWarning('');
+      resetDivisions();
+      return;
+    }
+
+    resetDivisions();
+    submittingRef.current = false;
+    autoMatchedRef.current = false;
+    setOutOfScopeWarning('');
 
     const {
       receiverName,
@@ -179,22 +219,23 @@ export default function ShipmentReturnModal({
       detailedAddress,
     } = extractOrderAddressInfo(order);
 
-    const prevSender =
-      initialShipment?.senderInfo ||
-      initialShipment?.receiverInfo ||
-      {};
-
-    setFromName(prevSender.name || receiverName);
-    setFromPhone(prevSender.phone || receiverPhone);
-    setFromAddress(prevSender.address || detailedAddress);
-
-    // Kế thừa kích thước và cân nặng từ đơn gửi đi nếu có.
+    // Ưu tiên lấy địa chỉ nhận thực tế trên vận đơn chiều đi (khi đảo chiều thu hồi), fallback thông tin đơn hàng.
     const outbound =
       order?.shipments && Array.isArray(order.shipments)
         ? order.shipments.find(
           (s) => s.shipmentType === 'outbound'
         )
         : null;
+
+    const prevSender =
+      initialShipment?.senderInfo ||
+      initialShipment?.receiverInfo ||
+      outbound?.receiverInfo ||
+      {};
+
+    setFromName(prevSender.name || receiverName);
+    setFromPhone(prevSender.phone || receiverPhone);
+    setFromAddress(prevSender.address || detailedAddress);
 
     const sourceShipment = initialShipment || outbound;
 
@@ -255,11 +296,13 @@ export default function ShipmentReturnModal({
     selectableItems,
     defaultReturnNote,
     getItemMaxQty,
+    resetDivisions,
   ]);
 
-  // Tự động khớp Tỉnh / Xã từ thông tin đơn hàng.
+  // 2. Tự động khớp Tỉnh / Xã (Hà Nội) một lần khi danh mục provinces sẵn sàng, không ghi đè dữ liệu đang nhập.
   useEffect(() => {
-    if (!show || !order || provinces.length === 0) return;
+    if (!show || !order || provinces.length === 0 || autoMatchedRef.current) return;
+    autoMatchedRef.current = true;
 
     const {
       provHint,
@@ -269,48 +312,59 @@ export default function ShipmentReturnModal({
       fullAddr,
     } = extractOrderAddressInfo(order);
 
+    const outbound =
+      order?.shipments && Array.isArray(order.shipments)
+        ? order.shipments.find((s) => s.shipmentType === 'outbound')
+        : null;
+
     const prevSender =
       initialShipment?.senderInfo ||
       initialShipment?.receiverInfo ||
+      outbound?.receiverInfo ||
       {};
 
-    const finalProvId =
-      prevSender.provinceId || provinceIdHint;
+    const finalProvId = prevSender.provinceId || provinceIdHint;
+    const finalProvHint = prevSender.provinceName || provHint;
+    const finalWardCode = prevSender.wardCode || wardCodeHint;
+    const finalWardHint = prevSender.wardName || prevSender.ward || wardHint;
 
-    const finalWardCode =
-      prevSender.wardCode || wardCodeHint;
-
-    let targetProvId = finalProvId
-      ? String(finalProvId)
-      : '';
+    let targetProvId = finalProvId ? String(finalProvId) : '';
+    let isOutOfScope = false;
 
     const exists =
       targetProvId &&
       provinces.some(
-        (p) =>
-          String(p._id || p.ProvinceID) === targetProvId
+        (p) => String(p._id ?? p.ProvinceID) === targetProvId
       );
 
     if (!exists) {
       const matchedProv = autoMatchProvince(
-        targetProvId || provHint,
+        targetProvId || finalProvHint,
         fullAddr,
         provinces
       );
 
       if (matchedProv) {
-        targetProvId = String(
-          matchedProv._id || matchedProv.ProvinceID
-        );
+        targetProvId = String(matchedProv._id ?? matchedProv.ProvinceID);
+      } else if (provinces.length > 0) {
+        // Cố định Hà Nội để luôn nạp danh sách Phường/Xã Hà Nội nếu địa chỉ gốc nằm ngoài phạm vi
+        targetProvId = String(provinces[0]._id ?? provinces[0].ProvinceID);
+        if (finalProvHint || finalProvId) {
+          isOutOfScope = true;
+          setOutOfScopeWarning(
+            'Địa chỉ đơn hàng nằm ngoài khu vực Hà Nội hoặc chưa xác định được Tỉnh/Thành. Hệ thống hiện chỉ hỗ trợ thu hồi qua GHN tại Hà Nội.'
+          );
+        }
       }
     }
 
     if (targetProvId) {
+      if (!isOutOfScope) setOutOfScopeWarning('');
       handleProvinceChange(
         targetProvId,
-        wardHint,
-        finalWardCode,
-        fullAddr
+        isOutOfScope ? '' : finalWardHint,
+        isOutOfScope ? '' : finalWardCode,
+        isOutOfScope ? '' : fullAddr
       );
     }
   }, [
@@ -329,7 +383,12 @@ export default function ShipmentReturnModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (submitting || cooldown > 0) return;
+    if (submittingRef.current || submitting || cooldown > 0) return;
+
+    if (!fromName.trim()) {
+      setErrorMsg('Vui lòng nhập họ tên người trả đồ.');
+      return;
+    }
 
     if (!fromProvinceId) {
       setErrorMsg(
@@ -345,32 +404,12 @@ export default function ShipmentReturnModal({
       return;
     }
 
-    if (!fromPhone.trim()) {
-      setErrorMsg('Vui lòng nhập số điện thoại người trả.');
-      return;
-    }
-
-    // Chuẩn hóa số điện thoại Việt Nam, hỗ trợ +84 và 84.
-    let cleanPhone = fromPhone
-      .trim()
-      .replace(/[\s.-]/g, '');
-
-    if (cleanPhone.startsWith('+84')) {
-      cleanPhone = '0' + cleanPhone.slice(3);
-    } else if (
-      cleanPhone.startsWith('84') &&
-      cleanPhone.length === 11
-    ) {
-      cleanPhone = '0' + cleanPhone.slice(2);
-    }
-
-    const vnPhoneRegex =
-      /^(0)(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])[0-9]{7}$/;
-
-    if (!vnPhoneRegex.test(cleanPhone)) {
-      setErrorMsg(
-        'Số điện thoại không hợp lệ. Vui lòng nhập số di động 10 số hiện hành của Việt Nam (VD: 0912345678, 0388889999). Đầu số cũ 012x đã bị ngừng sử dụng và không được GHN chấp nhận.'
-      );
+    const { valid: phoneValid, cleanPhone, error: phoneError } = validateVnShippingPhone(
+      fromPhone,
+      'Vui lòng nhập số điện thoại người trả.'
+    );
+    if (!phoneValid) {
+      setErrorMsg(phoneError);
       return;
     }
 
@@ -378,6 +417,17 @@ export default function ShipmentReturnModal({
       setErrorMsg(
         'Vui lòng nhập địa chỉ cụ thể nơi shipper tới lấy đồ.'
       );
+      return;
+    }
+
+    const measureErr = validateShippingPackageMeasures({
+      weight,
+      length,
+      width,
+      height,
+    });
+    if (measureErr) {
+      setErrorMsg(measureErr);
       return;
     }
 
@@ -418,13 +468,14 @@ export default function ShipmentReturnModal({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg('');
 
     try {
       const selectedProv = provinces.find(
         (p) =>
-          String(p._id || p.ProvinceID) ===
+          String(p._id ?? p.ProvinceID) ===
           String(fromProvinceId)
       );
 
@@ -437,14 +488,12 @@ export default function ShipmentReturnModal({
       const provName =
         selectedProv?.name ||
         selectedProv?.ProvinceName ||
-        order?.shippingAddress?.city ||
         '';
 
       const wardName =
         selectedWard?.WardName ||
         selectedWard?.name ||
         selectedWard?.label ||
-        order?.shippingAddress?.ward ||
         '';
 
       const isNewAddress =
@@ -465,10 +514,10 @@ export default function ShipmentReturnModal({
         fromProvinceName: provName,
         fromWardName: wardName,
         isNewFromAddress: isNewAddress,
-        weight: Number(weight) || 500,
-        length: Number(length) || 20,
-        width: Number(width) || 20,
-        height: Number(height) || 10,
+        weight: Number(weight),
+        length: Number(length),
+        width: Number(width),
+        height: Number(height),
         note: note.trim(),
 
         ...(isSale
@@ -489,6 +538,11 @@ export default function ShipmentReturnModal({
         if (onSuccess) onSuccess(res.data);
         onClose();
       } else {
+        focusAddressOnConflict({
+          message: res?.message,
+          status: res?.status,
+          code: res?.code,
+        });
         const { msg, needCooldown } = formatShippingError(
           { message: res?.message, status: res?.status, code: res?.code },
           {
@@ -502,6 +556,7 @@ export default function ShipmentReturnModal({
         if (needCooldown) setCooldown(5);
       }
     } catch (err) {
+      focusAddressOnConflict(err);
       const { msg, needCooldown } = formatShippingError(err, {
         isCustomer,
         defaultMessage: isCustomer
@@ -511,6 +566,7 @@ export default function ShipmentReturnModal({
       setErrorMsg(msg);
       if (needCooldown) setCooldown(5);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -737,8 +793,31 @@ export default function ShipmentReturnModal({
 
           {/* Phần thân modal: cảnh báo lỗi, địa chỉ cửa hàng nhận hàng hoàn, người trả, địa giới GHN, danh sách món trả và thông số kiện hàng */}
           <div className="modal-body p-4">
+            {divisionsError && (
+              <div role="alert" className="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between gap-2 mb-3">
+                <div className="d-flex align-items-center gap-2">
+                  <AlertCircle size={16} className="text-warning flex-shrink-0" />
+                  <span>{divisionsError}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-warning py-0 px-2 flex-shrink-0"
+                  onClick={reloadDivisions}
+                >
+                  Thử tải lại
+                </button>
+              </div>
+            )}
+
+            {outOfScopeWarning && (
+              <div role="alert" className="alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+                <AlertCircle size={16} className="text-warning flex-shrink-0" />
+                <span>{outOfScopeWarning}</span>
+              </div>
+            )}
+
             {errorMsg && (
-              <div className="alert alert-danger py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+              <div role="alert" className="alert alert-danger py-2 px-3 small d-flex align-items-center gap-2 mb-3">
                 <AlertCircle
                   size={16}
                   className="text-danger flex-shrink-0"
@@ -750,6 +829,7 @@ export default function ShipmentReturnModal({
             <form
               onSubmit={handleSubmit}
               id="shipment-return-form"
+              noValidate
             >
               {/* Điểm nhận hàng hoàn trả */}
               <div className="mb-3 p-3 bg-light rounded-3 border">
@@ -823,40 +903,44 @@ export default function ShipmentReturnModal({
 
                 <div className="row g-2">
                   <div className="col-12 col-md-6">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnFromName" className="form-label small text-muted mb-1">
                       Họ tên người trả đồ *
                     </label>
 
                     <input
+                      id="returnFromName"
                       type="text"
                       className="form-control form-control-sm"
                       value={fromName}
-                      onChange={(e) =>
-                        setFromName(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setFromName(e.target.value);
+                        clearError();
+                      }}
                       required
                     />
                   </div>
 
                   <div className="col-12 col-md-6">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnFromPhone" className="form-label small text-muted mb-1">
                       Số điện thoại liên hệ *
                     </label>
 
                     <input
+                      id="returnFromPhone"
                       type="text"
                       className="form-control form-control-sm"
                       value={fromPhone}
-                      onChange={(e) =>
-                        setFromPhone(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setFromPhone(e.target.value);
+                        clearError();
+                      }}
                       required
                     />
                   </div>
 
                   {/* Địa giới hành chính GHN */}
                   <div className="col-12 col-md-6">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnFromProvince" className="form-label small text-muted mb-1">
                       Tỉnh / Thành phố *
                     </label>
 
@@ -868,16 +952,18 @@ export default function ShipmentReturnModal({
                         name: p.name || p.ProvinceName,
                       }))}
                       value={String(fromProvinceId || '')}
-                      onChange={(val) =>
-                        handleProvinceChange(val)
-                      }
+                      onChange={(val) => {
+                        handleProvinceChange(val);
+                        setOutOfScopeWarning('');
+                        clearError();
+                      }}
                       placeholder="-- Chọn hoặc gõ tìm Tỉnh / Thành --"
                       searchPlaceholder="Gõ tên Tỉnh / Thành..."
                     />
                   </div>
 
                   <div className="col-12 col-md-6">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnFromWard" className="form-label small text-muted mb-1">
                       Phường / Xã *
                     </label>
 
@@ -892,9 +978,10 @@ export default function ShipmentReturnModal({
                         name: w.WardName || w.name,
                       }))}
                       value={String(fromWardCode || '')}
-                      onChange={(val) =>
-                        handleWardChange(val)
-                      }
+                      onChange={(val) => {
+                        handleWardChange(val);
+                        clearError();
+                      }}
                       placeholder={
                         !fromProvinceId
                           ? 'Chọn Tỉnh trước'
@@ -912,20 +999,26 @@ export default function ShipmentReturnModal({
                   </div>
 
                   <div className="col-12">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnFromAddress" className="form-label small text-muted mb-1">
                       Số nhà, tên đường chi tiết *
                     </label>
 
                     <input
+                      ref={addressInputRef}
+                      id="returnFromAddress"
                       type="text"
                       className="form-control form-control-sm"
                       value={fromAddress}
-                      onChange={(e) =>
-                        setFromAddress(e.target.value)
-                      }
-                      placeholder="VD: Số 24, Ngõ 105 Đường Cầu Giấy"
+                      onChange={(e) => {
+                        setFromAddress(e.target.value);
+                        clearError();
+                      }}
+                      placeholder="Chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh"
                       required
                     />
+                    <small className="text-warning d-block mt-1">
+                      Lưu ý: Chỉ ghi số nhà/tên đường, không lặp lại Phường/Xã/Tỉnh.
+                    </small>
                   </div>
                 </div>
               </div>
@@ -1156,85 +1249,99 @@ export default function ShipmentReturnModal({
 
                 <div className="row g-2 mb-2">
                   <div className="col-6 col-md-3">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnWeight" className="form-label small text-muted mb-1">
                       Cân nặng (g) *
                     </label>
 
                     <input
+                      id="returnWeight"
                       type="number"
-                      min="100"
+                      min="1"
+                      max="50000"
                       step="50"
                       className="form-control form-control-sm"
                       value={weight}
-                      onChange={(e) =>
-                        setWeight(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setWeight(e.target.value);
+                        clearError();
+                      }}
                       required
                     />
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnLength" className="form-label small text-muted mb-1">
                       Dài (cm)
                     </label>
 
                     <input
+                      id="returnLength"
                       type="number"
-                      min="5"
+                      min="1"
+                      max="200"
                       className="form-control form-control-sm"
                       value={length}
-                      onChange={(e) =>
-                        setLength(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setLength(e.target.value);
+                        clearError();
+                      }}
                     />
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnWidth" className="form-label small text-muted mb-1">
                       Rộng (cm)
                     </label>
 
                     <input
+                      id="returnWidth"
                       type="number"
-                      min="5"
+                      min="1"
+                      max="200"
                       className="form-control form-control-sm"
                       value={width}
-                      onChange={(e) =>
-                        setWidth(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setWidth(e.target.value);
+                        clearError();
+                      }}
                     />
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnHeight" className="form-label small text-muted mb-1">
                       Cao (cm)
                     </label>
 
                     <input
+                      id="returnHeight"
                       type="number"
-                      min="5"
+                      min="1"
+                      max="200"
                       className="form-control form-control-sm"
                       value={height}
-                      onChange={(e) =>
-                        setHeight(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setHeight(e.target.value);
+                        clearError();
+                      }}
                     />
                   </div>
                 </div>
 
                 <div className="row g-2">
                   <div className="col-12">
-                    <label className="form-label small text-muted mb-1">
+                    <label htmlFor="returnNote" className="form-label small text-muted mb-1">
                       Ghi chú cho shipper
                     </label>
 
                     <input
+                      id="returnNote"
                       type="text"
                       className="form-control form-control-sm"
                       value={note}
-                      onChange={(e) =>
-                        setNote(e.target.value)
-                      }
+                      onChange={(e) => {
+                        setNote(e.target.value);
+                        clearError();
+                      }}
                     />
                   </div>
                 </div>
@@ -2791,15 +2898,7 @@ function RentalReturnWorkflowBody({
 
             {shipment && (
               <section className="border rounded p-3 mb-3">
-                <h6>
-                  {shipment.carrierName}{' '}
-
-                  {shipment.isSimulated && (
-                    <span className="badge bg-warning text-dark">
-                      Mô phỏng
-                    </span>
-                  )}
-                </h6>
+                <h6>{shipment.carrierName}</h6>
 
                 <div style={{ overflowWrap: 'anywhere' }}>
                   Mã vận đơn: {shipment.trackingCode}
@@ -2828,7 +2927,7 @@ function RentalReturnWorkflowBody({
                     .reverse()
                     .map((event, i) => (
                       <li key={i} className="mb-2">
-                        {event.description}
+                        {sanitizeTimelineText(event.description)}
 
                         <div className="small text-muted">
                           {date(event.timestamp)}
@@ -3191,45 +3290,11 @@ function RentalReturnWorkflowBody({
                       </button>
                     </>
                   ) : (
-                    data.simulatorEnabled &&
-                    shipment?.isSimulated
-                  ) ? (
-                    <>
-                      {status === 'preparing' && (
-                        <button
-                          className="btn btn-outline-primary"
-                          disabled={busy}
-                          onClick={() =>
-                            run(() =>
-                              api.advance(orderId, 'shipped')
-                            )
-                          }
-                        >
-                          Mô phỏng: đã lấy đồ
-                        </button>
-                      )}
-
-                      {status === 'shipped' && (
-                        <button
-                          className="btn btn-outline-primary"
-                          disabled={busy}
-                          onClick={() =>
-                            run(() =>
-                              api.advance(orderId, 'delivered')
-                            )
-                          }
-                        >
-                          Mô phỏng: đã giao về shop
-                        </button>
-                      )}
-                    </>
-                  ) : (
                     shipment &&
-                    ['preparing', 'shipped'].includes(status) &&
-                    !data.simulatorEnabled
+                    ['preparing', 'shipped'].includes(status)
                   ) ? (
                     <p className="text-muted mb-0">
-                      Mô phỏng trả đồ chưa được bật trên máy chủ.
+                      Vận đơn đang được Shipper xử lý; thao tác nghiệm thu sẽ mở sau khi hàng được giao về shop.
                     </p>
                   ) : null}
                 </div>

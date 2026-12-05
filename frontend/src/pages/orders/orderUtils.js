@@ -12,6 +12,7 @@ export const SALES_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   confirmed: { text: 'Chờ đóng gói', chipClass: 'confirmed' },
   processing: { text: 'Đang chuẩn bị hàng', chipClass: 'processing' },
+  shipped: { text: 'Đang giao hàng', chipClass: 'processing' },
   completed: { text: 'Giao hàng thành công', chipClass: 'completed' },
   cancelled: { text: 'Đã hủy', chipClass: 'cancelled' },
 };
@@ -243,6 +244,12 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     return {
       text: isBranch ? 'Giao hàng thành công' : 'Đã Hoàn Tất',
       chipClass: 'completed',
+    };
+  }
+  if (currentStatus === 'shipped') {
+    return {
+      text: isBranch ? 'Đang giao hàng' : 'Đang Giao Hàng',
+      chipClass: 'processing',
     };
   }
   if (currentStatus === 'processing') {

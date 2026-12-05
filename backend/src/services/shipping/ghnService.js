@@ -333,6 +333,7 @@ const GHN_FEE_ERRORS = [
       code === 'SEND_WARD_IS_INVALID' ||
       msg.includes('to ward not found') ||
       msg.includes('ward is invalid'),
+    code: 'SEND_WARD_IS_INVALID',
     message:
       'Không tra cứu được cước phí cho Phường/Xã nhận hàng trên hệ thống GHN. Vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn rồi thử lại.',
     fallbackStatus: 400,
@@ -345,11 +346,13 @@ const GHN_CREATE_ERRORS = [
   GHN_GATEWAY_TIMEOUT_RULE,
   {
     match: (msg, code) => code === 'TO_ADDRESS_CONFLICT' || msg.includes('to address conflict'),
+    code: 'TO_ADDRESS_CONFLICT',
     message: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn, hoặc thử gửi lại sau vài giây.',
     fallbackStatus: 400,
   },
   {
     match: (msg, code) => code === 'FROM_ADDRESS_CONFLICT' || msg.includes('from address conflict'),
+    code: 'FROM_ADDRESS_CONFLICT',
     message: 'Địa chỉ lấy hàng bị xung đột trên GHN (From address conflict): vui lòng kiểm tra lại địa chỉ chi tiết và Phường/Xã lấy hàng, hoặc thử lại sau vài giây.',
     fallbackStatus: 400,
   },
@@ -562,10 +565,17 @@ export const createGHNOrder = async (orderPayload) => {
   if (!fromName) throw fail('Thiếu tên cửa hàng gửi hàng.', 400);
   if (!fromPhone) throw fail('Thiếu số điện thoại cửa hàng gửi hàng.', 400);
   if (!fromAddress) throw fail('Thiếu địa chỉ cửa hàng gửi hàng.', 400);
+  const isMissingOrNumericWardName = (wardName, wardCode) => {
+    const trimmed = String(wardName || '').trim();
+    return Boolean(!trimmed || (wardCode && trimmed === String(wardCode).trim() && /^\d+$/.test(trimmed)));
+  };
+
   const useNewFromAddress = Boolean(isNewFromAddress || (!fromDistrictId && fromProvinceName && fromWardName));
   if (useNewFromAddress) {
     if (!fromProvinceName) throw fail('Thiếu Tỉnh/Thành phố mới của người gửi.', 400);
-    if (!fromWardName) throw fail('Thiếu Phường/Xã mới của người gửi.', 400);
+    if (isMissingOrNumericWardName(fromWardName, fromWardCode)) {
+      throw fail('Thiếu tên Phường/Xã mới hợp lệ của người gửi.', 400);
+    }
   } else {
     if (!fromDistrictId) throw fail('Thiếu thông tin Quận/Huyện của cửa hàng gửi hàng.', 400);
     if (!fromWardCode) throw fail('Thiếu thông tin Phường/Xã của cửa hàng gửi hàng.', 400);
@@ -577,8 +587,7 @@ export const createGHNOrder = async (orderPayload) => {
   const useNewToAddress = Boolean(isNewToAddress || (!toDistrictId && toProvinceName && toWardName));
   if (useNewToAddress) {
     if (!toProvinceName) throw fail('Thiếu Tỉnh/Thành phố mới của người nhận.', 400);
-    const trimmedWardName = String(toWardName || '').trim();
-    if (!trimmedWardName || (toWardCode && trimmedWardName === String(toWardCode).trim() && /^\d+$/.test(trimmedWardName))) {
+    if (isMissingOrNumericWardName(toWardName, toWardCode)) {
       throw fail('Thiếu tên Phường/Xã mới hợp lệ của người nhận.', 400);
     }
   } else {
@@ -711,11 +720,13 @@ export const createGHNOrder = async (orderPayload) => {
  * [UC-53] Tra cứu chi tiết vận đơn trực tiếp từ GHN API (Endpoint: v2/shipping-order/detail).
  * Gọi từ: shipmentSyncService để đối soát trạng thái và log hành trình thực tế từ GHN.
  */
-export const getGHNOrderDetail = async (orderCode) => {
+export const getGHNOrderDetail = async (orderCode, shopId = undefined) => {
   if (!orderCode) throw new Error('Mã vận đơn không được để trống.');
 
+  const numericShopId = Number(shopId);
   const res = await ghnRequest('/shiip/public-api/v2/shipping-order/detail', {
     method: 'POST',
+    ...(Number.isInteger(numericShopId) && numericShopId > 0 ? { shopId: numericShopId } : {}),
     data: { order_code: orderCode },
   });
 

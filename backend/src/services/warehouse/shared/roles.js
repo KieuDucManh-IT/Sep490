@@ -7,6 +7,7 @@ export const ROLES = {
   WAREHOUSE_MANAGER: 'warehousemanager',
   WAREHOUSE_STAFF: 'warehousestaff',
   BRANCH_MANAGER: 'branchmanager',
+  SHIPPER: 'shipper',
 };
 
 // Dùng để tìm nhân viên kho trong DB
@@ -28,6 +29,7 @@ export const isAdmin = (user) => normalizeRole(user) === ROLES.ADMIN;
 export const isWarehouseManager = (user) => normalizeRole(user) === ROLES.WAREHOUSE_MANAGER;
 export const isWarehouseStaff = (user) => normalizeRole(user) === ROLES.WAREHOUSE_STAFF;
 export const isBranchManager = (user) => normalizeRole(user) === ROLES.BRANCH_MANAGER;
+export const isShipper = (user) => normalizeRole(user) === ROLES.SHIPPER;
 
 // Quản lý kho hoặc admin
 export const isWarehouseManagerOrAdmin = (user) => isWarehouseManager(user) || isAdmin(user);

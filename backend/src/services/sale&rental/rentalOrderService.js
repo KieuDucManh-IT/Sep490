@@ -1156,6 +1156,29 @@ export const cancelRentalOrder = async ({
   if (isInternal) session.startTransaction();
 
   try {
+    const canCheckShipment =
+      OrderShipment.db?.readyState === 1 ||
+      mongoose.connection?.readyState === 1 ||
+      OrderShipment.exists !== mongoose.Model.exists;
+    if (canCheckShipment) {
+      const activeShipQuery = OrderShipment.exists({
+        orderId: order._id,
+        orderType: 'rental',
+        shipmentType: 'outbound',
+        shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+      });
+      const hasActiveShipment = await (typeof activeShipQuery?.session === 'function'
+        ? activeShipQuery.session(session)
+        : activeShipQuery);
+      if (hasActiveShipment) {
+        throw new ServiceError(
+          409,
+          'Đơn thuê đã có vận đơn GHN đang xử lý hoặc đã giao, không thể hủy.',
+          'SHIPMENT_EXISTS'
+        );
+      }
+    }
+
     // 0. Chốt trạng thái có điều kiện: hủy và bàn giao đồng thời → chỉ một bên thành công.
     const claimed = await RentalOrder.updateOne(
       {

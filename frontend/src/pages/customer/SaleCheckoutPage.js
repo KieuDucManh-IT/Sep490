@@ -467,13 +467,15 @@ export default function SaleCheckoutPage() {
                     />
 
                     <div>
-                      <label style={styles.label}>Số nhà, tên đường chi tiết *</label>
+                      <label style={styles.label}>
+                        Số nhà, tên đường chi tiết <span style={{ fontWeight: 400, color: '#6b7280' }}>(không nhập lại Phường/Quận/Tỉnh)</span> *
+                      </label>
                       <input
                         type="text"
                         required
                         value={shippingAddress.street}
                         onChange={(e) => handleInputChange('street', e.target.value)}
-                        placeholder="Ví dụ: Số 72 Lê Thánh Tôn"
+                        placeholder="Chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh"
                         className="sale-checkout-input"
                         style={styles.input}
                       />

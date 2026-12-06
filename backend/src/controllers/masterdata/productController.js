@@ -662,28 +662,21 @@ export const getProductById = async (req, res, next) => {
     });
     const colors = Array.from(colorsSet);
 
+    const minVariantPrice = (field) => {
+      const values = variants.map((v) => resolveProductPricing(product, v)[field]).filter((n) => Number.isFinite(n) && n > 0);
+      return values.length > 0 ? Math.min(...values) : 0;
+    };
+
     // Giá thuê thực tế
-    let rentalPricePerDay = product.rentalPricePerDay || 0;
-    if (!rentalPricePerDay && variants.length > 0) {
-      const variantPrices = variants.map((v) => v.rentalPricePerDay).filter(Boolean);
-      if (variantPrices.length > 0) rentalPricePerDay = Math.min(...variantPrices);
-    }
+    const rentalPricePerDay = product.rentalPricePerDay || minVariantPrice('rentalPricePerDay');
     const rentalPricePer3Days =
       product.rentalPricePer3Days || (rentalPricePerDay ? rentalPricePerDay * 3 : 0);
 
     // Giá bán thực tế
-    let salePrice = product.salePrice || 0;
-    if (!salePrice && variants.length > 0) {
-      const variantSales = variants.map((v) => v.salePrice).filter(Boolean);
-      if (variantSales.length > 0) salePrice = Math.min(...variantSales);
-    }
+    const salePrice = product.salePrice || minVariantPrice('salePrice');
 
     // Tiền cọc thực tế
-    let deposit = product.deposit || 0;
-    if (!deposit && variants.length > 0) {
-      const variantDeposits = variants.map((v) => v.depositAmount).filter(Boolean);
-      if (variantDeposits.length > 0) deposit = Math.min(...variantDeposits);
-    }
+    const deposit = product.deposit || minVariantPrice('deposit');
 
     // Tên danh mục thực tế
     const categoryName =

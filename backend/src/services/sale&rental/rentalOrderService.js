@@ -1304,7 +1304,7 @@ export const getRentalOrderById = async (orderId) => {
         select: 'sku size color productId attributes',
         populate: {
           path: 'productId',
-          select: 'name productCode images thumbnail thumbnailImage brand rentalPricePerDay depositRate',
+          select: 'name productCode images thumbnail thumbnailImage brand rentalPricePerDay deposit',
         },
       })
       .lean(),

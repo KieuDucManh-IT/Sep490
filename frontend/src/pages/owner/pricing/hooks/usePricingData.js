@@ -3,6 +3,8 @@ import productService from '../../../../services/productService';
 import {
   calculateRentalPrice,
   calculateDeposit,
+  clampPercent,
+  validatePricingSubmission,
   matchesProductTagFilter,
   computePricingKpis,
 } from '../utils/pricingHelpers';
@@ -68,7 +70,9 @@ export function usePricingData() {
       }
 
       // Tự động gọi song song các trang tiếp theo (từ trang 2 trở đi) nếu danh mục có hơn 200 sản phẩm.
-      const serverTotalPages = Number(firstRes?.data?.pagination?.totalPages || 1);
+      const serverTotalPages = Number(
+        firstRes?.pagination?.totalPages ?? firstRes?.data?.pagination?.totalPages ?? 1
+      );
       if (serverTotalPages > 1) {
         const restResponses = await Promise.all(
           Array.from({ length: serverTotalPages - 1 }, (_, idx) =>
@@ -78,6 +82,8 @@ export function usePricingData() {
         restResponses.forEach((res) => {
           if (Array.isArray(res?.data?.data)) {
             rawList.push(...res.data.data);
+          } else if (Array.isArray(res?.data)) {
+            rawList.push(...res.data);
           }
         });
       }
@@ -93,7 +99,10 @@ export function usePricingData() {
         const rentalPricePerDay = Number(p.rentalPricePerDay || 0);
         const deposit = Number(p.deposit || 0);
         const image = (Array.isArray(p.images) && p.images[0]) || p.image || null;
-        const variantsCount = Array.isArray(p.variants) ? p.variants.length : 0;
+        const variantsCount =
+          p.variantsCount != null
+            ? Number(p.variantsCount || 0)
+            : (Array.isArray(p.variants) ? p.variants.length : 0);
         const updatedAt = p.updatedAt;
         const isSetPrice = p.isSetPrice === true;
 
@@ -256,31 +265,54 @@ export function usePricingData() {
     setModalError('');
     setSaveSuccess(false);
 
+    const tagKey = String(it.tag || '').trim().toLowerCase();
+    const isSaleOnly = tagKey === 'sale';
     const sale = Number(it.salePrice || 0);
     const currentRental = Number(it.rentalPricePerDay || 0);
     const currentDep = Number(it.deposit || 0);
 
-    // Tính % ban đầu dựa trên giá trị mặt hàng, hoặc dùng mốc mặc định (10% thuê / 50% cọc).
+    if (isSaleOnly) {
+      setEditForm({
+        salePrice: sale > 0 ? sale : '',
+        rentalPercent: 0,
+        rentalPricePerDay: 0,
+        depositPercent: 0,
+        deposit: 0,
+      });
+      return;
+    }
+
+    // Tính % ban đầu dựa trên giá trị mặt hàng, hoặc giữ mốc mặc định (10% thuê / 50% cọc) khi chưa thiết lập.
     let initRentalPct = 10;
-    if (sale > 0 && currentRental > 0) {
-      initRentalPct = Math.round((currentRental / sale) * 100);
+    if (sale > 0) {
+      if (currentRental > 0) {
+        initRentalPct = Math.min(100, Math.round((currentRental / sale) * 100));
+      } else if (it.isSetPrice) {
+        initRentalPct = 0;
+      }
     }
 
     let initDepositPct = 50;
-    if (sale > 0 && currentDep > 0) {
-      // Trần tiền cọc tối đa bằng 100% giá trị trang phục.
-      initDepositPct = Math.min(100, Math.round((currentDep / sale) * 100));
+    if (sale > 0) {
+      if (currentDep > 0) {
+        // Trần tiền cọc tối đa bằng 100% giá trị trang phục.
+        initDepositPct = Math.min(100, Math.round((currentDep / sale) * 100));
+      } else if (it.isSetPrice) {
+        // Bảo lưu mức cọc 0% nếu sản phẩm đã định giá trước đó không thu cọc.
+        initDepositPct = 0;
+      }
     }
 
     const calculatedRental = calculateRentalPrice(sale, initRentalPct);
     const calculatedDeposit = calculateDeposit(sale, initDepositPct);
+    const showZeroSalePrice = tagKey === 'rental' && (it.isSetPrice || currentRental > 0 || currentDep > 0);
 
     setEditForm({
-      salePrice: sale > 0 ? sale : '',
+      salePrice: sale > 0 ? sale : (showZeroSalePrice ? 0 : ''),
       rentalPercent: initRentalPct,
       rentalPricePerDay: currentRental > 0 ? currentRental : calculatedRental,
       depositPercent: initDepositPct,
-      deposit: currentDep > 0 ? currentDep : calculatedDeposit,
+      deposit: it.isSetPrice ? currentDep : (currentDep > 0 ? currentDep : calculatedDeposit),
     });
   }, []);
 
@@ -300,8 +332,18 @@ export function usePricingData() {
    * - Đảm bảo giá trị không âm và tự động tính lại đồng thời cả Giá thuê/ngày và Tiền cọc theo % đang chọn.
    */
   const handleSalePriceChange = useCallback((val) => {
-    const newPrice = val === '' ? '' : Math.max(0, Number(val));
+    const parsed = val === '' ? '' : Number(val);
+    const newPrice = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
     setEditForm((prev) => {
+      const isSaleOnly = String(editingItem?.tag || '').trim().toLowerCase() === 'sale';
+      if (isSaleOnly) {
+        return {
+          ...prev,
+          salePrice: newPrice,
+          rentalPricePerDay: 0,
+          deposit: 0,
+        };
+      }
       const autoRental = calculateRentalPrice(newPrice, prev.rentalPercent);
       const autoDeposit = calculateDeposit(newPrice, prev.depositPercent);
       return {
@@ -311,14 +353,14 @@ export function usePricingData() {
         deposit: autoDeposit,
       };
     });
-  }, []);
+  }, [editingItem?.tag]);
 
   /**
    * [UC-14] Xử lý khi Shop Owner nhập % giá thuê mỗi ngày hoặc chọn mốc gợi ý nhanh (kẹp trong 0..100%)
    * và tính lại rentalPricePerDay theo Giá trị trang phục hiện tại.
    */
   const handleRentalPercentChange = useCallback((val) => {
-    const p = val === '' ? '' : Math.max(0, Math.min(100, Number(val)));
+    const p = clampPercent(val, 100);
     setEditForm((prev) => {
       const autoRental = calculateRentalPrice(prev.salePrice, p);
       return {
@@ -334,7 +376,7 @@ export function usePricingData() {
    * và tính lại deposit theo Giá trị trang phục hiện tại.
    */
   const handleDepositPercentChange = useCallback((val) => {
-    const p = val === '' ? '' : Math.max(0, Math.min(100, Number(val)));
+    const p = clampPercent(val, 100);
     setEditForm((prev) => {
       const autoDeposit = calculateDeposit(prev.salePrice, p);
       return {
@@ -345,13 +387,37 @@ export function usePricingData() {
     });
   }, []);
 
+  /**
+   * [UC-14] Nhập tay trực tiếp Giá thuê mỗi ngày (VND) khi sản phẩm thuần thuê có salePrice = 0.
+   */
+  const handleManualRentalPriceChange = useCallback((val) => {
+    const parsed = val === '' ? '' : Number(val);
+    const nextRent = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+    setEditForm((prev) => ({
+      ...prev,
+      rentalPricePerDay: nextRent,
+    }));
+  }, []);
+
+  /**
+   * [UC-14] Nhập tay trực tiếp Tiền cọc (VND) khi sản phẩm thuần thuê có salePrice = 0.
+   */
+  const handleManualDepositChange = useCallback((val) => {
+    const parsed = val === '' ? '' : Number(val);
+    const nextDeposit = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+    setEditForm((prev) => ({
+      ...prev,
+      deposit: nextDeposit,
+    }));
+  }, []);
+
   // Bí danh gắn vào nút gợi ý nhanh % thuê và % tiền cọc trên PricingEditModal.
   const handleQuickRentalPercent = handleRentalPercentChange;
   const handleQuickDepositPercent = handleDepositPercentChange;
 
   /**
    * [UC-14] Kiểm tra hợp lệ và gửi yêu cầu lưu Giá bán / Giá thuê/ngày / Tiền cọc lên máy chủ.
-   * - Kiểm tra không âm cho cả 3 giá trị và chặn tiền cọc > 100% giá trị trang phục (nếu sale > 0).
+   * - Kiểm tra không âm, trần cọc <= 100% giá bán (nếu sale > 0), và đủ giá theo tag.
    * - Gọi API: PATCH /api/products/:id/pricing (productService.updatePricing).
    * - Bước tiếp theo: Cập nhật đồng bộ phần tử tương ứng trong danh sách items, hiện thông báo thành công
    *   và tự động đóng modal sau 700ms.
@@ -361,30 +427,18 @@ export function usePricingData() {
     if (!editingItem) return;
 
     setModalError('');
-    const sale = Number(editForm.salePrice);
-    const rent = Number(editForm.rentalPricePerDay);
-    const dep = Number(editForm.deposit);
-
-    if (isNaN(sale) || sale < 0) {
-      setModalError('Vui lòng nhập giá trị trang phục hợp lệ (không âm).');
+    const check = validatePricingSubmission({
+      tag: editingItem.tag,
+      salePrice: editForm.salePrice,
+      rentalPricePerDay: editForm.rentalPricePerDay,
+      deposit: editForm.deposit,
+    });
+    if (!check.valid) {
+      setModalError(check.error);
       return;
     }
 
-    if (isNaN(rent) || rent < 0) {
-      setModalError('Vui lòng nhập giá thuê mỗi ngày hợp lệ (không âm).');
-      return;
-    }
-
-    if (isNaN(dep) || dep < 0) {
-      setModalError('Vui lòng nhập tiền cọc hợp lệ (không âm).');
-      return;
-    }
-
-    // Ràng buộc nghiệp vụ: tiền cọc không vượt quá 100% giá trị trang phục (khớp kiểm tra phía BE).
-    if (sale > 0 && dep > sale) {
-      setModalError(`Tiền cọc bảo đảm không được vượt quá 100% giá trị trang phục (tối đa ${sale.toLocaleString('vi-VN')} VND).`);
-      return;
-    }
+    const { salePrice: sale, rentalPricePerDay: rent, deposit: dep } = check.values;
 
     setSubmitting(true);
     try {
@@ -468,6 +522,8 @@ export function usePricingData() {
     handleQuickRentalPercent,
     handleDepositPercentChange,
     handleQuickDepositPercent,
+    handleManualRentalPriceChange,
+    handleManualDepositChange,
     handleSavePrice,
   };
 }

@@ -511,7 +511,7 @@ const roleKey = (user) =>
     .replace('brandmanager', 'branchmanager');
 
 const staffRole = (user) =>
-  ['admin', 'owner', 'shopowner', 'branchmanager'].includes(
+  ['owner', 'shopowner', 'branchmanager'].includes(
     roleKey(user)
   );
 
@@ -834,7 +834,6 @@ export async function getReturnFlow(user, id) {
       address: [
         order.shippingAddress?.street,
         order.shippingAddress?.ward,
-        order.shippingAddress?.district,
         order.shippingAddress?.city,
       ]
         .filter(Boolean)

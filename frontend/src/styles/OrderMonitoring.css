@@ -474,6 +474,11 @@
   color: #854D0E;
 }
 
+.order-badge.warning {
+  background: #FFFBEB;
+  color: #D97706;
+}
+
 .order-badge.overdue,
 .order-badge.cancelled {
   background: #FEF2F2;

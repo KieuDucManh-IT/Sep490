@@ -39,6 +39,9 @@ export function getProvinceCoords(provinceName) {
   }
 
   const cleanedInput = cleanName(provinceName);
+  if (!cleanedInput) {
+    return null;
+  }
 
   // Duyệt qua danh sách tọa độ mặc định để tìm tỉnh tương ứng
   for (const [key, coords] of Object.entries(PROVINCE_DEFAULT_COORDS)) {
@@ -121,23 +124,28 @@ export function validateBranchForm(formData, { requireWard = false } = {}) {
 
   // 6. Kiểm tra Giờ mở cửa & Dải ngày trong tuần
   if (formData.openingHours) {
-    const parsedHours = parseOpeningHours(formData.openingHours);
+    const hasCompleteTimeRange = /^\s*\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}/.test(formData.openingHours);
+    if (!hasCompleteTimeRange) {
+      errors.openingHours = 'Vui lòng nhập đầy đủ giờ mở cửa và giờ đóng cửa.';
+    } else {
+      const parsedHours = parseOpeningHours(formData.openingHours);
 
-    // Kiểm tra giờ đóng cửa phải sau giờ mở cửa
-    if (parsedHours.fromTime && parsedHours.toTime) {
-      if (parsedHours.toTime <= parsedHours.fromTime) {
-        errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
+      // Kiểm tra giờ đóng cửa phải sau giờ mở cửa
+      if (parsedHours.fromTime && parsedHours.toTime) {
+        if (parsedHours.toTime <= parsedHours.fromTime) {
+          errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
+        }
       }
-    }
 
-    // Kiểm tra thứ kết thúc phải sau hoặc cùng thứ bắt đầu
-    if (parsedHours.fromDay && parsedHours.toDay) {
-      const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
-      const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
+      // Kiểm tra thứ kết thúc phải sau hoặc cùng thứ bắt đầu
+      if (parsedHours.fromDay && parsedHours.toDay) {
+        const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
+        const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
 
-      if (fromDayIndex !== -1 && toDayIndex !== -1) {
-        if (toDayIndex < fromDayIndex) {
-          errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+        if (fromDayIndex !== -1 && toDayIndex !== -1) {
+          if (toDayIndex < fromDayIndex) {
+            errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+          }
         }
       }
     }
@@ -223,21 +231,36 @@ export function findBestAdminMatch(list, targetName) {
       item.extension_names.some((ext) => cleanName(ext) === cleanTarget)
     );
   };
-  const isPartial = (item) => {
-    const cleanItem = cleanName(item?.name);
-    if (cleanItem && (cleanTarget.includes(cleanItem) || cleanItem.includes(cleanTarget))) {
-      return true;
+  const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const containsWholeTerm = (haystack, needle) =>
+    haystack.includes(needle) &&
+    new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(needle)}(?:$|[^a-z0-9])`).test(haystack);
+
+  const getBoundaryMatchLength = (candidate, target) => {
+    if (!candidate || !target) return 0;
+    if (containsWholeTerm(target, candidate) || containsWholeTerm(candidate, target)) {
+      return candidate.length;
     }
-    return (
-      Array.isArray(item?.extension_names) &&
-      item.extension_names.some((ext) => {
-        const cleanExt = cleanName(ext);
-        return cleanExt && (cleanTarget.includes(cleanExt) || cleanExt.includes(cleanTarget));
-      })
-    );
+    return 0;
   };
 
-  return list.find(isExact) || list.find(isPartial) || null;
+  let bestPartial = null;
+  let bestScore = 0;
+  for (const item of list) {
+    let score = getBoundaryMatchLength(cleanName(item?.name), cleanTarget);
+    if (Array.isArray(item?.extension_names)) {
+      for (const ext of item.extension_names) {
+        const extScore = getBoundaryMatchLength(cleanName(ext), cleanTarget);
+        if (extScore > score) score = extScore;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestPartial = item;
+    }
+  }
+
+  return list.find(isExact) || bestPartial || null;
 }
 
 /**

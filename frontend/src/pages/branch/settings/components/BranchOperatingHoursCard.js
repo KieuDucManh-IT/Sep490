@@ -10,6 +10,7 @@ import OpeningHoursInput from '../../../../components/OpeningHoursInput';
 export default function BranchOperatingHoursCard({
   formData,
   formErrors,
+  canToggleStatus = true,
   onFieldChange,
 }) {
   const isActive = Boolean(formData.isOpen);
@@ -42,7 +43,9 @@ export default function BranchOperatingHoursCard({
                 : '● TẠM ĐÓNG CỬA CỬA HÀNG'}
             </div>
             <div className="branch-status-switch-desc">
-              {isActive
+              {!canToggleStatus
+                ? 'Chi nhánh đang chờ xét duyệt hoặc đã bị từ chối nên chưa thể thay đổi trạng thái mở cửa.'
+                : isActive
                 ? 'Khách hàng có thể tìm thấy cửa hàng trên ứng dụng và đặt lịch hẹn thử đồ trực tiếp.'
                 : 'Tạm dừng đón khách trực tiếp (ví dụ: đang nâng cấp nội thất, kiểm kê hoặc nghỉ lễ).'}
             </div>
@@ -52,19 +55,22 @@ export default function BranchOperatingHoursCard({
             id="branch-operational-switch"
             className="branch-status-switch"
             checked={formData.isOpen}
+            disabled={!canToggleStatus}
             onChange={(e) => onFieldChange('isOpen', e.target.checked)}
-            title="Bật/Tắt trạng thái mở cửa đón khách"
+            title={canToggleStatus ? 'Bật/Tắt trạng thái mở cửa đón khách' : 'Không thể đổi trạng thái khi đang chờ duyệt hoặc bị từ chối'}
           />
         </div>
       </div>
 
       {/* Bộ chọn khung giờ mở/đóng cửa theo ngày trong tuần */}
-      <OpeningHoursInput
-        value={formData.openingHours}
-        onChange={(val) => onFieldChange('openingHours', val)}
-        isInvalid={Boolean(formErrors.openingHours)}
-        errorMessage={formErrors.openingHours}
-      />
+      <div id="branchOpeningHours">
+        <OpeningHoursInput
+          value={formData.openingHours}
+          onChange={(val) => onFieldChange('openingHours', val)}
+          isInvalid={Boolean(formErrors.openingHours)}
+          errorMessage={formErrors.openingHours}
+        />
+      </div>
     </div>
   );
 }

@@ -497,14 +497,21 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
 
   const validBranchId = branchId && mongoose.Types.ObjectId.isValid(branchId) ? branchId : null;
 
+  const findManagedShop = (branchFilter = {}) =>
+    populateShop(
+      Shop.findOne({
+        managerId: userId,
+        isDeleted: { $ne: true },
+        ...branchFilter,
+      }).sort({ createdAt: 1, _id: 1 })
+    );
+
   // Ưu tiên 1: Chi nhánh chỉ định theo branchId hoặc chi nhánh đầu tiên user làm quản lý
-  let shop = await populateShop(
-    Shop.findOne({
-      managerId: userId,
-      isDeleted: { $ne: true },
-      ...(validBranchId ? { _id: validBranchId } : {}),
-    }).sort({ createdAt: 1, _id: 1 })
-  );
+  // (nếu branchId từ client không còn thuộc quyền quản lý thì fallback về chi nhánh đầu tiên của user).
+  let shop = await findManagedShop(validBranchId ? { _id: validBranchId } : {});
+  if (!shop && validBranchId) {
+    shop = await findManagedShop();
+  }
 
   // Ưu tiên 2: Dự phòng theo vai trò Shop Owner (chỉ lấy chi nhánh đang ACTIVE thuộc sở hữu của user, không lấy của Admin hay Owner khác).
   if (!shop) {
@@ -512,16 +519,20 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
     const isOwnerRole = ['shopowner', 'owner'].includes(role);
 
     if (isOwnerRole) {
-      const fallbackFilter = {
-        ownerId: userId,
-        status: 'ACTIVE',
-        isDeleted: { $ne: true },
-        ...(validBranchId ? { _id: validBranchId } : {}),
-      };
+      const findOwnedActiveShop = (branchFilter = {}) =>
+        populateShop(
+          Shop.findOne({
+            ownerId: userId,
+            status: 'ACTIVE',
+            isDeleted: { $ne: true },
+            ...branchFilter,
+          }).sort({ createdAt: 1, _id: 1 })
+        );
 
-      shop = await populateShop(
-        Shop.findOne(fallbackFilter).sort({ createdAt: 1, _id: 1 })
-      );
+      shop = await findOwnedActiveShop(validBranchId ? { _id: validBranchId } : {});
+      if (!shop && validBranchId) {
+        shop = await findOwnedActiveShop();
+      }
     }
   }
 
@@ -681,12 +692,11 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
     await checkDuplicateBranchName(validated.name, shop._id);
     shop.name = validated.name;
   }
+  // Chỉ coi địa chỉ hành chính thay đổi khi address/city/ward đổi; việc nhích tọa độ GPS giữ nguyên mã GHN cũ.
   const addressChanged =
     (validated.address !== undefined && validated.address !== shop.address) ||
     (validated.city !== undefined && validated.city !== shop.city) ||
-    (validated.ward !== undefined && validated.ward !== shop.ward) ||
-    (validated.latitude !== undefined && validated.latitude !== shop.latitude) ||
-    (validated.longitude !== undefined && validated.longitude !== shop.longitude);
+    (validated.ward !== undefined && validated.ward !== shop.ward);
 
   if (validated.description !== undefined) shop.description = validated.description;
   if (validated.phone !== undefined) shop.phone = validated.phone;

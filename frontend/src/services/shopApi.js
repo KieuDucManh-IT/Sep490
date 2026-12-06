@@ -1,7 +1,4 @@
-let rawApiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5000';
-if (rawApiUrl.includes(':5001')) {
-  rawApiUrl = rawApiUrl.replace(':5001', ':5000');
-}
+const rawApiUrl = (process.env.REACT_APP_API_URL || 'http://localhost:5000').trim();
 const API_ROOT = rawApiUrl
   .replace(/\/api\/?$/, '')
   .replace(/\/+$/, '');

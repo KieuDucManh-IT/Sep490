@@ -31,6 +31,9 @@ const createVestoraMarkerIcon = () => {
 const DEFAULT_CENTER = [21.028511, 105.854167];
 const DEFAULT_ZOOM = 15;
 
+const isValidCoordPair = (lat, lng) =>
+  !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
 /**
  * [UC-12 / UC-13] Component bản đồ tương tác Leaflet dùng để ghim hoặc xem tọa độ chi nhánh.
  * - Tải bản đồ nền từ tile server Google Maps (Road & Satellite Hybrid), không gọi API backend Vestora.
@@ -49,20 +52,22 @@ export default function LeafletMapPicker({
   const markerRef = useRef(null);
   const roadLayerRef = useRef(null);
   const satelliteLayerRef = useRef(null);
-  const isInternalMoveRef = useRef(false);
+  const lastInternalCoordsRef = useRef(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const [mapLayerType, setMapLayerType] = useState('roadmap'); // 'roadmap' | 'satellite'
 
   const [currentCoords, setCurrentCoords] = useState(() => {
     const lat = parseFloat(latitude);
     const lng = parseFloat(longitude);
-    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+    if (isValidCoordPair(lat, lng)) {
       return [lat, lng];
     }
     return DEFAULT_CENTER;
   });
 
-  const hasCoords = !isNaN(parseFloat(latitude)) && !isNaN(parseFloat(longitude));
+  const hasCoords = isValidCoordPair(parseFloat(latitude), parseFloat(longitude));
 
   // 1. Khởi tạo instance bản đồ Leaflet, nạp lớp nền Google Road/Hybrid, gắn ghim kéo thả,
   //    bắt sự kiện dragend/click để gọi onChange() và tự căn lại kích thước bản đồ khi mở trong Modal.
@@ -72,14 +77,13 @@ export default function LeafletMapPicker({
     if (!mapInstanceRef.current) {
       const initialLat = parseFloat(latitude);
       const initialLng = parseFloat(longitude);
-      const initCenter =
-        !isNaN(initialLat) && !isNaN(initialLng)
-          ? [initialLat, initialLng]
-          : DEFAULT_CENTER;
+      const validInitCoords = isValidCoordPair(initialLat, initialLng);
+      const initCenter = validInitCoords ? [initialLat, initialLng] : DEFAULT_CENTER;
 
+      setMapLayerType('roadmap');
       const map = L.map(mapContainerRef.current, {
         center: initCenter,
-        zoom: hasCoords ? DEFAULT_ZOOM : 13,
+        zoom: validInitCoords ? DEFAULT_ZOOM : 13,
         zoomControl: true,
         scrollWheelZoom: !readOnly,
         dragging: true,
@@ -120,18 +124,18 @@ export default function LeafletMapPicker({
         autoPan: true,
       }).addTo(map);
 
-      // Khi người dùng kéo thả ghim xong: bật cờ isInternalMoveRef để effect ngoài không gọi flyTo giật khung hình, rồi gửi tọa độ lên form cha.
+      // Khi người dùng kéo thả ghim xong: lưu tọa độ vừa kéo để effect ngoài không gọi flyTo giật khung hình, rồi gửi tọa độ lên form cha.
       marker.on('dragend', () => {
         if (readOnly) return;
         const pos = marker.getLatLng();
-        isInternalMoveRef.current = true;
+        const nextLat = pos.lat.toFixed(6);
+        const nextLng = pos.lng.toFixed(6);
+        lastInternalCoordsRef.current = { lat: Number(nextLat), lng: Number(nextLng) };
         setCurrentCoords([pos.lat, pos.lng]);
-        if (onChange) {
-          onChange({
-            latitude: pos.lat.toFixed(6),
-            longitude: pos.lng.toFixed(6),
-          });
-        }
+        onChangeRef.current?.({
+          latitude: nextLat,
+          longitude: nextLng,
+        });
       });
 
       // Khi người dùng click trực tiếp lên nền bản đồ: dời ghim tới điểm vừa click và đẩy tọa độ lên form cha.
@@ -139,14 +143,14 @@ export default function LeafletMapPicker({
         if (readOnly) return;
         const { lat, lng } = e.latlng;
         marker.setLatLng([lat, lng]);
-        isInternalMoveRef.current = true;
+        const nextLat = lat.toFixed(6);
+        const nextLng = lng.toFixed(6);
+        lastInternalCoordsRef.current = { lat: Number(nextLat), lng: Number(nextLng) };
         setCurrentCoords([lat, lng]);
-        if (onChange) {
-          onChange({
-            latitude: lat.toFixed(6),
-            longitude: lng.toFixed(6),
-          });
-        }
+        onChangeRef.current?.({
+          latitude: nextLat,
+          longitude: nextLng,
+        });
       });
 
       mapInstanceRef.current = map;
@@ -193,6 +197,7 @@ export default function LeafletMapPicker({
         clearTimeout(timer3);
         window.removeEventListener('resize', handleWindowResize);
         ro.disconnect();
+        map.stop?.();
         map.remove();
         mapInstanceRef.current = null;
         markerRef.current = null;
@@ -204,15 +209,10 @@ export default function LeafletMapPicker({
   useEffect(() => {
     const lat = parseFloat(latitude);
     const lng = parseFloat(longitude);
+    const prevInternal = lastInternalCoordsRef.current;
+    lastInternalCoordsRef.current = null;
 
-    if (
-      !isNaN(lat) &&
-      !isNaN(lng) &&
-      lat >= -90 &&
-      lat <= 90 &&
-      lng >= -180 &&
-      lng <= 180
-    ) {
+    if (isValidCoordPair(lat, lng)) {
       setCurrentCoords([lat, lng]);
 
       if (markerRef.current) {
@@ -221,13 +221,24 @@ export default function LeafletMapPicker({
 
       if (mapInstanceRef.current) {
         mapInstanceRef.current.invalidateSize();
-        // Chỉ bay mượt (flyTo) khi tọa độ thay đổi từ bên ngoài (chọn Tỉnh/nút GPS), bỏ qua nếu chính người dùng vừa kéo/click ghim.
-        if (!isInternalMoveRef.current) {
+        const isSameInternalMove =
+          prevInternal &&
+          Math.abs(lat - prevInternal.lat) < 1e-6 &&
+          Math.abs(lng - prevInternal.lng) < 1e-6;
+        // Chỉ bay mượt (flyTo) khi tọa độ thay đổi từ bên ngoài (chọn Tỉnh/nút GPS), bỏ qua nếu chính người dùng vừa kéo/click ghim đó.
+        if (!isSameInternalMove) {
           mapInstanceRef.current.flyTo([lat, lng], DEFAULT_ZOOM, {
             duration: 1.2,
           });
         }
-        isInternalMoveRef.current = false;
+      }
+    } else {
+      setCurrentCoords(DEFAULT_CENTER);
+      if (markerRef.current) {
+        markerRef.current.setLatLng(DEFAULT_CENTER);
+      }
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.setView(DEFAULT_CENTER, 13);
       }
     }
   }, [latitude, longitude]);

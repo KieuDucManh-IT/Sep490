@@ -118,20 +118,25 @@ export function validateBranchSettingsForm(formData, { requireWard = false } = {
 
   // 6. Kiểm tra Giờ mở cửa
   if (formData.openingHours) {
-    const parsedHours = parseOpeningHours(formData.openingHours);
+    const hasCompleteTimeRange = /^\s*\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}/.test(formData.openingHours);
+    if (!hasCompleteTimeRange) {
+      errors.openingHours = 'Vui lòng nhập đầy đủ giờ mở cửa và giờ đóng cửa.';
+    } else {
+      const parsedHours = parseOpeningHours(formData.openingHours);
 
-    if (
-      parsedHours.fromTime &&
-      parsedHours.toTime &&
-      parsedHours.toTime <= parsedHours.fromTime
-    ) {
-      errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
-    } else if (parsedHours.fromDay && parsedHours.toDay) {
-      const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
-      const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
+      if (
+        parsedHours.fromTime &&
+        parsedHours.toTime &&
+        parsedHours.toTime <= parsedHours.fromTime
+      ) {
+        errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
+      } else if (parsedHours.fromDay && parsedHours.toDay) {
+        const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
+        const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
 
-      if (fromDayIndex !== -1 && toDayIndex !== -1 && toDayIndex < fromDayIndex) {
-        errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+        if (fromDayIndex !== -1 && toDayIndex !== -1 && toDayIndex < fromDayIndex) {
+          errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+        }
       }
     }
   }

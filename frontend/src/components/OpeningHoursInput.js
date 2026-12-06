@@ -52,7 +52,7 @@ export const parseOpeningHours = (hoursStr) => {
  */
 export const formatOpeningHours = (fTime, tTime, fDay, tDay) => {
   const dayStr = fDay === tDay ? fDay : `${fDay} - ${tDay}`;
-  return `${fTime || '09:00'} - ${tTime || '21:30'} (${dayStr})`;
+  return `${fTime === undefined ? '09:00' : fTime} - ${tTime === undefined ? '21:30' : tTime} (${dayStr})`;
 };
 
 /**
@@ -107,10 +107,11 @@ export default function OpeningHoursInput({
 
   const fromDayIndex = DAY_OPTIONS.indexOf(fromDay);
   const toDayIndex = DAY_OPTIONS.indexOf(toDay);
+  const isTimeMissing = Boolean(required && (!fromTime || !toTime));
   const isTimeOrderInvalid = Boolean(fromTime && toTime && toTime <= fromTime);
   const isDayOrderInvalid = Boolean(fromDayIndex !== -1 && toDayIndex !== -1 && toDayIndex < fromDayIndex);
-  const hasError = effectiveIsInvalid || isTimeOrderInvalid || isDayOrderInvalid;
-  const currentFormatted = formatOpeningHours(fromTime, toTime, fromDay, toDay);
+  const hasError = effectiveIsInvalid || isTimeMissing || isTimeOrderInvalid || isDayOrderInvalid;
+  const currentFormatted = formatOpeningHours(fromTime || '--:--', toTime || '--:--', fromDay, toDay);
 
   // Không gọi API: khi đổi "Từ thứ" mà thứ bắt đầu lớn hơn "Đến thứ", tự động kéo "Đến thứ" theo để tránh khoảng ngày ngược rồi gọi handleChange().
   const handleFromDayChange = (newFromDay) => {
@@ -160,7 +161,7 @@ export default function OpeningHoursInput({
                   required={required}
                   disabled={disabled}
                   value={fromTime}
-                  isInvalid={isTimeOrderInvalid}
+                  isInvalid={isTimeOrderInvalid || Boolean(required && !fromTime)}
                   onChange={(e) => handleChange(e.target.value, toTime, fromDay, toDay)}
                   style={{ fontSize: '13px', borderRadius: '6px', padding: '6px 10px', background: '#FFFFFF' }}
                   title="Giờ mở cửa"
@@ -173,7 +174,7 @@ export default function OpeningHoursInput({
                   required={required}
                   disabled={disabled}
                   value={toTime}
-                  isInvalid={isTimeOrderInvalid}
+                  isInvalid={isTimeOrderInvalid || Boolean(required && !toTime)}
                   onChange={(e) => handleChange(fromTime, e.target.value, fromDay, toDay)}
                   style={{ fontSize: '13px', borderRadius: '6px', padding: '6px 10px', background: '#FFFFFF' }}
                   title="Giờ đóng cửa"
@@ -226,7 +227,11 @@ export default function OpeningHoursInput({
             Hiển thị trên hồ sơ: <span className="fw-semibold text-dark">{currentFormatted}</span>
           </div>
 
-          {isTimeOrderInvalid && isDayOrderInvalid ? (
+          {isTimeMissing ? (
+            <div className="text-danger fw-semibold" style={{ fontSize: '11.5px' }}>
+              Vui lòng nhập đầy đủ giờ mở cửa và giờ đóng cửa
+            </div>
+          ) : isTimeOrderInvalid && isDayOrderInvalid ? (
             <div className="text-danger fw-semibold" style={{ fontSize: '11.5px' }}>
               Giờ đóng cửa phải sau giờ mở cửa & Thứ kết thúc phải sau Thứ bắt đầu
             </div>

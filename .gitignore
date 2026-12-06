@@ -22,6 +22,7 @@ backend/tests/
 /backend/tests/sales/*
 !/backend/tests/sales/salesInventory.test.js
 plans/
+draff/
 *.plan.md
 plan.md
 docs/

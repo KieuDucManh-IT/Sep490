@@ -24,6 +24,8 @@ import {
 export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, setWards, showToast, onSuccess }) {
   const [editingBranch, setEditingBranch] = useState(null);
   const [formData, setFormData] = useState(INITIAL_BRANCH_FORM_DATA);
+  const formDataRef = useRef(formData);
+  formDataRef.current = formData;
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -441,28 +443,27 @@ export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, set
       return;
     }
 
+    const updateField = imageType === 'banner' ? 'bannerUrl' : 'imageUrl';
+    const currentFieldVal = formDataRef.current?.[updateField];
+    const previousUrl =
+      currentFieldVal && !currentFieldVal.startsWith('blob:')
+        ? currentFieldVal
+        : editingBranch?.[updateField] || '';
     const setUploading = imageType === 'banner' ? setUploadingBanner : setUploadingAvatar;
     setUploading(true);
 
+    let temporaryUrl = null;
     try {
       revokeBlobUrl(imageType);
-      const temporaryUrl = URL.createObjectURL(file);
+      temporaryUrl = URL.createObjectURL(file);
       blobUrlsRef.current[imageType] = temporaryUrl;
-      if (imageType === 'banner') {
-        setFormData((prev) => ({ ...prev, bannerUrl: temporaryUrl }));
-      } else {
-        setFormData((prev) => ({ ...prev, imageUrl: temporaryUrl }));
-      }
+      setFormData((prev) => ({ ...prev, [updateField]: temporaryUrl }));
 
       const uploadResponse = await uploadShopImageApi(file, imageType);
 
       if (uploadResponse?.success && uploadResponse.url) {
         revokeBlobUrl(imageType);
-        if (imageType === 'banner') {
-          setFormData((prev) => ({ ...prev, bannerUrl: uploadResponse.url }));
-        } else {
-          setFormData((prev) => ({ ...prev, imageUrl: uploadResponse.url }));
-        }
+        setFormData((prev) => ({ ...prev, [updateField]: uploadResponse.url }));
         showToast(
           imageType === 'banner'
             ? 'Tải ảnh bìa cửa hàng thành công!'
@@ -474,11 +475,16 @@ export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, set
       }
     } catch (err) {
       revokeBlobUrl(imageType);
+      setFormData((prev) =>
+        temporaryUrl && prev[updateField] === temporaryUrl
+          ? { ...prev, [updateField]: previousUrl }
+          : prev
+      );
       showToast('Lỗi khi tải ảnh: ' + (err.message || 'Lỗi mạng.'), 'warning');
     } finally {
       setUploading(false);
     }
-  }, [revokeBlobUrl, showToast]);
+  }, [editingBranch, revokeBlobUrl, showToast]);
 
   /**
    * [UC-13] Xác thực dữ liệu form chi nhánh (validateBranchForm), đóng gói payload kèm mã địa giới GHN (buildShopGhnSubmitFields) và gọi POST /api/shops.

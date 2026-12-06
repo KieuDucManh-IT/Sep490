@@ -99,8 +99,13 @@ const rentalPeriodsOverlap = (a, b) => {
   return sA.getTime() <= endB && sB.getTime() <= endA;
 };
 
-const branchId = (item) => String(item.selectedBranch?.locationId || '');
-const sameBranch = (a, b) => isValidObjectId(branchId(a)) && branchId(a) === branchId(b);
+const branchId = (item) => String(item?.selectedBranch?.locationId || '');
+const sameBranch = (a, b) => {
+  const bA = branchId(a);
+  const bB = branchId(b);
+  if (!bA && !bB) return true;
+  return isValidObjectId(bA) && bA === bB;
+};
 const stockError = (items, input, newQuantity, replacingId = null) => {
   const stock = input.availableStock;
   const isRentalInput = input.orderType === ORDER_TYPES.RENTAL && input.startDate && input.dueDate;

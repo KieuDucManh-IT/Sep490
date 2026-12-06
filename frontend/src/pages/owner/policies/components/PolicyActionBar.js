@@ -5,7 +5,7 @@ import { RotateCcw, Save, Check } from 'lucide-react';
 /**
  * [UC-15] Thanh tác vụ nổi cuối trang Chính sách kinh doanh (Shop Owner).
  */
-export default function PolicyActionBar({ isDirty, saving, onReset }) {
+export default function PolicyActionBar({ isDirty, saving, disabled = false, onReset }) {
   return (
     <div className="settings-action-bar">
       <div className="d-flex align-items-center gap-2">
@@ -27,7 +27,7 @@ export default function PolicyActionBar({ isDirty, saving, onReset }) {
           type="button"
           className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 settings-btn-reset"
           onClick={onReset}
-          disabled={!isDirty || saving}
+          disabled={!isDirty || saving || disabled}
         >
           <RotateCcw size={14} />
           <span>Hoàn Tác</span>
@@ -36,7 +36,7 @@ export default function PolicyActionBar({ isDirty, saving, onReset }) {
         <button
           type="submit"
           className="btn btn-sm btn-dark d-inline-flex align-items-center gap-1 settings-btn-save"
-          disabled={saving || !isDirty}
+          disabled={saving || !isDirty || disabled}
         >
           {saving ? (
             <>

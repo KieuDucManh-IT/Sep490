@@ -145,65 +145,65 @@ router.get(
 router.get('/reverse-geocode', reverseGeocodeLimiter, reverseGeocodeAddress);
 
 // ==========================================
-// [UC-15] CHÍNH SÁCH KINH DOANH CHUỖI (Shop Owner)
+// [UC-15] CHÍNH SÁCH KINH DOANH CHUỖI (Chỉ Shop Owner)
 // ==========================================
 /**
  * [UC-15] GET /api/shops/policies/my-policy
  * - Chức năng: Lấy toàn bộ danh sách chính sách kinh doanh chuỗi (bao gồm chính sách đang tạm ẩn).
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi businessPolicyController.getMyPolicy.
+ * - Bước tiếp theo: Xác thực Shop Owner -> gọi businessPolicyController.getMyPolicy.
  */
 router.get(
   '/policies/my-policy',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   getMyPolicy
 );
 
 /**
  * [UC-15] POST /api/shops/policies
  * - Chức năng: Tạo mới một chính sách kinh doanh chuỗi (BE tự sinh slug key duy nhất).
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi businessPolicyController.createPolicy.
+ * - Bước tiếp theo: Xác thực Shop Owner -> gọi businessPolicyController.createPolicy.
  */
 router.post(
   '/policies',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   createPolicy
 );
 
 /**
  * [UC-15] PUT /api/shops/policies/my-policy
  * - Chức năng: Lưu hàng loạt cập nhật cho danh sách chính sách kinh doanh chuỗi.
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi businessPolicyController.updateMyPolicy.
+ * - Bước tiếp theo: Xác thực Shop Owner -> gọi businessPolicyController.updateMyPolicy.
  */
 router.put(
   '/policies/my-policy',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   updateMyPolicy
 );
 
 /**
  * [UC-15] PUT /api/shops/policies/:key
  * - Chức năng: Cập nhật một chính sách cụ thể theo ObjectId hoặc mã slug key.
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi businessPolicyController.updatePolicyByKey.
+ * - Bước tiếp theo: Xác thực Shop Owner -> gọi businessPolicyController.updatePolicyByKey.
  */
 router.put(
   '/policies/:key',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   updatePolicyByKey
 );
 
 /**
  * [UC-15] DELETE /api/shops/policies/:key
  * - Chức năng: Xóa chính sách kinh doanh theo ObjectId hoặc slug key.
- * - Bước tiếp theo: Xác thực Admin/Owner -> gọi businessPolicyController.deletePolicy.
+ * - Bước tiếp theo: Xác thực Shop Owner -> gọi businessPolicyController.deletePolicy.
  */
 router.delete(
   '/policies/:key',
   authMiddleware,
-  requireRole('admin', 'shop_owner', 'owner'),
+  requireExactRole('shop_owner', 'owner'),
   deletePolicy
 );
 /**

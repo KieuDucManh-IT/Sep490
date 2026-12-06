@@ -391,7 +391,7 @@ function App() {
         <Route
           path="/owner/policies"
           element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <OwnerPoliciesPage />
             </ProtectedRoute>
           }

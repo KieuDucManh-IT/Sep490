@@ -47,6 +47,18 @@ const reverseGeocodeLimiter = rateLimit({
   },
 });
 
+export const shopFileFilter = (req, file, cb) => {
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+  if (!allowed.includes(file.mimetype)) {
+    return cb(
+      Object.assign(new Error('Chỉ chấp nhận file ảnh định dạng JPG, PNG hoặc WEBP'), {
+        status: 400,
+      })
+    );
+  }
+  cb(null, true);
+};
+
 // [UC-12 / UC-13] Cấu hình Multer nhận tối đa 1 file ảnh (JPG/PNG/WEBP, <= 10MB) vào RAM trước khi đưa sang Sharp xử lý.
 const shopUpload = multer({
   storage: multer.memoryStorage(),
@@ -54,14 +66,32 @@ const shopUpload = multer({
     fileSize: 10 * 1024 * 1024,
     files: 1,
   },
-  fileFilter(req, file, cb) {
-    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
-    if (!allowed.includes(file.mimetype)) {
-      return cb(new Error('Chỉ chấp nhận file ảnh định dạng JPG, PNG hoặc WEBP'));
-    }
-    cb(null, true);
-  },
+  fileFilter: shopFileFilter,
 });
+
+const shopUploadSingle = shopUpload.single('file');
+
+export const handleShopUploadError = (error, res) => {
+  if (error.name === 'MulterError') {
+    const isTooLarge = error.code === 'LIMIT_FILE_SIZE';
+    return res.status(isTooLarge ? 413 : 400).json({
+      success: false,
+      message: isTooLarge
+        ? 'Dung lượng ảnh chi nhánh không được vượt quá 10 MB'
+        : 'Dữ liệu tải ảnh không hợp lệ',
+    });
+  }
+  return res.status(error.status || 400).json({
+    success: false,
+    message: error.message || 'Dữ liệu tải ảnh không hợp lệ',
+  });
+};
+
+export const receiveShopImage = (req, res, next) =>
+  shopUploadSingle(req, res, (error) => {
+    if (!error) return next();
+    return handleShopUploadError(error, res);
+  });
 
 /**
  * [UC-12 / UC-13] POST /api/shops/upload-image
@@ -91,7 +121,7 @@ router.post(
       message: 'Bạn không có quyền thực hiện thao tác này',
     });
   },
-  shopUpload.single('file'),
+  receiveShopImage,
   uploadShopImage
 );
 

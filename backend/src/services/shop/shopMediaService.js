@@ -1,9 +1,14 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import { uploadToCloudinary } from '../../config/cloudinary.js';
 import { validationError } from '../../validations/shop/shopValidation.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BACKEND_UPLOADS_ROOT = path.resolve(__dirname, '..', '..', '..', 'uploads', 'shops');
 
 /**
  * [UC-12 / UC-13] Xử lý tối ưu hóa và lưu trữ ảnh Logo/Banner chi nhánh (được gọi từ shopController.uploadShopImage).
@@ -71,12 +76,18 @@ export const processAndUploadShopMedia = async ({ file, imageType = 'avatar', ho
   } catch (cloudError) {
     console.warn('[processAndUploadShopMedia] Cloudinary upload unavailable, falling back to local uploads:', cloudError.message);
 
-    // 3. Fallback: Lưu vào thư mục máy chủ cục bộ khi Cloudinary không sẵn sàng
+    // 3. Fallback: Lưu vào thư mục uploads của backend (khớp với express.static trong server.js bất kể cwd)
     try {
-      const uploadDir = path.join(process.cwd(), 'uploads', 'shops', normalizedType);
+      const uploadDir = path.join(BACKEND_UPLOADS_ROOT, normalizedType);
       await fs.promises.mkdir(uploadDir, { recursive: true });
 
-      const fileExtension = uploadMimeType === 'image/webp' ? 'webp' : 'jpg';
+      const extMap = {
+        'image/webp': 'webp',
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+        'image/jpg': 'jpg',
+      };
+      const fileExtension = extMap[String(uploadMimeType || '').toLowerCase()] || 'jpg';
       const fileName = `${Date.now()}-${crypto.randomUUID()}.${fileExtension}`;
       const filePath = path.join(uploadDir, fileName);
 

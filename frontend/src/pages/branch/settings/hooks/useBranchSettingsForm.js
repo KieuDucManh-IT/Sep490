@@ -34,6 +34,7 @@ export function useBranchSettingsForm() {
 
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isSyncingAddress, setIsSyncingAddress] = useState(false);
@@ -41,10 +42,13 @@ export function useBranchSettingsForm() {
   const [formErrors, setFormErrors] = useState({});
 
   const [formData, setFormData] = useState(INITIAL_SETTINGS_FORM_DATA);
+  const formDataRef = useRef(formData);
+  formDataRef.current = formData;
   const userTouchedLocationRef = useRef(false);
   const lastReconciledKeyRef = useRef('');
   const reconciledBaselineRef = useRef(null);
   const selfSyncingRef = useRef(false);
+  const geoSeqRef = useRef(0);
 
   const {
     provinces,
@@ -61,17 +65,34 @@ export function useBranchSettingsForm() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
 
-  // Không gọi API: hiển thị thông báo toast ở đầu trang và tự động ẩn sau 4 giây.
-  const showToast = useCallback((message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
-  // Không gọi API: đồng bộ thông tin chi nhánh vừa lưu vào localStorage ('vestora_branch_cache', 'vestora_managed_branches_cache'),
+  // Không gọi API: hiển thị thông báo toast ở đầu trang và tự động ẩn sau 4 giây (reset bộ đếm nếu gọi liên tiếp).
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  // Không gọi API: đồng bộ thông tin chi nhánh vừa lưu vào localStorage ('vestora_active_branch_id', 'vestora_branch_cache', 'vestora_managed_branches_cache'),
   // sau đó phát sự kiện 'vestora_branch_changed' để Header/Sidebar cập nhật tên và trạng thái chi nhánh mà không tự kích hoạt reload form.
   const syncBranchStorage = useCallback((updatedShop) => {
     if (!updatedShop?._id) return;
     try {
+      localStorage.setItem('vestora_active_branch_id', updatedShop._id);
       localStorage.setItem('vestora_branch_cache', JSON.stringify(updatedShop));
       const cachedList = localStorage.getItem('vestora_managed_branches_cache');
       if (cachedList) {
@@ -99,31 +120,53 @@ export function useBranchSettingsForm() {
   /**
    * Tải thông tin chi nhánh được phân công cho Branch Manager hiện tại.
    * - Gọi API: getAssignedBranchApi(targetBranchId) -> GET /api/shops/assigned-branch
-   * - Bước tiếp theo: Nếu thành công, lưu vào state shop, reset cờ location và đổ dữ liệu sang formData qua shopToFormData();
-   *   nếu chưa được phân công thì đặt shop = null để hiển thị BranchEmptyState.
+   * - Bước tiếp theo: Nếu thành công, lưu vào state shop, đồng bộ cache chi nhánh thực tế, reset cờ location và đổ dữ liệu sang formData qua shopToFormData();
+   *   nếu chưa được phân công thì xóa cache cũ và đặt shop = null để hiển thị BranchEmptyState; nếu lỗi mạng/xác thực thì giữ loadError để hiển thị nút thử lại đúng ngữ cảnh.
    */
   const fetchAssignedBranch = useCallback(
     async (targetBranchId) => {
       try {
         setLoading(true);
+        setLoadError(null);
         const res = await getAssignedBranchApi(targetBranchId);
+        geoSeqRef.current += 1;
+        setIsLocating(false);
+        setIsSyncingAddress(false);
         if (res?.success && res.data) {
           userTouchedLocationRef.current = false;
           lastReconciledKeyRef.current = '';
           reconciledBaselineRef.current = null;
           setShop(res.data);
           setFormData(shopToFormData(res.data));
+          syncBranchStorage(res.data);
         } else {
           setShop(null);
+          try {
+            localStorage.removeItem('vestora_branch_cache');
+            localStorage.removeItem('vestora_active_branch_id');
+            localStorage.removeItem('vestora_managed_branches_cache');
+          } catch {}
+          selfSyncingRef.current = true;
+          try {
+            window.dispatchEvent(
+              new CustomEvent('vestora_branch_changed', {
+                detail: { branch: null, branchId: null, source: 'branch_settings_form' },
+              })
+            );
+          } finally {
+            selfSyncingRef.current = false;
+          }
         }
       } catch (err) {
-        showToast('Không thể tải thông tin chi nhánh: ' + (err.message || 'Lỗi mạng'), 'warning');
+        const message = err.message || 'Lỗi mạng';
+        setLoadError(message);
+        showToast('Không thể tải thông tin chi nhánh: ' + message, 'warning');
         setShop(null);
       } finally {
         setLoading(false);
       }
     },
-    [showToast]
+    [showToast, syncBranchStorage]
   );
 
   // Tự động gọi fetchAssignedBranch() khi màn hình BranchSettingsPage được mount lần đầu.
@@ -189,12 +232,21 @@ export function useBranchSettingsForm() {
    */
   const handleProvinceChange = useCallback(
     (cityName, opt) => {
+      geoSeqRef.current += 1;
+      setIsLocating(false);
+      setIsSyncingAddress(false);
       const provName = cityName || opt?.value || opt?.label || opt?.name || '';
       const nextProvId = extractV3ProvinceId(opt) ?? extractV3ProvinceId(findBestAdminMatch(provinces, provName));
       const fallbackCoords = getProvinceCoords(provName);
+      const hasExistingCoords = Boolean(formDataRef.current?.latitude && formDataRef.current?.longitude);
       userTouchedLocationRef.current = true;
 
-      setFormErrors((prev) => (prev.city ? { ...prev, city: '' } : prev));
+      setFormErrors((prev) => ({
+        ...prev,
+        ...(prev.city ? { city: '' } : {}),
+        ...(prev.ward ? { ward: '' } : {}),
+        ...(!hasExistingCoords && fallbackCoords && prev.coordinates ? { coordinates: '' } : {}),
+      }));
 
       setFormData((prev) => ({
         ...prev,
@@ -216,13 +268,16 @@ export function useBranchSettingsForm() {
     [provinces, fetchWardsByProvince]
   );
 
-  // Không gọi API: cập nhật Phường/Xã, wardCode và cờ isNewAddress (qua buildWardSelectionState) khi người dùng chọn xã mới.
+  // Không gọi API: cập nhật Phường/Xã, wardCode và cờ isNewAddress (qua buildWardSelectionState) khi người dùng chọn xã mới, đồng thời xóa lỗi ward nếu có.
   const handleWardChange = useCallback((wardName, opt) => {
+    geoSeqRef.current += 1;
     userTouchedLocationRef.current = true;
+    const resolvedWard = wardName || opt?.value || opt?.label || opt?.name || '';
     setFormData((prev) => ({
       ...prev,
-      ...buildWardSelectionState(wardName || opt?.value || opt?.label || opt?.name || '', opt),
+      ...buildWardSelectionState(resolvedWard, opt),
     }));
+    setFormErrors((prev) => (prev.ward ? { ...prev, ward: '' } : prev));
   }, []);
 
   // Không gọi API: nhận tọa độ GPS mới khi người dùng click hoặc kéo ghim trên LeafletMapPicker, cập nhật latitude/longitude và xóa lỗi coordinates.
@@ -245,7 +300,8 @@ export function useBranchSettingsForm() {
    * - Bước tiếp theo: Cập nhật Tỉnh/Thành, số nhà qua buildGeoLocationState(), khớp tiếp Phường/Xã qua findBestAdminMatch() và bật thông báo toast.
    */
   const applyGeoAddress = useCallback(
-    async (geoData, successMsg) => {
+    async (geoData, successMsg, expectedSeq = geoSeqRef.current) => {
+      if (expectedSeq !== geoSeqRef.current) return false;
       const { city, ward: geoWard, street } = geoData || {};
       if (!city) return false;
 
@@ -253,6 +309,7 @@ export function useBranchSettingsForm() {
       const matchedProv = findBestAdminMatch(currentProvinces, city);
       if (!matchedProv) return false;
 
+      const isChangingProvince = matchedProv.name !== formDataRef.current?.city;
       userTouchedLocationRef.current = true;
       setFormData((prev) => ({
         ...prev,
@@ -262,10 +319,12 @@ export function useBranchSettingsForm() {
         ...prev,
         city: '',
         coordinates: '',
+        ...(isChangingProvince && prev.ward ? { ward: '' } : {}),
         ...(street ? { address: '' } : {}),
       }));
 
       const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
+      if (expectedSeq !== geoSeqRef.current) return false;
       const matchedWard = geoWard && wardList?.length > 0
         ? findBestAdminMatch(wardList, geoWard)
         : null;
@@ -274,6 +333,7 @@ export function useBranchSettingsForm() {
           ...prev,
           ...buildWardSelectionState(matchedWard.name, matchedWard),
         }));
+        setFormErrors((prev) => (prev.ward ? { ...prev, ward: '' } : prev));
       }
       showToast(successMsg || `Đã đồng bộ địa chỉ: ${matchedProv.name}!`, 'success');
       return true;
@@ -287,22 +347,26 @@ export function useBranchSettingsForm() {
    * - Bước tiếp theo: Nếu API trả về địa chỉ hợp lệ, gọi applyGeoAddress() để tự điền vào dropdown Tỉnh/Xã và ô địa chỉ chi tiết.
    */
   const handleSyncAddressFromPin = useCallback(async () => {
-    const lat = parseFloat(formData.latitude);
-    const lng = parseFloat(formData.longitude);
+    const lat = parseFloat(formDataRef.current?.latitude);
+    const lng = parseFloat(formDataRef.current?.longitude);
 
     if (isNaN(lat) || isNaN(lng)) {
       showToast('Vui lòng ghim vị trí trên bản đồ trước khi đồng bộ địa chỉ.', 'warning');
       return;
     }
 
+    const reqSeq = ++geoSeqRef.current;
     try {
       setIsSyncingAddress(true);
       const res = await reverseGeocodeApi(lat, lng);
+      if (reqSeq !== geoSeqRef.current) return;
       if (res?.success && res.data) {
         const matched = await applyGeoAddress(
           res.data,
-          `Đã đồng bộ địa chỉ từ vị trí ghim: ${res.data.city || ''}!`
+          `Đã đồng bộ địa chỉ từ vị trí ghim: ${res.data.city || ''}!`,
+          reqSeq
         );
+        if (reqSeq !== geoSeqRef.current) return;
         if (!matched) {
           showToast('Đã nhận diện tọa độ ghim, nhưng chưa đối chiếu được Tỉnh/Thành tương ứng.', 'info');
         }
@@ -310,11 +374,15 @@ export function useBranchSettingsForm() {
         showToast('Không tìm thấy địa giới hành chính tương ứng với vị trí này.', 'warning');
       }
     } catch {
-      showToast('Không thể kết nối dịch vụ định vị địa giới hành chính.', 'warning');
+      if (reqSeq === geoSeqRef.current) {
+        showToast('Không thể kết nối dịch vụ định vị địa giới hành chính.', 'warning');
+      }
     } finally {
-      setIsSyncingAddress(false);
+      if (reqSeq === geoSeqRef.current) {
+        setIsSyncingAddress(false);
+      }
     }
-  }, [formData.latitude, formData.longitude, applyGeoAddress, showToast]);
+  }, [applyGeoAddress, showToast]);
 
   /**
    * Nút "Lấy GPS Thiết Bị": lấy tọa độ thực tế từ trình duyệt (W3C Geolocation) cho chi nhánh.
@@ -327,37 +395,50 @@ export function useBranchSettingsForm() {
       showToast('Trình duyệt của bạn không hỗ trợ định vị GPS.', 'warning');
       return;
     }
+    const reqSeq = ++geoSeqRef.current;
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        if (reqSeq !== geoSeqRef.current) return;
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
         setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
         setFormErrors((prev) => (prev.coordinates ? { ...prev, coordinates: '' } : prev));
         try {
           const res = await reverseGeocodeApi(lat, lng);
+          if (reqSeq !== geoSeqRef.current) return;
           if (res?.success && res.data) {
             const matched = await applyGeoAddress(
               res.data,
-              `Đã lấy vị trí GPS & nhận diện: ${res.data.city || ''}!`
+              `Đã lấy vị trí GPS & nhận diện: ${res.data.city || ''}!`,
+              reqSeq
             );
+            if (reqSeq !== geoSeqRef.current) return;
             if (matched) return;
           }
           showToast('Đã lấy tọa độ GPS từ thiết bị thành công!', 'success');
         } catch {
-          showToast('Đã lấy tọa độ thiết bị, nhưng không nhận diện được tên địa chỉ chi tiết.', 'info');
+          if (reqSeq === geoSeqRef.current) {
+            showToast('Đã lấy tọa độ thiết bị, nhưng không nhận diện được tên địa chỉ chi tiết.', 'info');
+          }
         } finally {
-          setIsLocating(false);
+          if (reqSeq === geoSeqRef.current) {
+            setIsLocating(false);
+          }
         }
       },
       (err) => {
+        if (reqSeq !== geoSeqRef.current) return;
         setIsLocating(false);
-        const fallback = getProvinceCoords(formData.city) || PROVINCE_DEFAULT_COORDS['Hồ Chí Minh'];
-        setFormData((prev) => ({
-          ...prev,
-          latitude: fallback.lat.toFixed(6),
-          longitude: fallback.lng.toFixed(6),
-        }));
+        setFormData((prev) => {
+          const fallback = getProvinceCoords(prev.city) || PROVINCE_DEFAULT_COORDS['Hồ Chí Minh'];
+          return {
+            ...prev,
+            latitude: fallback.lat.toFixed(6),
+            longitude: fallback.lng.toFixed(6),
+          };
+        });
+        setFormErrors((prev) => (prev.coordinates ? { ...prev, coordinates: '' } : prev));
         showToast(
           err.code === 1
             ? 'Quyền truy cập vị trí bị từ chối. Đã lấy vị trí trung tâm Tỉnh/Thành.'
@@ -367,7 +448,7 @@ export function useBranchSettingsForm() {
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
-  }, [formData.city, applyGeoAddress, showToast]);
+  }, [applyGeoAddress, showToast]);
 
   /**
    * Xử lý tải ảnh Logo hoặc Ảnh bìa chi nhánh khi người dùng chọn file.
@@ -381,17 +462,25 @@ export function useBranchSettingsForm() {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
 
-      if (!file.type.startsWith('image/')) {
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        e.target.value = '';
         showToast('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).', 'warning');
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
+        e.target.value = '';
         showToast('Dung lượng ảnh không được vượt quá 10MB.', 'warning');
         return;
       }
 
       const updateField = imageType === 'banner' ? 'bannerUrl' : 'imageUrl';
       const setUploading = imageType === 'banner' ? setUploadingBanner : setUploadingAvatar;
+      const currentFieldVal = formDataRef.current?.[updateField];
+      const previousUrl =
+        currentFieldVal && !currentFieldVal.startsWith('blob:')
+          ? currentFieldVal
+          : shop?.[updateField] || '';
       // Tạo URL tạm từ bộ nhớ trình duyệt (blob:) để hiển thị xem trước tức thì trong lúc chờ tải lên máy chủ.
       const localPreviewUrl = URL.createObjectURL(file);
 
@@ -427,6 +516,11 @@ export function useBranchSettingsForm() {
         }
       } catch (err) {
         URL.revokeObjectURL(localPreviewUrl);
+        setFormData((prev) =>
+          prev[updateField] === localPreviewUrl
+            ? { ...prev, [updateField]: previousUrl }
+            : prev
+        );
         showToast('Lỗi khi tải ảnh: ' + (err.message || 'Lỗi mạng'), 'warning');
       } finally {
         setUploading(false);
@@ -435,6 +529,8 @@ export function useBranchSettingsForm() {
     },
     [shop, syncBranchStorage, showToast]
   );
+
+  const canToggleStatus = !shop?.status || ['ACTIVE', 'SUSPENDED'].includes(shop.status);
 
   // Không gọi API: so sánh formData hiện tại với dữ liệu shop gốc (và baseline GHN đã đối soát) để xác định form có thay đổi chưa lưu hay không.
   const isDirty = useMemo(() => {
@@ -463,9 +559,9 @@ export function useBranchSettingsForm() {
       (formData.bannerUrl || '') !== initial.bannerUrl ||
       (formData.imageUrl || '') !== initial.imageUrl ||
       (formData.openingHours || '').trim() !== initial.openingHours.trim() ||
-      Boolean(formData.isOpen) !== initial.isOpen
+      (canToggleStatus && Boolean(formData.isOpen) !== initial.isOpen)
     );
-  }, [formData, shop]);
+  }, [formData, shop, canToggleStatus]);
 
   // Không gọi API: bật cảnh báo xác nhận của trình duyệt khi người dùng đóng tab/tải lại trang lúc form vẫn còn thay đổi chưa lưu (isDirty).
   useEffect(() => {
@@ -533,7 +629,7 @@ export function useBranchSettingsForm() {
           imageUrl: (formData.imageUrl || '').trim(),
           bannerUrl: (formData.bannerUrl || '').trim(),
           openingHours: (formData.openingHours || '').trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
-          status: formData.isOpen ? 'ACTIVE' : 'SUSPENDED',
+          ...(canToggleStatus ? { status: formData.isOpen ? 'ACTIVE' : 'SUSPENDED' } : {}),
           ...buildShopGhnSubmitFields(formData, { locationTouched: userTouchedLocationRef.current }),
         };
 
@@ -558,7 +654,7 @@ export function useBranchSettingsForm() {
         setSaving(false);
       }
     },
-    [formData, shop, saving, provinces.length, wards.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
+    [formData, shop, saving, provinces.length, wards.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner, canToggleStatus]
   );
 
   /**
@@ -568,6 +664,9 @@ export function useBranchSettingsForm() {
    */
   const handleReset = useCallback(() => {
     if (shop) {
+      geoSeqRef.current += 1;
+      setIsLocating(false);
+      setIsSyncingAddress(false);
       userTouchedLocationRef.current = false;
       const locBaseline = reconciledBaselineRef.current?.shopId === shop._id
         ? reconciledBaselineRef.current
@@ -594,6 +693,8 @@ export function useBranchSettingsForm() {
   return {
     shop,
     loading,
+    loadError,
+    canToggleStatus,
     saving,
     isLocating,
     isSyncingAddress,

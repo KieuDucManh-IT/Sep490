@@ -195,7 +195,6 @@ export default function BranchLocationCard({
         <LeafletMapPicker
           latitude={formData.latitude}
           longitude={formData.longitude}
-          cityName={formData.city}
           onChange={onMapLocationChange}
         />
       </div>

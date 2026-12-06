@@ -144,6 +144,16 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
   return parsed;
 };
 
+const validateShopImageUrl = (rawUrl, fieldLabel = 'Đường dẫn ảnh') => {
+  if (rawUrl === undefined || rawUrl === null) return '';
+  const trimmed = String(rawUrl).trim();
+  if (!trimmed) return '';
+  if (!/^(\/[^/]|https?:\/\/)/i.test(trimmed)) {
+    throw validationError(`${fieldLabel} phải là đường dẫn HTTP(S) hoặc đường dẫn tải lên hợp lệ.`, 400);
+  }
+  return trimmed;
+};
+
 /**
  * [UC-13] Kiểm tra và chuẩn hóa toàn bộ payload đầu vào khi tạo chi nhánh mới (gọi từ shopController.createBranch - POST /api/shops).
  * - Chức năng: Validate tên (3-100 ký tự), SĐT Việt Nam (validatePhone bắt buộc), Tỉnh/Thành, tọa độ GPS (không bắt buộc),
@@ -210,8 +220,8 @@ export const validateCreateBranchInput = (body) => {
     ward: trimmedWard,
     latitude: coords.latitude,
     longitude: coords.longitude,
-    imageUrl: imageUrl?.trim() || '',
-    bannerUrl: bannerUrl?.trim() || '',
+    imageUrl: validateShopImageUrl(imageUrl, 'Logo chi nhánh'),
+    bannerUrl: validateShopImageUrl(bannerUrl, 'Ảnh bìa chi nhánh'),
     openingHours: openingHours?.trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
     managerId: (managerId && managerId !== 'null' && managerId !== 'none') ? managerId : null,
     ...parseGhnLocationFields(body),
@@ -332,11 +342,11 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.imageUrl !== undefined) {
-    result.imageUrl = body.imageUrl?.trim() || '';
+    result.imageUrl = validateShopImageUrl(body.imageUrl, 'Logo chi nhánh');
   }
 
   if (body.bannerUrl !== undefined) {
-    result.bannerUrl = body.bannerUrl?.trim() || '';
+    result.bannerUrl = validateShopImageUrl(body.bannerUrl, 'Ảnh bìa chi nhánh');
   }
 
   if (body.openingHours !== undefined) {

@@ -94,7 +94,7 @@ export default function BranchLocationCard({
         <Col md={6}>
           <Form.Group controlId="branchWard">
             <Form.Label className="branch-form-label">
-              Phường / Xã
+              Phường / Xã {wards.length > 0 && <span className="text-danger">*</span>}
             </Form.Label>
             <SearchableSelect
               id="branchWard"
@@ -118,9 +118,15 @@ export default function BranchLocationCard({
                   : '-- Chọn Tỉnh / Thành phố trước --'
               }
               searchPlaceholder="Gõ tìm nhanh Phường / Xã..."
+              isInvalid={Boolean(formErrors.ward)}
               disabled={!formData.city || loadingWards}
               allowClear
             />
+            {formErrors.ward && (
+              <div className="vestora-invalid-feedback d-block">
+                {formErrors.ward}
+              </div>
+            )}
           </Form.Group>
         </Col>
       </Row>

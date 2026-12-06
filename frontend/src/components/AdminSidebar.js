@@ -24,9 +24,7 @@ export default function AdminSidebar({ isCollapsed, onToggle }) {
     if (path.includes('/shops')) {
       return (
         location.pathname === '/ops/shops' ||
-        location.pathname === '/admin/shops' ||
-        location.pathname === '/ops/manage-shops' ||
-        location.pathname === '/admin/manage-shops'
+        location.pathname === '/ops/manage-shops'
       ) ? 'active' : '';
     }
     if (path.includes('/moderation')) {

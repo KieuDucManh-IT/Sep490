@@ -1,40 +1,35 @@
 import React from 'react';
 import { Modal, Spinner } from 'react-bootstrap';
-import { Trash2, AlertTriangle, Building2, MapPin } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 
 /**
- * [UC-13] Hộp thoại xác nhận xóa mềm một chi nhánh trong mạng lưới cửa hàng (Shop Owner).
- * - Chức năng: Hiển thị cảnh báo dữ liệu, địa chỉ và Quản lý chi nhánh đang phụ trách (sẽ bị hủy liên kết khi xóa).
- * - Bước tiếp theo: Khi người dùng bấm "Xác Nhận Xóa", gọi callback onConfirm -> handleDeleteBranch() -> DELETE /api/shops/:id.
+ * [UC-13] Modal xác nhận xóa chi nhánh (chỉ dành cho Shop Owner, bảo vệ tối thiểu 1 cơ sở trên chuỗi).
  */
 export default function DeleteBranchModal({
   show,
   onHide,
   branch,
   onConfirm,
-  deleting,
+  deleting = false,
 }) {
   if (!branch) return null;
 
   return (
     <Modal
       show={show}
-      onHide={onHide}
-      centered
+      onHide={() => !deleting && onHide()}
+      dialogClassName="vestora-modal-dialog modal-danger"
       backdrop="static"
-      keyboard={false}
-      dialogClassName="vestora-modal-dialog"
+      centered
     >
-      <div className="vestora-modal-header delete-header">
+      <div className="vestora-modal-header">
         <div className="modal-header-brand-wrap">
-          <div className="modal-header-icon-badge danger">
-            <Trash2 size={20} />
+          <div className="modal-header-icon-badge delete">
+            <AlertTriangle size={20} />
           </div>
           <div>
-            <h5 className="modal-title-main text-danger">Xác Nhận Xóa Chi Nhánh</h5>
-            <p className="modal-subtitle-text">
-              Thao tác này sẽ lưu trữ và ẩn chi nhánh khỏi mạng lưới hoạt động
-            </p>
+            <h5 className="modal-title-main">Xác Nhận Xóa Chi Nhánh</h5>
+            <p className="modal-subtitle-text">{branch.name}</p>
           </div>
         </div>
         <button
@@ -47,42 +42,15 @@ export default function DeleteBranchModal({
       </div>
 
       <div className="vestora-modal-body">
-        <div className="alert alert-warning d-flex align-items-start gap-2 mb-3">
-          <AlertTriangle size={20} className="flex-shrink-0 mt-1" />
-          <div>
-            <div className="fw-bold">Cảnh báo an toàn dữ liệu:</div>
-            <div className="small">
-              Bạn có chắc chắn muốn xóa chi nhánh này không? Thao tác này sẽ hủy liên kết Quản lý chi nhánh
-              hiện tại và tạm ngưng toàn bộ giao dịch tại điểm bán này.
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 border rounded-3 bg-light mb-2">
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <Building2 size={16} className="text-secondary" />
-            <span className="fw-bold text-dark">{branch.name}</span>
-          </div>
-
-          <div className="d-flex align-items-start gap-2 text-muted small">
-            <MapPin size={14} className="mt-1 flex-shrink-0" />
-            <span>
-              {[branch.address, branch.ward, branch.city].filter(Boolean).join(', ') || 'Chưa cập nhật địa chỉ'}
-            </span>
-          </div>
-
-          {branch.managerId && (
-            <div className="mt-2 pt-2 border-top small text-muted">
-              <span>Quản lý phụ trách hiện tại: </span>
-              <strong className="text-dark">
-                {branch.managerId.FullName || branch.managerId.Email || 'Quản lý chi nhánh'}
-              </strong>
-            </div>
-          )}
-        </div>
+        <p className="mb-2 text-dark">
+          Bạn có chắc chắn muốn xóa chi nhánh <strong>{branch.name}</strong> khỏi hệ thống không?
+        </p>
+        <p className="small text-muted mb-0">
+          Chi nhánh sẽ ngừng hoạt động và hủy phân công quản lý hiện tại (hệ thống luôn giữ lại ít nhất 1 chi nhánh trong chuỗi).
+        </p>
       </div>
 
-      <div className="modal-footer">
+      <div className="vestora-modal-footer">
         <button
           type="button"
           className="btn-modal-secondary"
@@ -91,22 +59,21 @@ export default function DeleteBranchModal({
         >
           Hủy Bỏ
         </button>
-
         <button
           type="button"
           className="btn-modal-danger"
-          onClick={onConfirm}
+          onClick={() => onConfirm(branch._id)}
           disabled={deleting}
         >
           {deleting ? (
             <>
-              <Spinner size="sm" animation="border" className="me-2" />
+              <Spinner size="sm" animation="border" />
               <span>Đang xóa...</span>
             </>
           ) : (
             <>
-              <Trash2 size={14} className="me-1" />
-              <span>Xác Nhận Xóa</span>
+              <Trash2 size={14} />
+              <span>Xóa Chi Nhánh</span>
             </>
           )}
         </button>
@@ -114,3 +81,4 @@ export default function DeleteBranchModal({
     </Modal>
   );
 }
+

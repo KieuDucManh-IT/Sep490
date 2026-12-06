@@ -88,7 +88,6 @@ export default function BranchReportHero({
                 >
                   {branchInfo.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}
                 </span>
-                {branchInfo.isHQ && <span className="ba-badge ba-badge--gold">Trụ sở chính</span>}
               </>
             )}
             {storeLocation && (

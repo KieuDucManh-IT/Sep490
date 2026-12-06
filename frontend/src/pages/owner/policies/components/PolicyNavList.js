@@ -11,6 +11,7 @@ function PolicyNavList({
   activeId,
   onSelectId,
   onOpenCreateModal,
+  disabled = false,
 }) {
   const list = useMemo(() => (Array.isArray(policies) ? policies : []), [policies]);
 
@@ -18,7 +19,7 @@ function PolicyNavList({
   const handleKeyDown = useCallback(
     (e, currentIndex) => {
       const total = list.length;
-      if (total === 0) return;
+      if (disabled || total === 0) return;
 
       let nextIndex = null;
 
@@ -46,7 +47,7 @@ function PolicyNavList({
         }
       }
     },
-    [list, onSelectId]
+    [disabled, list, onSelectId]
   );
 
   return (
@@ -86,6 +87,7 @@ function PolicyNavList({
               aria-controls={`policy-tabpanel-${itemId}`}
               onClick={() => onSelectId(itemId)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
+              disabled={disabled}
               className={`policy-nav-item ${isSelected ? 'active' : ''}`}
             >
               <div className="policy-nav-icon-wrapper">
@@ -127,6 +129,7 @@ function PolicyNavList({
         type="button"
         className="btn-add-policy"
         onClick={onOpenCreateModal}
+        disabled={disabled}
         title="Thêm một chính sách kinh doanh mới cho chuỗi"
       >
         <Plus size={16} />

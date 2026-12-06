@@ -23,6 +23,7 @@ function normalizeStaffRole(r) {
   if (clean === 'branchmanager') return 'branch_manager';
   if (clean === 'warehousemanager') return 'warehouse_manager';
   if (clean === 'warehousestaff') return 'warehouse_staff';
+  if (clean === 'shipper') return 'shipper';
   return clean || 'warehouse_staff';
 }
 
@@ -168,22 +169,21 @@ export async function listUsers({ role, status, search }) {
 
   const users = await User.find(filter)
     .select('-PasswordHash')
-    .populate('ShopId', 'name address city')
     .sort({ createdAt: -1 })
     .lean();
 
   const userIds = users.map((u) => u._id);
+  // Nguồn sự thật duy nhất cho việc bổ nhiệm Quản lý chi nhánh là Shop.managerId.
   const managedShops = await Shop.find({
-    $or: [{ ownerId: { $in: userIds } }, { managerId: { $in: userIds } }],
+    managerId: { $in: userIds },
     isDeleted: { $ne: true },
   })
-    .select('_id name address city ownerId managerId')
+    .select('_id name address city managerId')
     .lean();
 
-  const shopByUserId = new Map();
+  const shopByManagerId = new Map();
   managedShops.forEach((s) => {
-    if (s.ownerId) shopByUserId.set(String(s.ownerId), s);
-    if (s.managerId) shopByUserId.set(String(s.managerId), s);
+    if (s.managerId) shopByManagerId.set(String(s.managerId), s);
   });
 
   return users.map((u) => {
@@ -212,7 +212,7 @@ export async function listUsers({ role, status, search }) {
       };
     }
 
-    const shop = u.ShopId || shopByUserId.get(String(u._id)) || null;
+    const shop = shopByManagerId.get(String(u._id)) || null;
     return {
       ...u,
       shopId: shop?._id || null,
@@ -226,14 +226,13 @@ export async function listUsers({ role, status, search }) {
 export async function findUserDetailById(id) {
   const user = await User.findById(id)
     .select('-PasswordHash')
-    .populate('ShopId', 'name address city')
     .lean();
   if (!user) {
     throw createServiceError(404, 'Không tìm thấy người dùng');
   }
 
   const managedShop = await Shop.findOne({
-    $or: [{ ownerId: user._id }, { managerId: user._id }],
+    managerId: user._id,
     isDeleted: { $ne: true },
   })
     .select('_id name address city')
@@ -242,7 +241,7 @@ export async function findUserDetailById(id) {
   const cleanRole = cleanRoleStr(user.Role);
   const isOwner = cleanRole === 'shopowner' || cleanRole === 'owner';
   const isBranchManager = cleanRole === 'branchmanager';
-  const shop = isBranchManager ? user.ShopId || managedShop || null : null;
+  const shop = isBranchManager ? (managedShop || null) : null;
 
   return {
     ...user,
@@ -369,7 +368,7 @@ export async function fetchUserStats() {
 }
 
 export async function createStaffUser(body) {
-  const { Email, FullName, Role, Password, Phone, Status, Avatar, DateOfBirth, Gender, shopId } = body;
+  const { Email, FullName, Role, Password, Phone, Status, Avatar, DateOfBirth, Gender } = body;
 
   const validation = validateUserCreate(body);
   if (!validation.isValid) {
@@ -426,11 +425,6 @@ export async function createStaffUser(body) {
     }
   }
 
-  const isOwner = normalizedRole === 'SHOP_OWNER';
-  const isBranchManager = normalizedRole === 'branch_manager';
-  const assignedShopId =
-    isBranchManager && shopId && mongoose.Types.ObjectId.isValid(shopId) ? shopId : null;
-
   const newUser = new User({
     Email: Email.toLowerCase().trim(),
     FullName: FullName.trim(),
@@ -442,7 +436,7 @@ export async function createStaffUser(body) {
     Avatar: Avatar ? Avatar.trim() : '',
     DateOfBirth: DateOfBirth ? DateOfBirth.trim() : '',
     Gender: Gender ? Gender.trim() : '',
-    ShopId: assignedShopId,
+    ShopId: null,
     Information: [
       {
         Phone: Phone ? Phone.trim() : '',
@@ -462,12 +456,6 @@ export async function createStaffUser(body) {
     referenceType: 'User',
     referenceId: newUser._id,
   }).catch((err) => console.error('[Notification] Lỗi bắn thông báo nhân viên mới:', err.message));
-
-  if (isOwner) {
-    await Shop.updateMany({ isDeleted: { $ne: true } }, { $set: { ownerId: newUser._id } });
-  } else if (assignedShopId && isBranchManager) {
-    await Shop.findByIdAndUpdate(assignedShopId, { managerId: newUser._id });
-  }
 
   try {
     await sendEmail(
@@ -493,7 +481,7 @@ export async function createStaffUser(body) {
 }
 
 export async function updateStaffUser(id, body) {
-  const { FullName, Role, Status, Phone, Address, DateOfBirth, Gender, Avatar, shopId } = body;
+  const { FullName, Role, Status, Phone, Address, DateOfBirth, Gender, Avatar } = body;
 
   const existingUser = await User.findById(id);
   if (!existingUser) {
@@ -569,6 +557,8 @@ export async function updateStaffUser(id, body) {
       updateData.Role = 'branch_manager';
     } else if (clean === 'warehousestaff') {
       updateData.Role = 'warehouse_staff';
+    } else if (clean === 'shipper') {
+      updateData.Role = 'shipper';
     }
   }
 
@@ -594,20 +584,9 @@ export async function updateStaffUser(id, body) {
   const isTargetOwner = cleanTargetRole === 'shopowner' || cleanTargetRole === 'owner';
   const isTargetBranchMgr = cleanTargetRole === 'branchmanager';
 
-  if (isTargetOwner) {
-    updateData.ShopId = null;
-    await Shop.updateMany({ isDeleted: { $ne: true } }, { $set: { ownerId: existingUser._id } });
-    await Shop.updateMany({ managerId: existingUser._id }, { $set: { managerId: null } });
-  } else if (isTargetBranchMgr) {
-    if (shopId && mongoose.Types.ObjectId.isValid(shopId)) {
-      updateData.ShopId = shopId;
-      await Shop.findByIdAndUpdate(shopId, { managerId: existingUser._id });
-    } else {
-      updateData.ShopId = null;
-      await Shop.updateMany({ managerId: existingUser._id }, { $set: { managerId: null } });
-    }
-  } else {
-    updateData.ShopId = null;
+  // Không ghi đè Shop.managerId hoặc Shop.ownerId từ màn Admin; chỉ giải phóng nếu tài khoản không còn là branch_manager.
+  updateData.ShopId = null;
+  if (!isTargetBranchMgr) {
     await Shop.updateMany({ managerId: existingUser._id }, { $set: { managerId: null } });
   }
 
@@ -615,9 +594,7 @@ export async function updateStaffUser(id, body) {
     id,
     { $set: updateData },
     { new: true, runValidators: true }
-  )
-    .select('-PasswordHash')
-    .populate('ShopId', 'name address city');
+  ).select('-PasswordHash');
 
   const managedShop = isTargetBranchMgr
     ? await Shop.findOne({ managerId: user._id, isDeleted: { $ne: true } })
@@ -625,7 +602,7 @@ export async function updateStaffUser(id, body) {
         .lean()
     : null;
 
-  const currentShop = isTargetBranchMgr ? user.ShopId || managedShop || null : null;
+  const currentShop = isTargetBranchMgr ? (managedShop || null) : null;
 
   return {
     message: 'Cập nhật thông tin tài khoản thành công',

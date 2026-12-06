@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { BusinessPolicy } from '../../models/shop/BusinessPolicy.js';
 
@@ -13,6 +14,73 @@ const toSlug = (value) =>
     .replace(/đ/g, 'd')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || `policy-${Date.now()}`;
+
+const isPlainObject = (val) => val !== null && typeof val === 'object' && !Array.isArray(val);
+
+/**
+ * [UC-15] Validate và chuẩn hóa các trường cơ bản của chính sách trước khi ghi DB.
+ */
+function parsePolicyFields(raw, { requireTitle = false } = {}) {
+  if (!isPlainObject(raw)) {
+    return { error: 'Dữ liệu chính sách không hợp lệ.' };
+  }
+
+  const data = {};
+
+  if (requireTitle || raw.title !== undefined) {
+    if (typeof raw.title !== 'string') {
+      return { error: 'Vui lòng nhập tên chính sách.' };
+    }
+    const cleanTitle = raw.title.trim();
+    if (!cleanTitle) {
+      return { error: 'Vui lòng nhập tên chính sách.' };
+    }
+    if (cleanTitle.length > 200) {
+      return { error: 'Tên chính sách không được vượt quá 200 ký tự.' };
+    }
+    data.title = cleanTitle;
+  }
+
+  if (raw.summary !== undefined) {
+    if (typeof raw.summary !== 'string') {
+      return { error: 'Tóm tắt chính sách không hợp lệ.' };
+    }
+    const cleanSummary = raw.summary.trim();
+    if (cleanSummary.length > 500) {
+      return { error: 'Tóm tắt chính sách không được vượt quá 500 ký tự.' };
+    }
+    data.summary = cleanSummary;
+  }
+
+  if (raw.content !== undefined) {
+    if (typeof raw.content !== 'string') {
+      return { error: 'Nội dung chính sách không hợp lệ.' };
+    }
+    data.content = raw.content.trim();
+  }
+
+  if (raw.isActive !== undefined) {
+    if (typeof raw.isActive !== 'boolean') {
+      return { error: 'Trạng thái kích hoạt chính sách không hợp lệ.' };
+    }
+    data.isActive = raw.isActive;
+  }
+
+  return { data };
+}
+
+function makeUniqueSlug(baseSlug, reservedKeys) {
+  if (!reservedKeys.has(baseSlug)) {
+    reservedKeys.add(baseSlug);
+    return baseSlug;
+  }
+  let candidate = `${baseSlug}-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`;
+  while (reservedKeys.has(candidate)) {
+    candidate = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
+  }
+  reservedKeys.add(candidate);
+  return candidate;
+}
 
 /**
  * [UC-15] Lấy danh sách toàn bộ chính sách kinh doanh của toàn chuỗi VESTORA cho Shop Owner (kể cả bản ghi đang ẩn).
@@ -40,44 +108,43 @@ export const getMyPolicy = async (req, res) => {
 /**
  * [UC-15] Tạo mới một chính sách kinh doanh chuỗi (kiểm tra rỗng/trùng tiêu đề và tự sinh slug key duy nhất).
  * - Route: POST /api/shops/policies
- * - Bước tiếp theo: Kiểm tra trùng tên không phân biệt hoa/thường -> sinh slug qua toSlug() (nối thêm timestamp base36 nếu trùng key)
+ * - Bước tiếp theo: Kiểm tra trùng tên không phân biệt hoa/thường -> sinh slug qua toSlug() (nối thêm hậu tố chống trùng nếu đã có key)
  *   -> lưu bản ghi vào BusinessPolicy và trả JSON HTTP 201.
  */
 export const createPolicy = async (req, res) => {
   try {
-    const { title, summary, content, isActive } = req.body;
-    if (!title || !title.trim()) {
+    const { error: validationError, data } = parsePolicyFields(req.body, { requireTitle: true });
+    if (validationError) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng nhập tên chính sách.',
+        message: validationError,
       });
     }
 
     // Kiểm tra trùng tên chính sách không phân biệt hoa/thường trong MongoDB.
-    const cleanTitle = title.trim();
     const duplicate = await BusinessPolicy.findOne({
-      title: { $regex: new RegExp(`^${escapeRegex(cleanTitle)}$`, 'i') },
+      title: { $regex: new RegExp(`^${escapeRegex(data.title)}$`, 'i') },
     });
     if (duplicate) {
       return res.status(400).json({
         success: false,
-        message: `Chính sách có tên "${cleanTitle}" đã tồn tại trong hệ thống.`,
+        message: `Chính sách có tên "${data.title}" đã tồn tại trong hệ thống.`,
       });
     }
 
-    // Tự sinh key slug; nếu trùng slug đã có thì gắn thêm hậu tố timestamp hệ 36 để bảo đảm duy nhất.
-    let key = toSlug(cleanTitle);
+    // Tự sinh key slug; nếu trùng slug đã có thì gắn thêm hậu tố để bảo đảm duy nhất.
+    let key = toSlug(data.title);
     const keyExists = await BusinessPolicy.findOne({ key });
     if (keyExists) {
-      key = `${key}-${Date.now().toString(36)}`;
+      key = `${key}-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`;
     }
 
     const newPolicy = await BusinessPolicy.create({
-      title: cleanTitle.slice(0, 200),
+      title: data.title,
       key,
-      summary: typeof summary === 'string' ? summary.trim().slice(0, 500) : '',
-      content: typeof content === 'string' ? content.trim() : '',
-      isActive: isActive !== false,
+      summary: data.summary ?? '',
+      content: data.content ?? '',
+      isActive: data.isActive ?? true,
     });
 
     return res.status(201).json({
@@ -86,10 +153,10 @@ export const createPolicy = async (req, res) => {
       data: newPolicy,
     });
   } catch (error) {
-    const isDup = error.code === 11000;
-    return res.status(isDup ? 400 : 500).json({
+    const isClientError = error.code === 11000 || error.name === 'ValidationError';
+    return res.status(isClientError ? 400 : 500).json({
       success: false,
-      message: isDup ? 'Chính sách này đã tồn tại trong hệ thống.' : (error.message || 'Không thể tạo chính sách mới.'),
+      message: error.code === 11000 ? 'Chính sách này đã tồn tại trong hệ thống.' : (error.message || 'Không thể tạo chính sách mới.'),
     });
   }
 };
@@ -98,62 +165,148 @@ export const createPolicy = async (req, res) => {
  * [UC-15] Cập nhật hàng loạt toàn bộ danh sách chính sách kinh doanh của toàn chuỗi (Shop Owner).
  * - Route: PUT /api/shops/policies/my-policy
  * - Chức năng:
- *   1) Đọc mảng chính sách từ req.body (hỗ trợ cả mảng trực tiếp hoặc { policies }).
- *   2) Duyệt trước bằng Set seenTitles để chặn tên rỗng hoặc trùng tiêu đề trước khi ghi DB.
- *   3) Cập nhật từng chính sách theo ObjectId (hoặc key slug cũ nếu chưa phải ObjectId), tự sinh slug nếu thiếu key.
+ *   1) Yêu cầu payload dạng mảng chính sách (hoặc { policies: [...] }).
+ *   2) Validate kiểu dữ liệu, kiểm tra rỗng & trùng tiêu đề trong mảng lẫn các bản ghi khác trong DB.
+ *   3) Cập nhật theo bản ghi DB khớp _id/key và giữ nguyên slug key cũ của bản ghi.
  * - Bước tiếp theo: Truy vấn lại danh sách đã sắp xếp theo createdAt và trả về FE đồng bộ state.
  */
 export const updateMyPolicy = async (req, res) => {
   try {
     const policiesList = Array.isArray(req.body)
       ? req.body
-      : req.body?.policies && Array.isArray(req.body.policies)
+      : isPlainObject(req.body) && Array.isArray(req.body.policies)
       ? req.body.policies
-      : [];
+      : null;
 
-    if (policiesList.length > 0) {
-      const seenTitles = new Set();
-      // Vòng 1: Kiểm tra trước toàn bộ danh sách để đảm bảo không rỗng và không trùng tên chính sách.
-      for (let idx = 0; idx < policiesList.length; idx++) {
-        const item = policiesList[idx];
-        const clean = String(item.title || '').trim().toLowerCase();
-        if (!clean) {
-          return res.status(400).json({
-            success: false,
-            message: `Tên chính sách (mục số ${idx + 1}) không được để trống.`,
-          });
-        }
-        if (seenTitles.has(clean)) {
-          return res.status(400).json({
-            success: false,
-            message: `Tên chính sách "${String(item.title).trim()}" bị trùng lặp trong danh mục.`,
-          });
-        }
-        seenTitles.add(clean);
+    if (!policiesList) {
+      return res.status(400).json({
+        success: false,
+        message: 'Danh sách chính sách gửi lên không hợp lệ.',
+      });
+    }
+
+    const seenTitles = new Set();
+    const parsedItems = [];
+
+    // Vòng 1: Validate kiểu, độ dài, không rỗng và không trùng tên trong mảng gửi lên.
+    for (let idx = 0; idx < policiesList.length; idx++) {
+      const item = policiesList[idx];
+      if (!isPlainObject(item)) {
+        return res.status(400).json({
+          success: false,
+          message: `Dữ liệu chính sách (mục số ${idx + 1}) không hợp lệ.`,
+        });
       }
 
-      // Vòng 2: Cập nhật từng chính sách vào MongoDB theo _id (ưu tiên) hoặc theo slug key cũ.
-      for (let idx = 0; idx < policiesList.length; idx++) {
-        const item = policiesList[idx];
-        const policyId = item._id || item.id || item.key;
-        if (!policyId) continue;
+      if (typeof item.title !== 'string' || !item.title.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `Tên chính sách (mục số ${idx + 1}) không được để trống.`,
+        });
+      }
 
-        const isOid = mongoose.Types.ObjectId.isValid(policyId);
-        const updateData = {
-          title: String(item.title).trim().slice(0, 200),
-          summary: typeof item.summary === 'string' ? item.summary.trim().slice(0, 500) : item.summary,
-          content: typeof item.content === 'string' ? item.content.trim() : item.content,
-          isActive: item.isActive !== false,
-        };
-        if (!item.key) {
-          updateData.key = toSlug(item.title);
-        }
+      const { error: itemError, data } = parsePolicyFields(item, { requireTitle: true });
+      if (itemError) {
+        return res.status(400).json({
+          success: false,
+          message: `${itemError} (mục số ${idx + 1})`,
+        });
+      }
 
-        if (isOid) {
-          await BusinessPolicy.findByIdAndUpdate(policyId, { $set: updateData });
-        } else {
-          await BusinessPolicy.findOneAndUpdate({ key: policyId }, { $set: updateData });
+      const cleanLower = data.title.toLowerCase();
+      if (seenTitles.has(cleanLower)) {
+        return res.status(400).json({
+          success: false,
+          message: `Tên chính sách "${data.title}" bị trùng lặp trong danh mục.`,
+        });
+      }
+      seenTitles.add(cleanLower);
+
+      const rawId = item._id || item.id || item.key;
+      const policyId = typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId).trim() : '';
+      if (!policyId) {
+        return res.status(400).json({
+          success: false,
+          message: `Thiếu định danh chính sách ở mục số ${idx + 1}.`,
+        });
+      }
+
+      parsedItems.push({ policyId, data });
+    }
+
+    // Tải danh sách DB hiện có để đối chiếu ID, giữ nguyên slug key cũ và chặn trùng tên với bản ghi ngoài payload.
+    const existingDocs = await BusinessPolicy.find().lean();
+    if (parsedItems.length === 0) {
+      if (existingDocs.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Danh sách chính sách cập nhật không được để trống.',
+        });
+      }
+      return res.json({
+        success: true,
+        message: 'Cập nhật chính sách kinh doanh toàn chuỗi thành công.',
+        data: [],
+      });
+    }
+
+    const byId = new Map(existingDocs.map((doc) => [String(doc._id), doc]));
+    const byKey = new Map(existingDocs.filter((doc) => doc.key).map((doc) => [doc.key, doc]));
+    const reservedKeys = new Set(existingDocs.map((doc) => doc.key).filter(Boolean));
+    const matchedDocIds = new Set();
+    const resolvedUpdates = [];
+
+    for (const { policyId, data } of parsedItems) {
+      const isOid = mongoose.Types.ObjectId.isValid(policyId);
+      const matched = isOid ? byId.get(policyId) : byKey.get(policyId);
+
+      if (!matched) {
+        return res.status(isOid ? 404 : 400).json({
+          success: false,
+          message: isOid ? 'Không tìm thấy chính sách cần cập nhật.' : 'Định danh chính sách không hợp lệ.',
+        });
+      }
+
+      const matchedId = String(matched._id);
+      if (matchedDocIds.has(matchedId)) {
+        return res.status(400).json({
+          success: false,
+          message: `Chính sách "${data.title}" bị lặp lại trong danh sách cập nhật.`,
+        });
+      }
+      matchedDocIds.add(matchedId);
+      resolvedUpdates.push({ matched, isOid, policyId, data });
+    }
+
+    // Chặn trùng tên với những bản ghi DB không nằm trong danh sách payload gửi lên.
+    for (const doc of existingDocs) {
+      if (!matchedDocIds.has(String(doc._id))) {
+        const existingTitle = String(doc.title || '').trim().toLowerCase();
+        if (existingTitle && seenTitles.has(existingTitle)) {
+          return res.status(400).json({
+            success: false,
+            message: `Chính sách có tên "${doc.title}" đã tồn tại trong hệ thống.`,
+          });
         }
+      }
+    }
+
+    // Vòng 2: Ghi từng chính sách vào MongoDB, chỉ sinh slug mới nếu bản ghi DB chưa có key.
+    for (const { matched, isOid, policyId, data } of resolvedUpdates) {
+      const updateData = {
+        title: data.title,
+        isActive: data.isActive !== undefined ? data.isActive : (matched.isActive ?? true),
+      };
+      if (data.summary !== undefined) updateData.summary = data.summary;
+      if (data.content !== undefined) updateData.content = data.content;
+      if (!matched.key) {
+        updateData.key = makeUniqueSlug(toSlug(data.title), reservedKeys);
+      }
+
+      if (isOid) {
+        await BusinessPolicy.findByIdAndUpdate(policyId, { $set: updateData }, { runValidators: true });
+      } else {
+        await BusinessPolicy.findOneAndUpdate({ key: policyId }, { $set: updateData }, { runValidators: true });
       }
     }
 
@@ -167,7 +320,8 @@ export const updateMyPolicy = async (req, res) => {
       data: updatedPolicies,
     });
   } catch (error) {
-    return res.status(500).json({
+    const isClientError = error.code === 11000 || error.name === 'ValidationError' || error.name === 'CastError';
+    return res.status(isClientError ? 400 : 500).json({
       success: false,
       message: error.message || 'Không thể cập nhật chính sách kinh doanh.',
     });
@@ -177,48 +331,54 @@ export const updateMyPolicy = async (req, res) => {
 /**
  * [UC-15] Cập nhật một chính sách cụ thể theo ObjectId hoặc mã slug key (Shop Owner).
  * - Route: PUT /api/shops/policies/:key
- * - Chức năng: Phân biệt filter theo ObjectId hay slug key; nếu có sửa title thì kiểm tra rỗng & trùng tên (loại trừ chính nó).
+ * - Chức năng: Phân biệt filter theo ObjectId hay slug key; kiểm tra kiểu/độ dài/rỗng/trùng tên (loại trừ chính nó).
  * - Bước tiếp theo: Lưu và trả về document chính sách sau cập nhật (404 nếu không tìm thấy).
  */
 export const updatePolicyByKey = async (req, res) => {
   try {
-    const { key } = req.params;
-    const { title, summary, content, isActive } = req.body;
+    const key = String(req.params?.key || '').trim();
+    if (!key) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thiếu định danh chính sách cần cập nhật.',
+      });
+    }
+
+    const { error: validationError, data } = parsePolicyFields(req.body, { requireTitle: false });
+    if (validationError) {
+      return res.status(400).json({
+        success: false,
+        message: validationError,
+      });
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng cung cấp thông tin cần cập nhật.',
+      });
+    }
 
     const isOid = mongoose.Types.ObjectId.isValid(key);
     const filter = isOid ? { _id: key } : { key };
 
-    const updateFields = {};
-    if (title !== undefined) {
-      const cleanTitle = typeof title === 'string' ? title.trim() : '';
-      if (!cleanTitle) {
-        return res.status(400).json({
-          success: false,
-          message: 'Tên chính sách không được để trống.',
-        });
-      }
-
+    if (data.title !== undefined) {
       const duplicate = await BusinessPolicy.findOne({
-        title: { $regex: new RegExp(`^${escapeRegex(cleanTitle)}$`, 'i') },
+        title: { $regex: new RegExp(`^${escapeRegex(data.title)}$`, 'i') },
         ...(isOid ? { _id: { $ne: key } } : { key: { $ne: key } }),
       });
       if (duplicate) {
         return res.status(400).json({
           success: false,
-          message: `Chính sách có tên "${cleanTitle}" đã tồn tại. Vui lòng chọn tên khác.`,
+          message: `Chính sách có tên "${data.title}" đã tồn tại. Vui lòng chọn tên khác.`,
         });
       }
-
-      updateFields.title = cleanTitle.slice(0, 200);
     }
-    if (typeof summary === 'string') updateFields.summary = summary.trim().slice(0, 500);
-    if (typeof content === 'string') updateFields.content = content.trim();
-    if (typeof isActive === 'boolean') updateFields.isActive = isActive;
 
     const updated = await BusinessPolicy.findOneAndUpdate(
       filter,
-      { $set: updateFields },
-      { returnDocument: 'after' }
+      { $set: data },
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!updated) {
@@ -234,7 +394,8 @@ export const updatePolicyByKey = async (req, res) => {
       data: updated,
     });
   } catch (error) {
-    return res.status(500).json({
+    const isClientError = error.code === 11000 || error.name === 'ValidationError' || error.name === 'CastError';
+    return res.status(isClientError ? 400 : 500).json({
       success: false,
       message: error.message || 'Không thể cập nhật chính sách.',
     });
@@ -249,7 +410,7 @@ export const updatePolicyByKey = async (req, res) => {
  */
 export const deletePolicy = async (req, res) => {
   try {
-    const { key: policyId } = req.params;
+    const policyId = String(req.params?.key || '').trim();
     if (!policyId) {
       return res.status(400).json({
         success: false,

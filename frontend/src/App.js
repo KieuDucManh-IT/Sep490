@@ -69,8 +69,6 @@ import OwnerPricingPage from './pages/owner/OwnerPricingPage';
 import OwnerAnalyticsPage from './pages/owner/OwnerAnalyticsPage';
 import { OwnerPerformanceRoute } from './pages/owner/owner-performance-page';
 import OwnerDisputesPage from './pages/owner/OwnerDisputesPage';
-import OwnerSettingsPage from './pages/owner/OwnerSettingsPage';
-import OwnerBranchesListPage from './pages/owner/OwnerBranchesListPage';
 import OwnerPoliciesPage from './pages/owner/OwnerPoliciesPage';
 import OwnerRentalOrdersPage from './pages/owner/OwnerRentalOrdersPage';
 import OwnerSaleOrdersPage from './pages/owner/OwnerSaleOrdersPage';
@@ -209,7 +207,7 @@ function App() {
         <Route
           path="/branch/dashboard"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}>
               <BranchAnalyticsPage />
             </ProtectedRoute>
           }
@@ -217,7 +215,7 @@ function App() {
         <Route
           path="/branch/analytics"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}>
               <BranchAnalyticsPage />
             </ProtectedRoute>
           }
@@ -225,7 +223,7 @@ function App() {
         <Route
           path="/branch/settings"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}>
               <BranchSettingsPage />
             </ProtectedRoute>
           }
@@ -236,7 +234,7 @@ function App() {
         <Route
           path="/branch/showroom"
           element={
-            <ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}>
               <BranchSettingsPage />
             </ProtectedRoute>
           }
@@ -349,7 +347,7 @@ function App() {
         <Route
           path="/owner/branches"
           element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <OwnerBranchesPage />
             </ProtectedRoute>
           }
@@ -357,7 +355,7 @@ function App() {
         <Route
           path="/owner/manage-shops"
           element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <OwnerBranchesPage />
             </ProtectedRoute>
           }
@@ -365,7 +363,7 @@ function App() {
         <Route
           path="/owner/shops"
           element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <OwnerBranchesPage />
             </ProtectedRoute>
           }
@@ -391,25 +389,9 @@ function App() {
           }
         />
         <Route
-          path="/owner/settings"
-          element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
-              <OwnerSettingsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/owner/branches-list"
-          element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
-              <OwnerBranchesListPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/owner/policies"
           element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
+            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
               <OwnerPoliciesPage />
             </ProtectedRoute>
           }
@@ -454,7 +436,10 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/admin/shops" element={<Navigate to="/owner/branches" replace />} />
+        <Route
+          path="/admin/dashboard"
+          element={<Navigate to="/admin/accounts" replace />}
+        />
         <Route
           path="/admin/moderation"
           element={
@@ -504,10 +489,10 @@ function App() {
         <Route path="/shop/products/new" element={<Navigate to="/owner/pricing" replace />} />
         <Route path="/shop/inventory" element={<Navigate to="/owner/pricing" replace />} />
         <Route path="/shop/pricing" element={<Navigate to="/owner/pricing" replace />} />
-        <Route path="/shop/settings" element={<Navigate to="/owner/settings" replace />} />
+        <Route path="/shop/settings" element={<Navigate to="/branch/settings" replace />} />
         <Route path="/shop/branches" element={<Navigate to="/owner/branches" replace />} />
-        <Route path="/shop/address" element={<Navigate to="/owner/settings" replace />} />
-        <Route path="/shop/store-info" element={<Navigate to="/owner/settings" replace />} />
+        <Route path="/shop/address" element={<Navigate to="/branch/settings" replace />} />
+        <Route path="/shop/store-info" element={<Navigate to="/branch/settings" replace />} />
 
         <Route path="/ops/shops" element={<Navigate to="/owner/branches" replace />} />
         <Route path="/ops/manage-shops" element={<Navigate to="/owner/branches" replace />} />

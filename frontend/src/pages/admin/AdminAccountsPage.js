@@ -24,8 +24,7 @@ import AdminEditAccountModal from '../../components/admin/accounts/AdminEditAcco
 import AdminResetPasswordModal from '../../components/admin/accounts/AdminResetPasswordModal';
 import AdminLockAccountModal from '../../components/admin/accounts/AdminLockAccountModal';
 import AdminToastContainer from '../../components/admin/accounts/AdminToastContainer';
-
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
+import apiClient from '../../services/api';
 
 export default function AdminAccountsPage() {
   const { user: currentUser } = useAuth();
@@ -77,7 +76,6 @@ export default function AdminAccountsPage() {
     phone: '',
     role: '',
     status: 'ACTIVE',
-    shopId: '',
     password: '',
     confirmPassword: ''
   });
@@ -101,10 +99,6 @@ export default function AdminAccountsPage() {
   const [editFormErrors, setEditFormErrors] = useState({});
   const avatarFileInputRef = useRef(null);
 
-  // --- Shops State from DB ---
-  const [shops, setShops] = useState([]);
-  const [loadingShops, setLoadingShops] = useState(false);
-
   // --- Reset Password State ---
   const [resetPwdValue, setResetPwdValue] = useState('');
   const [isResettingPwd, setIsResettingPwd] = useState(false);
@@ -124,13 +118,10 @@ export default function AdminAccountsPage() {
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      const [usersRes, statsRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/users`),
-        fetch(`${API_BASE_URL}/users/stats`)
+      const [usersJson, statsJson] = await Promise.all([
+        apiClient.get('/users'),
+        apiClient.get('/users/stats')
       ]);
-
-      const usersJson = await usersRes.json();
-      const statsJson = await statsRes.json();
 
       if (statsJson.success && statsJson.data) {
         setBackendStats(statsJson.data);
@@ -184,24 +175,8 @@ export default function AdminAccountsPage() {
     }
   };
 
-  const fetchShops = async () => {
-    try {
-      setLoadingShops(true);
-      const res = await fetch(`${API_BASE_URL}/shops?limit=100`);
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setShops(json.data);
-      }
-    } catch (err) {
-      console.error('Lỗi khi tải danh sách chi nhánh:', err);
-    } finally {
-      setLoadingShops(false);
-    }
-  };
-
   useEffect(() => {
     fetchUsers();
-    fetchShops();
   }, []);
 
   // --- Statistics Calculation ---
@@ -301,18 +276,13 @@ export default function AdminAccountsPage() {
 
     if (isCurrentlyLocked) {
       try {
-        const res = await fetch(`${API_BASE_URL}/users/${userId}/toggle-lock`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            reason: 'Quản trị viên mở khóa tài khoản',
-            adminId: currentUser?.id || currentUser?._id,
-            adminName: currentUser?.FullName || currentUser?.name || 'Quản trị viên',
-            adminEmail: currentUser?.Email || currentUser?.email || ''
-          })
+        const json = await apiClient.patch(`/users/${userId}/toggle-lock`, {
+          reason: 'Quản trị viên mở khóa tài khoản',
+          adminId: currentUser?.id || currentUser?._id,
+          adminName: currentUser?.FullName || currentUser?.name || 'Quản trị viên',
+          adminEmail: currentUser?.Email || currentUser?.email || ''
         });
-        const json = await res.json();
-        if (json.success) {
+        if (json?.success) {
           const serverHistory = json.data?.LockHistory;
           setUsers(prev => prev.map(u => {
             if (u.id === userId) {
@@ -372,18 +342,13 @@ export default function AdminAccountsPage() {
     }
     setIsLocking(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/users/${lockReasonTarget}/toggle-lock`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reason,
-          adminId: currentUser?.id || currentUser?._id,
-          adminName: currentUser?.FullName || currentUser?.name || 'Quản trị viên',
-          adminEmail: currentUser?.Email || currentUser?.email || ''
-        })
+      const json = await apiClient.patch(`/users/${lockReasonTarget}/toggle-lock`, {
+        reason,
+        adminId: currentUser?.id || currentUser?._id,
+        adminName: currentUser?.FullName || currentUser?.name || 'Quản trị viên',
+        adminEmail: currentUser?.Email || currentUser?.email || ''
       });
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         const serverHistory = json.data?.LockHistory;
         setUsers(prev => prev.map(u => {
           if (u.id === lockReasonTarget) {
@@ -534,7 +499,6 @@ export default function AdminAccountsPage() {
       role: ['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner', 'branch_manager', 'warehouse_manager', 'warehouseManager', 'warehouse_staff', 'warehousestaff'].includes(user.role)
         ? (user.role === 'warehouseManager' ? 'warehouse_manager' : (user.role === 'warehousestaff' ? 'warehouse_staff' : (['shopOwner', 'shop_owner', 'owner', 'SHOP_OWNER'].includes(user.role) ? 'SHOP_OWNER' : user.role)))
         : 'warehouse_staff',
-      shopId: (user.role === 'branch_manager') ? (user.shopId || '') : '',
       status: user.status || 'ACTIVE'
     });
     setEditFormErrors({});
@@ -614,32 +578,20 @@ export default function AdminAccountsPage() {
     }
     setEditFormErrors({});
 
-    const isBranchMgr = editForm.role === 'branch_manager';
-    if (isBranchMgr && !editForm.shopId) {
-      setEditFormErrors(prev => ({ ...prev, shopId: 'Vui lòng chọn cơ sở / chi nhánh phân công cho Quản lý chi nhánh' }));
-      showToast('Vui lòng chọn cơ sở / chi nhánh phân công cho Quản lý chi nhánh!', 'warning');
-      return;
-    }
-
     try {
-      const res = await fetch(`${API_BASE_URL}/users/${selectedUser.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          FullName: editForm.name,
-          Role: editForm.role,
-          Status: editForm.status.toLowerCase(),
-          Phone: editForm.phone,
-          Address: editForm.address,
-          DateOfBirth: editForm.dob,
-          Gender: editForm.gender,
-          Avatar: editForm.avatar,
-          shopId: isBranchMgr ? (editForm.shopId || null) : null
-        })
+      const json = await apiClient.put(`/users/${selectedUser.id}`, {
+        FullName: editForm.name,
+        Role: editForm.role,
+        Status: editForm.status.toLowerCase(),
+        Phone: editForm.phone,
+        Address: editForm.address,
+        DateOfBirth: editForm.dob,
+        Gender: editForm.gender,
+        Avatar: editForm.avatar,
       });
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         await fetchUsers();
+        const savedUser = json.data || {};
         setSelectedUser(prev => prev ? {
           ...prev,
           name: editForm.name,
@@ -649,23 +601,19 @@ export default function AdminAccountsPage() {
           gender: editForm.gender,
           avatar: editForm.avatar || null,
           role: editForm.role,
-          shopId: isBranchMgr ? (editForm.shopId || '') : '',
-          shopName: isBranchMgr
-            ? (shops.find(s => String(s._id) === String(editForm.shopId))?.name || (editForm.shopId ? prev.shopName : ''))
-            : (['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(editForm.role) ? 'Tất cả chi nhánh' : ''),
-          shopCity: isBranchMgr
-            ? (shops.find(s => String(s._id) === String(editForm.shopId))?.city || (editForm.shopId ? prev.shopCity : ''))
-            : '',
+          shopId: savedUser.shopId || '',
+          shopName: savedUser.shopName || '',
+          shopCity: savedUser.shopCity || '',
           status: editForm.status
         } : null);
         setShowEditModal(false);
         showToast('Đã cập nhật thông tin hồ sơ thành công!', 'success');
       } else {
-        showToast(json.message || 'Lỗi khi cập nhật thông tin', 'error');
+        showToast(json?.message || 'Lỗi khi cập nhật thông tin', 'error');
       }
     } catch (err) {
       console.error('Lỗi cập nhật người dùng:', err);
-      showToast('Không thể kết nối máy chủ khi cập nhật thông tin', 'error');
+      showToast(err.message || 'Không thể kết nối máy chủ khi cập nhật thông tin', 'error');
     }
   };
 
@@ -703,8 +651,6 @@ export default function AdminAccountsPage() {
       errors.role = 'Hệ thống đã có tài khoản Chủ cửa hàng (Shop Owner). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!';
     } else if (addForm.role === 'warehouse_manager' && hasWarehouseManager) {
       errors.role = 'Hệ thống đã có tài khoản Quản lý kho (Warehouse Manager). Mỗi hệ thống chỉ cho phép duy nhất 1 tài khoản!';
-    } else if (addForm.role === 'branch_manager' && !addForm.shopId) {
-      errors.shopId = 'Vui lòng chọn cơ sở / chi nhánh phân công cho Quản lý chi nhánh';
     }
 
     if (!addForm.password) {
@@ -725,25 +671,17 @@ export default function AdminAccountsPage() {
       return;
     }
 
-    const isBranchMgr = addForm.role === 'branch_manager';
-
     setIsSubmittingAdd(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/users`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          FullName: addForm.name.trim(),
-          Email: addForm.email.trim(),
-          Role: addForm.role,
-          Status: addForm.status.toLowerCase(),
-          Password: addForm.password,
-          Phone: addForm.phone.trim(),
-          shopId: isBranchMgr ? (addForm.shopId || null) : null
-        })
+      const json = await apiClient.post('/users', {
+        FullName: addForm.name.trim(),
+        Email: addForm.email.trim(),
+        Role: addForm.role,
+        Status: addForm.status.toLowerCase(),
+        Password: addForm.password,
+        Phone: addForm.phone.trim(),
       });
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         await fetchUsers();
         setShowAddModal(false);
         setAddForm({
@@ -752,21 +690,23 @@ export default function AdminAccountsPage() {
           phone: '',
           role: '',
           status: 'ACTIVE',
-          shopId: '',
           password: '',
           confirmPassword: ''
         });
         setAddFormErrors({});
         showToast('Đã tạo tài khoản người dùng mới thành công!', 'success');
       } else {
-        if (json.message && json.message.toLowerCase().includes('email')) {
+        if (json?.message && json.message.toLowerCase().includes('email')) {
           setAddFormErrors(prev => ({ ...prev, email: 'Email đã tồn tại trong hệ thống' }));
         }
-        showToast(json.message || 'Lỗi khi tạo tài khoản', 'error');
+        showToast(json?.message || 'Lỗi khi tạo tài khoản', 'error');
       }
     } catch (err) {
       console.error('Lỗi khi tạo người dùng mới:', err);
-      showToast('Không thể kết nối máy chủ khi tạo tài khoản', 'error');
+      if (err.message && err.message.toLowerCase().includes('email')) {
+        setAddFormErrors(prev => ({ ...prev, email: 'Email đã tồn tại trong hệ thống' }));
+      }
+      showToast(err.message || 'Không thể kết nối máy chủ khi tạo tài khoản', 'error');
     } finally {
       setIsSubmittingAdd(false);
     }
@@ -811,22 +751,19 @@ export default function AdminAccountsPage() {
 
     setIsResettingPwd(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/users/${selectedUser.id}/reset-password`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: cleanPwd })
+      const json = await apiClient.patch(`/users/${selectedUser.id}/reset-password`, {
+        password: cleanPwd
       });
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         showToast(json.message || `Đã đặt lại mật khẩu và gửi email thành công tới ${selectedUser.email}!`, 'success');
         setShowResetPwdModal(false);
         await fetchUsers();
       } else {
-        showToast(json.message || 'Lỗi khi đặt lại mật khẩu', 'error');
+        showToast(json?.message || 'Lỗi khi đặt lại mật khẩu', 'error');
       }
     } catch (err) {
       console.error('Lỗi khi đặt lại mật khẩu:', err);
-      showToast('Không thể kết nối máy chủ khi đặt lại mật khẩu', 'error');
+      showToast(err.message || 'Không thể kết nối máy chủ khi đặt lại mật khẩu', 'error');
     } finally {
       setIsResettingPwd(false);
     }
@@ -982,8 +919,6 @@ export default function AdminAccountsPage() {
         setShowAddConfirmPwd={setShowAddConfirmPwd}
         isSubmittingAdd={isSubmittingAdd}
         onSubmit={handleCreateUser}
-        shops={shops}
-        loadingShops={loadingShops}
         hasShopOwner={hasShopOwner}
         hasWarehouseManager={hasWarehouseManager}
       />
@@ -1001,8 +936,6 @@ export default function AdminAccountsPage() {
         onAvatarChange={handleAvatarFileChange}
         onRemoveAvatar={handleRemoveAvatar}
         onSubmit={handleSaveEdit}
-        shops={shops}
-        loadingShops={loadingShops}
         hasShopOwner={hasShopOwner}
         hasWarehouseManager={hasWarehouseManager}
       />

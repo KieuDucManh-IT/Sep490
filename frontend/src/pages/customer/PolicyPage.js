@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { getPublicPolicies } from "../../services/businessPolicyService";
+import { parsePolicyContentBlocks } from "../../utils/policyFormatter";
 import {
   Sparkles,
   Phone,
@@ -13,67 +14,40 @@ import {
 import "../../styles/PolicyPage.css";
 
 /**
- * [UC-71] Phân tích và định dạng nội dung chính sách dạng văn bản thuần thành cấu trúc HTML dễ đọc.
- * - Nhận vào chuỗi nội dung nhiều dòng -> tách tiêu đề mục số/La Mã (`1.`, `I.`) thành `<h3>`, gạch đầu dòng (`-`, `*`) gom vào danh sách `<ul>` qua `flushList()`, các đoạn còn lại render `<p>`.
- * - Bước tiếp theo: Trả về mảng JSX elements cho `formattedContent` trong `PolicyPage` hiển thị ở khung nội dung chính sách.
+ * [UC-71] Chuyển đổi văn bản điều khoản thành JSX thông qua formatter dùng chung.
  */
 function renderFormattedContent(text) {
-  if (!text) return null;
+  const blocks = parsePolicyContentBlocks(text);
+  if (blocks.length === 0) return null;
 
-  const lines = text.split("\n");
-  const elements = [];
-  let currentList = [];
-
-  // Gom các dòng gạch đầu dòng liên tiếp thành một khối <ul> hoàn chỉnh trước khi chuyển sang đoạn văn hoặc tiêu đề khác
-  const flushList = () => {
-    if (currentList.length > 0) {
-      elements.push(
-        <ul key={`ul-${elements.length}`} className="policy-article-list">
-          {currentList.map((item, idx) => (
-            <li key={idx} className="policy-article-list-item">
+  return blocks.map((block, idx) => {
+    if (block.type === "heading") {
+      return (
+        <h3 key={`h3-${idx}`} className="policy-section-heading">
+          <span className="policy-heading-marker" aria-hidden="true">
+            <ChevronRight size={16} />
+          </span>
+          <span>{block.text}</span>
+        </h3>
+      );
+    }
+    if (block.type === "list") {
+      return (
+        <ul key={`ul-${idx}`} className="policy-article-list">
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx} className="policy-article-list-item">
               <span>{item}</span>
             </li>
           ))}
         </ul>
       );
-      currentList = [];
     }
-  };
-
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    if (!trimmed) {
-      flushList();
-      return;
-    }
-
-    // Tiêu đề mục số: vd "1. Thời Hạn Thuê" hoặc "I. Điều Kiện Chung"
-    if (/^\d+\./.test(trimmed) || /^[IVXLCDM]+\./.test(trimmed)) {
-      flushList();
-      elements.push(
-        <h3 key={`h3-${idx}`} className="policy-section-heading">
-          <span className="policy-heading-marker" aria-hidden="true">
-            <ChevronRight size={16} />
-          </span>
-          <span>{trimmed}</span>
-        </h3>
-      );
-    }
-    // Gạch đầu dòng: vd "- Nội dung" hoặc "* Nội dung"
-    else if (trimmed.startsWith("-") || trimmed.startsWith("*")) {
-      currentList.push(trimmed.substring(1).trim());
-    } else {
-      flushList();
-      elements.push(
-        <p key={`p-${idx}`} className="policy-article-paragraph">
-          {trimmed}
-        </p>
-      );
-    }
+    return (
+      <p key={`p-${idx}`} className="policy-article-paragraph">
+        {block.text}
+      </p>
+    );
   });
-
-  flushList();
-  return elements;
 }
 
 export default function PolicyPage() {

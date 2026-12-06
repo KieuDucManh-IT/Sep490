@@ -911,7 +911,7 @@ export const getMySalesOrders = async ({
         select: 'name address city phone shopId',
         populate: {
           path: 'shopId',
-          select: 'name address phone latitude longitude isHQ',
+          select: 'name address phone latitude longitude',
         },
       })
       .lean(),

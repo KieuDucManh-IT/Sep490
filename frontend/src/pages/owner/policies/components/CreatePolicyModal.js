@@ -8,7 +8,15 @@ import { Plus, Sparkles, FileText, CheckCircle2, AlertCircle } from 'lucide-reac
  *   kiểm tra rỗng & trùng tên ngay trên client trước khi gửi.
  * - Bước tiếp theo: Khi submit gọi onCreate() -> OwnerPoliciesPage.handleCreatePolicy() -> POST /api/shops/policies.
  */
-function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicies = [] }) {
+function CreatePolicyModal({
+  show,
+  onHide,
+  onCreate,
+  isCreating,
+  existingPolicies = [],
+  submitError = '',
+  onClearSubmitError,
+}) {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [content, setContent] = useState('');
@@ -103,10 +111,10 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
       <form id="create-policy-form" onSubmit={handleSubmit}>
         {/* Thân hộp thoại gồm 3 phần: Nhận diện, Nội dung điều khoản và Trạng thái hiển thị */}
         <div className="vestora-modal-body">
-          {validationError ? (
+          {validationError || submitError ? (
             <div className="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center gap-2 small" role="alert">
               <AlertCircle size={15} className="flex-shrink-0" />
-              <span>{validationError}</span>
+              <span>{validationError || submitError}</span>
             </div>
           ) : null}
 
@@ -139,6 +147,7 @@ function CreatePolicyModal({ show, onHide, onCreate, isCreating, existingPolicie
                 onChange={(e) => {
                   setTitle(e.target.value);
                   if (validationError) setValidationError('');
+                  if (submitError && onClearSubmitError) onClearSubmitError();
                 }}
                 required
               />

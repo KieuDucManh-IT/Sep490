@@ -499,7 +499,7 @@ export function useBranchSettingsForm() {
         return;
       }
 
-      const errs = validateBranchSettingsForm(formData);
+      const errs = validateBranchSettingsForm(formData, { requireWard: wards.length > 0 });
       setFormErrors(errs);
       if (Object.keys(errs).length > 0) {
         const firstKey = Object.keys(errs)[0];
@@ -558,7 +558,7 @@ export function useBranchSettingsForm() {
         setSaving(false);
       }
     },
-    [formData, shop, saving, provinces.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
+    [formData, shop, saving, provinces.length, wards.length, showToast, syncBranchStorage, uploadingAvatar, uploadingBanner]
   );
 
   /**

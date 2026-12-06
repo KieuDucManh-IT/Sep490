@@ -1115,20 +1115,33 @@
   padding: 2px 4px;
 }
 
-.taskbar-select-filter {
-  padding: 6px 12px;
-  font-size: 13px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  background: #F8FAFC;
-  color: #334155;
-  outline: none;
-  cursor: pointer;
+.taskbar-city-select-wrap {
+  min-width: 215px;
+  max-width: 260px;
 }
 
-.taskbar-select-filter:focus {
-  background: #FFFFFF;
-  border-color: #0F172A;
+.taskbar-city-select-wrap .vestora-select-control {
+  min-height: 34px !important;
+  padding: 5px 12px !important;
+  border-radius: 8px !important;
+  border-color: #E2E8F0 !important;
+  background: #F8FAFC !important;
+}
+
+.taskbar-city-select-wrap .vestora-select-control.active {
+  background: #FFFFFF !important;
+  border-color: #D97706 !important;
+}
+
+.taskbar-city-select-wrap .vestora-select-dropdown {
+  min-width: 270px;
+}
+
+@media (max-width: 640px) {
+  .taskbar-city-select-wrap {
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .taskbar-status-segmented {
@@ -1328,6 +1341,138 @@
 
 .vestora-modal-dialog.modal-danger {
   max-width: 540px !important;
+}
+
+.vestora-modal-dialog.assign-manager-modal-dialog {
+  max-width: 720px !important;
+  width: calc(100% - 2rem);
+}
+
+.vestora-modal-dialog.assign-manager-modal-dialog .modal-content {
+  overflow: visible !important;
+}
+
+.vestora-modal-dialog.assign-manager-modal-dialog .vestora-modal-header {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.vestora-modal-dialog.assign-manager-modal-dialog .vestora-modal-body {
+  overflow: visible !important;
+  padding: 28px 32px !important;
+  min-height: 350px;
+}
+
+.vestora-modal-dialog.assign-manager-modal-dialog .vestora-modal-footer {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.assign-manager-modal-dialog .vestora-select-control {
+  min-height: 48px !important;
+  padding: 11px 16px !important;
+}
+
+.assign-manager-modal-dialog .vestora-select-dropdown div[role="listbox"] {
+  max-height: 260px !important;
+}
+
+.assign-branch-summary-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+}
+
+.assign-branch-summary-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #F1F5F9;
+  color: #0F172A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.assign-branch-summary-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.assign-branch-summary-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.3;
+}
+
+.assign-branch-summary-meta {
+  font-size: 12.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.assign-manager-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+}
+
+.assign-manager-preview-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.assign-manager-preview-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.assign-manager-preview-contact {
+  font-size: 12.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.assign-manager-ready-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+@media (max-height: 640px), (max-width: 576px) {
+  .vestora-modal-dialog.assign-manager-modal-dialog .modal-content {
+    overflow: hidden !important;
+  }
+
+  .vestora-modal-dialog.assign-manager-modal-dialog .vestora-modal-body {
+    overflow-y: auto !important;
+    min-height: auto;
+    padding: 20px !important;
+  }
+
+  .assign-branch-summary-card,
+  .assign-manager-preview-card {
+    flex-wrap: wrap;
+  }
 }
 
 .vestora-modal-dialog .modal-content {

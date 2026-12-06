@@ -142,7 +142,7 @@ export default function OwnerTopHeader({
     if (path === '/owner/pricing') return 'Bảng Giá & Tiền Đặt Cọc';
     if (path === '/owner/analytics') return 'Báo Cáo Tài Chính Chuỗi';
     if (path === '/owner/disputes') return 'Khiếu Nại & Tiền Đặt Cọc';
-    if (path === '/owner/settings') return 'Hồ Sơ Cửa Hàng & Ghim Map';
+    if (path === '/owner/policies') return 'Chính Sách Vận Hành Chuỗi';
 
     return isBranchManager ? 'Bảng Điều Khiển Chi Nhánh' : 'Bảng Điều Khiển Chuỗi';
   }, [breadcrumb, location.pathname, isBranchManager]);

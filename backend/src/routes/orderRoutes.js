@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireExactRole } from '../middlewares/errorMiddleware.js';
 import {
   getRentalOrdersHandler,
   getRentalOrderByIdHandler,
@@ -20,8 +20,8 @@ router.get('/my-rentals', getCustomerRentalOrdersHandler);
 router.get('/my-sales', getCustomerSalesOrdersHandler);
 router.post('/checkout', createCustomerRentalOrderHandler);
 
-// Tất cả endpoints dưới đây yêu cầu role giám sát
-router.use(requireRoles('branch_manager', 'shop_owner', 'owner', 'admin'));
+// Tất cả endpoints dưới đây yêu cầu role giám sát (không cho Admin bypass)
+router.use(requireExactRole('branch_manager', 'shop_owner', 'owner'));
 
 // Giám sát Đơn Thuê
 router.get('/rentals', getRentalOrdersHandler);

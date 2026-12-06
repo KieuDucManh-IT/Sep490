@@ -157,6 +157,40 @@ const normalizeRole = (r) =>
     .toLowerCase()
     .replace(/[\s_-]/g, '');
 
+const escapeRegex = (val) => String(val || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const buildMonitoringSearchOr = async (search) => {
+  const trimmed = String(search || '').trim();
+  if (!trimmed) return null;
+
+  const rx = { $regex: escapeRegex(trimmed), $options: 'i' };
+  const matchedUsers = await User.find({
+    $or: [
+      { FullName: rx },
+      { Email: rx },
+      { 'Information.Phone': rx },
+    ],
+  })
+    .select('_id')
+    .lean();
+
+  const customerIds = matchedUsers.map((u) => u._id);
+  return [
+    { orderCode: rx },
+    { 'shippingAddress.receiverName': rx },
+    { 'shippingAddress.phone': rx },
+    ...(customerIds.length ? [{ customerId: { $in: customerIds } }] : []),
+  ];
+};
+
+const applyOrGroups = (filter, orGroups = []) => {
+  if (orGroups.length === 1) {
+    filter.$or = orGroups[0];
+  } else if (orGroups.length > 1) {
+    filter.$and = orGroups.map(($or) => ({ $or }));
+  }
+};
+
 const isLocationAllowed = (scope, orderLocationId) => {
   if (!scope || !scope.locationFilter) return true;
   const targetId = String(orderLocationId?._id || orderLocationId || '');
@@ -166,7 +200,11 @@ const isLocationAllowed = (scope, orderLocationId) => {
   return String(scope.locationFilter) === targetId;
 };
 
-export const resolveLocationScope = async (user, requestedBranchId = '') => {
+export const resolveLocationScope = async (
+  user,
+  requestedBranchId = '',
+  { allowAdmin = true } = {}
+) => {
   const role = normalizeRole(user?.Role || user?.role);
 
   if (role === 'branchmanager') {
@@ -252,18 +290,20 @@ export const resolveLocationScope = async (user, requestedBranchId = '') => {
     };
   }
 
-  if (['shopowner', 'owner', 'admin'].includes(role)) {
+  const allowedChainRoles = allowAdmin ? ['shopowner', 'owner', 'admin'] : ['shopowner', 'owner'];
+  if (allowedChainRoles.includes(role)) {
     if (requestedBranchId) {
       if (!mongoose.isValidObjectId(requestedBranchId)) {
         throw fail('Mã chi nhánh không hợp lệ.', 400);
       }
 
-      const shop = await Shop.findById(requestedBranchId)
-        .select('_id name code address phone')
+      const rawShop = await Shop.findById(requestedBranchId)
+        .select('_id name code address phone isDeleted')
         .lean();
+      const shop = rawShop && !rawShop.isDeleted ? rawShop : null;
 
       let storeLocations = [];
-      if (mongoose.connection && mongoose.connection.readyState === 1) {
+      if (!rawShop?.isDeleted && mongoose.connection && mongoose.connection.readyState === 1) {
         storeLocations = (await InventoryLocation.find({
           shopId: requestedBranchId,
           status: 'active',
@@ -272,7 +312,7 @@ export const resolveLocationScope = async (user, requestedBranchId = '') => {
           .lean()) || [];
       }
 
-      if (!storeLocations.length) {
+      if (!rawShop?.isDeleted && !storeLocations.length) {
         const single = await InventoryLocation.findOne({
           shopId: requestedBranchId,
           type: 'store',
@@ -321,20 +361,21 @@ export const getRentalOrders = async (user, query = {}) => {
   const limit = Math.max(1, Math.min(100, parseInt(query.limit, 10) || 10));
   const skip = (page - 1) * limit;
 
-  const scope = await resolveLocationScope(user, branchId);
+  const scope = await resolveLocationScope(user, branchId, { allowAdmin: false });
   const filter = {};
 
   if (scope.locationFilter) {
     filter.locationId = scope.locationFilter;
   }
 
+  const orGroups = [];
   const activeStatus = (status || rentalStatus || '').trim();
   if (activeStatus && activeStatus !== 'all') {
     if (activeStatus === 'overdue') {
-      filter.$or = [
+      orGroups.push([
         { rentalStatus: 'overdue' },
-        { rentalStatus: 'renting', dueDate: { $lt: new Date() } },
-      ];
+        { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: new Date() } },
+      ]);
     } else if (activeStatus === 'confirmed') {
       filter.rentalStatus = { $in: ['confirmed', 'draft'] };
     } else {
@@ -352,24 +393,9 @@ export const getRentalOrders = async (user, query = {}) => {
     }
   }
 
-  const trimmedSearch = (search || '').trim();
-  if (trimmedSearch) {
-    const matchedUsers = await User.find({
-      $or: [
-        { FullName: { $regex: trimmedSearch, $options: 'i' } },
-        { Email: { $regex: trimmedSearch, $options: 'i' } },
-        { 'Information.Phone': { $regex: trimmedSearch, $options: 'i' } },
-      ],
-    })
-      .select('_id')
-      .lean();
-
-    const customerIds = matchedUsers.map((u) => u._id);
-    filter.$or = [
-      { orderCode: { $regex: trimmedSearch, $options: 'i' } },
-      { customerId: { $in: customerIds } },
-    ];
-  }
+  const searchOr = await buildMonitoringSearchOr(search);
+  if (searchOr) orGroups.push(searchOr);
+  applyOrGroups(filter, orGroups);
 
   const [totalItems, orders] = await Promise.all([
     RentalOrder.countDocuments(filter),
@@ -411,7 +437,7 @@ export const getRentalOrders = async (user, query = {}) => {
           .lean()
       : [],
     orderIds.length
-      ? OrderShipment.find({ orderId: { $in: orderIds } })
+      ? OrderShipment.find({ orderType: 'rental', orderId: { $in: orderIds } })
           .sort({ createdAt: -1 })
           .lean()
       : [],
@@ -502,7 +528,7 @@ export const getRentalOrderById = async (user, id) => {
     throw fail('Không tìm thấy đơn thuê yêu cầu.', 404);
   }
 
-  const scope = await resolveLocationScope(user);
+  const scope = await resolveLocationScope(user, '', { allowAdmin: false });
   const isRentalManagerOfShop =
     order.locationId?.shopId?.managerId &&
     String(order.locationId.shopId.managerId) === String(user._id);
@@ -584,7 +610,7 @@ export const getSalesOrders = async (user, query = {}) => {
   const limit = Math.max(1, Math.min(100, parseInt(query.limit, 10) || 10));
   const skip = (page - 1) * limit;
 
-  const scope = await resolveLocationScope(user, branchId);
+  const scope = await resolveLocationScope(user, branchId, { allowAdmin: false });
   const filter = {};
 
   if (scope.locationFilter) {
@@ -610,23 +636,9 @@ export const getSalesOrders = async (user, query = {}) => {
     }
   }
 
-  const trimmedSearch = (search || '').trim();
-  if (trimmedSearch) {
-    const matchedUsers = await User.find({
-      $or: [
-        { FullName: { $regex: trimmedSearch, $options: 'i' } },
-        { Email: { $regex: trimmedSearch, $options: 'i' } },
-        { 'Information.Phone': { $regex: trimmedSearch, $options: 'i' } },
-      ],
-    })
-      .select('_id')
-      .lean();
-
-    const customerIds = matchedUsers.map((u) => u._id);
-    filter.$or = [
-      { orderCode: { $regex: trimmedSearch, $options: 'i' } },
-      { customerId: { $in: customerIds } },
-    ];
+  const searchOr = await buildMonitoringSearchOr(search);
+  if (searchOr) {
+    filter.$or = searchOr;
   }
 
   const [totalItems, orders] = await Promise.all([
@@ -669,7 +681,7 @@ export const getSalesOrders = async (user, query = {}) => {
           .lean()
       : [],
     orderIds.length
-      ? OrderShipment.find({ orderId: { $in: orderIds } })
+      ? OrderShipment.find({ orderType: 'sale', orderId: { $in: orderIds } })
           .sort({ createdAt: -1 })
           .lean()
       : [],
@@ -774,7 +786,7 @@ export const getSalesOrderById = async (user, id) => {
     throw fail('Không tìm thấy đơn bán yêu cầu.', 404);
   }
 
-  const scope = await resolveLocationScope(user);
+  const scope = await resolveLocationScope(user, '', { allowAdmin: false });
   const isRentalManagerOfShop =
     order.locationId?.shopId?.managerId &&
     String(order.locationId.shopId.managerId) === String(user._id);
@@ -850,7 +862,7 @@ export const getSalesOrderById = async (user, id) => {
  * Get Order Metrics (KPI overview) for Rentals and Sales
  */
 export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
-  const scope = await resolveLocationScope(user, branchId);
+  const scope = await resolveLocationScope(user, branchId, { allowAdmin: false });
   const matchRental = scope.locationFilter ? { locationId: scope.locationFilter } : {};
   const matchSales = scope.locationFilter ? { locationId: scope.locationFilter } : {};
 
@@ -867,7 +879,11 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
               $group: {
                 _id: null,
                 totalRentals: { $sum: 1 },
-                totalRentalFee: { $sum: '$rentalFee' },
+                totalRentalFee: {
+                  $sum: {
+                    $cond: [{ $ne: ['$rentalStatus', 'cancelled'] }, '$rentalFee', 0],
+                  },
+                },
                 totalDepositAmount: { $sum: '$depositAmount' },
               },
             },
@@ -924,7 +940,24 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
           ],
           completedRevenue: [
             { $match: { orderStatus: 'completed' } },
-            { $group: { _id: null, completedRevenue: { $sum: '$totalAmount' } } },
+            {
+              $group: {
+                _id: null,
+                completedRevenue: {
+                  $sum: {
+                    $max: [
+                      0,
+                      {
+                        $subtract: [
+                          { $ifNull: ['$totalAmount', 0] },
+                          { $ifNull: ['$refundedAmount', 0] },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            },
           ],
         },
       },
@@ -945,7 +978,7 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
     ...matchRental,
     $or: [
       { rentalStatus: 'overdue' },
-      { rentalStatus: 'renting', dueDate: { $lt: new Date() } },
+      { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: new Date() } },
     ],
   });
 
@@ -971,6 +1004,7 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
       draft: salesStatusMap.draft || 0,
       confirmed: (salesStatusMap.confirmed || 0) + (salesStatusMap.draft || 0),
       processing: salesStatusMap.processing || 0,
+      shipped: salesStatusMap.shipped || 0,
       completed: salesStatusMap.completed || 0,
       cancelled: salesStatusMap.cancelled || 0,
     },
@@ -1001,7 +1035,7 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
     }
   }
   if (query.search && String(query.search).trim()) {
-    filter.orderCode = { $regex: String(query.search).trim(), $options: 'i' };
+    filter.orderCode = { $regex: escapeRegex(String(query.search).trim()), $options: 'i' };
   }
 
   const orders = await RentalOrder.find(filter)
@@ -1019,9 +1053,11 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
 
   await attachProductImages(details);
 
-  const shipments = await OrderShipment.find({ orderId: { $in: orderIds } })
-    .sort({ createdAt: -1 })
-    .lean();
+  const shipments = orderIds.length
+    ? await OrderShipment.find({ orderType: 'rental', orderId: { $in: orderIds } })
+        .sort({ createdAt: -1 })
+        .lean()
+    : [];
 
   // Đồng bộ nhanh các vận đơn đang trong hành trình từ GHN
   const activeShipments = shipments.filter(
@@ -1066,7 +1102,6 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     phone,
     address,
     province,
-    district,
     ward,
     deliveryMethod = 'delivery',
     paymentMethod,
@@ -1110,10 +1145,8 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     phone: receiverPhone,
     street,
     ward: String(ward || '').trim(),
-    district: String(district || '').trim(),
     city,
     provinceId: Number.isFinite(Number(data.provinceId)) ? Number(data.provinceId) : null,
-    districtId: Number.isFinite(Number(data.districtId)) ? Number(data.districtId) : null,
     wardCode: data.wardCode ? String(data.wardCode).trim() : null,
     isNewAddress: Boolean(data.isNewAddress),
   };
@@ -1230,7 +1263,7 @@ export const getCustomerSalesOrders = async (user, query = {}) => {
     }
   }
   if (query.search && String(query.search).trim()) {
-    filter.orderCode = { $regex: String(query.search).trim(), $options: 'i' };
+    filter.orderCode = { $regex: escapeRegex(String(query.search).trim()), $options: 'i' };
   }
 
   const orders = await SalesOrder.find(filter)
@@ -1248,9 +1281,11 @@ export const getCustomerSalesOrders = async (user, query = {}) => {
 
   await attachProductImages(details);
 
-  const shipments = await OrderShipment.find({ orderId: { $in: orderIds } })
-    .sort({ createdAt: -1 })
-    .lean();
+  const shipments = orderIds.length
+    ? await OrderShipment.find({ orderType: 'sale', orderId: { $in: orderIds } })
+        .sort({ createdAt: -1 })
+        .lean()
+    : [];
 
   // Đồng bộ nhanh các vận đơn đang trong hành trình từ GHN
   const activeShipments = shipments.filter(

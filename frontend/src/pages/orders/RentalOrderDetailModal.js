@@ -86,6 +86,7 @@ export default function RentalOrderDetailModal({
       return;
     }
 
+    setReturnFlowOpen(false);
     let isMounted = true;
     setLoading(true);
     setError('');
@@ -121,7 +122,7 @@ export default function RentalOrderDetailModal({
   const customerPhone = order.shippingAddress?.phone || customerInfo?.Phone || customer.phone || 'Chưa cập nhật';
   const customerEmail = customer.Email || customer.email || '';
   const customerAddress = order.shippingAddress?.street
-    ? [order.shippingAddress.street, order.shippingAddress.ward, order.shippingAddress.district, order.shippingAddress.city].filter(Boolean).join(', ')
+    ? [order.shippingAddress.street, order.shippingAddress.ward, order.shippingAddress.city].filter(Boolean).join(', ')
     : (order.shippingAddress?.address || customerInfo?.Address || customerInfo?.AddressDetail || customer.address || 'Nhận tại cửa hàng');
   const items = detailData?.items || order.items || initialOrder?.items || [];
   const rawShipments = detailData?.shipments || order.shipments || [];
@@ -168,6 +169,7 @@ export default function RentalOrderDetailModal({
       <RentalReturnWorkflow
         show
         orderId={orderId}
+        readOnly={isReadOnly}
         onClose={() => {
           setReturnFlowOpen(false);
           refetchOrder();
@@ -175,6 +177,13 @@ export default function RentalOrderDetailModal({
       />
     );
   }
+
+  const hasReturnActivity =
+    ['partially_returned', 'returned'].includes(order.rentalStatus) ||
+    shipments.some((s) => s.shipmentType === 'return');
+  const canOpenReturnFlow = isReadOnly
+    ? hasReturnActivity
+    : order.rentalStatus !== 'cancelled';
 
   return (
     <>
@@ -210,6 +219,7 @@ export default function RentalOrderDetailModal({
               {isReadOnly ? (
                 <span className="order-readonly-badge">
                   <ShieldCheck size={12} />
+                  <span>Chỉ xem</span>
                 </span>
               ) : (
                 <span className="order-active-branch-badge">
@@ -356,7 +366,22 @@ export default function RentalOrderDetailModal({
                         </td>
                       </tr>
                     ) : (
-                      items.map((it, idx) => (
+                      items.map((it, idx) => {
+                        const qty = Math.max(1, Number(it.quantity || 1));
+                        const unitDaily =
+                          it.unitRentalFee ??
+                          it.rentalPrice ??
+                          it.price ??
+                          it.variantId?.productId?.rentalPricePerDay;
+                        const rowRentalTotal = it.lineTotal ?? (Number(unitDaily || 0) * qty);
+                        const unitDeposit =
+                          it.depositPerUnit ??
+                          it.depositAmount ??
+                          it.deposit ??
+                          it.variantId?.productId?.deposit;
+                        const rowDepositTotal = Number(unitDeposit || 0) * qty;
+
+                        return (
                         <tr key={it._id || idx}>
                           <td>
                             <div className="order-product-name">
@@ -368,7 +393,7 @@ export default function RentalOrderDetailModal({
                                 <span className="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-2">
                                   {Number(it.remainingQuantity || 0) === 0
                                     ? 'Đã trả đủ'
-                                    : `Đã trả: ${it.returnedQuantity}/${it.quantity || 1}`}
+                                    : `Đã trả: ${it.returnedQuantity}/${qty}`}
                                 </span>
                               )}
                             </div>
@@ -379,26 +404,27 @@ export default function RentalOrderDetailModal({
                             </span>
                           </td>
                           <td style={{ textAlign: 'center', fontWeight: 600 }}>
-                            {it.quantity || 1}
+                            {qty}
                           </td>
                           <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                            {formatCurrency(
-                              it.unitRentalFee ??
-                              it.rentalPrice ??
-                              it.price ??
-                              it.variantId?.productId?.rentalPricePerDay
+                            <div>{formatCurrency(rowRentalTotal)}</div>
+                            {unitDaily != null && (
+                              <div className="text-muted fw-normal" style={{ fontSize: '11px' }}>
+                                {formatCurrency(unitDaily)}/ngày/sp
+                              </div>
                             )}
                           </td>
                           <td style={{ textAlign: 'right', color: '#D97706', fontWeight: 600 }}>
-                            {formatCurrency(
-                              it.depositPerUnit ??
-                              it.depositAmount ??
-                              it.deposit ??
-                              it.variantId?.productId?.deposit
+                            <div>{formatCurrency(rowDepositTotal)}</div>
+                            {qty > 1 && unitDeposit != null && (
+                              <div className="text-muted fw-normal" style={{ fontSize: '11px' }}>
+                                {formatCurrency(unitDeposit)}/sp
+                              </div>
                             )}
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -623,7 +649,22 @@ export default function RentalOrderDetailModal({
       {/* 3. Modal Footer */}
       <div className="vestora-modal-footer">
         {isReadOnly ? (
-          <div className="d-flex justify-content-end w-100">
+          <div className="d-flex justify-content-end align-items-center gap-2 w-100">
+            {canOpenReturnFlow && (
+              <button
+                type="button"
+                className="btn-modal-primary d-flex align-items-center gap-1"
+                style={{
+                  background: '#059669',
+                  borderColor: '#059669',
+                }}
+                onClick={() => setReturnFlowOpen(true)}
+              >
+                <Search size={15} />
+                <span>Xem video / Kết quả trả đồ</span>
+              </button>
+            )}
+
             <button
               type="button"
               className="btn-modal-secondary px-4"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, ArrowDownNarrowWide, Store, Globe } from 'lucide-react';
+import { MapPin, ArrowDownNarrowWide, Store, Globe, AlertCircle, RotateCw } from 'lucide-react';
 import RadarShopCard from './RadarShopCard';
 
 /**
@@ -32,6 +32,8 @@ function RadarCardSkeleton() {
 export default function RadarSidebarList({
   stores,
   loading,
+  errorMessage = null,
+  onRetry,
   selectedStore,
   userLocation,
   onSelectStore,
@@ -57,6 +59,25 @@ export default function RadarSidebarList({
             <RadarCardSkeleton />
             <RadarCardSkeleton />
           </>
+        ) : errorMessage ? (
+          <div className="radar-empty-state" role="alert">
+            <div className="radar-empty-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <AlertCircle size={36} color="#DC2626" aria-hidden="true" />
+            </div>
+            <h3 className="radar-empty-title">Không thể tải danh sách cửa hàng</h3>
+            <p className="radar-empty-desc">{errorMessage}</p>
+            {onRetry && (
+              <button
+                type="button"
+                className="radar-empty-btn"
+                onClick={onRetry}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                <RotateCw size={14} aria-hidden="true" />
+                Thử lại
+              </button>
+            )}
+          </div>
         ) : stores.length === 0 ? (
           <div className="radar-empty-state">
             <div className="radar-empty-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

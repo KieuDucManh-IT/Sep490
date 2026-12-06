@@ -35,10 +35,10 @@
 
 .radar-sidebar-sort-tag {
   font-size: 11.5px;
-  color: var(--vestora-orange);
+  color: var(--vestora-accent-hover);
   font-weight: 600;
-  background: var(--vestora-orange-light);
-  border: 1px solid var(--vestora-orange-border);
+  background: var(--vestora-accent-light);
+  border: 1px solid var(--vestora-accent-border);
   padding: 4px 10px;
   border-radius: 999px;
   display: inline-flex;
@@ -76,20 +76,20 @@
 }
 
 .radar-shop-card:hover {
-  border-color: var(--vestora-orange);
+  border-color: var(--vestora-pin-active);
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
 }
 
 .radar-shop-card.selected {
-  border-color: var(--vestora-orange);
-  background: #fffdfb;
-  box-shadow: 0 0 0 1px var(--vestora-orange), 0 6px 18px rgba(234, 88, 12, 0.12);
+  border-color: var(--vestora-pin-active);
+  background: #fff8f1;
+  box-shadow: 0 0 0 1.5px var(--vestora-pin-active), 0 8px 22px rgba(255, 107, 0, 0.18);
 }
 
 .radar-shop-card:focus-visible {
-  border-color: var(--vestora-orange);
-  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
+  border-color: var(--vestora-pin-active);
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.24);
 }
 
 .radar-card-top-row {
@@ -154,9 +154,9 @@
 }
 
 .radar-card-distance-badge {
-  background: var(--vestora-orange-light);
-  border: 1px solid var(--vestora-orange-border);
-  color: var(--vestora-orange);
+  background: var(--vestora-pin-active-bg);
+  border: 1px solid var(--vestora-pin-active-border);
+  color: var(--vestora-pin-active-text);
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 10px;
@@ -201,7 +201,7 @@
 }
 
 .radar-phone-link:hover {
-  color: var(--vestora-orange);
+  color: var(--vestora-accent-hover);
   text-decoration: underline;
 }
 
@@ -234,13 +234,13 @@
 }
 
 .radar-btn-outline:hover {
-  background: var(--vestora-orange-light);
-  border-color: var(--vestora-orange-border);
-  color: var(--vestora-orange);
+  background: var(--vestora-accent-light);
+  border-color: var(--vestora-accent-border);
+  color: var(--vestora-accent-hover);
 }
 
 .radar-btn-outline:focus-visible {
-  outline: 2px solid var(--vestora-orange);
+  outline: 2px solid var(--vestora-accent);
 }
 
 .radar-btn-gold {
@@ -263,13 +263,14 @@
 }
 
 .radar-btn-gold:hover {
-  background: var(--vestora-orange);
-  border-color: var(--vestora-orange);
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+  background: var(--vestora-accent);
+  border-color: var(--vestora-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(91, 110, 78, 0.26);
 }
 
 .radar-btn-gold:focus-visible {
-  outline: 2px solid var(--vestora-orange);
+  outline: 2px solid var(--vestora-accent);
   outline-offset: 1px;
 }
 
@@ -310,13 +311,13 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--vestora-orange-light);
-  border: 1px solid var(--vestora-orange-border);
+  background: var(--vestora-accent-light);
+  border: 1px solid var(--vestora-accent-border);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 22px;
-  color: var(--vestora-orange);
+  color: var(--vestora-accent-hover);
   margin-bottom: 4px;
 }
 
@@ -339,9 +340,9 @@
 .radar-empty-btn {
   margin-top: 8px;
   padding: 8px 18px;
-  background: var(--vestora-orange-light);
-  border: 1px solid var(--vestora-orange-border);
-  color: var(--vestora-orange);
+  background: var(--vestora-accent-light);
+  border: 1px solid var(--vestora-accent-border);
+  color: var(--vestora-accent-hover);
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
@@ -350,7 +351,8 @@
 }
 
 .radar-empty-btn:hover {
-  background: var(--vestora-orange);
+  background: var(--vestora-accent);
+  border-color: var(--vestora-accent);
   color: #ffffff;
 }
 

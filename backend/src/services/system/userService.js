@@ -296,7 +296,7 @@ export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
         $inc: { WarningsCount: 1 },
         $push: { LockHistory: lockRecord },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     const toEmail = user.Email;
@@ -339,7 +339,7 @@ export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
       $set: { Status: newStatus },
       $push: { LockHistory: unlockRecord },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   return {
@@ -593,7 +593,7 @@ export async function updateStaffUser(id, body) {
   const user = await User.findByIdAndUpdate(
     id,
     { $set: updateData },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select('-PasswordHash');
 
   const managedShop = isTargetBranchMgr

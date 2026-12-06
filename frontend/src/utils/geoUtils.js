@@ -97,3 +97,17 @@ export const formatTravelTimeLabel = (minutes) => {
   }
   return `~${minutes} phút`;
 };
+
+/**
+ * [UC-43] Tạo URL Google Maps chỉ đường khi cả khách và cửa hàng có tọa độ hợp lệ, ngược lại tìm theo tên và địa chỉ.
+ */
+export const buildGoogleMapsUrl = (store, userLocation) => {
+  if (
+    isValidCoordinate(store?.latitude, store?.longitude) &&
+    isValidCoordinate(userLocation?.latitude, userLocation?.longitude)
+  ) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(userLocation.latitude)},${encodeURIComponent(userLocation.longitude)}&destination=${encodeURIComponent(store.latitude)},${encodeURIComponent(store.longitude)}`;
+  }
+  const query = [store?.name, store?.address].filter(Boolean).join(' ').trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+};

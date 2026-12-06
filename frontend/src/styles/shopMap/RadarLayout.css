@@ -4,20 +4,23 @@
    ========================================================================== */
 
 :root {
-  /* System Core Palette */
-  --vestora-orange: #ea580c;
-  --vestora-orange-hover: #c2410c;
-  --vestora-orange-light: #fff7ed;
-  --vestora-orange-border: #fed7aa;
-  --vestora-charcoal: var(--color-dark, #171717);
-  --vestora-charcoal-alt: var(--color-dark-alt, #1a1a1a);
+  /* System Core Palette aligned with VESTORA index.css */
+  --vestora-accent: var(--color-gold, #5b6e4e);
+  --vestora-accent-hover: var(--color-gold-dark, #435339);
+  --vestora-accent-light: var(--color-warm-bg, #eff2eb);
+  --vestora-accent-border: #cfd8c6;
+  --vestora-pin-active: #ff6b00;
+  --vestora-pin-active-text: #f97316;
+  --vestora-pin-active-bg: #fff7ed;
+  --vestora-pin-active-border: #fdba74;
+  --vestora-charcoal: var(--color-dark, #1f2421);
   --vestora-text-main: var(--color-text-primary, #2b2b2b);
   --vestora-text-muted: var(--color-text-secondary, #555555);
   --vestora-text-subtle: var(--color-text-muted, #737373);
-  --vestora-border: var(--color-border, #e5e0d8);
-  --vestora-border-subtle: #eeebe4;
+  --vestora-border: var(--color-border, #e2e6dc);
+  --vestora-border-subtle: #ebeede;
   --vestora-surface: var(--color-white, #ffffff);
-  --vestora-surface-alt: #fafaf9;
+  --vestora-surface-alt: var(--color-warm-bg-alt, #f4f6f1);
 
   /* Typography */
   --font-serif-display: var(--font-display, 'Newsreader', Georgia, serif);

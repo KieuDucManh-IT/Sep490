@@ -44,9 +44,9 @@
 }
 
 .radar-relocate-btn {
-  background: var(--vestora-orange-light);
-  border: 1px solid var(--vestora-orange-border);
-  color: var(--vestora-orange);
+  background: var(--vestora-accent-light);
+  border: 1px solid var(--vestora-accent-border);
+  color: var(--vestora-accent-hover);
   font-size: 12px;
   font-weight: 600;
   border-radius: 999px;
@@ -61,14 +61,14 @@
 }
 
 .radar-relocate-btn:hover:not(:disabled) {
-  background: var(--vestora-orange);
+  background: var(--vestora-accent);
   color: #ffffff;
-  border-color: var(--vestora-orange);
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
+  border-color: var(--vestora-accent);
+  box-shadow: 0 2px 8px rgba(91, 110, 78, 0.24);
 }
 
 .radar-relocate-btn:focus-visible {
-  outline: 2px solid var(--vestora-orange);
+  outline: 2px solid var(--vestora-accent);
   outline-offset: 2px;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .radius-pill-btn:focus-visible {
-  outline: 2px solid var(--vestora-orange);
+  outline: 2px solid var(--vestora-accent);
   outline-offset: 1px;
 }
 
@@ -164,8 +164,8 @@
 }
 
 .radar-search-input:focus {
-  border-color: var(--vestora-orange);
-  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
+  border-color: var(--vestora-accent);
+  box-shadow: 0 0 0 3px rgba(91, 110, 78, 0.14);
 }
 
 .radar-search-input::placeholder {

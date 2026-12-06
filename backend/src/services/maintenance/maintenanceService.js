@@ -248,7 +248,7 @@ export const startMaintenance = async (id, user) => {
   const updated = await ItemMaintenanceRecord.findOneAndUpdate(
     { _id: id, status: MAINTENANCE_STATUS.PENDING, isOpen: true },
     { $set: { status: MAINTENANCE_STATUS.IN_PROGRESS, startedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw appError('Phiếu không còn ở trạng thái chờ làm.', 409);
   return getMaintenanceRecord(id, user);
@@ -397,7 +397,7 @@ export const cancelMaintenance = async (id, user, validated = {}) => {
       const record = await ItemMaintenanceRecord.findOneAndUpdate(
         { _id: id, status: { $in: OPEN_STATUSES }, isOpen: true },
         { $set: set },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!record) throw appError('Chỉ có thể hủy phiếu đang chờ làm hoặc đang làm.', 409);
       const restoreStatus = ELIGIBLE_STATUSES.includes(record.previousItemStatus) ? record.previousItemStatus : 'unavailable';
@@ -482,7 +482,7 @@ export const decideDisposal = async (id, user, validated) => {
       const disposal = await ItemDisposal.findOneAndUpdate(
         { _id: id, status: DISPOSAL_STATUS.REQUESTED, isPending: true },
         { $set: set },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!disposal) throw appError('Đề xuất thanh lý đã được xử lý trước đó.', 409);
       if (String(disposal.locationId) !== String(central._id)) throw appError('Đề xuất thanh lý không thuộc kho tổng.', 409);

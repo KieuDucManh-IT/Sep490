@@ -35,6 +35,9 @@ export default function ShopMapPage() {
     locating,
     handleQuickGps,
     loading,
+    loadError,
+    dateError,
+    retryLoad,
     processedShops,
     selectedRadius,
     setSelectedRadius,
@@ -86,11 +89,12 @@ export default function ShopMapPage() {
     [navigate]
   );
 
-  // Đặt lại bộ lọc bán kính và ô tìm kiếm về mặc định (khi danh sách trống)
+  // Đặt lại bộ lọc bán kính, từ khóa và lọc còn hàng về mặc định (khi danh sách trống)
   const handleResetFilters = useCallback(() => {
     setSelectedRadius('ALL');
     setSearchTerm('');
-  }, [setSelectedRadius, setSearchTerm]);
+    setOnlyAvailable(false);
+  }, [setSelectedRadius, setSearchTerm, setOnlyAvailable]);
 
   return (
     <div className="shop-radar-page">
@@ -138,7 +142,7 @@ export default function ShopMapPage() {
       )}
 
       <section className="radar-header-hero" aria-labelledby="radar-page-title">
-        <h1 id="radar-page-title" className="radar-title">Danh Sách Cửa Hàng</h1>
+        <h1 id="radar-page-title" className="radar-title">Danh Sách Cửa Hàng Hoạt Động Trong Hệ Thống</h1>
       </section>
 
       <RadarControlsBar
@@ -157,12 +161,15 @@ export default function ShopMapPage() {
         onDueDateChange={setDueDate}
         onlyAvailable={onlyAvailable}
         onToggleOnlyAvailable={() => setOnlyAvailable((v) => !v)}
+        dateError={dateError}
       />
 
       <main className="radar-split-layout">
         <RadarSidebarList
           stores={processedShops}
           loading={loading}
+          errorMessage={loadError}
+          onRetry={retryLoad}
           selectedStore={selectedStore}
           userLocation={userLocation}
           onSelectStore={handleSelectStoreFromSidebar}

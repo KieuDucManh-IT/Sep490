@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   RotateCcw,
   Sparkles,
@@ -26,6 +26,8 @@ export {
   calculateAmountByPercent,
   calculateDeposit,
   calculateRentalPrice,
+  clampPercent,
+  validatePricingSubmission,
   fmtCurrency,
   formatDate,
 } from './pricing/utils/pricingHelpers';
@@ -77,6 +79,8 @@ export default function OwnerPricingPage() {
     handleQuickRentalPercent,
     handleDepositPercentChange,
     handleQuickDepositPercent,
+    handleManualRentalPriceChange,
+    handleManualDepositChange,
     handleSavePrice,
   } = usePricingData();
 
@@ -262,6 +266,8 @@ export default function OwnerPricingPage() {
         onQuickRentalPercent={handleQuickRentalPercent}
         onDepositPercentChange={handleDepositPercentChange}
         onQuickDepositPercent={handleQuickDepositPercent}
+        onManualRentalPriceChange={handleManualRentalPriceChange}
+        onManualDepositChange={handleManualDepositChange}
       />
     </div>
   );

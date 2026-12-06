@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import React, { memo } from 'react';
 import { Search, X, SlidersHorizontal, RotateCcw } from 'lucide-react';
 
 /**

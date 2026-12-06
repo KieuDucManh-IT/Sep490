@@ -129,7 +129,7 @@ export function requireShopOwnerOnly(req, res, next) {
     return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });
   }
   const userRole = normalizeRole(req.user.Role || req.user.role);
-  if (!["shopowner", "owner", "admin"].includes(userRole)) {
+  if (!["shopowner", "owner"].includes(userRole)) {
     return res.status(403).json({
       success: false,
       message: "Chỉ Shop Owner mới có quyền cấu hình bảng giá và tiền cọc.",

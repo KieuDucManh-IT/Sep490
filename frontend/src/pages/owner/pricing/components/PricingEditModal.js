@@ -1,4 +1,4 @@
-import { useRef, memo } from 'react';
+import React, { useRef, memo } from 'react';
 import { Modal } from 'react-bootstrap';
 import {
   AlertCircle,
@@ -36,6 +36,8 @@ function PricingEditModal({
   onQuickRentalPercent,
   onDepositPercentChange,
   onQuickDepositPercent,
+  onManualRentalPriceChange,
+  onManualDepositChange,
 }) {
   const salePriceInputRef = useRef(null);
 
@@ -47,6 +49,10 @@ function PricingEditModal({
   };
 
   if (!editingItem) return null;
+
+  const tagKey = String(editingItem.tag || '').trim().toLowerCase();
+  const isSaleOnly = tagKey === 'sale';
+  const isManualAmountMode = !isSaleOnly && Number(editForm.salePrice || 0) <= 0;
 
   return (
     <Modal
@@ -112,7 +118,9 @@ function PricingEditModal({
                 Cập Nhật Thành Công!
               </h4>
               <p className="pricing-modal-success-desc">
-                Đã lưu biểu phí thuê và tiền cọc mới cho toàn bộ các kích cỡ/màu sắc của mẫu trang phục này.
+                {isSaleOnly
+                  ? 'Đã lưu giá bán niêm yết mới cho mẫu trang phục này.'
+                  : 'Đã lưu biểu phí thuê và tiền cọc mới cho mẫu trang phục này.'}
               </p>
             </div>
           </div>
@@ -122,205 +130,293 @@ function PricingEditModal({
               <div className="modal-section-header">
                 <span className="modal-section-title">
                   <Tag size={14} className="text-warning" aria-hidden="true" />
-                  <span>1. Giá Trị Định Giá Sản Phẩm (Kho / Bán)</span>
+                  <span>
+                    {isSaleOnly
+                      ? '1. Giá Bán Niêm Yết Sản Phẩm'
+                      : '1. Giá Trị Định Giá Sản Phẩm (Kho / Bán)'}
+                  </span>
                 </span>
-                <span className="badge bg-light text-dark border">Giá trị ước tính</span>
+                <span className="badge bg-light text-dark border">
+                  {isSaleOnly ? 'Bắt buộc > 0' : 'Giá trị ước tính'}
+                </span>
               </div>
 
               <div className="pricing-form-group">
                 <label htmlFor="input-sale-price" className="modal-field-label">
-                  <span>Giá trị mặt hàng / Giá bán định giá từ kho (VND)</span>
-                  <span className="req" aria-hidden="true">*</span>
+                  <span>
+                    {isSaleOnly
+                      ? 'Giá bán niêm yết (VND)'
+                      : 'Giá trị mặt hàng / Giá bán định giá từ kho (VND)'}
+                  </span>
+                  {tagKey !== 'rental' ? <span className="req" aria-hidden="true">*</span> : null}
                 </label>
                 <div className="pricing-currency-input-wrap">
                   <input
                     ref={salePriceInputRef}
                     id="input-sale-price"
                     type="number"
-                    required
                     min="0"
                     step="1000"
                     inputMode="numeric"
                     value={editForm.salePrice}
                     onChange={(e) => onSalePriceChange(e.target.value)}
-                    placeholder="Nhập giá trị định giá của trang phục..."
+                    placeholder={
+                      tagKey === 'rental'
+                        ? 'Nhập giá trị trang phục (hoặc để 0 để nhập tay giá thuê & cọc)...'
+                        : 'Nhập giá trị định giá của trang phục...'
+                    }
                     className="pricing-input-control"
                     aria-describedby="sale-price-hint"
                   />
                   <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
                 </div>
                 <div id="sale-price-hint" className="pricing-input-hint">
-                  Định giá hiện tại: <strong>{fmtCurrency(editForm.salePrice)}</strong> (Khi thay đổi, giá thuê & tiền cọc bên dưới sẽ tự động tính lại).
+                  Định giá hiện tại: <strong>{fmtCurrency(editForm.salePrice)}</strong>{' '}
+                  {isSaleOnly
+                    ? '(Sản phẩm chỉ bán, không áp dụng giá thuê và tiền cọc).'
+                    : isManualAmountMode
+                    ? '(Giá trị trang phục = 0 VND: nhập trực tiếp giá thuê & tiền cọc bằng VND ở bên dưới).'
+                    : '(Khi thay đổi, giá thuê & tiền cọc bên dưới sẽ tự động tính lại).'}
                 </div>
               </div>
             </div>
 
-            {/* Khối 2: Cấu hình tự động Giá thuê mỗi ngày theo % */}
-            <div className="modal-section-card mb-3">
-              <div className="modal-section-header">
-                <span className="modal-section-title">
-                  <Calendar size={14} className="text-warning" aria-hidden="true" />
-                  <span>2. Tỷ Lệ Giá Thuê Theo Ngày (%)</span>
-                </span>
-                <span className="pricing-calc-tag amber-tag">
-                  {editForm.rentalPercent || 0}% / ngày
-                </span>
-              </div>
+            {/* Khối 2 & 3: Chỉ hiển thị với sản phẩm có cho thuê (rental / both / chưa phân loại) */}
+            {!isSaleOnly ? (
+              <>
+                {/* Khối 2: Giá thuê mỗi ngày (% theo giá trị hoặc nhập tay VND khi salePrice = 0) */}
+                <div className="modal-section-card mb-3">
+                  <div className="modal-section-header">
+                    <span className="modal-section-title">
+                      <Calendar size={14} className="text-warning" aria-hidden="true" />
+                      <span>
+                        {isManualAmountMode
+                          ? '2. Giá Thuê Theo Ngày (Nhập Tay VND)'
+                          : '2. Tỷ Lệ Giá Thuê Theo Ngày (%)'}
+                      </span>
+                    </span>
+                    <span className="pricing-calc-tag amber-tag">
+                      {isManualAmountMode ? 'Nhập tay VND' : `${editForm.rentalPercent || 0}% / ngày`}
+                    </span>
+                  </div>
 
-              {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Giá thuê/ngày */}
-              <div className="pricing-calc-input-row">
-                <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý giá thuê">
-                  <span className="pricing-preset-hint">Gợi ý nhanh:</span>
-                  {RENTAL_PRESETS.map((pct) => {
-                    const isSelected = Number(editForm.rentalPercent) === pct;
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => onQuickRentalPercent(pct)}
-                        className={`pricing-preset-btn ${isSelected ? 'active amber-preset' : ''}`}
-                      >
-                        {pct}%
-                      </button>
-                    );
-                  })}
+                  {isManualAmountMode ? (
+                    <div className="pricing-form-group">
+                      <label htmlFor="input-rental-price" className="modal-field-label">
+                        <span>Giá thuê mỗi ngày (VND)</span>
+                        <span className="req" aria-hidden="true">*</span>
+                      </label>
+                      <div className="pricing-currency-input-wrap">
+                        <input
+                          id="input-rental-price"
+                          type="number"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          value={editForm.rentalPricePerDay}
+                          onChange={(e) => onManualRentalPriceChange && onManualRentalPriceChange(e.target.value)}
+                          placeholder="Nhập giá thuê mỗi ngày (VND)..."
+                          className="pricing-input-control"
+                          aria-label="Giá thuê mỗi ngày (nhập tay VND)"
+                        />
+                        <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
+                      </div>
+                      <div className="pricing-input-hint">
+                        Khách hàng thanh toán <strong>{fmtCurrency(editForm.rentalPricePerDay)}</strong> / ngày thuê thực tế.
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Giá thuê/ngày */}
+                      <div className="pricing-calc-input-row">
+                        <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý giá thuê">
+                          <span className="pricing-preset-hint">Gợi ý nhanh:</span>
+                          {RENTAL_PRESETS.map((pct) => {
+                            const isSelected = Number(editForm.rentalPercent) === pct;
+                            return (
+                              <button
+                                key={pct}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => onQuickRentalPercent(pct)}
+                                className={`pricing-preset-btn ${isSelected ? 'active amber-preset' : ''}`}
+                              >
+                                {pct}%
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="pricing-percent-input-wrap">
+                          <input
+                            id="input-rental-percent"
+                            type="number"
+                            min="0"
+                            max="100"
+                            inputMode="numeric"
+                            value={editForm.rentalPercent}
+                            onChange={(e) => onRentalPercentChange(e.target.value)}
+                            placeholder="10"
+                            aria-label="Tỷ lệ % giá thuê theo ngày"
+                            className="pricing-percent-input"
+                          />
+                          <span className="pricing-percent-symbol" aria-hidden="true">%</span>
+                        </div>
+                      </div>
+
+                      {/* Thẻ hiển thị Giá thuê mỗi ngày do hệ thống tự động tính (chỉ đọc) */}
+                      <div className="pricing-locked-card rental-card">
+                        <div className="pricing-locked-card-top">
+                          <span className="pricing-locked-label rental-label">
+                            <Lock size={12} aria-hidden="true" />
+                            <span>Giá thuê mỗi ngày (Hệ thống tự tính):</span>
+                          </span>
+                          <span className="pricing-calc-tag amber-tag">
+                            Khoảng {editForm.rentalPercent || 0}% giá trị
+                          </span>
+                        </div>
+
+                        <output
+                          htmlFor="input-sale-price input-rental-percent"
+                          className="pricing-locked-val-row"
+                          aria-label="Giá thuê mỗi ngày tự động tính"
+                        >
+                          <span className="pricing-locked-val-number text-amber">
+                            {fmtCurrency(editForm.rentalPricePerDay)}
+                          </span>
+                          <span className="pricing-locked-val-unit">/ ngày</span>
+                        </output>
+
+                        <div className="pricing-locked-hint rental-hint">
+                          <Info size={12} aria-hidden="true" />
+                          <span>
+                            Khách hàng thanh toán <strong>{fmtCurrency(editForm.rentalPricePerDay)}</strong> cho mỗi ngày thuê thực tế.
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                <div className="pricing-percent-input-wrap">
-                  <input
-                    id="input-rental-percent"
-                    type="number"
-                    min="1"
-                    max="100"
-                    inputMode="numeric"
-                    value={editForm.rentalPercent}
-                    onChange={(e) => onRentalPercentChange(e.target.value)}
-                    placeholder="10"
-                    aria-label="Tỷ lệ % giá thuê theo ngày"
-                    className="pricing-percent-input"
-                  />
-                  <span className="pricing-percent-symbol" aria-hidden="true">%</span>
+                {/* Khối 3: Tiền cọc thuê (% theo giá trị hoặc nhập tay VND khi salePrice = 0) */}
+                <div className="modal-section-card mb-3">
+                  <div className="modal-section-header">
+                    <span className="modal-section-title">
+                      <ShieldCheck size={14} className="text-success" aria-hidden="true" />
+                      <span>
+                        {isManualAmountMode
+                          ? '3. Tiền Cọc Bảo Đảm (Nhập Tay VND)'
+                          : '3. Tỷ Lệ Tiền Cọc Bảo Đảm (%)'}
+                      </span>
+                    </span>
+                    <span className="pricing-calc-tag emerald-tag">
+                      {isManualAmountMode ? 'Không giới hạn %' : `${editForm.depositPercent || 0}% giá trị`}
+                    </span>
+                  </div>
+
+                  {isManualAmountMode ? (
+                    <div className="pricing-form-group">
+                      <label htmlFor="input-deposit-amount" className="modal-field-label">
+                        <span>Tiền cọc bảo đảm (VND)</span>
+                      </label>
+                      <div className="pricing-currency-input-wrap">
+                        <input
+                          id="input-deposit-amount"
+                          type="number"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          value={editForm.deposit}
+                          onChange={(e) => onManualDepositChange && onManualDepositChange(e.target.value)}
+                          placeholder="Nhập tiền cọc bảo đảm (>= 0 VND)..."
+                          className="pricing-input-control"
+                          aria-label="Tiền cọc bảo đảm (nhập tay VND)"
+                        />
+                        <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
+                      </div>
+                      <div className="pricing-input-hint">
+                        Tiền cọc hiện tại: <strong>{fmtCurrency(editForm.deposit)}</strong> (cho phép ≥ 0 VND khi sản phẩm thuần thuê chưa đặt giá bán).
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Tiền cọc bảo đảm */}
+                      <div className="pricing-calc-input-row">
+                        <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý tiền cọc">
+                          <span className="pricing-preset-hint">Gợi ý nhanh:</span>
+                          {DEPOSIT_PRESETS.map((pct) => {
+                            const isSelected = Number(editForm.depositPercent) === pct;
+                            return (
+                              <button
+                                key={pct}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => onQuickDepositPercent(pct)}
+                                className={`pricing-preset-btn ${isSelected ? 'active emerald-preset' : ''}`}
+                              >
+                                {pct}%
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="pricing-percent-input-wrap">
+                          <input
+                            id="input-deposit-percent"
+                            type="number"
+                            min="0"
+                            max="100"
+                            inputMode="numeric"
+                            value={editForm.depositPercent}
+                            onChange={(e) => onDepositPercentChange(e.target.value)}
+                            placeholder="50"
+                            aria-label="Tỷ lệ % tiền cọc tùy chỉnh"
+                            className="pricing-percent-input"
+                          />
+                          <span className="pricing-percent-symbol" aria-hidden="true">%</span>
+                        </div>
+                      </div>
+
+                      {/* Thẻ hiển thị Tiền cọc bảo đảm do hệ thống tự động tính (chỉ đọc) */}
+                      <div className="pricing-locked-card deposit-card">
+                        <div className="pricing-locked-card-top">
+                          <span className="pricing-locked-label deposit-label">
+                            <Lock size={12} aria-hidden="true" />
+                            <span>Tiền cọc bảo đảm (Hệ thống tự tính):</span>
+                          </span>
+                          <span className="pricing-calc-tag emerald-tag">
+                            Khoảng {editForm.depositPercent || 0}% giá trị
+                          </span>
+                        </div>
+
+                        <output
+                          htmlFor="input-sale-price input-deposit-percent"
+                          className="pricing-locked-val-row"
+                          aria-label="Tiền cọc tự động tính"
+                        >
+                          <span className="pricing-locked-val-number text-emerald">
+                            {fmtCurrency(editForm.deposit)}
+                          </span>
+                        </output>
+
+                        <div className="pricing-locked-hint deposit-hint">
+                          <Info size={12} aria-hidden="true" />
+                          <span>
+                            Hệ thống tự động tính tiền cọc (tối đa 100% giá trị trang phục) để bảo đảm an toàn tài sản.
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
-              </div>
-
-              {/* Thẻ hiển thị Giá thuê mỗi ngày do hệ thống tự động tính (chỉ đọc) */}
-              <div className="pricing-locked-card rental-card">
-                <div className="pricing-locked-card-top">
-                  <span className="pricing-locked-label rental-label">
-                    <Lock size={12} aria-hidden="true" />
-                    <span>Giá thuê mỗi ngày (Hệ thống tự tính):</span>
-                  </span>
-                  <span className="pricing-calc-tag amber-tag">
-                    Khoảng {editForm.rentalPercent || 0}% giá trị
-                  </span>
-                </div>
-
-                <output
-                  htmlFor="input-sale-price input-rental-percent"
-                  className="pricing-locked-val-row"
-                  aria-label="Giá thuê mỗi ngày tự động tính"
-                >
-                  <span className="pricing-locked-val-number text-amber">
-                    {fmtCurrency(editForm.rentalPricePerDay)}
-                  </span>
-                  <span className="pricing-locked-val-unit">/ ngày</span>
-                </output>
-
-                <div className="pricing-locked-hint rental-hint">
-                  <Info size={12} aria-hidden="true" />
-                  <span>
-                    Khách hàng thanh toán <strong>{fmtCurrency(editForm.rentalPricePerDay)}</strong> cho mỗi ngày thuê thực tế.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Khối 3: Cấu hình tự động Tiền cọc thuê theo % */}
-            <div className="modal-section-card mb-3">
-              <div className="modal-section-header">
-                <span className="modal-section-title">
-                  <ShieldCheck size={14} className="text-success" aria-hidden="true" />
-                  <span>3. Tỷ Lệ Tiền Cọc Bảo Đảm (%)</span>
-                </span>
-                <span className="pricing-calc-tag emerald-tag">
-                  {editForm.depositPercent || 0}% giá trị
-                </span>
-              </div>
-
-              {/* Nhóm nút chọn nhanh tỷ lệ % và ô nhập % tùy chỉnh cho Tiền cọc bảo đảm */}
-              <div className="pricing-calc-input-row">
-                <div className="pricing-preset-pills" role="group" aria-label="Các mốc gợi ý tiền cọc">
-                  <span className="pricing-preset-hint">Gợi ý nhanh:</span>
-                  {DEPOSIT_PRESETS.map((pct) => {
-                    const isSelected = Number(editForm.depositPercent) === pct;
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => onQuickDepositPercent(pct)}
-                        className={`pricing-preset-btn ${isSelected ? 'active emerald-preset' : ''}`}
-                      >
-                        {pct}%
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pricing-percent-input-wrap">
-                  <input
-                    id="input-deposit-percent"
-                    type="number"
-                    min="1"
-                    max="100"
-                    inputMode="numeric"
-                    value={editForm.depositPercent}
-                    onChange={(e) => onDepositPercentChange(e.target.value)}
-                    placeholder="50"
-                    aria-label="Tỷ lệ % tiền cọc tùy chỉnh"
-                    className="pricing-percent-input"
-                  />
-                  <span className="pricing-percent-symbol" aria-hidden="true">%</span>
-                </div>
-              </div>
-
-              {/* Thẻ hiển thị Tiền cọc bảo đảm do hệ thống tự động tính (chỉ đọc) */}
-              <div className="pricing-locked-card deposit-card">
-                <div className="pricing-locked-card-top">
-                  <span className="pricing-locked-label deposit-label">
-                    <Lock size={12} aria-hidden="true" />
-                    <span>Tiền cọc bảo đảm (Hệ thống tự tính):</span>
-                  </span>
-                  <span className="pricing-calc-tag emerald-tag">
-                    Khoảng {editForm.depositPercent || 0}% giá trị
-                  </span>
-                </div>
-
-                <output
-                  htmlFor="input-sale-price input-deposit-percent"
-                  className="pricing-locked-val-row"
-                  aria-label="Tiền cọc tự động tính"
-                >
-                  <span className="pricing-locked-val-number text-emerald">
-                    {fmtCurrency(editForm.deposit)}
-                  </span>
-                </output>
-
-                <div className="pricing-locked-hint deposit-hint">
-                  <Info size={12} aria-hidden="true" />
-                  <span>
-                    Hệ thống tự động tính tiền cọc để bảo đảm an toàn tài sản và tránh nhầm lẫn khi thuê.
-                  </span>
-                </div>
-              </div>
-            </div>
+              </>
+            ) : null}
 
             {/* Thông báo cam kết bảo lưu đơn giá */}
             <div className="pricing-notice-box">
               <ShieldCheck size={18} className="pricing-notice-icon" aria-hidden="true" />
               <span>
-                <strong>Lưu ý:</strong> Mức giá mới sẽ áp dụng thống nhất cho tất cả các kích cỡ và màu sắc của mẫu trang phục này.
+                <strong>Lưu ý:</strong> Mức giá mặc định mới áp dụng cho mẫu trang phục này (các biến thể không cấu hình giá riêng sẽ tự động kế thừa).
                 Các đơn hàng khách đã chốt trước thời điểm này <strong>vẫn được bảo lưu nguyên vẹn mức giá cũ</strong>.
               </span>
             </div>

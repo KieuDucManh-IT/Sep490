@@ -146,6 +146,22 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
         });
       }
 
+      const financeItems = [];
+      if (isShopOwner && !isWarehouseContext) {
+        financeItems.push({
+          path: '/owner/pricing',
+          label: 'Bảng Giá & Tiền Cọc',
+          icon: BadgePercent,
+          desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
+        });
+      }
+      financeItems.push({
+        path: '/owner/disputes',
+        label: 'Khiếu Nại & Cọc',
+        icon: Scale,
+        desc: 'Xử lý tranh chấp và hoàn tiền cọc',
+      });
+
       return [
         {
           id: 'operations',
@@ -155,20 +171,7 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
         {
           id: 'finance',
           title: 'TÀI CHÍNH & KINH DOANH',
-          items: [
-            {
-              path: '/owner/pricing',
-              label: 'Bảng Giá & Tiền Cọc',
-              icon: BadgePercent,
-              desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
-            },
-            {
-              path: '/owner/disputes',
-              label: 'Khiếu Nại & Cọc',
-              icon: Scale,
-              desc: 'Xử lý tranh chấp và hoàn tiền cọc',
-            },
-          ],
+          items: financeItems,
         },
       ];
     },

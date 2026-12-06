@@ -231,7 +231,7 @@ export function createEvidenceUploadHandlers({
             savedToShipment = await OrderShipment.findOneAndUpdate(
               { _id: activeShip._id, [field]: null },
               { $set: { [field]: videoPayload } },
-              { new: true, runValidators: true }
+              { returnDocument: 'after', runValidators: true }
             );
             if (!savedToShipment) {
               throw Object.assign(
@@ -253,7 +253,7 @@ export function createEvidenceUploadHandlers({
             $set: { [field]: videoPayload },
             $inc: { returnFlowVersion: 1 },
           },
-          { new: true, runValidators: true }
+          { returnDocument: 'after', runValidators: true }
         );
 
         if (!saved) {

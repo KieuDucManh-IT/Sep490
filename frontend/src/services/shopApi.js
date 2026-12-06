@@ -106,7 +106,7 @@ export const reverseGeocodeApi = async (latitude, longitude) => {
  * - Gọi API: GET /api/shops?{queryString}
  * - Bước tiếp theo: Trả về { data, total, page, totalPages } cho useBranchesData() hoặc ShopMapPage.
  */
-export const getShopsListApi = async (params = {}) => {
+export const getShopsListApi = async (params = {}, options = {}) => {
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([key, val]) => {
     if (val !== undefined && val !== null && val !== '') {
@@ -114,7 +114,7 @@ export const getShopsListApi = async (params = {}) => {
     }
   });
   const queryString = qs.toString() ? `?${qs.toString()}` : '';
-  return fetchJson(`/api/shops${queryString}`);
+  return fetchJson(`/api/shops${queryString}`, options.signal ? { signal: options.signal } : {});
 };
 
 /**

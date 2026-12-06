@@ -25,6 +25,7 @@ export default function RadarControlsBar({
   onDueDateChange,
   onlyAvailable = false,
   onToggleOnlyAvailable,
+  dateError = null,
 }) {
   return (
     <div className="radar-controls-container">
@@ -129,6 +130,11 @@ export default function RadarControlsBar({
               >
                 Chỉ chi nhánh còn hàng
               </button>
+              {dateError && (
+                <span role="alert" style={{ fontSize: 12, color: '#DC2626', fontWeight: 500 }}>
+                  {dateError}
+                </span>
+              )}
             </div>
           )}
         </div>

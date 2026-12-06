@@ -281,7 +281,7 @@ export const recordReceipt = async (receiptId, payload, user) => {
           assignedStaffId: user._id,
         },
         { $set: { status: RECEIPT_STATUS.RECEIVED, receivedBy: user._id, receivedAt: new Date() } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!receipt) throw appError('Phiếu không ở trạng thái chờ ghi nhận hàng.', 409);
       for (const item of changes) {
@@ -349,7 +349,7 @@ export const approveReceipt = async (receiptId, userId, payload = {}) => {
   const updated = await InboundReceipt.findOneAndUpdate(
     { _id: receiptId, ...SUPPLIER_RECEIPT, status: RECEIPT_STATUS.RECEIVED },
     update,
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!updated) {
     const exists = await InboundReceipt.exists({ _id: receiptId, ...SUPPLIER_RECEIPT });
@@ -435,7 +435,7 @@ export const putawayReceipt = async (receiptId, payload, user) => {
       const receipt = await InboundReceipt.findOneAndUpdate(
         { _id: receiptId, ...SUPPLIER_RECEIPT, status: RECEIPT_STATUS.APPROVED },
         { $set: { status: RECEIPT_STATUS.COMPLETED, putawayBy: user._id, putawayAt: new Date() } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!receipt) throw appError('Chỉ có thể sắp xếp kho cho phiếu đã được duyệt.', 409);
       if (String(receipt.assignedStaffId) !== String(user._id)) throw appError(NOT_ASSIGNED_MESSAGE, 403);
@@ -488,7 +488,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
             cancelReason: reason,
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (cancelled) return;
       const exists = await InboundReceipt.exists({ _id: receiptId, ...SUPPLIER_RECEIPT }).session(session);

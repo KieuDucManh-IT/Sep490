@@ -635,7 +635,7 @@ export const shipTransfer = async (transferId, user) => {
       const transfer = await StockTransfer.findOneAndUpdate(
         { _id: transferId, ...NOT_RETURN, status: TRANSFER_STATUS.PREPARING },
         { $set: { status: TRANSFER_STATUS.SHIPPED, shippedBy: user._id, shippedAt: new Date() } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!transfer) throw appError('Phiếu chưa được phân bổ vị trí, đã xuất hàng hoặc đã bị hủy.', 409);
       assertAssignedStaff(transfer, user);
@@ -681,7 +681,7 @@ export const cancelTransfer = async (transferId, payload, user) => {
             cancelReason: reason,
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (cancelled) return;
       if (manager) {

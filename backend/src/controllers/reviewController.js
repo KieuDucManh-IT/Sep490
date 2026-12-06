@@ -515,7 +515,7 @@ export const replyToReview = async (req, res) => {
           repliedAt: new Date(),
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!review) {

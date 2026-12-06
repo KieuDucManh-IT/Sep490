@@ -236,7 +236,7 @@ export const productService = {
     return withImages(await populateProduct(Product.findById(product._id)));
   },
   remove: async (id) => {
-    const product = await Product.findOneAndUpdate({ _id: id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, status: 'inactive' } }, { new: true });
+    const product = await Product.findOneAndUpdate({ _id: id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, status: 'inactive' } }, { returnDocument: 'after' });
     if (product) await ProductImage.deleteMany({ productId: product._id });
     if (product) await ProductVariant.updateMany({ productId: product._id }, { $set: { status: 'inactive', isDeleted: true } });
     return product;

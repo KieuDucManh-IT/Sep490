@@ -1399,7 +1399,7 @@ export const updateSalesOrderStatus = async ({
     const updatedOrder = await SalesOrder.findByIdAndUpdate(
       order._id,
       { $set: updateFields },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
 
     await session.commitTransaction();

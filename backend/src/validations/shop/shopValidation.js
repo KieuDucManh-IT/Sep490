@@ -381,12 +381,17 @@ export const validateUpdateShopInfoInput = (body) => {
  */
 export const validateReverseGeocodeQuery = (query) => {
   const { lat, lng, latitude, longitude } = query || {};
-  const targetLat = parseFloat(lat || latitude);
-  const targetLng = parseFloat(lng || longitude);
+  const parseCoord = (val) => {
+    if (typeof val === 'number') return val;
+    if (typeof val !== 'string' || !val.trim()) return NaN;
+    return Number(val.trim());
+  };
+  const targetLat = parseCoord(lat ?? latitude);
+  const targetLng = parseCoord(lng ?? longitude);
 
   if (
-    isNaN(targetLat) ||
-    isNaN(targetLng) ||
+    !Number.isFinite(targetLat) ||
+    !Number.isFinite(targetLng) ||
     targetLat < -90 ||
     targetLat > 90 ||
     targetLng < -180 ||

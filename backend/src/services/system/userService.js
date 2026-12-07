@@ -137,7 +137,7 @@ export function buildResetPasswordEmailText(user, newPassword) {
   ].join('\n');
 }
 
-export async function listUsers({ role, status, search }) {
+export async function listUsers({ role, status, search, page, limit } = {}) {
   const filter = {};
 
   if (role && role !== 'ALL') {
@@ -155,22 +155,48 @@ export async function listUsers({ role, status, search }) {
     }
   }
 
-  if (status) {
+  if (status && status !== 'ALL') {
     filter.Status = { $regex: new RegExp(`^${status}$`, 'i') };
   }
 
-  if (search) {
+  const trimmedSearch = typeof search === 'string' ? search.trim() : '';
+  if (trimmedSearch) {
     filter.$or = [
-      { FullName: { $regex: search, $options: 'i' } },
-      { Email: { $regex: search, $options: 'i' } },
+      { FullName: { $regex: trimmedSearch, $options: 'i' } },
+      { Email: { $regex: trimmedSearch, $options: 'i' } },
+      { 'Information.Phone': { $regex: trimmedSearch, $options: 'i' } },
     ];
   }
 
-  const users = await User.find(filter)
-    .select('-PasswordHash')
-    .populate('ShopId', 'name address city')
-    .sort({ createdAt: -1 })
-    .lean();
+  const hasPagination = page !== undefined || limit !== undefined;
+  const safePage = hasPagination ? Math.max(1, parseInt(page, 10) || 1) : 1;
+  const safeLimit = hasPagination ? Math.min(100, Math.max(1, parseInt(limit, 10) || 10)) : 0;
+
+  let users;
+  let totalCount;
+
+  if (hasPagination) {
+    const skip = (safePage - 1) * safeLimit;
+    const [pagedUsers, count] = await Promise.all([
+      User.find(filter)
+        .select('-PasswordHash')
+        .populate('ShopId', 'name address city')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(safeLimit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+    users = pagedUsers;
+    totalCount = count;
+  } else {
+    users = await User.find(filter)
+      .select('-PasswordHash')
+      .populate('ShopId', 'name address city')
+      .sort({ createdAt: -1 })
+      .lean();
+    totalCount = users.length;
+  }
 
   const userIds = users.map((u) => u._id);
   const managedShops = await Shop.find({
@@ -186,7 +212,7 @@ export async function listUsers({ role, status, search }) {
     if (s.managerId) shopByUserId.set(String(s.managerId), s);
   });
 
-  return users.map((u) => {
+  const enriched = users.map((u) => {
     const cleanRole = cleanRoleStr(u.Role);
     const isOwner = cleanRole === 'shopowner' || cleanRole === 'owner';
 
@@ -221,6 +247,15 @@ export async function listUsers({ role, status, search }) {
       shopCity: shop?.city || null,
     };
   });
+
+  const effectiveLimit = hasPagination ? safeLimit : Math.max(1, totalCount);
+  return {
+    data: enriched,
+    total: totalCount,
+    page: safePage,
+    limit: effectiveLimit,
+    totalPages: Math.max(1, Math.ceil(totalCount / effectiveLimit)),
+  };
 }
 
 export async function findUserDetailById(id) {
@@ -356,16 +391,18 @@ export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
 }
 
 export async function fetchUserStats() {
-  const [total, customers, shopOwners, admins, active, locked] = await Promise.all([
+  const [total, customers, shopOwners, warehouseManagers, admins, active, locked] = await Promise.all([
     User.countDocuments(),
     User.countDocuments({ Role: { $regex: /^customer$/i } }),
     User.countDocuments({ Role: { $regex: /^(shop_owner|shopOwner|SHOP_OWNER|owner)$/i } }),
+    User.countDocuments({ Role: { $regex: /^(warehouse_manager|warehouseManager)$/i } }),
     User.countDocuments({ Role: { $regex: /^admin$/i } }),
     User.countDocuments({ Status: { $regex: /^active$/i } }),
     User.countDocuments({ Status: { $regex: /^locked$/i } }),
   ]);
 
-  return { total, customers, shopOwners, admins, active, locked };
+  const staff = Math.max(0, total - customers);
+  return { total, customers, staff, shopOwners, warehouseManagers, admins, active, locked };
 }
 
 export async function createStaffUser(body) {

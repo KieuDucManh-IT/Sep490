@@ -53,6 +53,8 @@ export default function AdminAccountsPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+  const [totalFilteredUsers, setTotalFilteredUsers] = useState(0);
+  const [totalServerPages, setTotalServerPages] = useState(1);
 
   // --- Selection & Row Actions Popover ---
   const [selectedIds, setSelectedIds] = useState([]);
@@ -120,12 +122,26 @@ export default function AdminAccountsPage() {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // --- Fetch Users API ---
+  // --- Fetch Users API (Server-side Filter, Search & Pagination) ---
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        limit: String(pageSize),
+      });
+      if (roleFilter && roleFilter !== 'ALL') {
+        params.set('role', roleFilter);
+      }
+      if (statusFilter && statusFilter !== 'ALL') {
+        params.set('status', statusFilter);
+      }
+      if (searchQuery.trim()) {
+        params.set('search', searchQuery.trim());
+      }
+
       const [usersRes, statsRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/users`),
+        fetch(`${API_BASE_URL}/users?${params.toString()}`),
         fetch(`${API_BASE_URL}/users/stats`)
       ]);
 
@@ -176,6 +192,9 @@ export default function AdminAccountsPage() {
         });
 
         setUsers(mapped.sort((a, b) => Number(b.role === 'admin') - Number(a.role === 'admin')));
+        const serverTotal = typeof usersJson.total === 'number' ? usersJson.total : mapped.length;
+        setTotalFilteredUsers(serverTotal);
+        setTotalServerPages(usersJson.totalPages || Math.max(1, Math.ceil(serverTotal / pageSize)));
       }
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu người dùng từ backend:', err);
@@ -200,16 +219,23 @@ export default function AdminAccountsPage() {
   };
 
   useEffect(() => {
-    fetchUsers();
     fetchShops();
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchUsers();
+    }, searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, roleFilter, statusFilter, currentPage, pageSize]);
+
   // --- Statistics Calculation ---
   const stats = useMemo(() => {
-    const total = backendStats?.total ?? users.length;
+    const total = backendStats?.total ?? totalFilteredUsers;
     const active = backendStats?.active ?? users.filter(u => u.status === 'ACTIVE').length;
     const locked = backendStats?.locked ?? users.filter(u => u.status === 'LOCKED').length;
-    const staff = users.filter(u => u.role !== 'customer').length;
+    const staff = backendStats?.staff ?? users.filter(u => u.role !== 'customer').length;
 
     const activePercent = total > 0 ? Math.round((active / total) * 100) : 0;
     const staffPercent = total > 0 ? Math.round((staff / total) * 100) : 0;
@@ -224,49 +250,23 @@ export default function AdminAccountsPage() {
       staffPercent,
       lockedPercent
     };
-  }, [users, backendStats]);
+  }, [users, backendStats, totalFilteredUsers]);
 
   // Kiểm tra hệ thống đã có Shop Owner hoặc Warehouse Manager chưa (chỉ cho phép tối đa 1 tài khoản mỗi vai trò)
   const hasShopOwner = useMemo(() => {
+    if (typeof backendStats?.shopOwners === 'number') return backendStats.shopOwners > 0;
     return users.some(u => ['SHOP_OWNER', 'shopOwner', 'shop_owner', 'owner'].includes(u.role));
-  }, [users]);
+  }, [users, backendStats]);
 
   const hasWarehouseManager = useMemo(() => {
+    if (typeof backendStats?.warehouseManagers === 'number') return backendStats.warehouseManagers > 0;
     return users.some(u => ['warehouse_manager', 'warehouseManager'].includes(u.role));
-  }, [users]);
+  }, [users, backendStats]);
 
-  // --- Filtered Users ---
-  const filteredUsers = useMemo(() => {
-    return users.filter(u => {
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim();
-        const matchesName = u.name.toLowerCase().includes(query);
-        const matchesEmail = u.email.toLowerCase().includes(query);
-        const matchesPhone = u.phone && u.phone.includes(query);
-        if (!matchesName && !matchesEmail && !matchesPhone) return false;
-      }
-
-      if (roleFilter !== 'ALL') {
-        const filterKey = roleFilter.toLowerCase().replace(/[_\s-]/g, '');
-        const userRoleKey = (u.role || '').toLowerCase().replace(/[_\s-]/g, '');
-        if (userRoleKey !== filterKey) return false;
-      }
-
-      if (statusFilter !== 'ALL') {
-        if (statusFilter === 'ACTIVE' && u.status !== 'ACTIVE') return false;
-        if (statusFilter === 'LOCKED' && u.status !== 'LOCKED') return false;
-      }
-
-      return true;
-    });
-  }, [users, searchQuery, roleFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
-
-  const paginatedUsers = useMemo(() => {
-    const startIndex = (currentPage - 1) * pageSize;
-    return filteredUsers.slice(startIndex, startIndex + pageSize);
-  }, [filteredUsers, currentPage, pageSize]);
+  // Server đã lọc & phân trang sẵn
+  const filteredUsers = users;
+  const totalPages = totalServerPages;
+  const paginatedUsers = users;
 
   // --- Row Selection ---
   const handleSelectAll = (e) => {
@@ -924,7 +924,7 @@ export default function AdminAccountsPage() {
           <AdminAccountTable
             isLoading={isLoading}
             paginatedUsers={paginatedUsers}
-            filteredTotal={filteredUsers.length}
+            filteredTotal={totalFilteredUsers}
             selectedIds={selectedIds}
             onSelectAll={handleSelectAll}
             onSelectRow={handleSelectRow}

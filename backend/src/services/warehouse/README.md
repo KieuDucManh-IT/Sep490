@@ -14,6 +14,9 @@ Nhập kho (NCC → kho tổng)          awaiting_receiving → received → app
   stockTransferService               (requested → rejected; requested/approved/preparing → cancelled)
                                      Trừ kho tổng lúc shipped, cộng chi nhánh lúc nhận (nhận một phần vẫn ở shipped).
                                      Chốt nhận thiếu → phiếu chênh lệch.
+                                     Thiếu hàng: duyệt phần đang có kèm phiếu nhập cho phần thiếu (`forTransferId`).
+                                     Xếp kệ phiếu nhập xong thì tự tạo phiếu chuyển tiếp `approved` (`parentTransferId`)
+                                     và giữ hàng bằng InventoryReservation `transfer`; xuất thì consumed, hủy thì released.
 
 Trả hàng (chi nhánh → kho tổng)    requested → approved → shipped → receipt_submitted → receipt_approved → completed
   branchReturnService                (requested: chọn đích danh + giữ món chi nhánh; shipped: trừ chi nhánh; completed: cộng kệ kho tổng)
@@ -51,6 +54,7 @@ Thanh lý                           requested → completed | rejected
 | `balanceQueryService.js` | Đọc số lượng: `availableOf`, `getBalances`, `getAvailable`, `stockMismatchError`. |
 | `pickSuggestionRules.js` | Hàm thuần: gợi ý kệ / món lấy hàng cho phiếu xuất (ít kệ nhất, sắp theo mã vị trí), có unit test. API `GET /transfers/:id/pick-suggestion` chỉ đọc. |
 | `orderStockService.js` | Giữ / nhả tồn cho đơn thuê / bán. |
+| `transferForwardService.js` | Phần thiếu của yêu cầu bổ sung hàng: chuyển tiếp hàng nhập về cho chi nhánh, giữ / nhả hàng (`InventoryReservation` loại `transfer`), liên kết chứng từ. Khả dụng kho tổng khi duyệt = balance − phần đang giữ cho phiếu chuyển tiếp khác. |
 | `inboundReceiptService.js`, `stockTransferService.js`, `branchReturnService.js`, `stockDiscrepancyService.js`, `stockRelocationService.js`, `stocktakeService.js`, `stockAdjustmentService.js` | Nghiệp vụ từng loại phiếu (xem mục 1). `stocktakeService` gọi sang `stockAdjustmentService`, không có chiều ngược lại. |
 | `inventoryReportService.js`, `inventoryReportRules.js`, `branchInventoryReportService.js` | Báo cáo tồn kho tổng / chi nhánh (đọc từ balance). |
 | `inventoryReconcileService.js` | Đối soát balance với các món. |

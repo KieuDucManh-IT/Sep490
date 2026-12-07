@@ -7,6 +7,8 @@ const stockTransferSchema = new mongoose.Schema({
   toLocationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   assignedStaffId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  // Phiếu chuyển tiếp phần thiếu thì trỏ về yêu cầu gốc
+  parentTransferId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer', default: null, index: true },
   approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   shippedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   receivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

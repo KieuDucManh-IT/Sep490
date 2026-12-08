@@ -575,7 +575,7 @@ export async function advanceSalesReturn(user, id, newStatus) {
           },
         },
       },
-      { new: true, runValidators: true, session }
+      { returnDocument: 'after', runValidators: true, session }
     );
 
     if (!updated) {

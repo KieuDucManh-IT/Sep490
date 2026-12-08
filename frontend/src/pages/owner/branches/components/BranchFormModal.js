@@ -2,7 +2,6 @@ import React, { useRef } from 'react';
 import { Modal, Form, Row, Col, Spinner, Button } from 'react-bootstrap';
 import {
   Store,
-  Edit2,
   Navigation,
   Upload,
   AlertCircle,
@@ -16,17 +15,15 @@ import LeafletMapPicker from '../../../../components/LeafletMapPicker';
 import SearchableSelect from '../../../../components/SearchableSelect';
 import OpeningHoursInput from '../../../../components/OpeningHoursInput';
 import { FALLBACK_PROVINCES } from '../utils/branchConstants';
+import { buildManagerSelectOptions } from '../utils/branchHelpers';
 
 /**
- * [UC-13] Modal biểu mẫu Tạo mới hoặc Chỉnh sửa chi nhánh (Tên, Logo/Banner, SĐT, Giờ mở, Bổ nhiệm Quản lý 1:1, Địa chỉ GHN v3 & GPS).
- * - Chức năng: Tiếp nhận dữ liệu & callback từ useBranchForm(), hỗ trợ kéo-thả ảnh bìa, lọc danh sách Branch Manager chưa phụ trách chi nhánh khác
- *   và gọi invalidateSize() cho Leaflet sau hiệu ứng mở modal.
- * - Bước tiếp theo: Khi submit gọi onSubmit -> OwnerBranchesPage.handleFormSubmit -> useBranchForm.handleSubmitForm().
+ * [UC-13] Modal biểu mẫu Khởi tạo / Chỉnh sửa chi nhánh (Tên, Logo/Banner tải từ thiết bị, SĐT, Giờ mở, Quản lý phụ trách, Địa chỉ GHN v3 & GPS).
  */
 export default function BranchFormModal({
   show,
   onHide,
-  mode = 'create',
+  editingBranch = null,
   formData,
   formErrors,
   onFieldChange,
@@ -48,9 +45,7 @@ export default function BranchFormModal({
   wards = [],
   loadingWards,
   managers = [],
-  activeBranch,
 }) {
-  const isEditMode = mode === 'edit';
   const avatarFileInputRef = useRef(null);
   const bannerFileInputRef = useRef(null);
 
@@ -83,35 +78,11 @@ export default function BranchFormModal({
     }
   };
 
-  // Chuẩn bị danh sách Quản lý: Chỉ hiển thị tài khoản chưa quản lý chi nhánh nào (+ quản lý hiện tại nếu đang sửa)
-  const currentManager = isEditMode && activeBranch?.managerId?._id ? activeBranch.managerId : null;
-  const eligibleManagers = managers.filter((m) => {
-    const isCurrent = currentManager && String(currentManager._id) === String(m._id);
-    return (m.assignedBranchesCount || 0) === 0 || isCurrent;
+  const isEdit = Boolean(editingBranch);
+  const managerOptions = buildManagerSelectOptions(managers, {
+    includeUnassignedOption: true,
+    currentManager: editingBranch?.managerId || null,
   });
-  if (currentManager && !eligibleManagers.some((m) => String(m._id) === String(currentManager._id))) {
-    eligibleManagers.unshift(currentManager);
-  }
-
-  const managerOptions = [
-    {
-      value: '',
-      label: '— Không chỉ định (Chưa có Quản lý) —',
-      subtext: 'Chi nhánh sẽ hoạt động độc lập hoặc do Chủ chuỗi quản lý trực tiếp',
-    },
-    ...eligibleManagers.map((m) => {
-      const isCurrentBranchManager = currentManager && String(currentManager._id) === String(m._id);
-      const branchLabel = isCurrentBranchManager ? 'Đang quản lý chi nhánh này' : 'Sẵn sàng bổ nhiệm';
-
-      return {
-        value: String(m._id),
-        label: m.FullName || 'Quản lý chi nhánh',
-        subtext: `${m.Email || 'Không có email'} • ${branchLabel}`,
-        avatar: m.Avatar || '',
-        phone: m.phone || '',
-      };
-    }),
-  ];
 
   // Danh sách Tỉnh / Thành phố kèm phương án dự phòng khi API mạng chậm
   const provinceOptions = (provinces && provinces.length > 0 ? provinces : FALLBACK_PROVINCES).map((p) => ({
@@ -138,16 +109,16 @@ export default function BranchFormModal({
     >
       <div className="vestora-modal-header">
         <div className="modal-header-brand-wrap">
-          <div className={`modal-header-icon-badge ${isEditMode ? 'edit' : 'create'}`}>
-            {isEditMode ? <Edit2 size={20} /> : <Store size={20} />}
+          <div className={`modal-header-icon-badge ${isEdit ? 'edit' : 'create'}`}>
+            <Store size={20} />
           </div>
           <div>
             <h5 className="modal-title-main">
-              {isEditMode ? `Cập Nhật Chi Nhánh — ${activeBranch?.name || ''}` : 'Khởi Tạo Chi Nhánh Cửa Hàng Mới'}
+              {isEdit ? `Cập Nhật Chi Nhánh — ${editingBranch.name}` : 'Khởi Tạo Chi Nhánh Cửa Hàng Mới'}
             </h5>
             <p className="modal-subtitle-text">
-              {isEditMode
-                ? 'Chỉnh sửa thông số vận hành, địa chỉ bản đồ và bổ nhiệm nhân sự phụ trách'
+              {isEdit
+                ? 'Chỉnh sửa thông tin nhận diện, địa giới hành chính, bản đồ và quản lý phụ trách của chi nhánh'
                 : 'Thêm một địa điểm kinh doanh mới vào mạng lưới chuỗi thời trang cao cấp VESTORA'}
             </p>
           </div>
@@ -287,7 +258,7 @@ export default function BranchFormModal({
               <Col md={6}>
                 <Form.Group>
                   <Form.Label className="small fw-bold text-dark">
-                    Phường / Xã
+                    Phường / Xã {wards.length > 0 && <span className="text-danger">*</span>}
                   </Form.Label>
                   <SearchableSelect
                     options={wards.map((w) => ({
@@ -300,8 +271,16 @@ export default function BranchFormModal({
                     value={formData.ward}
                     onChange={(val, opt) => (onWardChange ? onWardChange(val, opt) : onFieldChange('ward', val))}
                     placeholder={loadingWards ? 'Đang nạp danh sách phường/xã...' : 'Chọn Phường / Xã...'}
+                    isInvalid={Boolean(formErrors.ward)}
                     disabled={loadingWards || wards.length === 0}
+                    allowClear
                   />
+                  {formErrors.ward && (
+                    <div className="vestora-invalid-feedback">
+                      <AlertCircle size={12} />
+                      <span>{formErrors.ward}</span>
+                    </div>
+                  )}
                 </Form.Group>
               </Col>
 
@@ -517,7 +496,7 @@ export default function BranchFormModal({
               <Col md={12}>
                 <Form.Group>
                   <Form.Label className="small fw-bold text-dark">
-                    Bổ Nhiệm Quản Lý Chi Nhánh
+                    Người Quản Lý Phụ Trách
                   </Form.Label>
                   <SearchableSelect
                     options={managerOptions}
@@ -532,27 +511,32 @@ export default function BranchFormModal({
                     </div>
                   )}
                   <Form.Text className="text-muted small">
-                    Hệ thống áp dụng ràng buộc 1:1: Mỗi chi nhánh chỉ được quản lý bởi 1 quản lý và mỗi quản lý chỉ phụ trách duy nhất 1 chi nhánh.
+                    Mỗi chi nhánh do một Quản lý phụ trách riêng. Danh sách chỉ hiển thị các nhân sự chưa quản lý cơ sở nào.
                   </Form.Text>
                 </Form.Group>
               </Col>
 
-              <Col md={12}>
-                <div className="d-flex align-items-center justify-content-between p-3 border rounded-3 bg-light">
-                  <div>
-                    <div className="small fw-bold text-dark">Trạng Thái Hoạt Động</div>
-                    <div className="text-muted form-switch-description">
-                      {formData.status === 'ACTIVE' ? 'Cửa hàng đang mở cửa tiếp khách' : 'Tạm dừng tiếp khách'}
+              {isEdit && (
+                <Col md={12}>
+                  <Form.Group className="d-flex align-items-center justify-content-between p-3 bg-light rounded border">
+                    <div>
+                      <div className="small fw-bold text-dark">Trạng Thái Hoạt Động Chi Nhánh</div>
+                      <div className="small text-muted">
+                        {formData.status === 'ACTIVE'
+                          ? 'Chi nhánh đang mở đón khách và hoạt động bình thường'
+                          : 'Chi nhánh đang tạm ngưng hoạt động'}
+                      </div>
                     </div>
-                  </div>
-                  <Form.Check
-                    type="switch"
-                    id="status-switch"
-                    checked={formData.status === 'ACTIVE'}
-                    onChange={(e) => onFieldChange('status', e.target.checked ? 'ACTIVE' : 'SUSPENDED')}
-                  />
-                </div>
-              </Col>
+                    <Form.Check
+                      type="switch"
+                      id="branch-status-switch"
+                      checked={formData.status === 'ACTIVE'}
+                      onChange={(e) => onFieldChange('status', e.target.checked ? 'ACTIVE' : 'SUSPENDED')}
+                      label={formData.status === 'ACTIVE' ? 'Đang mở' : 'Tạm dừng'}
+                    />
+                  </Form.Group>
+                </Col>
+              )}
             </Row>
           </div>
         </Form>
@@ -582,7 +566,7 @@ export default function BranchFormModal({
           ) : (
             <>
               <Check size={14} className="me-1" />
-              <span>{isEditMode ? 'Lưu Thay Đổi' : 'Tạo Chi Nhánh'}</span>
+              <span>{isEdit ? 'Lưu Thay Đổi' : 'Tạo Chi Nhánh'}</span>
             </>
           )}
         </button>

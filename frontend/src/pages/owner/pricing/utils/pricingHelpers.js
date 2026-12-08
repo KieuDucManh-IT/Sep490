@@ -19,6 +19,62 @@ export const calculateDeposit = calculateAmountByPercent;
 export const calculateRentalPrice = calculateAmountByPercent;
 
 /**
+ * [UC-14] Giới hạn tỷ lệ % nhập vào trong khoảng [0, max] (mặc định max = 100%).
+ * Trả về '' nếu rỗng hoặc không phải số hợp lệ.
+ */
+export const clampPercent = (value, max = 100) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '';
+  return Math.max(0, Math.min(max, num));
+};
+
+const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
+
+/**
+ * [UC-14] Kiểm tra hợp lệ dữ liệu form bảng giá trước khi gọi PATCH /api/products/:id/pricing.
+ * Khớp quy tắc Backend: số không âm, tiền cọc <= 100% giá bán khi salePrice > 0, và đủ giá theo tag.
+ */
+export const validatePricingSubmission = ({ tag = '', salePrice = 0, rentalPricePerDay = 0, deposit = 0 } = {}) => {
+  const normalizedTag = String(tag || '').trim().toLowerCase();
+  const isSaleOnly = normalizedTag === 'sale';
+  const sale = salePrice === '' ? 0 : Number(salePrice);
+  const rent = isSaleOnly ? 0 : (rentalPricePerDay === '' ? 0 : Number(rentalPricePerDay));
+  const dep = isSaleOnly ? 0 : (deposit === '' ? 0 : Number(deposit));
+
+  if (!Number.isFinite(sale) || sale < 0) {
+    return { valid: false, error: 'Vui lòng nhập giá trị trang phục hợp lệ (không âm).' };
+  }
+  if (!Number.isFinite(rent) || rent < 0) {
+    return { valid: false, error: 'Vui lòng nhập giá thuê mỗi ngày hợp lệ (không âm).' };
+  }
+  if (!Number.isFinite(dep) || dep < 0) {
+    return { valid: false, error: 'Vui lòng nhập tiền cọc hợp lệ (không âm).' };
+  }
+  if (sale > 0 && dep > sale) {
+    return {
+      valid: false,
+      error: `Tiền cọc bảo đảm không được vượt quá 100% giá trị trang phục (tối đa ${sale.toLocaleString('vi-VN')} VND).`,
+    };
+  }
+
+  const missing = [];
+  const needRental = normalizedTag === 'rental' || normalizedTag === 'both';
+  const needSale = normalizedTag === 'sale' || normalizedTag === 'both';
+  if (needRental && rent <= 0) missing.push('giá thuê mỗi ngày (> 0)');
+  if (needSale && sale <= 0) missing.push('giá bán (> 0)');
+  if (!needRental && !needSale && rent <= 0 && sale <= 0) {
+    missing.push('giá thuê mỗi ngày hoặc giá bán (> 0)');
+  }
+  if (missing.length) {
+    const tagLabel = TAG_LABELS[normalizedTag] || 'chưa xác định hình thức';
+    return { valid: false, error: `Sản phẩm ${tagLabel} còn thiếu: ${missing.join(', ')}.` };
+  }
+
+  return { valid: true, error: '', values: { salePrice: sale, rentalPricePerDay: rent, deposit: dep } };
+};
+
+/**
  * [UC-14] Định dạng số tiền sang chuẩn tiền tệ VND (ví dụ: "1.500.000 VND"; trả "0 VND" nếu rỗng/không hợp lệ).
  */
 export const fmtCurrency = (num) => {
@@ -116,8 +172,9 @@ export const matchesProductTagFilter = (itemTag, filterValue = 'ALL') => {
  */
 export const computePricingKpis = (items = []) => {
   const total = items.length;
-  const rentalItems = items.filter((i) => Number(i.rentalPricePerDay || 0) > 0);
-  const depositItems = items.filter((i) => Number(i.deposit || 0) > 0);
+  const isRentable = (i) => String(i.tag || '').trim().toLowerCase() !== 'sale';
+  const rentalItems = items.filter((i) => isRentable(i) && Number(i.rentalPricePerDay || 0) > 0);
+  const depositItems = items.filter((i) => isRentable(i) && Number(i.deposit || 0) > 0);
   const avgRental = rentalItems.length
     ? Math.round(rentalItems.reduce((s, i) => s + Number(i.rentalPricePerDay || 0), 0) / rentalItems.length)
     : 0;

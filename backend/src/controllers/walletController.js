@@ -135,7 +135,7 @@ async function verifyPassword(walletId, password) {
       nextPasswordAt: { $lte: now },
     },
     { $set: { nextPasswordAt: new Date(Date.now() + 1000) } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select("+passwordHash");
 
   if (!wallet) {
@@ -150,7 +150,7 @@ async function verifyPassword(walletId, password) {
     const updated = await Wallet.findByIdAndUpdate(
       walletId,
       { $inc: { passwordFailures: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (updated.passwordFailures >= 5) {

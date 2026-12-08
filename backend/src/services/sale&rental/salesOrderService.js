@@ -911,7 +911,7 @@ export const getMySalesOrders = async ({
         select: 'name address city phone shopId',
         populate: {
           path: 'shopId',
-          select: 'name address phone latitude longitude isHQ',
+          select: 'name address phone latitude longitude',
         },
       })
       .lean(),
@@ -1399,7 +1399,7 @@ export const updateSalesOrderStatus = async ({
     const updatedOrder = await SalesOrder.findByIdAndUpdate(
       order._id,
       { $set: updateFields },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
 
     await session.commitTransaction();
@@ -1441,7 +1441,7 @@ const normalizeSaleRole = user =>
 export { isSalesBranchManager };
 
 const salesManager = user =>
-  ['admin', 'owner', 'shopowner', 'branchmanager'].includes(
+  ['owner', 'shopowner', 'branchmanager'].includes(
     normalizeSaleRole(user)
   );
 
@@ -2530,7 +2530,6 @@ export async function getSalesReturnFlow(user, id) {
       address: [
         order.shippingAddress?.street,
         order.shippingAddress?.ward,
-        order.shippingAddress?.district,
         order.shippingAddress?.city,
       ]
         .filter(Boolean)
@@ -2898,7 +2897,6 @@ export async function requestSalesReturn(
             address: [
               address.street,
               address.ward,
-              address.district,
               address.city,
             ]
               .filter(Boolean)

@@ -134,7 +134,9 @@ export default function OrderKpiCards({
               ? String((m.confirmed || 0) + (m.processing || 0)).padStart(2, '0')
               : '00'}
           </span>
-          <span className="clean-kpi-desc">Cần chuẩn bị & giao cho khách</span>
+          <span className="clean-kpi-desc">
+            Cần chuẩn bị & giao cho khách{m.shipped > 0 ? ` • ${m.shipped} đang giao` : ''}
+          </span>
         </div>
       </div>
 

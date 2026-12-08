@@ -207,8 +207,12 @@ export default function SaleOrderDetailModal({
     order.branchName ||
     'Chi nhánh hệ thống';
 
+  const hasSalesReturnActivity =
+    (order.returnStatus && order.returnStatus !== 'none') ||
+    shipments.some((s) => s.shipmentType === 'return');
+
   const returnButton =
-    order.orderStatus === 'completed' ? (
+    order.orderStatus === 'completed' && (!isReadOnly || hasSalesReturnActivity) ? (
       <button
         type="button"
         className="btn-modal-primary"
@@ -216,7 +220,9 @@ export default function SaleOrderDetailModal({
       >
         {order.returnStatus === 'completed'
           ? 'Xem kết quả trả hàng'
-          : 'Video / Nghiệm thu trả hàng mua'}
+          : isReadOnly
+            ? 'Xem tiến độ trả hàng'
+            : 'Video / Nghiệm thu trả hàng mua'}
       </button>
     ) : null;
 
@@ -274,6 +280,7 @@ export default function SaleOrderDetailModal({
               {isReadOnly ? (
                 <span className="order-readonly-badge">
                   <ShieldCheck size={12} />
+                  <span>Chỉ xem</span>
                 </span>
               ) : (
                 <span className="order-active-branch-badge">
@@ -620,6 +627,18 @@ export default function SaleOrderDetailModal({
                         style={{ fontFeatureSettings: 'tnum' }}
                       >
                         -{formatCurrency(order.discountAmount)}
+                      </strong>
+                    </div>
+                  )}
+
+                  {Number(order.shippingFee || 0) > 0 && (
+                    <div className="small text-muted mt-1">
+                      Phí vận chuyển:{' '}
+                      <strong
+                        className="text-dark"
+                        style={{ fontFeatureSettings: 'tnum' }}
+                      >
+                        {formatCurrency(order.shippingFee)}
                       </strong>
                     </div>
                   )}

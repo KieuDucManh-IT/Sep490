@@ -1,23 +1,23 @@
 import api from './api';
 
-export const getRentalOrdersApi = async (params = {}) => {
-  return await api.get('/orders/rentals', { params });
+export const getRentalOrdersApi = async (params = {}, config = {}) => {
+  return await api.get('/orders/rentals', { params, ...config });
 };
 
 export const getRentalOrderDetailApi = async (id) => {
   return await api.get(`/orders/rentals/${id}`);
 };
 
-export const getSaleOrdersApi = async (params = {}) => {
-  return await api.get('/orders/sales', { params });
+export const getSaleOrdersApi = async (params = {}, config = {}) => {
+  return await api.get('/orders/sales', { params, ...config });
 };
 
 export const getSaleOrderDetailApi = async (id) => {
   return await api.get(`/orders/sales/${id}`);
 };
 
-export const getOrderMetricsApi = async (params = {}) => {
-  return await api.get('/orders/metrics', { params });
+export const getOrderMetricsApi = async (params = {}, config = {}) => {
+  return await api.get('/orders/metrics', { params, ...config });
 };
 
 export const getMyRentalOrdersApi = async (params = {}) => {

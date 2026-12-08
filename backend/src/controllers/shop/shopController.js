@@ -1,8 +1,8 @@
 import {
   validateCreateBranchInput,
+  validateAssignManagerInput,
   validateUpdateShopAddressInput,
   validateUpdateShopInfoInput,
-  validateOperatingStatus,
   validateReverseGeocodeQuery,
   validateBranchPerformanceQuery,
 } from '../../validations/shop/shopValidation.js';
@@ -14,12 +14,12 @@ import {
   getShopStatistics,
   getShopDetails,
   toggleShopSuspension,
-  updateOperatingStatus,
   resolveMyShopProfile,
   resolveAssignedBranchForUser,
   updateBranchAddress,
   updateBranchInfo,
   createNewBranch,
+  assignBranchManager,
   removeBranch,
   listEligibleBranchManagers,
 } from '../../services/shop/shopBranchService.js';
@@ -62,6 +62,7 @@ export const getShopApplications = async (req, res) => {
       dueDate,
       quantity,
       onlyAvailable,
+      currentUser: req.user || null,
     });
 
     return res.json({
@@ -113,7 +114,7 @@ export const getShopStats = async (_req, res) => {
  */
 export const getShopById = async (req, res) => {
   try {
-    const shop = await getShopDetails(req.params.id);
+    const shop = await getShopDetails(req.params.id, req.user || null);
     return res.json({ success: true, data: shop });
   } catch (error) {
     const status = error.statusCode || 500;
@@ -151,28 +152,24 @@ export const toggleSuspendShop = async (req, res) => {
 };
 
 /**
- * Cập nhật trạng thái vòng đời hoạt động của gian hàng (Admin)
- * PUT /api/shops/:id/operating-status
+ * [UC-13] Bổ nhiệm Quản lý chi nhánh lần đầu cho chi nhánh mới tạo chưa có quản lý.
+ * - Route: PATCH /api/shops/:id/manager
  */
-export const updateShopOperatingStatus = async (req, res) => {
+export const assignManager = async (req, res) => {
   try {
-    const targetStatus = validateOperatingStatus(req.body.status);
-    const result = await updateOperatingStatus(req.params.id, targetStatus);
+    const { managerId } = validateAssignManagerInput(req.body);
+    const updatedShop = await assignBranchManager(req.params.id, managerId, req.user);
 
     return res.json({
       success: true,
-      message: result.message,
-      data: {
-        shopId: result.shopId,
-        name: result.name,
-        status: result.status,
-      },
+      message: `Đã bổ nhiệm quản lý cho chi nhánh "${updatedShop.name}" thành công.`,
+      data: updatedShop,
     });
   } catch (error) {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Có lỗi xảy ra khi cập nhật trạng thái vận hành.',
+      message: error.message || 'Lỗi khi bổ nhiệm quản lý chi nhánh.',
     });
   }
 };
@@ -288,13 +285,6 @@ export const updateShopInfo = async (req, res) => {
       message: error.message || 'Lỗi khi cập nhật thông tin gian hàng.',
     });
   }
-};
-
-/**
- * [UC-13] Hàm hỗ trợ hạ cấp vai trò quản lý chi nhánh (tạm giữ rỗng để đảm bảo tương thích ngược khi nơi khác import).
- */
-export const checkAndDemoteBranchManager = async (_managerId) => {
-  return;
 };
 
 /**
@@ -435,10 +425,10 @@ export const getBranchPerformanceReport = async (req, res) => {
       .toLowerCase()
       .replace(/[\s_-]/g, '');
 
-    if (!['branchmanager', 'admin'].includes(normalizedRole)) {
+    if (normalizedRole !== 'branchmanager') {
       return res.status(403).json({
         success: false,
-        message: 'Chức năng báo cáo hiệu suất chi nhánh chỉ dành cho Quản lý chi nhánh hoặc Ban quản trị.',
+        message: 'Chức năng báo cáo hiệu suất chi nhánh chỉ dành cho Quản lý chi nhánh.',
       });
     }
 

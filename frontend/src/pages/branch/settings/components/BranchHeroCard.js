@@ -106,8 +106,7 @@ export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
             <MapPin size={15} className="text-slate-400 flex-shrink-0" />
             <div>
               <strong className="branch-hero-chip-label">Địa Chỉ:</strong>{' '}
-              {formData.address ? `${formData.address}, ` : ''}
-              {formData.city || 'Chưa cập nhật'}
+              {[formData.address, formData.ward, formData.city].filter(Boolean).join(', ') || 'Chưa cập nhật'}
             </div>
           </div>
           <div className="branch-hero-chip">

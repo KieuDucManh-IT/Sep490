@@ -23,7 +23,7 @@ function handleControllerError(res, error, fallbackMessage, logLabel) {
   });
 }
 
-// Lấy danh sách tài khoản (hỗ trợ lọc, tìm kiếm & phân trang server-side)
+// Lấy danh sách tài khoản
 export const getUsers = async (req, res) => {
   try {
     const result = await listUsers(req.query);

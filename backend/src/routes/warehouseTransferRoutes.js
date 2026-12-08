@@ -3,6 +3,7 @@ import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js'
 import {
   createTransferRequest,
   decideTransferRequest,
+  approveWithShortageInbound,
   getBranchTransferContext,
   getStockTransfer,
   listStockTransfers,
@@ -41,6 +42,7 @@ router.get(
   getTransferPickSuggestion,
 );
 router.post('/:id/pick', requireRoles('warehouse_staff', 'warehouse_manager'), saveTransferPick);
+router.post('/:id/approve-with-inbound', requireRoles('warehouse_manager'), approveWithShortageInbound);
 router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequest);
 router.post('/:id/ship', requireRoles('warehouse_staff', 'warehouse_manager'), shipTransfer);
 router.post('/:id/receive', requireRoles('branch_manager'), receiveTransfer);

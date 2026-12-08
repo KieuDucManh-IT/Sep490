@@ -39,6 +39,9 @@ export function getProvinceCoords(provinceName) {
   }
 
   const cleanedInput = cleanName(provinceName);
+  if (!cleanedInput) {
+    return null;
+  }
 
   // Duyệt qua danh sách tọa độ mặc định để tìm tỉnh tương ứng
   for (const [key, coords] of Object.entries(PROVINCE_DEFAULT_COORDS)) {
@@ -61,7 +64,7 @@ export function getProvinceCoords(provinceName) {
  * Viết theo từng bước rõ ràng, dễ hiểu.
  * Trả về object chứa lỗi của từng trường (nếu có).
  */
-export function validateBranchForm(formData) {
+export function validateBranchForm(formData, { requireWard = false } = {}) {
   const errors = {};
 
   // 1. Kiểm tra Tên chi nhánh
@@ -87,10 +90,12 @@ export function validateBranchForm(formData) {
     errors.phone = 'Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09).';
   }
 
-  // 3. Kiểm tra Tỉnh / Thành phố
+  // 3. Kiểm tra Tỉnh / Thành phố & Phường / Xã
   const selectedCity = (formData.city || '').trim();
   if (selectedCity.length === 0 || selectedCity === 'ALL') {
     errors.city = 'Vui lòng chọn Tỉnh / Thành phố.';
+  } else if (requireWard && (formData.ward || '').trim().length === 0) {
+    errors.ward = 'Vui lòng chọn Phường / Xã.';
   }
 
   // 4. Kiểm tra Địa chỉ chi tiết
@@ -119,23 +124,28 @@ export function validateBranchForm(formData) {
 
   // 6. Kiểm tra Giờ mở cửa & Dải ngày trong tuần
   if (formData.openingHours) {
-    const parsedHours = parseOpeningHours(formData.openingHours);
+    const hasCompleteTimeRange = /^\s*\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}/.test(formData.openingHours);
+    if (!hasCompleteTimeRange) {
+      errors.openingHours = 'Vui lòng nhập đầy đủ giờ mở cửa và giờ đóng cửa.';
+    } else {
+      const parsedHours = parseOpeningHours(formData.openingHours);
 
-    // Kiểm tra giờ đóng cửa phải sau giờ mở cửa
-    if (parsedHours.fromTime && parsedHours.toTime) {
-      if (parsedHours.toTime <= parsedHours.fromTime) {
-        errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
+      // Kiểm tra giờ đóng cửa phải sau giờ mở cửa
+      if (parsedHours.fromTime && parsedHours.toTime) {
+        if (parsedHours.toTime <= parsedHours.fromTime) {
+          errors.openingHours = 'Giờ đóng cửa phải sau giờ mở cửa.';
+        }
       }
-    }
 
-    // Kiểm tra thứ kết thúc phải sau hoặc cùng thứ bắt đầu
-    if (parsedHours.fromDay && parsedHours.toDay) {
-      const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
-      const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
+      // Kiểm tra thứ kết thúc phải sau hoặc cùng thứ bắt đầu
+      if (parsedHours.fromDay && parsedHours.toDay) {
+        const fromDayIndex = DAY_OPTIONS.indexOf(parsedHours.fromDay);
+        const toDayIndex = DAY_OPTIONS.indexOf(parsedHours.toDay);
 
-      if (fromDayIndex !== -1 && toDayIndex !== -1) {
-        if (toDayIndex < fromDayIndex) {
-          errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+        if (fromDayIndex !== -1 && toDayIndex !== -1) {
+          if (toDayIndex < fromDayIndex) {
+            errors.openingHours = `Thứ kết thúc (${parsedHours.toDay}) phải sau hoặc cùng Thứ bắt đầu (${parsedHours.fromDay}) trong tuần.`;
+          }
         }
       }
     }
@@ -150,6 +160,51 @@ export function validateBranchForm(formData) {
   }
 
   return errors;
+}
+
+/**
+ * [UC-13] Chuẩn hóa danh sách Quản lý chi nhánh rảnh (hoặc quản lý hiện tại khi sửa chi nhánh) thành options cho SearchableSelect.
+ */
+export function buildManagerSelectOptions(
+  managers = [],
+  { includeUnassignedOption = true, currentManager = null } = {}
+) {
+  const eligibleManagers = (Array.isArray(managers) ? managers : []).filter(
+    (m) => (m.assignedBranchesCount || 0) === 0
+  );
+
+  const list = [...eligibleManagers];
+  if (
+    currentManager?._id &&
+    !list.some((m) => String(m._id) === String(currentManager._id))
+  ) {
+    list.unshift({
+      ...currentManager,
+      _isCurrentAssigned: true,
+    });
+  }
+
+  const mapped = list.map((m) => ({
+    value: String(m._id),
+    label: m.FullName || 'Quản lý chi nhánh',
+    subLabel: m._isCurrentAssigned ? 'Đang phụ trách chi nhánh này' : 'Sẵn sàng nhận chi nhánh',
+    email: m.Email || '',
+    avatar: m.Avatar || '',
+    phone: m.phone || '',
+  }));
+
+  if (!includeUnassignedOption) {
+    return mapped;
+  }
+
+  return [
+    {
+      value: '',
+      label: '— Chưa phân công quản lý —',
+      subLabel: 'Có thể bổ nhiệm sau từ danh sách chi nhánh',
+    },
+    ...mapped,
+  ];
 }
 
 /**
@@ -176,21 +231,36 @@ export function findBestAdminMatch(list, targetName) {
       item.extension_names.some((ext) => cleanName(ext) === cleanTarget)
     );
   };
-  const isPartial = (item) => {
-    const cleanItem = cleanName(item?.name);
-    if (cleanItem && (cleanTarget.includes(cleanItem) || cleanItem.includes(cleanTarget))) {
-      return true;
+  const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const containsWholeTerm = (haystack, needle) =>
+    haystack.includes(needle) &&
+    new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(needle)}(?:$|[^a-z0-9])`).test(haystack);
+
+  const getBoundaryMatchLength = (candidate, target) => {
+    if (!candidate || !target) return 0;
+    if (containsWholeTerm(target, candidate) || containsWholeTerm(candidate, target)) {
+      return candidate.length;
     }
-    return (
-      Array.isArray(item?.extension_names) &&
-      item.extension_names.some((ext) => {
-        const cleanExt = cleanName(ext);
-        return cleanExt && (cleanTarget.includes(cleanExt) || cleanExt.includes(cleanTarget));
-      })
-    );
+    return 0;
   };
 
-  return list.find(isExact) || list.find(isPartial) || null;
+  let bestPartial = null;
+  let bestScore = 0;
+  for (const item of list) {
+    let score = getBoundaryMatchLength(cleanName(item?.name), cleanTarget);
+    if (Array.isArray(item?.extension_names)) {
+      for (const ext of item.extension_names) {
+        const extScore = getBoundaryMatchLength(cleanName(ext), cleanTarget);
+        if (extScore > score) score = extScore;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestPartial = item;
+    }
+  }
+
+  return list.find(isExact) || bestPartial || null;
 }
 
 /**
@@ -291,7 +361,7 @@ export function buildReconciledShopBaseline(shop, resolved) {
 
 /**
  * [UC-12 / UC-13] Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và nạp sẵn danh sách Phường/Xã.
- * - Được gọi từ: useShopSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh.
+ * - Được gọi từ: useBranchSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh.
  * - Bước tiếp theo: Khớp tỉnh qua findBestAdminMatch() -> gọi fetchWardsByProvince() -> khớp phường -> trả bộ mã GHN v3.
  */
 export async function resolveGhnLocationForShop(city, ward, provinces, fetchWardsByProvince) {

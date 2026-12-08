@@ -349,7 +349,7 @@ userSchema.statics.addWarning = function (userId) {
       $inc: { WarningsCount: 1 },
       $currentDate: { LastWarning: true },
     },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
 };
 

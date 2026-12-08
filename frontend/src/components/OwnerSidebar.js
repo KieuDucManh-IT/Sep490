@@ -98,10 +98,13 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
     [location.pathname]
   );
 
-  // Kiểm tra quyền Shop Owner / Admin và ngữ cảnh kho
-  const userRole = String(user?.roleName || user?.Role || user?.role || '').trim().toLowerCase();
-  const isShopOwnerOrAdmin = /^(shop_owner|owner|admin)$/i.test(userRole) || /shop_owner|owner|admin/i.test(userRole);
-  const isWarehouseContext = location.pathname.startsWith('/warehouse') || /warehouse/i.test(userRole);
+  // Chỉ hiển thị Cấu hình Chính Sách cho Shop Owner và ngoài phạm vi nghiệp vụ kho
+  const userRole = String(user?.roleName || user?.Role || user?.role || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, '');
+  const isShopOwner = userRole === 'shopowner' || userRole === 'owner';
+  const isWarehouseContext = location.pathname.startsWith('/warehouse') || userRole.includes('warehouse');
 
   // Grouped operational domains for Shop Owner
   const navGroups = useMemo(
@@ -133,15 +136,31 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
         },
       ];
 
-      // Chỉ hiển thị Cấu hình Chính Sách cho role Shop Owner/Admin và ngoài phạm vi nghiệp vụ kho
-      if (isShopOwnerOrAdmin && !isWarehouseContext) {
+      // Chỉ hiển thị Cấu hình Chính Sách cho role Shop Owner và ngoài phạm vi nghiệp vụ kho
+      if (isShopOwner && !isWarehouseContext) {
         operationsItems.push({
           path: '/owner/policies',
           label: 'Chính Sách Vận Hành',
           icon: ScrollText,
-          desc: 'Cấu hình 7 chính sách kinh doanh toàn chuỗi',
+          desc: 'Quản lý các chính sách kinh doanh toàn chuỗi',
         });
       }
+
+      const financeItems = [];
+      if (isShopOwner && !isWarehouseContext) {
+        financeItems.push({
+          path: '/owner/pricing',
+          label: 'Bảng Giá & Tiền Cọc',
+          icon: BadgePercent,
+          desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
+        });
+      }
+      financeItems.push({
+        path: '/owner/disputes',
+        label: 'Khiếu Nại & Cọc',
+        icon: Scale,
+        desc: 'Xử lý tranh chấp và hoàn tiền cọc',
+      });
 
       return [
         {
@@ -152,24 +171,11 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
         {
           id: 'finance',
           title: 'TÀI CHÍNH & KINH DOANH',
-          items: [
-            {
-              path: '/owner/pricing',
-              label: 'Bảng Giá & Tiền Cọc',
-              icon: BadgePercent,
-              desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
-            },
-            {
-              path: '/owner/disputes',
-              label: 'Khiếu Nại & Cọc',
-              icon: Scale,
-              desc: 'Xử lý tranh chấp và hoàn tiền cọc',
-            },
-          ],
+          items: financeItems,
         },
       ];
     },
-    [isShopOwnerOrAdmin, isWarehouseContext]
+    [isShopOwner, isWarehouseContext]
   );
 
   return (

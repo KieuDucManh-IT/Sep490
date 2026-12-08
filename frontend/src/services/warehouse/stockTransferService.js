@@ -19,6 +19,8 @@ export default {
   get: async (id) => (await api.get(`/warehouse/transfers/${id}`)).data,
   createRequest: async (payload) => (await api.post('/warehouse/transfers/requests', payload)).data,
   decide: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/decision`, payload)).data,
+  // Duyệt phần đang có và tạo phiếu nhập cho phần thiếu
+  approveWithInbound: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/approve-with-inbound`, payload)).data,
   pickCandidates: async (id, detailId, storageId) => (await api.get(`/warehouse/transfers/${id}/pick-candidates`, { params: { detailId, storageId: storageId || 'none' } })).data,
   /** Chỉ đọc: khả dụng kho tổng từng dòng + gợi ý kệ / món lấy hàng. Trả { status, lines: [...] }. */
   pickSuggestion: async (id) => (await api.get(`/warehouse/transfers/${id}/pick-suggestion`)).data,

@@ -148,21 +148,23 @@ export const resolveReverseGeocode = async (targetLat, targetLng) => {
         const ward = address.suburb || address.quarter || address.neighbourhood || address.village || '';
         const street = [address.house_number, address.road].filter(Boolean).join(' ');
 
-        const payload = {
-          latitude: targetLat,
-          longitude: targetLng,
-          city,
-          ward,
-          district: address.city_district || address.district || '',
-          street,
-          country: address.country || 'Việt Nam',
-        };
+        if (city) {
+          const payload = {
+            latitude: targetLat,
+            longitude: targetLng,
+            city,
+            ward,
+            district: address.city_district || address.district || '',
+            street,
+            country: address.country || 'Việt Nam',
+          };
 
-        setCachedGeo(targetLat, targetLng, payload);
-        return {
-          source: 'nominatim',
-          data: payload,
-        };
+          setCachedGeo(targetLat, targetLng, payload);
+          return {
+            source: 'nominatim',
+            data: payload,
+          };
+        }
       }
     }
   } catch (_err) {

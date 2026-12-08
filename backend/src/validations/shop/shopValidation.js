@@ -144,6 +144,16 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
   return parsed;
 };
 
+const validateShopImageUrl = (rawUrl, fieldLabel = 'Đường dẫn ảnh') => {
+  if (rawUrl === undefined || rawUrl === null) return '';
+  const trimmed = String(rawUrl).trim();
+  if (!trimmed) return '';
+  if (!/^(\/[^/]|https?:\/\/)/i.test(trimmed)) {
+    throw validationError(`${fieldLabel} phải là đường dẫn HTTP(S) hoặc đường dẫn tải lên hợp lệ.`, 400);
+  }
+  return trimmed;
+};
+
 /**
  * [UC-13] Kiểm tra và chuẩn hóa toàn bộ payload đầu vào khi tạo chi nhánh mới (gọi từ shopController.createBranch - POST /api/shops).
  * - Chức năng: Validate tên (3-100 ký tự), SĐT Việt Nam (validatePhone bắt buộc), Tỉnh/Thành, tọa độ GPS (không bắt buộc),
@@ -168,7 +178,6 @@ export const validateCreateBranchInput = (body) => {
     bannerUrl,
     openingHours,
     managerId,
-    ownerId,
   } = body;
 
   const trimmedName = name?.trim();
@@ -181,6 +190,12 @@ export const validateCreateBranchInput = (body) => {
 
   if (!city || !city.trim()) {
     throw validationError('Tỉnh/Thành phố của chi nhánh là bắt buộc.', 400);
+  }
+
+  const trimmedWard = ward ? ward.trim() : '';
+  const hasProvinceCode = body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+  if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+    throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
   }
 
   // Kiểm tra kinh độ/vĩ độ nếu có truyền lên (khi tạo chi nhánh cho phép bỏ trống tọa độ).
@@ -196,26 +211,36 @@ export const validateCreateBranchInput = (body) => {
     validateObjectId(managerId, 'người quản lý (managerId)');
   }
 
-  if (ownerId) {
-    validateObjectId(ownerId, 'chủ sở hữu (ownerId)');
-  }
-
   return {
     name: trimmedName,
     description: description?.trim() || 'Cửa hàng thời trang dạ tiệc và thiết kế cao cấp Vestora.',
     phone: cleanPhone,
     address: trimmedAddress,
     city: city.trim(),
-    ward: ward ? ward.trim() : '',
+    ward: trimmedWard,
     latitude: coords.latitude,
     longitude: coords.longitude,
-    imageUrl: imageUrl?.trim() || '',
-    bannerUrl: bannerUrl?.trim() || '',
+    imageUrl: validateShopImageUrl(imageUrl, 'Logo chi nhánh'),
+    bannerUrl: validateShopImageUrl(bannerUrl, 'Ảnh bìa chi nhánh'),
     openingHours: openingHours?.trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
     managerId: (managerId && managerId !== 'null' && managerId !== 'none') ? managerId : null,
-    ownerId: ownerId || null,
     ...parseGhnLocationFields(body),
   };
+};
+
+/**
+ * [UC-13] Kiểm tra đầu vào khi Shop Owner bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách (PATCH /api/shops/:id/manager).
+ */
+export const validateAssignManagerInput = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Dữ liệu yêu cầu phải là một object.', 400);
+  }
+  const { managerId } = body;
+  if (!managerId || managerId === 'null' || managerId === 'none') {
+    throw validationError('Vui lòng chọn Quản lý chi nhánh để bổ nhiệm.', 400);
+  }
+  validateObjectId(managerId, 'người quản lý (managerId)');
+  return { managerId: String(managerId).trim() };
 };
 
 /**
@@ -301,7 +326,13 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.ward !== undefined) {
-    result.ward = body.ward ? body.ward.trim() : '';
+    const trimmedWard = body.ward ? body.ward.trim() : '';
+    const hasProvinceCode =
+      body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+    if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+      throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
+    }
+    result.ward = trimmedWard;
   }
 
   if (body.latitude !== undefined || body.longitude !== undefined) {
@@ -311,11 +342,11 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.imageUrl !== undefined) {
-    result.imageUrl = body.imageUrl?.trim() || '';
+    result.imageUrl = validateShopImageUrl(body.imageUrl, 'Logo chi nhánh');
   }
 
   if (body.bannerUrl !== undefined) {
-    result.bannerUrl = body.bannerUrl?.trim() || '';
+    result.bannerUrl = validateShopImageUrl(body.bannerUrl, 'Ảnh bìa chi nhánh');
   }
 
   if (body.openingHours !== undefined) {
@@ -345,28 +376,22 @@ export const validateUpdateShopInfoInput = (body) => {
 };
 
 /**
- * Validate operating status transitions
- */
-export const validateOperatingStatus = (status) => {
-  const allowed = ['ACTIVE', 'SUSPENDED', 'PENDING', 'REJECTED'];
-  if (!status || !allowed.includes(String(status).toUpperCase())) {
-    throw validationError(`Trạng thái không hợp lệ. Cho phép: ${allowed.join(', ')}`, 400);
-  }
-  return String(status).toUpperCase();
-};
-
-/**
  * [UC-12 / UC-74] Kiểm tra tham số query tọa độ (lat/latitude, lng/longitude) cho API GET /api/shops/reverse-geocode.
  * - Bước tiếp theo: Trả về { targetLat, targetLng } cho shopController.reverseGeocodeAddress gọi geoService.resolveReverseGeocode().
  */
 export const validateReverseGeocodeQuery = (query) => {
   const { lat, lng, latitude, longitude } = query || {};
-  const targetLat = parseFloat(lat || latitude);
-  const targetLng = parseFloat(lng || longitude);
+  const parseCoord = (val) => {
+    if (typeof val === 'number') return val;
+    if (typeof val !== 'string' || !val.trim()) return NaN;
+    return Number(val.trim());
+  };
+  const targetLat = parseCoord(lat ?? latitude);
+  const targetLng = parseCoord(lng ?? longitude);
 
   if (
-    isNaN(targetLat) ||
-    isNaN(targetLng) ||
+    !Number.isFinite(targetLat) ||
+    !Number.isFinite(targetLng) ||
     targetLat < -90 ||
     targetLat > 90 ||
     targetLng < -180 ||

@@ -30,6 +30,8 @@ export default function BranchSettingsPage() {
   const {
     shop,
     loading,
+    loadError,
+    canToggleStatus,
     saving,
     isLocating,
     isSyncingAddress,
@@ -123,8 +125,8 @@ export default function BranchSettingsPage() {
                 </div>
               </div>
             ) : !shop ? (
-              /* Trạng thái trống: Quản lý chưa được phân công chi nhánh */
-              <BranchEmptyState onRetry={() => fetchAssignedBranch()} />
+              /* Trạng thái trống hoặc lỗi tải dữ liệu chi nhánh */
+              <BranchEmptyState onRetry={() => fetchAssignedBranch()} errorMessage={loadError} />
             ) : (
               /* Nội dung biểu mẫu cấu hình chi nhánh chính */
               <div>
@@ -155,6 +157,7 @@ export default function BranchSettingsPage() {
                       <BranchOperatingHoursCard
                         formData={formData}
                         formErrors={formErrors}
+                        canToggleStatus={canToggleStatus}
                         onFieldChange={handleFieldChange}
                       />
                     </Col>

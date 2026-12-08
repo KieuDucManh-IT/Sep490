@@ -2,20 +2,28 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Layers, Map as MapIcon, Maximize2, Crosshair } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { isValidCoordinate } from '../../../../utils/geoUtils';
+import { isValidCoordinate, buildGoogleMapsUrl } from '../../../../utils/geoUtils';
 
-// [UC-43] Tạo biểu tượng ghim SVG thương hiệu Vestora (vòng nhấp nháy cam nổi bật khi đang chọn showroom).
+const escapeHtml = (val) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// [UC-43] Tạo biểu tượng ghim SVG thương hiệu Vestora (mặc định màu vàng, active chuyển màu cam sáng kèm vòng nhấp nháy).
 const createStoreMarkerIcon = (isSelected = false) => {
+  const bodyFill = isSelected ? '#ff6b00' : '#eab308';
+  const centerFill = isSelected ? '#ea580c' : '#ca8a04';
 
-  //Icon pin map (cửa hàng) khi được chọn (active)
   const html = `
     <div class="vestora-radar-pin ${isSelected ? 'active' : ''}">
       <div class="vestora-pin-pulse ${isSelected ? 'pulse-active' : ''}"></div>
-      <svg class="vestora-pin-svg" viewBox="0 0 384 512" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M192 0C85.961 0 0 85.961 0 192C0 327.422 172.703 500.562 180.094 507.953C183.391 511.25 187.688 512 192 512C196.312 512 200.609 511.25 203.906 507.953C211.297 500.562 384 327.422 384 192C384 85.961 298.039 0 192 0Z" fill="${isSelected ? '#ea580c' : '#1a1a1a'}"/>
-        <path d="M192 16C94.8 16 16 94.8 16 192C16 312 165.6 470.8 192 496.4C218.4 470.8 368 312 368 192C368 94.8 289.2 16 192 16Z" fill="#ea580c"/>
-        <circle cx="192" cy="192" r="72" fill="#FFFFFF"/>
-        <circle cx="192" cy="192" r="40" fill="${isSelected ? '#bc4505' : '#1a1a1a'}"/>
+      <svg class="vestora-pin-svg" viewBox="-16 -16 416 544" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M192 0C85.961 0 0 85.961 0 192C0 327.422 172.703 500.562 180.094 507.953C183.391 511.25 187.688 512 192 512C196.312 512 200.609 511.25 203.906 507.953C211.297 500.562 384 327.422 384 192C384 85.961 298.039 0 192 0Z" fill="${bodyFill}" stroke="#FFFFFF" stroke-width="24" stroke-linejoin="round"/>
+        <circle cx="192" cy="192" r="76" fill="#FFFFFF"/>
+        <circle cx="192" cy="192" r="40" fill="${centerFill}"/>
       </svg>
     </div>
   `;
@@ -23,9 +31,9 @@ const createStoreMarkerIcon = (isSelected = false) => {
   return L.divIcon({
     html,
     className: 'custom-store-pin-container',
-    iconSize: [36, 46],//Kích thước khung marker
-    iconAnchor: [18, 46], //Căn đầu nhọn dưới cùng của giọt nước cắm trúng vào địa chỉ cửa hàng
-    popupAnchor: [0, -46],//Vị trí mở popup tính từ điểm neo — đẩy lên trên để popup bật ra ngay phía trên đỉnh ghim, không che mất ghim.
+    iconSize: [38, 48],//Kích thước khung marker
+    iconAnchor: [19, 48], //Căn đầu nhọn dưới cùng của giọt nước cắm trúng vào địa chỉ cửa hàng
+    popupAnchor: [0, -48],//Vị trí mở popup tính từ điểm neo — đẩy lên trên để popup bật ra ngay phía trên đỉnh ghim, không che mất ghim.
   });
 };
 
@@ -76,7 +84,7 @@ export default function RadarMapCanvas({
   const storeMarkersGroupRef = useRef(null);
   const markersMapRef = useRef(new Map());
   const prevSelectedStoreIdRef = useRef(null);
-  const isInitialMountRef = useRef(true);
+  const skipNextFlyRef = useRef(false);
 
   const [mapLayerType, setMapLayerType] = useState('roadmap');
 
@@ -87,9 +95,9 @@ export default function RadarMapCanvas({
 
     const markersMap = markersMapRef.current; //Lưu sẵn tham chiếu vào biến cục bộ
 
-    //Lặp lại tọa độ Hà Nội
-    const initialLat = userLocation?.latitude || 21.028511;
-    const initialLng = userLocation?.longitude || 105.854167;
+    const hasInitCoords = isValidCoordinate(userLocation?.latitude, userLocation?.longitude);
+    const initialLat = hasInitCoords ? userLocation.latitude : 21.028511;
+    const initialLng = hasInitCoords ? userLocation.longitude : 105.854167;
 
     const map = L.map(mapContainerRef.current, {
       center: [initialLat, initialLng],
@@ -123,13 +131,15 @@ export default function RadarMapCanvas({
 
     //Hàm dọn dẹp của useEffect, chạy khi rời trang (unmount)
     return () => {
+      map.stop?.();
       map.remove();
       localMapRef.current = null;
       userMarkerRef.current = null;
       storeMarkersGroupRef.current = null;
       tileLayerRef.current = null;
       markersMap.clear();
-      isInitialMountRef.current = true;
+      prevSelectedStoreIdRef.current = null;
+      skipNextFlyRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -185,7 +195,7 @@ export default function RadarMapCanvas({
           </div>
         </div>
         <div style="font-size: 12px; color: #555; line-height: 1.4; margin-top: 6px; border-top: 1px solid #eee; padding-top: 6px;">
-          ${userLocation?.city || 'Hà Nội'}
+          ${escapeHtml(userLocation?.city || 'Hà Nội')}
         </div>
       </div>
     `;
@@ -223,6 +233,7 @@ export default function RadarMapCanvas({
     group.clearLayers();
     markersMapRef.current.clear();
     prevSelectedStoreIdRef.current = null;
+    skipNextFlyRef.current = true;
 
     //Thêm tọa độ người dùng vào (nếu hợp lệ)
     const boundsPoints = [];
@@ -233,31 +244,31 @@ export default function RadarMapCanvas({
     stores.forEach((store) => {
 
       //Bỏ qua shop thiếu tọa độ
-      if (!store.latitude || !store.longitude) return;
+      if (!isValidCoordinate(store.latitude, store.longitude)) return;
 
       //Gán icon
       const isSelected = selectedStore?.id === store.id;
+      if (isSelected) {
+        prevSelectedStoreIdRef.current = store.id;
+      }
       const marker = L.marker([store.latitude, store.longitude], {
         icon: isSelected ? SELECTED_STORE_ICON : DEFAULT_STORE_ICON,
         zIndexOffset: isSelected ? 500 : 100,
       });
 
       //Tạo link Google Maps chỉ đường hoặc tìm kiếm
-      const gmapsLink =
-        userLocation?.latitude && userLocation?.longitude
-          ? `https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${store.latitude},${store.longitude}`
-          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.name + ' ' + store.address)}`;
+      const gmapsLink = buildGoogleMapsUrl(store, userLocation);
 
       const popupContent = `
         <div class="popup-inner-card">
-          <div class="popup-store-name">${store.name}</div>
-          <div class="popup-store-dist">Cách bạn ${store.distanceLabel} (${store.travelTimeLabel})</div>
-          <div class="popup-store-addr">${store.address}</div>
+          <div class="popup-store-name">${escapeHtml(store.name)}</div>
+          <div class="popup-store-dist">Cách bạn ${escapeHtml(store.distanceLabel)} (${escapeHtml(store.travelTimeLabel)})</div>
+          <div class="popup-store-addr">${escapeHtml(store.address)}</div>
           <div class="popup-btn-row">
-            <a href="${gmapsLink}" target="_blank" rel="noopener noreferrer" class="radar-btn-outline" style="text-align:center; text-decoration:none;">
+            <a href="${escapeHtml(gmapsLink)}" target="_blank" rel="noopener noreferrer" class="radar-btn-outline" style="text-align:center; text-decoration:none;">
               Mở Google Maps
             </a>
-            <a href="/catalog?shop=${store.id}" class="radar-btn-gold" style="text-align:center; text-decoration:none;">
+            <a href="/catalog?shop=${encodeURIComponent(store.id ?? '')}" class="radar-btn-gold" style="text-align:center; text-decoration:none;">
               Xem sản phẩm
             </a>
           </div>
@@ -309,24 +320,23 @@ export default function RadarMapCanvas({
       currentMarker.setIcon(SELECTED_STORE_ICON);
       currentMarker.setZIndexOffset(500);
 
-      // Dừng di chuyển khỏi vị trí hiển thị ban đầu khi mới mở bản đồ, 
-      // để khách hàng có thể quan sát cả vị trí của họ lẫn tổng quan các cửa hàng.
-      if (isInitialMountRef.current) {
-        isInitialMountRef.current = false;
-      } else {
-        if (isValidCoordinate(selectedStore.latitude, selectedStore.longitude)) {
-          map.flyTo([selectedStore.latitude, selectedStore.longitude], 15, {
-            animate: true,
-            duration: 0.55,
-            easeLinearity: 0.25,
-          });
-          currentMarker.openPopup();
-        }
+      // Không flyTo khi danh sách vừa nạp/lọc lại để giữ trọn khung nhìn fitBounds; chỉ flyTo khi người dùng tự chọn showroom.
+      if (!skipNextFlyRef.current && isValidCoordinate(selectedStore.latitude, selectedStore.longitude)) {
+        map.flyTo([selectedStore.latitude, selectedStore.longitude], 15, {
+          animate: true,
+          duration: 0.55,
+          easeLinearity: 0.25,
+        });
+        currentMarker.openPopup();
       }
     }
 
     prevSelectedStoreIdRef.current = currentId;
   }, [selectedStore]);
+
+  useEffect(() => {
+    skipNextFlyRef.current = false;
+  }, [stores, userLocation, selectedStore]);
 
   // Gom tọa độ của người dùng và tất cả cửa hàng vào boundsPoints, 
   // rồi gọi map.fitBounds(...) để tự động thu phóng bản đồ sao cho mọi ghim đều lọt gọn trong khung nhìn
@@ -401,9 +411,9 @@ export default function RadarMapCanvas({
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
           {mapLayerType === 'roadmap' ? (
-            <Layers size={18} color="#C5A880" aria-hidden="true" />
+            <Layers size={18} color="currentColor" aria-hidden="true" />
           ) : (
-            <MapIcon size={18} color="#C5A880" aria-hidden="true" />
+            <MapIcon size={18} color="currentColor" aria-hidden="true" />
           )}
         </button>
 
@@ -416,7 +426,7 @@ export default function RadarMapCanvas({
           aria-label="Xem toàn bộ cửa hàng"
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          <Maximize2 size={18} color="#C5A880" aria-hidden="true" />
+          <Maximize2 size={18} color="currentColor" aria-hidden="true" />
         </button>
       </div>
     </section>

@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getShopsListApi, reverseGeocodeApi } from '../../../../services/shopApi';
-import { getUserLocation, setUserLocation } from '../../../../utils/userLocation';
+import { getUserLocation, setUserLocation, detectBrowserLocation } from '../../../../utils/userLocation';
 import { validateRentalDates } from '../../../../services/cart/cartCalculations';
 import {
   calculateHaversineDistanceKm,
@@ -31,6 +31,8 @@ export function useShopRadarData(initialQuery = {}) {
   const [locating, setLocating] = useState(false);
   const [rawShops, setRawShops] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   // Các state bộ lọc bán kính, tìm kiếm, cửa hàng đang chọn và thông báo GPS
   const [selectedRadius, setSelectedRadius] = useState('ALL');
@@ -43,11 +45,30 @@ export function useShopRadarData(initialQuery = {}) {
   const [onlyAvailable, setOnlyAvailable] = useState(Boolean(initialQuery.variantId || initialQuery.productId));
   const productId = initialQuery.productId || '';
   const variantId = initialQuery.variantId || '';
+  const toastTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+  const gpsSeqRef = useRef(0);
+
+  useEffect(() => {
+    setStartDate(initialQuery.startDate || '');
+    setDueDate(initialQuery.dueDate || '');
+    setOnlyAvailable(Boolean(initialQuery.variantId || initialQuery.productId));
+  }, [initialQuery.productId, initialQuery.variantId, initialQuery.startDate, initialQuery.dueDate]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      gpsSeqRef.current += 1;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   //Hiện thông báo nhanh rồi tự động ẩn sau 4 giây
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage((current) => (current === msg ? null : current));
     }, 4000);
   }, []);
@@ -67,41 +88,57 @@ export function useShopRadarData(initialQuery = {}) {
   // Khi rời trang (unmount), removeEventListener gỡ lắng nghe để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     const handleLocationChange = () => {
+      gpsSeqRef.current += 1;
+      setLocating(false);
       setLocationState(getUserLocation());
     };
     window.addEventListener('userLocationChanged', handleLocationChange);
     return () => window.removeEventListener('userLocationChanged', handleLocationChange);
   }, []);
 
-  // 3. Fetch shops from database (with optional product/variant & rental date-range availability)
+  const dateError = useMemo(() => {
+    if (!startDate && !dueDate) return null;
+    if (!startDate || !dueDate) return 'Vui lòng chọn đầy đủ ngày nhận và ngày trả.';
+    const check = validateRentalDates(startDate, dueDate);
+    return check.isValid ? null : check.errorMessage;
+  }, [startDate, dueDate]);
+
+  // 3. Fetch active shops from database (with optional product/variant & valid rental date-range availability)
   useEffect(() => {
-    let isMounted = true;
+    if (dateError) {
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
     async function loadShops() {
       try {
         setLoading(true);
-        const params = { limit: 100 };
+        setLoadError(null);
+        // shortcut: BE caps limit at 100; switch to paginated/all-active loading if active branches exceed 100.
+        const params = { limit: 100, status: 'ACTIVE' };
         if (productId) params.productId = productId;
         if (variantId) params.variantId = variantId;
-        if (startDate && dueDate && validateRentalDates(startDate, dueDate).isValid) {
+        if (startDate && dueDate) {
           params.startDate = startDate;
           params.dueDate = dueDate;
         }
-        //Lấy danh sách shop
-        const res = await getShopsListApi(params);
-        if (isMounted && res?.success && Array.isArray(res.data)) {
+        const res = await getShopsListApi(params, { signal: controller.signal });
+        if (!controller.signal.aborted && res?.success && Array.isArray(res.data)) {
           setRawShops(res.data);
         }
       } catch (err) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
         console.error('Lỗi khi tải danh sách cửa hàng:', err);
+        setLoadError(err?.message || 'Không thể tải danh sách cửa hàng.');
       } finally {
-        if (isMounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     loadShops();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [productId, variantId, startDate, dueDate]);
+  }, [productId, variantId, startDate, dueDate, dateError, reloadTick]);
 
   // 4. Tính khoảng cách đường chim bay/đường bộ, thời gian di chuyển ước tính rồi lọc và sắp xếp các showroom gần nhất
   const processedShops = useMemo(() => {
@@ -141,7 +178,7 @@ export function useShopRadarData(initialQuery = {}) {
         distanceLabel: formatDistanceLabel(roadDistanceKm),
         travelTimeLabel: formatTravelTimeLabel(travelTimeMinutes),
         availability: shop.availability || null,
-        imageUrl: shop.imageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(shop.name || 'Cửa hàng')}&background=1a1a1a&color=EA580C&size=120`,
+        imageUrl: shop.imageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(shop.name || 'Cửa hàng')}&background=1f2421&color=C5A880&size=120`,
       };
     });
 
@@ -175,17 +212,14 @@ export function useShopRadarData(initialQuery = {}) {
     });
   }, [rawShops, userLocation, debouncedSearch, selectedRadius, onlyAvailable, productId, variantId]);
 
-  // dùng để luôn giữ selectedStore hợp lệ với danh sách đang hiển thị 
-  // (Đảm bảo trên bản đồ và sidebar không bị kẹt trạng thái đang chọn một cửa hàng đã bị lọc ẩn đi.)
-  useEffect(() => {
-    if (processedShops.length === 0) {
-      setSelectedStore(null);
-      return;
+  // Giữ selectedStore đồng bộ trong cùng lượt render với processedShops (tránh render phụ ghi đè fitBounds trên bản đồ).
+  const activeSelectedStore = useMemo(() => {
+    if (processedShops.length === 0) return null;
+    if (selectedStore) {
+      const matched = processedShops.find((s) => s.id === selectedStore.id);
+      if (matched) return matched;
     }
-    const isCurrentStillVisible = selectedStore && processedShops.some((s) => s.id === selectedStore.id);
-    if (!isCurrentStillVisible) {
-      setSelectedStore(processedShops[0]);
-    }
+    return processedShops[0];
   }, [processedShops, selectedStore]);
 
   /**
@@ -194,50 +228,42 @@ export function useShopRadarData(initialQuery = {}) {
    * - Bước tiếp theo: Lưu tọa độ & thành phố qua setUserLocation() (đồng thời phát sự kiện toàn cục),
    *   cập nhật userLocation trong state để useMemo tính lại khoảng cách tới từng showroom.
    */
-  const handleQuickGps = useCallback(() => {
-    if (!navigator.geolocation) {
-      showToast('Trình duyệt của bạn chưa hỗ trợ tính năng định vị.');
-      return;
-    }
-
+  const handleQuickGps = useCallback(async () => {
+    const seq = ++gpsSeqRef.current;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          let detectedCity = '';
-          try {
-            const res = await reverseGeocodeApi(latitude, longitude);
-            if (res?.success && res.data?.city) {
-              detectedCity = res.data.city;
-            }
-          } catch (_) {}
+    try {
+      const detected = await detectBrowserLocation(reverseGeocodeApi);
+      if (!mountedRef.current || seq !== gpsSeqRef.current) return;
 
-          const updated = setUserLocation({
-            city: detectedCity || userLocation.city,
-            latitude,
-            longitude,
-            isExactGps: true,
-          });
-          setLocationState(updated);
-          showToast('Đã định vị thành công vị trí của quý khách.');
-        } catch (err) {
-          console.warn('Lỗi định vị:', err);
-        } finally {
-          setLocating(false);
-        }
-      },
-      (err) => {
-        setLocating(false);
+      const updated = setUserLocation({
+        city: detected.city,
+        latitude: detected.latitude,
+        longitude: detected.longitude,
+        isExactGps: true,
+      });
+      setLocationState(updated);
+      showToast(
+        detected.hasResolvedCity
+          ? 'Đã định vị thành công vị trí của quý khách.'
+          : 'Đã cập nhật tọa độ GPS (chưa xác định được tên tỉnh/thành).'
+      );
+    } catch (err) {
+      if (!mountedRef.current || seq !== gpsSeqRef.current) return;
+      if (err?.code === 'UNSUPPORTED') {
+        showToast('Trình duyệt của bạn chưa hỗ trợ tính năng định vị.');
+      } else {
         showToast(
-          err.code === 1
+          err?.code === 1
             ? 'Bạn chưa cho phép quyền vị trí. Hãy bật định vị trên trình duyệt để tìm showroom gần nhất.'
             : 'Tín hiệu GPS đang chập chờn, xin vui lòng thử lại sau ít giây.'
         );
-      },
-      { timeout: 8000, enableHighAccuracy: false }
-    );
-  }, [userLocation?.city, showToast]);
+      }
+    } finally {
+      if (mountedRef.current && seq === gpsSeqRef.current) {
+        setLocating(false);
+      }
+    }
+  }, [showToast]);
 
   //Trả về (API) của custom hook: 
   // gom toàn bộ state, dữ liệu cửa hàng đã tính toán/lọc (processedShops), 
@@ -248,12 +274,15 @@ export function useShopRadarData(initialQuery = {}) {
     locating,
     handleQuickGps,
     loading,
+    loadError,
+    dateError,
+    retryLoad: () => setReloadTick((v) => v + 1),
     processedShops,
     selectedRadius,
     setSelectedRadius,
     searchTerm,
     setSearchTerm,
-    selectedStore,
+    selectedStore: activeSelectedStore,
     setSelectedStore,
     startDate,
     setStartDate,

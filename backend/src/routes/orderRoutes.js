@@ -10,6 +10,11 @@ import {
   getCustomerSalesOrdersHandler,
   createCustomerRentalOrderHandler,
 } from '../controllers/order/orderMonitoringController.js';
+import {
+  getOrderConsolidationHandler,
+  previewConsolidationHandler,
+  settleConsolidationHandler,
+} from '../controllers/order/orderConsolidationController.js';
 
 const router = express.Router();
 
@@ -19,6 +24,11 @@ router.use(authMiddleware);
 router.get('/my-rentals', getCustomerRentalOrdersHandler);
 router.get('/my-sales', getCustomerSalesOrdersHandler);
 router.post('/checkout', createCustomerRentalOrderHandler);
+
+// Gom hàng từ nơi khác khi chi nhánh giao không đủ tồn
+router.post('/consolidation-preview', previewConsolidationHandler);
+router.get('/consolidation/:orderType/:id', getOrderConsolidationHandler);
+router.post('/consolidation/:orderType/:id/settle', settleConsolidationHandler);
 
 // Tất cả endpoints dưới đây yêu cầu role giám sát (không cho Admin bypass)
 router.use(requireExactRole('branch_manager', 'shop_owner', 'owner'));

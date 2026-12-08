@@ -18,7 +18,14 @@ const rentalOrderSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  // Đơn phải gom hàng từ nơi khác về chi nhánh giao
+  consolidation: {
+    required: { type: Boolean, default: false },
+    shortage: { type: Boolean, default: false },
+    shortageResolvedAt: { type: Date, default: null },
+    shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
+  },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   startDate: { type: Date, required: true },
   dueDate: { type: Date, required: true },

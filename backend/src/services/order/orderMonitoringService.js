@@ -1106,6 +1106,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     deliveryMethod = 'delivery',
     paymentMethod,
     note,
+    acceptConsolidation = false,
   } = data;
   if (!Array.isArray(items) || !items.length) {
     throw fail('Không có sản phẩm nào được chọn để thanh toán.', 400);
@@ -1215,6 +1216,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
         note: note || '',
         paymentMethod: 'wallet',
         shippingAddress,
+        acceptConsolidation: acceptConsolidation === true,
         session,
       });
       createdRentalOrder = rentalResult.order;
@@ -1229,6 +1231,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
         paymentMethod: salePaymentMethod,
         shippingAddress,
         note: note || '',
+        acceptConsolidation: acceptConsolidation === true,
         session,
       });
       createdSalesOrder = saleResult.order;

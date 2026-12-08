@@ -25,6 +25,8 @@ export default {
   /** Chỉ đọc: khả dụng kho tổng từng dòng + gợi ý kệ / món lấy hàng. Trả { status, lines: [...] }. */
   pickSuggestion: async (id) => (await api.get(`/warehouse/transfers/${id}/pick-suggestion`)).data,
   savePick: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/pick`, payload)).data,
+  // Quản lý kho giao phiếu gom hàng của đơn cho nhân viên
+  assignStaff: async (id, assignedStaffId) => (await api.post(`/warehouse/transfers/${id}/assign-staff`, { assignedStaffId })).data,
   ship: async (id) => (await api.post(`/warehouse/transfers/${id}/ship`)).data,
   receive: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/receive`, payload)).data,
   cancel: async (id, reason) => (await api.post(`/warehouse/transfers/${id}/cancel`, { reason })).data,

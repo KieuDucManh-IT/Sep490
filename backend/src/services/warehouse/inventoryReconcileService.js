@@ -23,7 +23,8 @@ import {
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 
 const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'];
-const ORDER_RESERVATION_TYPES = ['sale', 'rental'];
+// transfer là hàng chi nhánh giữ cho phiếu gom hàng của đơn, tính như đơn bán
+const ORDER_RESERVATION_TYPES = ['sale', 'rental', 'transfer'];
 const toObjectIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
 const withSession = (query, session) => (session ? query.session(session) : query);
 
@@ -129,7 +130,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const activeSaleIds = saleLines.length
     ? await withSession(SalesOrder.find({
       _id: { $in: saleLines.map(line => line.salesOrderId) },
-      orderStatus: { $in: ['draft', 'confirmed', 'processing', 'shipped'] },
+      orderStatus: { $in: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped'] },
     }).distinct('_id'), session)
     : [];
   const activeSales = new Set(activeSaleIds.map(String));
@@ -171,7 +172,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const rentalBookingsByPair = new Map();
   for (const r of activeReservations) {
     const key = `${r.locationId}|${r.variantId}`;
-    if (r.orderType === 'sale' && r.status === 'active') {
+    if (['sale', 'transfer'].includes(r.orderType) && r.status === 'active') {
       saleTotals.set(key, (saleTotals.get(key) || 0) + Number(r.quantity || 0));
       continue;
     }

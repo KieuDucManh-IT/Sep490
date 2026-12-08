@@ -1,4 +1,5 @@
-import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint } from '../../services/cart/checkoutFlow';
+import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint, previewCheckoutGroups } from '../../services/cart/checkoutFlow';
+import ConsolidationConfirmModal from '../../components/order/ConsolidationConfirmModal';
 /**
  * Checkout Page — Rental-only checkout flow
  * Haute Couture design tokens, zero native dialogs, zero emoji, zero axios.
@@ -113,6 +114,7 @@ export default function CheckoutPage() {
   const [submitError, setSubmitError] = useState('');
   const [validationError, setValidationError] = useState('');
   const [successModal, setSuccessModal] = useState(false);
+  const [consolidationAsk, setConsolidationAsk] = useState(false);
   const [confirmedOrderId, setConfirmedOrderId] = useState(null);
 
   // Shipping Address state
@@ -185,7 +187,8 @@ export default function CheckoutPage() {
   }, [selectedItems]);
 
   // Submit handler
-  const handleSubmit = async () => {
+  // acceptConsolidation chỉ true khi khách đã đồng ý chờ gom hàng
+  const handleSubmit = async (acceptConsolidation = false) => {
     if (submissionLock.current) return;
     setSubmitError('');
     setValidationError('');
@@ -231,14 +234,19 @@ export default function CheckoutPage() {
     try {
       const snapshot = selectedItems;
       const fingerprint = checkoutFingerprint(snapshot);
-      const quote = await quoteCheckout(snapshot);
+      const quote = await quoteCheckout(snapshot, { allowConsolidation: true });
       const ids = new Set(snapshot.map(it => it.cartItemId));
       const current = useCartStore.getState().items.filter(it => ids.has(it.cartItemId));
       if (checkoutFingerprint(current) !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
       useCartStore.getState().applyQuote(quote.rows);
       if (!quote.valid) { setValidationError(quote.errors.join(' ')); return; }
       if (quote.changed) { setValidationError('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới và bấm đặt hàng lần nữa để xác nhận.'); return; }
-      const orders = await submitCheckoutGroups(groupCheckoutItems(snapshot), async (group) => {
+      // Chi nhánh thiếu hàng thì hỏi khách có chờ gom hàng từ nơi khác không
+      const groups = groupCheckoutItems(snapshot);
+      const preview = await previewCheckoutGroups(groups, 'rental');
+      if (preview.errors.length) { setValidationError(preview.errors.join(' ')); return; }
+      if (preview.needsConsolidation && acceptConsolidation !== true) { setConsolidationAsk(true); return; }
+      const orders = await submitCheckoutGroups(groups, async (group) => {
         const payload = {
           locationId: String(group.locationId),
           expectedTotalAmount: group.items.reduce((sum, it) => { const price = quote.rows.find(row => row.cartItemId === it.cartItemId).authoritative; return sum + price.lineTotal + price.lineDeposit; }, 0),
@@ -250,6 +258,7 @@ export default function CheckoutPage() {
             ...(it.note ? { note: it.note } : {}),
           })),
           paymentMethod: 'wallet',
+          ...(acceptConsolidation === true ? { acceptConsolidation: true } : {}),
           shippingAddress: {
             receiverName: shippingAddress.receiverName.trim(),
             phone: shippingAddress.phone.trim(),
@@ -272,6 +281,10 @@ export default function CheckoutPage() {
       setConfirmedOrderId(orders[orders.length - 1]?._id);
       setSuccessModal(true);
     } catch (err) {
+      if ((err.code || err.data?.code) === 'ERR_NEEDS_CONSOLIDATION') {
+        setConsolidationAsk(true);
+        return;
+      }
       console.error('Lỗi đặt thuê:', err);
       // TASK-010: hết hàng khi giữ chỗ (409 ERR_OUT_OF_STOCK) — message dạng "Sản phẩm … chỉ còn N."
       setSubmitError((err.code || err.data?.code) === 'ERR_OUT_OF_STOCK'
@@ -1001,6 +1014,14 @@ export default function CheckoutPage() {
           </div>
         </div>
       </div>
+
+      <ConsolidationConfirmModal
+        isOpen={consolidationAsk}
+        isRental
+        busy={submitting}
+        onClose={() => setConsolidationAsk(false)}
+        onConfirm={() => { setConsolidationAsk(false); handleSubmit(true); }}
+      />
 
       {/* Success Modal */}
       {successModal && (

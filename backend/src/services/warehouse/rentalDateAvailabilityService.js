@@ -65,7 +65,7 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
 
   for (const row of reservations || []) {
     const key = pairKey(row.variantId, row.locationId);
-    if (row.orderType === 'sale' && row.status === 'active') {
+    if (['sale', 'transfer'].includes(row.orderType) && row.status === 'active') {
       activeSaleByPair.set(key, (activeSaleByPair.get(key) || 0) + num(row.quantity));
       continue;
     }

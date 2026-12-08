@@ -24,6 +24,11 @@ export const approveWithShortageInbound = asyncHandler(async (req, res) => {
   ok(res, data);
 }, errorOptions);
 
+export const assignTransferStaff = asyncHandler(async (req, res) => {
+  const data = await transferService.assignTransferStaff(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
 export const getTransferPickCandidates = asyncHandler(async (req, res) => {
   const { detailId, storageId } = req.query;
   const data = await transferService.getTransferPickCandidates(req.params.id, detailId, storageId, req.user);

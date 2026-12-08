@@ -32,6 +32,7 @@ import {
 import { cancelShipmentApi } from '../../services/shippingApi';
 import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
+import ConsolidationPanel from '../../components/order/ConsolidationPanel';
 import {
   RentalReturnWorkflow,
   RentalDeliveryVideos,
@@ -256,6 +257,9 @@ export default function RentalOrderDetailModal({
           </div>
         ) : (
           <>
+            <ConsolidationPanel orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
+              required={order.consolidation?.required} allowSettle={!isReadOnly}
+              onSettled={() => { refetchOrder(); onAction(); }} />
             {(order.rentalStatus === 'cancelled' || order.status === 'cancelled') && (
               <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
                 <AlertCircle size={18} className="flex-shrink-0 mt-1" />

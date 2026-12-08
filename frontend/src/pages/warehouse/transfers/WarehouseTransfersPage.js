@@ -75,6 +75,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
         searchInput={transfers.searchInput}
         loading={transfers.loading}
         isCentral={!isBranch}
+        branchId={context.branchId}
         onSearch={transfers.setSearchInput}
         onStatus={transfers.setStatus}
         onPage={transfers.setPage}
@@ -85,6 +86,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
       {selected && !showCreate && <TransferDetailModal
         mode={mode}
         transfer={selected}
+        branchId={context.branchId}
         staff={context.staff}
         storages={context.storages}
         busy={busy}

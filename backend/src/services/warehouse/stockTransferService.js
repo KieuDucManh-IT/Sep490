@@ -18,6 +18,9 @@ import { moveItem, moveItems } from './itemStateService.js';
 import { getAvailable, getBalances, sumAvailable } from './balanceQueryService.js';
 import { buildPickSuggestion } from './pickSuggestionRules.js';
 import { createSupplierReceiptInSession } from './inboundReceiptService.js';
+import {
+  notifyConsolidationProgress, onOrderTransferCompleted, releaseSourceStoreHold,
+} from './orderConsolidationService.js';
 import { markRestockRequested } from './productStockStatusService.js';
 import {
   findLinkedDocuments, heldForTransfersByVariant, releaseTransferHold, shortageByVariant,
@@ -72,6 +75,7 @@ const transferPopulation = [
   { path: 'receivedBy', select: 'FullName Email' },
   { path: 'cancelledBy', select: 'FullName Email' },
   { path: 'parentTransferId', select: 'transferCode status' },
+  { path: 'sourceOrderId', select: 'orderCode' },
 ];
 
 // Lấy chi tiết của một hoặc nhiều phiếu
@@ -146,10 +150,8 @@ export const getBranchTransferContext = async (user, activeBranchId = '') => {
   };
 };
 
-const assertBranchOwnsLocation = async (locationId, user) => {
-  if (!isBranchManagerOrAdmin(user)) {
-    throw appError('Bạn không có quyền tạo hoặc nhận yêu cầu điều chuyển.', 403);
-  }
+// Kho cửa hàng nếu người dùng là quản lý của chi nhánh đó, không thì null
+const ownedStoreLocation = async (locationId, user) => {
   const location = await InventoryLocation.findOne({ _id: locationId, type: 'store', status: 'active' })
     .populate('shopId', 'managerId status isDeleted name')
     .lean();
@@ -158,7 +160,15 @@ const assertBranchOwnsLocation = async (locationId, user) => {
     && shop.status === 'ACTIVE'
     && !shop.isDeleted
     && String(shop.managerId) === String(user._id);
-  if (!owned) {
+  return owned ? location : null;
+};
+
+const assertBranchOwnsLocation = async (locationId, user) => {
+  if (!isBranchManagerOrAdmin(user)) {
+    throw appError('Bạn không có quyền tạo hoặc nhận yêu cầu điều chuyển.', 403);
+  }
+  const location = await ownedStoreLocation(locationId, user);
+  if (!location) {
     throw appError(
       'Kho chi nhánh không tồn tại, không hoạt động hoặc không thuộc chi nhánh bạn quản lý.',
       403,
@@ -170,6 +180,9 @@ const assertBranchOwnsLocation = async (locationId, user) => {
 const canAccessTransfer = async (transfer, user) => {
   if (isWarehouseManagerOrAdmin(user)) return;
   if (isWarehouseStaff(user) && isSameUser(transfer.assignedStaffId, user)) return;
+  // Phiếu chi nhánh sang chi nhánh thì chi nhánh lấy hàng cũng được xem
+  if (transfer.direction === 'branch_to_branch' && isBranchManager(user)
+    && await ownedStoreLocation(transfer.fromLocationId, user)) return;
   await assertBranchOwnsLocation(transfer.toLocationId, user);
 };
 
@@ -221,7 +234,13 @@ const scopeFilterFor = async (user) => {
     .distinct('_id');
   const locationIds = await InventoryLocation.find({ shopId: { $in: shopIds }, type: 'store' })
     .distinct('_id');
-  return { toLocationId: { $in: locationIds } };
+  // Chi nhánh thấy phiếu gửi tới kho mình và phiếu gom hàng lấy từ kho mình
+  return {
+    $or: [
+      { toLocationId: { $in: locationIds } },
+      { direction: 'branch_to_branch', fromLocationId: { $in: locationIds } },
+    ],
+  };
 };
 
 // Danh sách phiếu điều chuyển, có gửi page hoặc limit thì mới phân trang
@@ -435,7 +454,10 @@ export const approveWithShortageInbound = async (transferId, payload, user) => {
       const lines = [];
       for (const detail of details) {
         const available = await centralAvailableFor(transfer, detail.variantId, session);
-        lines.push({ detailId: String(detail._id), quantityApproved: Math.min(detail.quantityRequested, available) });
+        lines.push({
+          detailId: String(detail._id),
+          quantityApproved: Math.min(detail.quantityRequested, available),
+        });
       }
       if (!lines.some((line) => line.quantityApproved > 0)) {
         throw appError('Kho tổng chưa có hàng cho yêu cầu này. Hãy tạo phiếu nhập riêng.', 409);
@@ -472,12 +494,46 @@ const assertCanPick = (user, message) => {
   if (!hasRole(user, PICKER_ROLES)) throw appError(message, 403);
 };
 
+// Ai được soạn và xuất phiếu: phiếu chi nhánh sang chi nhánh là quản lý chi nhánh lấy hàng,
+// còn lại là nhân viên kho được giao hoặc quản lý kho
+const assertCanPickTransfer = async (transfer, user, message) => {
+  if (transfer.direction === 'branch_to_branch') {
+    if (!isBranchManager(user) || !await ownedStoreLocation(transfer.fromLocationId, user)) {
+      throw appError(message, 403);
+    }
+    return;
+  }
+  assertCanPick(user, message);
+  assertAssignedStaff(transfer, user);
+};
+
+// Quản lý kho giao nhân viên soạn hàng cho phiếu gom hàng từ kho tổng của đơn
+export const assignTransferStaff = async (transferId, payload, user) => {
+  if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho tổng mới được giao nhân viên.', 403);
+  if (!mongoose.isValidObjectId(transferId)) throw appError('Mã phiếu điều chuyển không hợp lệ.');
+  if (!mongoose.isValidObjectId(payload?.assignedStaffId)) {
+    throw appError('Chọn nhân viên kho phụ trách soạn và xuất hàng.');
+  }
+  const staff = await loadActiveStaffOrThrow(payload.assignedStaffId, null);
+  const updated = await StockTransfer.findOneAndUpdate(
+    {
+      _id: transferId,
+      direction: 'central_to_branch',
+      sourceOrderId: { $ne: null },
+      status: TRANSFER_STATUS.APPROVED,
+    },
+    { $set: { assignedStaffId: staff._id } },
+    { returnDocument: 'after' },
+  );
+  if (!updated) throw appError('Chỉ giao nhân viên cho phiếu gom hàng từ kho tổng đang chờ soạn.', 409);
+  return getStockTransfer(transferId, user);
+};
+
 // Các món có thể lấy ở một kệ
 export const getTransferPickCandidates = async (transferId, detailId, storageId, user) => {
-  assertCanPick(user, 'Bạn không có quyền soạn hàng.');
   const transfer = await StockTransfer.findOne({ _id: transferId, ...NOT_RETURN });
   if (!transfer) throw appError('Không tìm thấy phiếu điều chuyển.', 404);
-  assertAssignedStaff(transfer, user);
+  await assertCanPickTransfer(transfer, user, 'Bạn không có quyền soạn hàng.');
   if (transfer.status !== TRANSFER_STATUS.APPROVED) {
     throw appError('Phiếu chưa ở trạng thái chờ soạn hàng.', 409);
   }
@@ -510,13 +566,12 @@ const groupBy = (rows, keyOf) => rows.reduce((map, row) => {
 
 // Xem tồn kho tổng và gợi ý nên lấy hàng ở kệ nào, chỉ đọc chứ không giữ hàng
 export const getTransferPickSuggestion = async (transferId, user) => {
-  assertCanPick(user, 'Bạn không có quyền xem gợi ý lấy hàng.');
   if (!mongoose.isValidObjectId(transferId)) throw appError('Mã phiếu điều chuyển không hợp lệ.');
   const transfer = await StockTransfer.findOne({ _id: transferId, ...NOT_RETURN })
-    .select('_id status fromLocationId assignedStaffId')
+    .select('_id status direction fromLocationId assignedStaffId')
     .lean();
   if (!transfer) throw appError('Không tìm thấy phiếu điều chuyển.', 404);
-  assertAssignedStaff(transfer, user);
+  await assertCanPickTransfer(transfer, user, 'Bạn không có quyền xem gợi ý lấy hàng.');
   if (!SUGGESTION_STATUSES.includes(transfer.status)) {
     throw appError('Phiếu không còn ở bước duyệt / soạn hàng.', 409);
   }
@@ -533,10 +588,15 @@ export const getTransferPickSuggestion = async (transferId, user) => {
   ]);
   const storageById = new Map(storages.map((storage) => [String(storage._id), storage]));
   const shelfIds = storages.filter((storage) => storage.type === 'shelf').map((storage) => storage._id);
+  // Chi nhánh không chia kệ nên lấy món không có kệ, kho tổng chỉ lấy món đang nằm trên kệ
+  const fromStore = transfer.direction === 'branch_to_branch';
   let items = [];
-  if (variantIds.length && shelfIds.length) {
+  if (variantIds.length && (shelfIds.length || fromStore)) {
     items = await InventoryItem.find({
-      locationId: fromId, variantId: { $in: variantIds }, storageId: { $in: shelfIds }, status: 'available',
+      locationId: fromId,
+      variantId: { $in: variantIds },
+      storageId: fromStore ? null : { $in: shelfIds },
+      status: 'available',
     }).select('_id itemCode variantId storageId').lean();
   }
   const withCode = (row) => ({ ...row, storageCode: storageById.get(String(row.storageId))?.code || '' });
@@ -619,7 +679,6 @@ const checkPickAllocation = async ({ transfer, detail, allocation, session }) =>
 
 // Nhân viên lưu các món đã soạn, chưa trừ tồn
 export const saveTransferPick = async (transferId, payload, user) => {
-  assertCanPick(user, 'Bạn không có quyền soạn hàng.');
   const data = validateTransferPick(payload);
   const session = await mongoose.startSession();
   try {
@@ -631,17 +690,26 @@ export const saveTransferPick = async (transferId, payload, user) => {
       })
         .session(session);
       if (!transfer) throw appError('Phiếu chưa ở trạng thái chờ soạn hàng.', 409);
-      assertAssignedStaff(transfer, user);
+      await assertCanPickTransfer(transfer, user, 'Bạn không có quyền soạn hàng.');
+      if (data.partial && !transfer.sourceOrderId) {
+        throw appError('Chỉ phiếu gom hàng của đơn mới được xuất phần đang có.');
+      }
       const details = await StockTransferDetail.find({ transferId }).session(session);
       const byId = new Map(details.map((line) => [String(line._id), line]));
       const approvedCount = details.filter((line) => line.quantityApproved > 0).length;
-      if (data.items.length !== approvedCount || data.items.some((line) => !byId.has(line.detailId))) {
+      const missingLine = data.items.length !== approvedCount && !data.partial;
+      if (missingLine || data.items.some((line) => !byId.has(line.detailId))) {
         throw appError('Phân bổ đầy đủ các dòng hàng đã duyệt.');
+      }
+      // Phiếu gom xuất thiếu thì các dòng không có mặt trong danh sách coi như không xuất món nào
+      if (data.partial) {
+        for (const detail of details) detail.pickAllocations = [];
+        transfer.shortShipReason = data.reason;
       }
       for (const line of data.items) {
         const detail = byId.get(line.detailId);
         const allocated = line.allocations.reduce((sum, row) => sum + row.quantity, 0);
-        if (allocated !== detail.quantityApproved) {
+        if (data.partial ? allocated > detail.quantityApproved : allocated !== detail.quantityApproved) {
           throw appError('Tổng số lượng các vị trí phải bằng số lượng được duyệt.');
         }
         for (const allocation of line.allocations) {
@@ -649,6 +717,12 @@ export const saveTransferPick = async (transferId, payload, user) => {
         }
         detail.pickAllocations = line.allocations;
         await detail.save({ session });
+      }
+      if (data.partial) {
+        const picked = new Set(data.items.map((line) => line.detailId));
+        for (const detail of details.filter((row) => !picked.has(String(row._id)))) {
+          await detail.save({ session });
+        }
       }
       transfer.status = TRANSFER_STATUS.PREPARING;
       await transfer.save({ session });
@@ -691,10 +765,11 @@ const moveShippedItemsToInTransit = async ({ transfer, detail, allocation, stora
 };
 
 const shipDetailLine = async ({ transfer, detail, user, session }) => {
-  const quantity = detail.quantityApproved || 0;
-  if (!quantity) return;
   const allocations = detail.pickAllocations || [];
   const allocated = allocations.reduce((sum, allocation) => sum + allocation.quantity, 0);
+  // Phiếu gom đã ghi lý do xuất thiếu thì xuất đúng số đã soạn, còn lại phải đủ số được duyệt
+  const quantity = transfer.shortShipReason ? allocated : detail.quantityApproved || 0;
+  if (!quantity) return;
   if (allocated !== quantity) throw appError('Phân bổ vị trí không khớp số lượng được duyệt.', 409);
   const itemIds = [];
   for (const allocation of allocations) {
@@ -711,7 +786,6 @@ const shipDetailLine = async ({ transfer, detail, user, session }) => {
 
 // Xác nhận xuất kho, lúc này mới trừ tồn kho tổng
 export const shipTransfer = async (transferId, user) => {
-  assertCanPick(user, 'Bạn không có quyền xác nhận xuất hàng.');
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
@@ -722,12 +796,14 @@ export const shipTransfer = async (transferId, user) => {
         { returnDocument: 'after', session },
       );
       if (!transfer) throw appError('Phiếu chưa được phân bổ vị trí, đã xuất hàng hoặc đã bị hủy.', 409);
-      assertAssignedStaff(transfer, user);
+      await assertCanPickTransfer(transfer, user, 'Bạn không có quyền xác nhận xuất hàng.');
       const details = await StockTransferDetail.find({ transferId }).session(session);
+      // Nhả phần giữ ở chi nhánh lấy trước khi trừ tồn, nếu không balance sẽ có số giữ lớn hơn số đang có
+      await releaseSourceStoreHold(transfer, details, session);
       for (const detail of details) {
         await shipDetailLine({ transfer, detail, user, session });
       }
-      // Phiếu chuyển tiếp đã xuất thì phần giữ hàng coi như đã dùng
+      // Phiếu chuyển tiếp hoặc phiếu gom đã xuất thì phần giữ hàng coi như đã dùng
       await releaseTransferHold(transfer._id, 'consumed', session);
     });
   } finally {
@@ -752,10 +828,13 @@ export const cancelTransfer = async (transferId, payload, user) => {
   try {
     await session.withTransaction(async () => {
       const current = await StockTransfer.findOne({ _id: transferId, ...NOT_RETURN })
-        .select('toLocationId status')
+        .select('toLocationId status sourceOrderId')
         .session(session)
         .lean();
       if (!current) throw appError('Không tìm thấy phiếu điều chuyển.', 404);
+      if (current.sourceOrderId) {
+        throw appError('Phiếu gom hàng của đơn chỉ hủy được khi hủy đơn.', 409);
+      }
       if (!manager) await assertBranchOwnsLocation(current.toLocationId, user);
       const cancelled = await StockTransfer.findOneAndUpdate(
         { _id: transferId, ...NOT_RETURN, status: { $in: allowedStatuses } },
@@ -891,6 +970,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
   }
   const receipt = validateTransferReceipt(payload);
   const session = await mongoose.startSession();
+  let consolidation = null;
   try {
     await session.withTransaction(async () => {
       const transfer = await StockTransfer.findOne({
@@ -922,9 +1002,14 @@ export const receiveTransfer = async (transferId, payload, user) => {
       }
       if (receipt.note) transfer.note = appendNote(transfer.note, 'Nhận hàng', receipt.note);
       await transfer.save({ session });
+      if (receipt.complete && transfer.sourceOrderId) {
+        const received = await StockTransferDetail.find({ transferId }).session(session);
+        consolidation = await onOrderTransferCompleted({ transfer, details: received, session });
+      }
     });
   } finally {
     await session.endSession();
   }
+  await notifyConsolidationProgress(consolidation);
   return getStockTransfer(transferId, user);
 };

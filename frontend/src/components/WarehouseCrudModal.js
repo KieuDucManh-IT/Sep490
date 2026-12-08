@@ -84,7 +84,7 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
     setSaving(true); setError('');
     const payload = {};
     config.fields.forEach(([key, , type, required]) => {
-      const fieldRequired = required || (config.service === 'inventoryLocations' && key === 'shopId' && form.type === 'store');
+      const fieldRequired = required;
       if (config.multipleFields?.includes(key)) {
         if (form[key]?.length) payload[key] = form[key];
       } else if (form[key] !== '') payload[key] = type === 'number' ? Number(form[key]) : key === 'aiTryOn' ? form[key] === 'true' : form[key];
@@ -101,7 +101,7 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
 
   const renderField = ([key, label, type, required, optionOrResource, displayKey]) => {
     const multiple = config.multipleFields?.includes(key);
-    const fieldRequired = required || (config.service === 'inventoryLocations' && key === 'shopId' && form.type === 'store');
+    const fieldRequired = required;
     const selectItems = type === 'select' || type === 'relation' ? optionsFor({ key, type, optionOrResource, displayKey, choices, record, form }) : [];
     if (multiple) {
       return <div className="wm-form-field" key={key}><span>{label}</span>
@@ -110,7 +110,7 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
       </div>;
     }
     const locked = key === 'parentCategoryId' && parentLocked;
-    return <label key={key}>{label}{config.service === 'inventoryLocations' && key === 'shopId' && form.type !== 'warehouse' ? ' (bắt buộc với cửa hàng)' : ''}
+    return <label key={key}>{label}
       {type === 'select' || type === 'relation' ? <select required={fieldRequired} disabled={locked} value={form[key]} onChange={(event) => setForm(key === 'type' ? { ...form, type: event.target.value, parentCategoryId: '' } : { ...form, [key]: event.target.value })}>
         <option value="">{fieldRequired ? 'Chọn...' : key === 'parentCategoryId' ? 'Không chọn (loại cấp 1)' : 'Không chọn'}</option>
         {selectItems.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

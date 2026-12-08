@@ -142,7 +142,11 @@ export const validateTransferPick = (payload) => {
   if (new Set(items.map((item) => item.detailId)).size !== items.length) {
     throw badRequest('Dòng phân bổ bị trùng.');
   }
-  return { items };
+  // partial là xuất phần đang có của phiếu gom hàng, phải kèm lý do
+  const partial = payload.partial === true;
+  const reason = String(payload.reason || '').trim().slice(0, 500);
+  if (partial && !reason) throw badRequest('Nhập lý do xuất thiếu hàng.');
+  return { items, partial, reason };
 };
 
 export const validateTransferReceipt = (payload) => {

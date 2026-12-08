@@ -106,7 +106,7 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
           <p>Kho xuất: {locationName(transfer.fromLocationId)} · Người tạo: {transfer.createdBy?.FullName || '—'}</p>
           {transfer.parentTransferId && <p className="mb-0">Chuyển tiếp từ {transfer.parentTransferId.transferCode}</p>}
           {transfer.sourceOrderId && <p className="mb-0">
-            Phục vụ đơn {transfer.sourceOrderId.orderCode || ''}
+            Gom cho đơn {transfer.sourceOrderId.orderCode || ''}
             {transfer.assignedStaffId ? ` · Nhân viên soạn: ${transfer.assignedStaffId.FullName || '—'}` : ''}
           </p>}
           {transfer.shortShipReason && <p className="mb-0 text-danger">Xuất thiếu: {transfer.shortShipReason}</p>}

@@ -27,6 +27,9 @@ export default function ApprovePanel({ transfer, staff, busy, onAction, onError,
   // Chỉ hiện nút khi có dòng thiếu và kho tổng duyệt được ít nhất một phần
   const shortLines = lines.filter((line) => shortOf(line) > 0).map((line) => ({ ...line, short: shortOf(line) }));
   const canApproveWithInbound = shortLines.length > 0 && lines.some((line) => Number(availableOf(line)) > 0);
+  // Kho tổng hết sạch mọi dòng thì không có nút duyệt kèm phiếu nhập, giải thích cho quản lý kho
+  const centralEmpty = !stock.error && stock.lines.length > 0
+    && lines.every((line) => Number(availableOf(line) || 0) === 0);
 
   const openShortage = () => {
     if (!assignedStaffId) { onError('Chọn nhân viên kho phụ trách soạn hàng và xuất hàng.'); return; }
@@ -86,6 +89,9 @@ export default function ApprovePanel({ transfer, staff, busy, onAction, onError,
         {enoughCount}/{lines.length} dòng đủ hàng tại kho tổng (theo số chi nhánh yêu cầu).
       </Alert>
     )}
+    {centralEmpty && <Alert variant="warning" className="py-2">
+      Kho tổng không có hàng cho yêu cầu này: từ chối yêu cầu, hoặc tạo phiếu nhập riêng.
+    </Alert>}
     <TransferLinesTable
       transfer={transfer}
       renderApproved={renderApproved}

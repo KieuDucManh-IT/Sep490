@@ -34,6 +34,7 @@ import { addToStorageChain } from './shared/capacity.js';
 import { parsePaging } from './shared/pagination.js';
 import { createNotification } from '../system/notificationService.js';
 import { andFilter, buildSearchFilter, listSlips } from './shared/listing.js';
+import { forwardReceiptToBranch, notifyShortageReceiptCancelled } from './transferForwardService.js';
 
 export const RECEIPT_STATUS = {
   AWAITING_RECEIVING: 'awaiting_receiving',
@@ -62,6 +63,7 @@ const receiptPopulation = [
   { path: 'putawayBy', select: 'FullName Email' },
   { path: 'cancelledBy', select: 'FullName Email' },
   { path: 'lastRecountBy', select: 'FullName Email' },
+  { path: 'forTransferId', select: 'transferCode status' },
 ];
 
 // Lấy chi tiết của một hoặc nhiều phiếu
@@ -191,19 +193,30 @@ export const getInboundReceipt = async (receiptId, requester = null) => {
 
 // Tạo phiếu
 
-const loadCreateReferences = (data) => Promise.all([
-  InventoryLocation.findById(data.locationId),
-  Supplier.findOne({ _id: data.supplierId, status: 'active' }),
-  User.findOne({ _id: data.assignedStaffId, Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i }),
-  ProductVariant.find({ _id: { $in: data.items.map((item) => item.variantId) }, status: 'active' })
-    .populate('productId', 'status'),
-]);
+// Đọc lần lượt vì trong cùng transaction không được chạy song song
+const loadCreateReferences = async (data, session = null) => {
+  const location = await InventoryLocation.findById(data.locationId).session(session);
+  const supplier = await Supplier.findOne({ _id: data.supplierId, status: 'active' }).session(session);
+  const staff = await User.findOne({
+    _id: data.assignedStaffId,
+    Role: WAREHOUSE_STAFF_ROLE_PATTERN,
+    Status: /^active$/i,
+  })
+    .session(session);
+  const variants = await ProductVariant.find({
+    _id: { $in: data.items.map((item) => item.variantId) },
+    status: 'active',
+  })
+    .populate('productId', 'status')
+    .session(session);
+  return [location, supplier, staff, variants];
+};
 
-const checkCreateReferences = async (data, [location, supplier, staff, variants]) => {
+const checkCreateReferences = async (data, [location, supplier, staff, variants], session = null) => {
   if (!location || location.status !== 'active') {
     throw appError('Kho/cửa hàng không tồn tại hoặc đang ngừng hoạt động.', 400);
   }
-  await assertCentralWarehouse(location._id);
+  await assertCentralWarehouse(location._id, session);
   if (!supplier) throw appError('Nhà cung cấp không tồn tại hoặc đang ngừng hoạt động.', 400);
   if (!staff) {
     throw appError(
@@ -220,31 +233,40 @@ const checkCreateReferences = async (data, [location, supplier, staff, variants]
 
 // Quản lý kho tạo phiếu nhập và giao cho nhân viên
 // Dòng nào lỗi thì cả phiếu không được lưu
-export const createInboundReceipt = async (payload, userId) => {
+// Lưu phiếu nhập trong transaction của nơi gọi, forTransferId là yêu cầu bổ sung hàng nếu nhập cho phần thiếu
+export const createSupplierReceiptInSession = async ({ payload, userId, forTransferId = null }, session) => {
   const data = validateCreateInboundReceipt(payload);
-  const references = await loadCreateReferences(data);
-  await checkCreateReferences(data, references);
+  const references = await loadCreateReferences(data, session);
+  await checkCreateReferences(data, references, session);
   const code = makeCode('PN');
+  const [receipt] = await InboundReceipt.create([{
+    receiptCode: code,
+    locationId: data.locationId,
+    supplierId: data.supplierId,
+    ...SUPPLIER_RECEIPT,
+    status: RECEIPT_STATUS.AWAITING_RECEIVING,
+    createdBy: userId,
+    assignedStaffId: data.assignedStaffId,
+    forTransferId,
+    note: data.note,
+  }], { session });
+  await InboundReceiptDetail.insertMany(data.items.map((item, index) => ({
+    receiptId: receipt._id,
+    receiptDetailCode: `${code}-${String(index + 1).padStart(2, '0')}`,
+    ...item,
+  })), { session });
+  return { receipt, data };
+};
+
+export const createInboundReceipt = async (payload, userId) => {
   const session = await mongoose.startSession();
   let receiptId;
+  let data;
   try {
     await session.withTransaction(async () => {
-      const [receipt] = await InboundReceipt.create([{
-        receiptCode: code,
-        locationId: data.locationId,
-        supplierId: data.supplierId,
-        ...SUPPLIER_RECEIPT,
-        status: RECEIPT_STATUS.AWAITING_RECEIVING,
-        createdBy: userId,
-        assignedStaffId: data.assignedStaffId,
-        note: data.note,
-      }], { session });
-      receiptId = receipt._id;
-      await InboundReceiptDetail.insertMany(data.items.map((item, index) => ({
-        receiptId,
-        receiptDetailCode: `${code}-${String(index + 1).padStart(2, '0')}`,
-        ...item,
-      })), { session });
+      const created = await createSupplierReceiptInSession({ payload, userId }, session);
+      receiptId = created.receipt._id;
+      data = created.data;
     });
   } finally {
     await session.endSession();
@@ -457,6 +479,8 @@ export const putawayReceipt = async (receiptId, payload, user) => {
         await storeOnShelf({ receipt, line, sku, user, session });
       }
       await saveDetailAllocations(lines, session);
+      // Phiếu nhập cho phần thiếu thì chuyển tiếp luôn cho chi nhánh
+      if (receipt.forTransferId) await forwardReceiptToBranch({ receipt, receiptDetails: details, session });
     });
   } finally {
     await session.endSession();
@@ -476,6 +500,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được hủy phiếu nhập.', 403);
   const { reason } = validateCancelReason(payload);
   const session = await mongoose.startSession();
+  let cancelledReceipt = null;
   try {
     await session.withTransaction(async () => {
       const cancelled = await InboundReceipt.findOneAndUpdate(
@@ -490,6 +515,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
         },
         { returnDocument: 'after', session },
       );
+      cancelledReceipt = cancelled;
       if (cancelled) return;
       const exists = await InboundReceipt.exists({ _id: receiptId, ...SUPPLIER_RECEIPT }).session(session);
       if (!exists) throw appError('Không tìm thấy phiếu nhập.', 404);
@@ -504,6 +530,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
 
   // Hàng không về nữa nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'hủy phiếu nhập');
+  await notifyShortageReceiptCancelled(cancelledReceipt);
 
   return getInboundReceipt(receiptId);
 };

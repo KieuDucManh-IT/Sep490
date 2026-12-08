@@ -68,6 +68,43 @@ export const validateTransferDecision = (payload) => {
   };
 };
 
+// Duyệt phần đang có kèm tạo phiếu nhập cho phần thiếu
+export const validateShortageApproval = (payload) => {
+  if (!isObject(payload)) throw badRequest('Dữ liệu duyệt kèm phiếu nhập không hợp lệ.');
+  if (!payload.assignedStaffId) throw badRequest('Chọn nhân viên kho phụ trách soạn và xuất hàng.');
+  const assignedStaffId = objectId(payload.assignedStaffId, 'Nhân viên xuất kho');
+  if (!payload.supplierId) throw badRequest('Chọn nhà cung cấp cho phiếu nhập.');
+  const supplierId = objectId(payload.supplierId, 'Nhà cung cấp');
+  if (!payload.receiverStaffId) throw badRequest('Chọn nhân viên nhận hàng cho phiếu nhập.');
+  const receiverStaffId = objectId(payload.receiverStaffId, 'Nhân viên nhận hàng');
+  if (!Array.isArray(payload.items) || payload.items.length === 0) {
+    throw badRequest('Thêm ít nhất một mặt hàng cho phiếu nhập.');
+  }
+  const items = payload.items.map((item) => {
+    if (!isObject(item)) throw badRequest('Dòng phiếu nhập không hợp lệ.');
+    const unitCost = Number(item.unitCost);
+    if (item.unitCost === '' || item.unitCost == null || !Number.isFinite(unitCost) || unitCost < 0) {
+      throw badRequest('Giá nhập phải là số không âm.');
+    }
+    return {
+      variantId: objectId(item.variantId, 'Biến thể'),
+      quantityExpected: integer(item.quantityExpected, 'Số lượng nhập', 1),
+      unitCost,
+    };
+  });
+  if (new Set(items.map((item) => item.variantId)).size !== items.length) {
+    throw badRequest('Mỗi biến thể chỉ được xuất hiện một lần trong phiếu nhập.');
+  }
+  return {
+    assignedStaffId,
+    supplierId,
+    receiverStaffId,
+    items,
+    note: String(payload.note || '').trim().slice(0, 1000),
+    receiptNote: String(payload.receiptNote || '').trim().slice(0, 1000),
+  };
+};
+
 export const validateTransferPick = (payload) => {
   if (!isObject(payload) || !Array.isArray(payload.items) || payload.items.length === 0) {
     throw badRequest('Cần phân bổ vị trí xuất cho ít nhất một mặt hàng.');

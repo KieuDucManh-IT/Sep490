@@ -9,10 +9,13 @@ export const VN_PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/;
 
 export const ALLOWED_ROLES = [
   'customer',
+  'SHOP_OWNER',
   'shopOwner',
+  'shop_owner',
   'branch_manager',
   'warehouse_manager',
   'warehouse_staff',
+  'shipper',
   'admin'
 ];
 

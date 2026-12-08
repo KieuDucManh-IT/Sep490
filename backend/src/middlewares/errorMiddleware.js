@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import User from "../models/system/User.js";
 
-export async function authMiddleware(req, res, next) {
+async function resolveAuthenticatedUser(req) {
   const authHeader = req.get?.('Authorization') || req.headers?.authorization || '';
   const headerToken =
     typeof authHeader === 'string' && /^Bearer\s+/i.test(authHeader)
@@ -15,17 +15,11 @@ export async function authMiddleware(req, res, next) {
   );
 
   if (candidateTokens.length === 0) {
-    return res.status(401).json({
-      success: false,
-      message: "Bạn chưa đăng nhập",
-    });
+    return { status: 401, message: "Bạn chưa đăng nhập" };
   }
 
   if (!process.env.JWT_SECRET) {
-    return res.status(500).json({
-      success: false,
-      message: "Server chưa cấu hình JWT_SECRET",
-    });
+    return { status: 500, message: "Server chưa cấu hình JWT_SECRET" };
   }
 
   let payload = null;
@@ -46,35 +40,46 @@ export async function authMiddleware(req, res, next) {
   }
 
   if (!payload) {
-    return res.status(401).json({
-      success: false,
-      message: "Thông tin đăng nhập không hợp lệ hoặc đã hết hạn",
-    });
+    return { status: 401, message: "Thông tin đăng nhập không hợp lệ hoặc đã hết hạn" };
   }
 
+  const user = await User.findById(payload.sub);
+  if (!user) {
+    return { status: 401, message: "Tài khoản không còn tồn tại" };
+  }
+  if (user.Status !== "active") {
+    return { status: 403, message: "Tài khoản đã bị vô hiệu hóa" };
+  }
+  return { status: 200, user };
+}
+
+export async function authMiddleware(req, res, next) {
   try {
-    const user = await User.findById(payload.sub);
-
-    if (!user) {
-      return res.status(401).json({
+    const result = await resolveAuthenticatedUser(req);
+    if (!result.user) {
+      return res.status(result.status).json({
         success: false,
-        message: "Tài khoản không còn tồn tại",
+        message: result.message,
       });
     }
-
-    if (user.Status !== "active") {
-      return res.status(403).json({
-        success: false,
-        message: "Tài khoản đã bị vô hiệu hóa",
-      });
-    }
-
-    req.user = user;
-
+    req.user = result.user;
     return next();
   } catch (error) {
     return next(error);
   }
+}
+
+/**
+ * Xác thực tùy chọn cho endpoint công khai: gắn req.user nếu có JWT hợp lệ, bỏ qua nếu là khách chưa đăng nhập.
+ */
+export async function optionalAuthMiddleware(req, _res, next) {
+  try {
+    const result = await resolveAuthenticatedUser(req);
+    req.user = result.user || null;
+  } catch {
+    req.user = null;
+  }
+  return next();
 }
 
 const normalizeRole = (r) => String(r || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -98,12 +103,33 @@ export function requireRole(...allowedRoles) {
 
 export const requireRoles = requireRole;
 
+/**
+ * Kiểm tra chính xác role được phép (không cho Admin tự động bypass).
+ * Dùng để tách biệt cổng Shipper giả lập khỏi các role nội bộ của hệ thống.
+ */
+export function requireExactRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });
+    }
+    const userRole = normalizeRole(req.user.Role || req.user.role);
+    const normalizedAllowed = allowedRoles.map(normalizeRole);
+    if (!normalizedAllowed.includes(userRole)) {
+      return res.status(403).json({
+        success: false,
+        message: "Bạn không có quyền thực hiện thao tác này.",
+      });
+    }
+    return next();
+  };
+}
+
 export function requireShopOwnerOnly(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });
   }
   const userRole = normalizeRole(req.user.Role || req.user.role);
-  if (!["shopowner", "owner", "admin"].includes(userRole)) {
+  if (!["shopowner", "owner"].includes(userRole)) {
     return res.status(403).json({
       success: false,
       message: "Chỉ Shop Owner mới có quyền cấu hình bảng giá và tiền cọc.",

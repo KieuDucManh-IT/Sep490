@@ -26,17 +26,17 @@ function requireOwnerIdentity(user) {
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-012
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017
  */
-async function readOwnedShops(ownerId, ShopModel) {
+async function readChainShops(ShopModel) {
+  // Shop Owner manages the entire chain; ownerId is legacy record metadata.
   const rows = await ShopModel.find({
-    ownerId,
     isDeleted: { $ne: true },
     status: { $in: ELIGIBLE_STATUSES },
-  }).select('_id ownerId name status isHQ isDeleted').sort({ _id: 1 }).lean();
+  }).select('_id name status isDeleted').sort({ _id: 1 }).lean();
   const shops = new Map();
   for (const row of rows) {
     const shopId = idOf(row._id);
-    if (!shopId || idOf(row.ownerId) !== ownerId || row.isDeleted === true || !ELIGIBLE_STATUSES.includes(row.status)) continue;
-    if (!shops.has(shopId)) shops.set(shopId, { shopId, name: row.name, status: row.status, isHQ: row.isHQ === true });
+    if (!shopId || row.isDeleted === true || !ELIGIBLE_STATUSES.includes(row.status)) continue;
+    if (!shops.has(shopId)) shops.set(shopId, { shopId, name: row.name, status: row.status });
   }
   return shops;
 }
@@ -46,7 +46,7 @@ async function readOwnedShops(ownerId, ShopModel) {
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017
  */
-async function readOwnedLocations(shopById, LocationModel) {
+async function readChainLocations(shopById, LocationModel) {
   if (!shopById.size) return new Map();
   const rows = await LocationModel.find({
     shopId: { $in: [...shopById.keys()] },
@@ -74,8 +74,8 @@ async function readOwnedLocations(shopById, LocationModel) {
  */
 export async function resolveOwnerReportScope({ user } = {}, { ShopModel = Shop, LocationModel = InventoryLocation } = {}) {
   const ownerId = requireOwnerIdentity(user);
-  const shopById = await readOwnedShops(ownerId, ShopModel);
-  const locationById = await readOwnedLocations(shopById, LocationModel);
+  const shopById = await readChainShops(ShopModel);
+  const locationById = await readChainLocations(shopById, LocationModel);
   const locations = [...locationById.values()];
   return {
     ownerId,

@@ -475,6 +475,49 @@
   gap: 16px;
 }
 
+.home-products-message {
+  color: #615b53;
+  font-size: 14px;
+  margin: 12px 0;
+}
+
+.home-products-message button,
+.home-products-message a {
+  color: #735b38;
+  background: transparent;
+  border: 0;
+  padding: 4px 8px;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.home-product-skeleton .card-media-box,
+.home-product-skeleton .card-info-box span {
+  background: linear-gradient(110deg, #eeeae3 20%, #faf8f4 45%, #eeeae3 70%);
+  background-size: 220% 100%;
+  animation: home-product-loading 1.6s ease-in-out infinite;
+}
+
+.home-product-skeleton .card-info-box span {
+  display: block;
+  height: 14px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+}
+
+.home-product-skeleton .card-info-box span:last-child { width: 60%; }
+
+@keyframes home-product-loading {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-product-skeleton .card-media-box,
+  .home-product-skeleton .card-info-box span { animation: none; }
+}
+
 .modern-product-card {
   background: #ffffff;
   border-radius: 14px;

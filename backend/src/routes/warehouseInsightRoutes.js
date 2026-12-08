@@ -1,4 +1,4 @@
-// TASK-014 G: chỉ đọc — lịch sử một mã hàng và sức chứa kho tổng.
+// Chỉ đọc: lịch sử một mã hàng và sức chứa kho tổng.
 // Gắn middleware theo từng route (không router.use) vì router được mount chung tiền tố '/warehouse'.
 import express from 'express';
 import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';

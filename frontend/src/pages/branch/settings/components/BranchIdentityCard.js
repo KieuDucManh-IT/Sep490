@@ -3,6 +3,11 @@ import { Row, Col, Form, Spinner } from 'react-bootstrap';
 import { Store, Image as ImageIcon, Check, Upload, Camera } from 'lucide-react';
 import { DEFAULT_SHOP_BANNER } from '../../../owner/branches/utils/branchConstants';
 
+/**
+ * [UC-12] Card cấu hình nhận diện cửa hàng: upload Logo/Banner, nhập Tên chi nhánh, Hotline và Mô tả.
+ * - Gọi API (qua callback): onUploadImageFile -> POST /api/shops/upload-image (rồi tự động gọi PUT /api/shops/:id/info);
+ *   các ô text gọi onFieldChange() cập nhật formData để chờ bấm Lưu.
+ */
 export default function BranchIdentityCard({
   formData,
   formErrors,
@@ -46,7 +51,7 @@ export default function BranchIdentityCard({
         onChange={(e) => onUploadImageFile(e, 'avatar')}
       />
 
-      {/* Media Upload Area (Logo & Banner) */}
+      {/* Vùng tải lên Logo & Ảnh bìa */}
       <div className="branch-media-upload-box">
         <div className="branch-media-section-header">
           <div className="branch-media-section-title">
@@ -179,7 +184,7 @@ export default function BranchIdentityCard({
         </Row>
       </div>
 
-      {/* Name & Phone */}
+      {/* Tên chi nhánh & Số điện thoại Hotline */}
       <Row className="g-3 mb-3">
         <Col md={7}>
           <Form.Group controlId="branchName">
@@ -231,7 +236,7 @@ export default function BranchIdentityCard({
         </Col>
       </Row>
 
-      {/* Description with Character Counter */}
+      {/* Mô tả chi nhánh kèm bộ đếm ký tự */}
       <Form.Group controlId="branchDescription" className="mb-2">
         <div className="d-flex justify-content-between align-items-center mb-1">
           <Form.Label className="branch-form-label mb-0">

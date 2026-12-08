@@ -1,16 +1,16 @@
-// TASK-015 — Mẫu mã món hàng `<SKU>-<số thứ tự 4 chữ số>` (quyết định 3), đánh tiếp sau số lớn nhất của SKU.
-// Hàm thuần, không đọc DB: dùng chung cho service kho (nhập kho, điều chỉnh tạo món) và script chuyển đổi.
+// Quy tắc đặt mã món, gồm SKU và số thứ tự
 
 export const ITEM_CODE_DIGITS = 4;
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Mẫu mã `<SKU>-<số>` của một SKU (số có thể dài hơn 4 chữ số khi vượt 9999). */
+// Mẫu mã món của một SKU
 export const itemCodePattern = (sku) => new RegExp(`^${escapeRegex(sku)}-(\\d+)$`);
 
+// Ghép SKU với số thứ tự
 export const formatItemCode = (sku, number) => `${sku}-${String(number).padStart(ITEM_CODE_DIGITS, '0')}`;
 
-/** Số thứ tự lớn nhất đang có của SKU trong danh sách mã (0 nếu chưa có). */
+// Số lớn nhất đang dùng của SKU
 export const maxItemCodeNumber = (sku, codes = []) => {
   const pattern = itemCodePattern(sku);
   let max = 0;
@@ -21,7 +21,7 @@ export const maxItemCodeNumber = (sku, codes = []) => {
   return max;
 };
 
-/** `count` mã liên tiếp cho SKU, bắt đầu sau số lớn nhất trong `existingCodes`. */
+// Sinh tiếp các mã sau số lớn nhất
 export const nextItemCodesFrom = (sku, count, existingCodes = []) => {
   const start = maxItemCodeNumber(sku, existingCodes);
   return Array.from({ length: Math.max(0, count) }, (_, index) => formatItemCode(sku, start + index + 1));

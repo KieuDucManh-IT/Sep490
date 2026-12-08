@@ -2,12 +2,16 @@ import React from 'react';
 import { Eye, Store, Sparkles, MapPin, Phone, Clock, Navigation } from 'lucide-react';
 import { DEFAULT_SHOP_BANNER } from '../../../owner/branches/utils/branchConstants';
 
+/**
+ * [UC-12] Thẻ xem trước (Hero Preview) thông tin chi nhánh theo thời gian thực: ảnh bìa, logo, tên, trạng thái mở/đóng, địa chỉ, hotline, giờ mở cửa và trạng thái ghim GPS.
+ * - Không gọi API; click vào ảnh bìa/logo gọi onOpenLightbox() để xem phóng to qua ImageLightboxModal.
+ */
 export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
   const isActive = Boolean(formData.isOpen);
 
   return (
     <div className="branch-hero-card">
-      {/* Store Cover Banner */}
+      {/* Ảnh bìa cửa hàng */}
       <div className="branch-hero-banner-wrap">
         <img
           src={
@@ -29,18 +33,18 @@ export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
           title="Bấm để xem ảnh bìa chi tiết"
         />
         <div className="branch-hero-banner-gradient" />
-        {/* Subtle Lightbox Affordance Badge */}
+        {/* Nhãn gợi ý bấm xem phóng to ảnh bìa */}
         <div className="branch-hero-view-badge">
           <Eye size={13} strokeWidth={2} />
           <span>Xem ảnh bìa</span>
         </div>
       </div>
 
-      {/* Store Info Header Section */}
+      {/* Khối thông tin đầu thẻ chi nhánh */}
       <div className="branch-hero-body">
         <div className="branch-hero-header-row">
           <div className="d-flex align-items-end gap-3">
-            {/* Floating Store Circular Logo */}
+            {/* Logo tròn nổi đè lên mép dưới ảnh bìa */}
             <div
               className="branch-hero-logo-wrap"
               onClick={() => {
@@ -73,7 +77,7 @@ export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
               )}
             </div>
 
-            {/* Title & Micro Tags */}
+            {/* Tên chi nhánh & nhãn vai trò phụ trách */}
             <div className="branch-hero-title-meta">
               <div className="branch-hero-tags-row">
                 <span className="branch-badge-assigned">
@@ -87,7 +91,7 @@ export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
             </div>
           </div>
 
-          {/* Operational Status Pill */}
+          {/* Nhãn trạng thái mở cửa / tạm ngưng */}
           <div>
             <span className={`branch-status-pill ${isActive ? 'open' : 'closed'}`}>
               <span className="branch-status-dot" />
@@ -96,14 +100,13 @@ export default function BranchHeroCard({ shop, formData, onOpenLightbox }) {
           </div>
         </div>
 
-        {/* Quick Info Chip Row */}
+        {/* Hàng thẻ tóm tắt nhanh: địa chỉ, hotline, giờ đón khách, GPS */}
         <div className="branch-hero-chips-grid">
           <div className="branch-hero-chip">
             <MapPin size={15} className="text-slate-400 flex-shrink-0" />
             <div>
               <strong className="branch-hero-chip-label">Địa Chỉ:</strong>{' '}
-              {formData.address ? `${formData.address}, ` : ''}
-              {formData.city || 'Chưa cập nhật'}
+              {[formData.address, formData.ward, formData.city].filter(Boolean).join(', ') || 'Chưa cập nhật'}
             </div>
           </div>
           <div className="branch-hero-chip">

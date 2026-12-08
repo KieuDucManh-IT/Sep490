@@ -33,6 +33,13 @@ router.get('/:id/return-flow', handle(async (req, res) => {
   });
 }));
 
+router.post('/:id/inventory', requireRole('branchmanager'), handle(async (req, res) => {
+  res.json({
+    success: true,
+    data: await salesFlow.linkSalesInventory(req.user, req.params.id, req.body.assignments),
+  });
+}));
+
 router.post('/:id/return/request', handle(async (req, res) => {
   const data = await salesFlow.requestSalesReturn(
     req.user,
@@ -47,27 +54,16 @@ router.post('/:id/return/request', handle(async (req, res) => {
   });
 }));
 
-router.post('/:id/return/simulate', handle(async (req, res) => {
-  res.json({
-    success: true,
-    data: await salesFlow.advanceSalesReturn(
-      req.user,
-      req.params.id,
-      req.body.newStatus
-    ),
-  });
-}));
 
 router.post('/:id/return/complete', handle(async (req, res) => {
-  if (req.body.confirmed !== true) {
-    return res.status(400).json({
-      message: 'Cần xác nhận đã nhận đủ hàng nguyên vẹn.',
-    });
-  }
-
   res.json({
     success: true,
-    data: await salesFlow.completeSalesReturn(req.user, req.params.id),
+
+    data: await salesFlow.completeSalesReturn(
+      req.user,
+      req.params.id,
+      req.body
+    ),
   });
 }));
 
@@ -97,6 +93,7 @@ router.post('/', salesOrderController.createOrder);
 
 // 2. Danh sách đơn mua của chính khách hàng
 router.get('/my-orders', requireRole('customer'), salesOrderController.getMyOrders);
+router.post('/:id/cancel', requireRole('customer'), salesOrderController.cancelOrder);
 
 // 3. Danh sách đơn mua tại chi nhánh (Nhân viên chi nhánh / Staff / Admin)
 router.get(

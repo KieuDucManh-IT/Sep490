@@ -6,7 +6,6 @@ import {
   CalendarRange,
   ShoppingBag,
   RotateCcw,
-  BarChart3,
   Shirt,
   Boxes,
   PackageCheck,
@@ -75,24 +74,32 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
     let isMounted = true;
     getAssignedBranchApi()
       .then((res) => {
-        if (isMounted && res?.success && res.data) {
+        if (!isMounted || !res?.success) return;
+        if (res.data) {
           setAssignedBranch(res.data);
           try {
             localStorage.setItem('vestora_branch_cache', JSON.stringify(res.data));
+            localStorage.setItem('vestora_active_branch_id', res.data._id);
+          } catch {}
+        } else {
+          setAssignedBranch(null);
+          try {
+            localStorage.removeItem('vestora_branch_cache');
+            localStorage.removeItem('vestora_active_branch_id');
           } catch {}
         }
       })
       .catch(() => {});
 
     const handleBranchChanged = (e) => {
-      if (e.detail?.branch) {
-        setAssignedBranch(e.detail.branch);
+      if (e.detail && 'branch' in e.detail) {
+        setAssignedBranch(e.detail.branch || null);
       }
     };
     const handleStorage = () => {
       try {
         const cached = localStorage.getItem('vestora_branch_cache');
-        if (cached) setAssignedBranch(JSON.parse(cached));
+        setAssignedBranch(cached ? JSON.parse(cached) : null);
       } catch {}
     };
 
@@ -200,12 +207,6 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
             label: 'Theo Dõi Đơn Mua',
             icon: ShoppingBag,
             desc: 'Giám sát các đơn bán & giao vận của chi nhánh',
-          },
-          {
-            path: '/branch/analytics',
-            label: 'Doanh Thu Chi Nhánh',
-            icon: BarChart3,
-            desc: 'Dòng tiền và báo cáo doanh thu',
           },
         ],
       },

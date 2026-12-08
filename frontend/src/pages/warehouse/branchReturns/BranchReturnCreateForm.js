@@ -1,101 +1,120 @@
-import React, { useCallback, useState } from 'react';
-import { VariantQuantityPicker, linesOverStock, mergeQuantityLines } from '../../../components/warehouse';
-import { formatVariantName } from '../../../constants/warehouseLabels';
+import React, { useState } from 'react';
+import { Badge, Button, Spinner } from 'react-bootstrap';
+import { PackageOpen, RefreshCw, Trash2 } from 'lucide-react';
+import WarehouseItemChecklist from '../../../components/WarehouseItemChecklist';
+import { ProductVariantPicker } from '../../../components/warehouse';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
+import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';
+import { idOf } from '../shared/slipHelpers';
+import { emptyReturnLine, toggleReturnItem } from './branchReturnHelpers';
 
-const idOf = (value) => String(value?._id || value || '');
+/** Món trả được: đang sẵn sàng hoặc cần xử lý (backend kiểm lại khi tạo phiếu). */
+const RETURNABLE_STATUSES = 'available,unavailable';
+
+/** Một biến thể của phiếu: danh sách món tại chi nhánh để tick; số lượng = số món đã tick. */
+function ReturnLine({ line, busy, onToggle, onSelect, onReload, onRemove }) {
+  const allSelected = line.items.length > 0 && line.itemIds.length === line.items.length;
+  const ready = !line.loading && !line.error;
+  return (
+    <div className="slip-create-card mt-3">
+      <div className="slip-create-head">
+        <VariantTitle variant={line.variant} fallback={line.variantId} />
+        <Badge bg={line.itemIds.length ? 'dark' : 'secondary'} pill>{line.itemIds.length} món</Badge>
+        {ready && line.items.length > 0 && (
+          <Button size="sm" variant="outline-secondary" disabled={busy} onClick={() => onSelect(allSelected ? [] : line.items.map(idOf))}>
+            {allSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
+          </Button>
+        )}
+        <Button size="sm" variant="outline-secondary" disabled={busy || line.loading} title="Tải lại món" aria-label="Tải lại món" onClick={onReload}><RefreshCw size={14} /></Button>
+        <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label="Xóa dòng" onClick={onRemove}><Trash2 size={16} /></button>
+      </div>
+      {line.loading && <div className="text-muted small"><Spinner size="sm" className="me-2" />Đang tải các món của chi nhánh...</div>}
+      {line.error && <div className="wm-error">{line.error}</div>}
+      {ready && (
+        <WarehouseItemChecklist
+          items={line.items}
+          selectedIds={line.itemIds}
+          onToggle={onToggle}
+          emptyMessage="Chi nhánh không có món nào của biến thể này. Hãy xóa dòng này."
+        />
+      )}
+    </div>
+  );
+}
 
 /**
- * Form chi nhánh tạo yêu cầu trả hàng về kho tổng. Chi nhánh gửi lấy theo chi nhánh đang chọn
- * trên thanh điều hướng. Chọn sản phẩm một lần rồi nhập số lượng nhiều biến thể (VariantQuantityPicker,
- * TASK-014 B), không cho vượt "Khả dụng tại chi nhánh". Ở đây chỉ nhập số món;
- * mã hàng cụ thể do hệ thống giữ (FIFO) ở bước duyệt. Payload tạo phiếu giữ nguyên.
+ * Modal chi nhánh tạo yêu cầu trả hàng về kho tổng (TASK-019): chọn biến thể rồi tick đích danh món,
+ * gồm cả món "Cần xử lý". Món được giữ ngay khi gửi yêu cầu.
+ * Chi nhánh gửi lấy theo chi nhánh đang chọn trên thanh điều hướng.
  */
-export default function BranchReturnCreateForm({ activeBranch, branchId, lines, setLines, busy, onSubmit, onCancel }) {
-  const [stock, setStock] = useState(() => new Map());
-  const [error, setError] = useState('');
-  const filledLines = lines.filter((line) => idOf(line.variantId));
+export default function BranchReturnCreateForm({ show, activeBranch, branchId, lines, setLines, busy, error, onSubmit, onCancel }) {
+  const [pickedId, setPickedId] = useState('');
+  const updateLine = (variantId, patch) => setLines((old) => old.map((line) => (
+    line.variantId === variantId ? { ...line, ...(typeof patch === 'function' ? patch(line) : patch) } : line
+  )));
 
-  const updateLine = (variantId, patch) => setLines((old) => old.map((row) => (idOf(row.variantId) === variantId ? { ...row, ...patch } : row)));
-  const removeLine = (variantId) => setLines((old) => old.filter((row) => idOf(row.variantId) !== variantId));
-  const addPicked = (picked) => setLines((old) => mergeQuantityLines(old, picked, {
-    quantityKey: 'quantityRequested',
-    createLine: (pick) => ({ variantId: pick.variantId, variant: pick.variant, quantityRequested: pick.quantity }),
-  }));
-
-  // Đọc khả dụng một lần cho cả bảng của picker; giữ lại để chặn khi sửa số lượng ở dòng phiếu.
-  const branchStock = useCallback(async (variantIds) => {
-    const map = await inventoryReportService.getBranchAvailability({ branchId, variantIds });
-    setStock((old) => new Map([...old, ...map]));
-    return map;
-  }, [branchId]);
-
-  const over = linesOverStock(filledLines, stock, 'quantityRequested');
-  const overById = new Map(over.map((row) => [row.variantId, row.stock]));
-
-  const submit = (event) => {
-    if (!filledLines.length) {
-      event.preventDefault();
-      setError('Hãy thêm ít nhất một mặt hàng cần trả.');
-      return;
+  const loadItems = async (variantId) => {
+    updateLine(variantId, { loading: true, error: '' });
+    try {
+      const items = await inventoryReportService.getBranchItemDetails({
+        branchId, variantId, itemLevel: 'variant', statuses: RETURNABLE_STATUSES,
+      });
+      const ids = new Set(items.map(idOf));
+      // Giữ các món đã tick còn trả được; món vừa đổi trạng thái thì bỏ tick.
+      updateLine(variantId, (line) => ({ items, itemIds: line.itemIds.filter((id) => ids.has(id)), loading: false }));
+    } catch (loadError) {
+      updateLine(variantId, { loading: false, error: loadError.message });
     }
-    if (over.length) {
-      event.preventDefault();
-      setError('Có dòng vượt số lượng khả dụng tại chi nhánh.');
-      return;
-    }
-    setError('');
-    if (filledLines.length !== lines.length) setLines(filledLines);
-    onSubmit(event);
   };
 
+  const addVariant = (variantId, variant) => {
+    setPickedId('');
+    if (!variantId || lines.some((line) => line.variantId === variantId)) return;
+    setLines((old) => [emptyReturnLine(variantId, variant), ...old]);
+    loadItems(variantId);
+  };
+
+  const total = lines.reduce((sum, line) => sum + line.itemIds.length, 0);
+  const canSubmit = Boolean(branchId) && lines.length > 0
+    && lines.every((line) => line.itemIds.length > 0 && !line.loading && !line.error);
+
   return (
-    <form className="wm-panel wm-form wm-stock-create" onSubmit={submit}>
-      <div className="wm-branch-lock">
-        <small>Chi nhánh gửi hàng</small>
-        <strong>{activeBranch?.name || 'Chưa chọn chi nhánh hiện tại'}</strong>
-        <span>Hàng sẽ được gửi về kho tổng. Chi nhánh nguồn lấy theo chi nhánh đang chọn trên hệ thống.</span>
-      </div>
-      <div className="wm-transfer-request-lines">
-        <div className="wm-transfer-request-heading">
-          <strong>Mặt hàng cần trả</strong>
-          <small>Chọn sản phẩm, nhập số lượng từng biến thể (không vượt khả dụng tại chi nhánh) rồi bấm "Thêm vào phiếu".</small>
-        </div>
-        {error && <div className="wm-error">{error}</div>}
-        <VariantQuantityPicker
-          onAdd={addPicked}
-          existingLines={filledLines.map((line) => ({ variantId: line.variantId, quantity: line.quantityRequested }))}
-          stockResolver={branchId ? branchStock : undefined}
-          stockLabel="Khả dụng tại chi nhánh"
-          maxByStock
-          disabled={!branchId}
+    <SlipCreateModal
+      show={show}
+      title="Tạo phiếu trả hàng về kho tổng"
+      description="Chọn biến thể rồi tick từng món cần trả. Món được giữ lại ngay khi gửi yêu cầu."
+      branchLabel="Chi nhánh gửi hàng"
+      branchName={branchId ? activeBranch?.name : ''}
+      error={error}
+      summary={<>Tổng cộng: <strong>{lines.length}</strong> mặt hàng, <strong>{total}</strong> món</>}
+      submitText={total ? `Gửi yêu cầu (${total} món)` : 'Gửi yêu cầu'}
+      canSubmit={canSubmit}
+      busy={busy}
+      onSubmit={onSubmit}
+      onHide={onCancel}
+    >
+      <div className="slip-create-card">
+        <h6>Thêm sản phẩm cần trả</h6>
+        <ProductVariantPicker
+          value={pickedId}
+          onChange={addVariant}
+          excludeIds={lines.map((line) => line.variantId)}
+          placeholder="Tìm theo tên sản phẩm hoặc SKU..."
+          disabled={!branchId || busy}
         />
-        {!filledLines.length && <small>Chưa có mặt hàng.</small>}
-        {filledLines.map((line) => {
-          const id = idOf(line.variantId);
-          const max = stock.get(id);
-          return (
-            <div className="wm-transfer-request-item" key={id}>
-              <span>Sản phẩm / biến thể</span>
-              <strong>{formatVariantName(line.variant || line.variantId) || id}</strong>
-              <div className="wm-transfer-request-quantity">
-                <label>
-                  Số lượng trả{max != null ? ` (khả dụng ${max})` : ''}
-                  <input aria-label="Số lượng trả" required type="number" min="1" step="1" max={max ?? undefined}
-                    value={line.quantityRequested}
-                    onChange={(event) => updateLine(id, { quantityRequested: event.target.value })} />
-                  {overById.has(id) && <small className="text-danger">Vượt khả dụng tại chi nhánh ({overById.get(id)}).</small>}
-                </label>
-                <button className="danger" type="button" onClick={() => removeLine(id)}>Xóa dòng</button>
-              </div>
-            </div>
-          );
-        })}
+        {!lines.length && <SlipCreateEmpty icon={PackageOpen} title="Chưa có mặt hàng" hint="Tìm sản phẩm ở ô trên để xem các món đang có tại chi nhánh." />}
       </div>
-      <footer>
-        <button type="button" className="secondary" onClick={onCancel}>Hủy</button>
-        <button type="submit" disabled={busy || !branchId || !filledLines.length || over.length > 0}>Gửi yêu cầu</button>
-      </footer>
-    </form>
+      {lines.map((line) => (
+        <ReturnLine
+          key={line.variantId}
+          line={line}
+          busy={busy}
+          onToggle={(itemId, checked) => updateLine(line.variantId, (current) => toggleReturnItem(current, itemId, checked))}
+          onSelect={(itemIds) => updateLine(line.variantId, { itemIds })}
+          onReload={() => loadItems(line.variantId)}
+          onRemove={() => setLines((old) => old.filter((row) => row.variantId !== line.variantId))}
+        />
+      ))}
+    </SlipCreateModal>
   );
 }

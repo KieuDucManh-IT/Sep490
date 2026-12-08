@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Form } from 'react-bootstrap';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
+import ShortageInboundModal from './ShortageInboundModal';
 import TransferLinesTable from './TransferLinesTable';
 import { idOf } from './transferHelpers';
 import usePickSuggestion from './usePickSuggestion';
@@ -13,6 +14,7 @@ const initialQuantities = (transfer) => Object.fromEntries(
 export default function ApprovePanel({ transfer, staff, busy, onAction, onError, cancelButton }) {
   const [quantities, setQuantities] = useState(() => initialQuantities(transfer));
   const [assignedStaffId, setAssignedStaffId] = useState(() => idOf(transfer.assignedStaffId));
+  const [shortageOpen, setShortageOpen] = useState(false);
   // TASK-014 D1: chỉ hiển thị khả dụng kho tổng; quy tắc duyệt vẫn do server kiểm (không đổi).
   const stock = usePickSuggestion(transfer._id, { auto: true });
   const availableOf = (line) => stock.byDetail.get(String(line._id))?.centralAvailable;
@@ -22,6 +24,23 @@ export default function ApprovePanel({ transfer, staff, busy, onAction, onError,
   };
   const lines = transfer.items || [];
   const enoughCount = lines.filter((line) => availableOf(line) != null && shortOf(line) === 0).length;
+  // Chỉ hiện nút khi có dòng thiếu và kho tổng duyệt được ít nhất một phần
+  const shortLines = lines.filter((line) => shortOf(line) > 0).map((line) => ({ ...line, short: shortOf(line) }));
+  const canApproveWithInbound = shortLines.length > 0 && lines.some((line) => Number(availableOf(line)) > 0);
+
+  const openShortage = () => {
+    if (!assignedStaffId) { onError('Chọn nhân viên kho phụ trách soạn hàng và xuất hàng.'); return; }
+    setShortageOpen(true);
+  };
+
+  // Lỗi khi lưu thì đóng modal để lỗi hiện ở modal chi tiết
+  const approveWithInbound = (receipt) => {
+    setShortageOpen(false);
+    onAction(
+      () => stockTransferService.approveWithInbound(transfer._id, { ...receipt, assignedStaffId, note: '' }),
+      'Đã duyệt phần có sẵn và tạo phiếu nhập cho phần thiếu.',
+    );
+  };
 
   const reject = () => onAction(() => stockTransferService.decide(transfer._id, { decision: 'reject', note: '' }), 'Đã từ chối yêu cầu.');
 
@@ -76,7 +95,14 @@ export default function ApprovePanel({ transfer, staff, busy, onAction, onError,
     <div className="wm-stock-actions">
       {cancelButton}
       <button type="button" className="danger" disabled={busy} onClick={reject}>Từ chối</button>
+      {canApproveWithInbound && (
+        <button type="button" className="secondary" disabled={busy} onClick={openShortage}>Duyệt + tạo phiếu nhập phần thiếu</button>
+      )}
       <button type="button" disabled={busy} onClick={approve}>Duyệt yêu cầu</button>
     </div>
+    {shortageOpen && (
+      <ShortageInboundModal lines={shortLines} staff={staff} busy={busy}
+        onHide={() => setShortageOpen(false)} onSubmit={approveWithInbound} />
+    )}
   </>;
 }

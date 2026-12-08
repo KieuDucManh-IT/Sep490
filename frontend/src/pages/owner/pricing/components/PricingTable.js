@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import React, { memo } from 'react';
 import {
   Search,
   Edit3,
@@ -25,7 +25,10 @@ const TYPE_ICONS = {
 };
 
 /**
- * Bảng hiển thị danh sách trang phục kèm loại hình, bảng giá và tiền cọc
+ * [UC-14] Bảng hiển thị danh sách trang phục kèm loại hình kinh doanh, giá thuê/ngày, tiền cọc và giá bán (Shop Owner).
+ * - Chức năng: Hiển thị skeleton khi đang tải, ẩn giá thuê/tiền cọc với hàng chỉ bán (tag === 'sale'),
+ *   tính nhẩm tỷ lệ % giá thuê & tiền cọc so với giá trị trang phục để Owner đối chiếu nhanh.
+ * - Bước tiếp theo: Khi bấm "Sửa giá & cọc", gọi onOpenEdit(it) để mở PricingEditModal cấu hình bảng giá.
  */
 function PricingTable({
   items,
@@ -106,7 +109,7 @@ function PricingTable({
 
                 return (
                   <tr key={it.id} className="pricing-tr">
-                    {/* Product Name, Code & Single Pricing Status */}
+                    {/* Tên, mã trang phục, trạng thái định giá và ngày cập nhật */}
                     <td className="pricing-td td-product">
                       <div className="pricing-product-info">
                         {it.image ? (
@@ -161,7 +164,7 @@ function PricingTable({
                       </div>
                     </td>
 
-                    {/* Dedicated Type Column (Đồ thuê / Đồ mua / Thuê & Mua) */}
+                    {/* Cột Loại hình kinh doanh (Đồ thuê / Đồ mua / Thuê & Mua) */}
                     <td className="pricing-td">
                       <span className={`pricing-type-cell ${tagMeta.toneClass}`}>
                         <TypeIcon size={14} aria-hidden="true" />
@@ -169,14 +172,14 @@ function PricingTable({
                       </span>
                     </td>
 
-                    {/* Category */}
+                    {/* Cột Danh mục trang phục */}
                     <td className="pricing-td">
                       <span className="pricing-category-text" title={it.category}>
                         {truncateText(it.category, 24)}
                       </span>
                     </td>
 
-                    {/* Rental Price Per Day */}
+                    {/* Cột Giá thuê mỗi ngày và tỷ lệ % so với giá trị trang phục (ẩn với hàng chỉ bán) */}
                     <td className="pricing-td">
                       {isSaleOnly ? (
                         <span className="pricing-cell-muted" title="Sản phẩm chỉ bán">—</span>
@@ -194,7 +197,7 @@ function PricingTable({
                       )}
                     </td>
 
-                    {/* Deposit Amount */}
+                    {/* Cột Tiền cọc bảo đảm và tỷ lệ % so với giá trị trang phục */}
                     <td className="pricing-td">
                       {isSaleOnly ? (
                         <span className="pricing-cell-muted" title="Sản phẩm chỉ bán">—</span>
@@ -212,7 +215,7 @@ function PricingTable({
                       )}
                     </td>
 
-                    {/* Sale / Appraisal Price */}
+                    {/* Cột Giá bán / Giá trị định giá trang phục */}
                     <td className="pricing-td">
                       {it.salePrice > 0 ? (
                         <span className="pricing-cell-sale">
@@ -223,7 +226,7 @@ function PricingTable({
                       )}
                     </td>
 
-                    {/* Action Button */}
+                    {/* Cột Nút mở hộp thoại chỉnh sửa giá & tiền cọc */}
                     <td className="pricing-td td-action">
                       <button
                         type="button"
@@ -240,7 +243,7 @@ function PricingTable({
               })
             )}
 
-            {/* Empty State */}
+            {/* Trạng thái danh sách trống khi không có sản phẩm khớp bộ lọc */}
             {items.length === 0 && !loading ? (
               <tr>
                 <td colSpan="7" className="pricing-empty-cell">

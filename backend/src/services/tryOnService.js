@@ -1,5 +1,10 @@
+import mongoose from 'mongoose';
 import Replicate from 'replicate';
-import cloudinary from '../config/cloudinary.js';
+import cloudinary, { uploadToCloudinary } from '../config/cloudinary.js';
+import { Product } from '../models/masterdata/Product.js';
+import ProductImage from '../models/masterdata/ProductImages.js';
+import { pickRepresentativeImage, imageUrlForColor } from './masterdata/productImageHelper.js';
+import { isCustomerVisibleProduct } from './masterdata/productPricing.js';
 
 let replicateClient = null;
 
@@ -418,6 +423,274 @@ export async function generateTryOn({
     isolatedGarmentUrl: processedGarmentUrl,
     category: normalizedCategory,
     processingTimeMs: durationMs,
+  };
+}
+
+export const SAMPLE_MODELS = [
+  {
+    id: 'female-s',
+    label: 'Nữ - Size S (1m65, 48kg)',
+    gender: 'female',
+    size: 'S',
+    imageUrl:
+      'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80',
+  },
+];
+
+const DEFAULT_GARMENT_FALLBACK =
+  'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80';
+
+/**
+ * Tạo ephemeral token cho phiên Decart Video Try-On
+ */
+export async function createDecartToken() {
+  const apiKey = process.env.DECART_API_KEY?.trim();
+  if (!apiKey) {
+    const err = new Error('Backend chưa có DECART_API_KEY.');
+    err.status = 503;
+    throw err;
+  }
+
+  let createDecartClient;
+  try {
+    const decartModule = await import('@decartai/sdk');
+    createDecartClient = decartModule.createDecartClient || decartModule.default?.createDecartClient;
+  } catch (sdkErr) {
+    console.warn('Chưa cài package @decartai/sdk trong backend:', sdkErr.message);
+    const err = new Error(
+      "Chưa cài đặt thư viện '@decartai/sdk' trong backend. Vui lòng chạy 'npm install' trong thư mục backend."
+    );
+    err.status = 503;
+    throw err;
+  }
+
+  if (!createDecartClient) {
+    const err = new Error('Không khởi tạo được Decart client từ thư viện @decartai/sdk.');
+    err.status = 503;
+    throw err;
+  }
+
+  const client = createDecartClient({ apiKey });
+  const token = await client.tokens.create({
+    expiresIn: 120,
+    allowedModels: ['lucy-vton-3.6'],
+    allowedOrigins: (process.env.DECART_ALLOWED_ORIGINS || 'http://localhost:3000')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    constraints: {
+      realtime: { maxSessionDuration: 30 },
+    },
+  });
+
+  return {
+    apiKey: token.apiKey,
+    expiresAt: token.expiresAt,
+  };
+}
+
+/**
+ * Nghiệp vụ đầy đủ cho Photo Try-On (upload ảnh người dùng, tra cứu sản phẩm chính/phối, chạy AI 1 hoặc 2 bước)
+ */
+export async function executePhotoTryOn({ file, body }) {
+  let humanImageUrl = body.humanImageUrl;
+
+  if (file) {
+    console.log('[TryOnService] Đang tải ảnh người dùng lên Cloudinary...');
+    const uploadResult = await uploadToCloudinary(
+      file.buffer,
+      { folder: 'vestora/tryon/customers' },
+      file.mimetype
+    );
+    humanImageUrl = uploadResult.secure_url;
+  }
+
+  if (!humanImageUrl) {
+    const err = new Error('Vui lòng tải ảnh toàn thân của bạn hoặc chọn ảnh mẫu có sẵn.');
+    err.status = 400;
+    throw err;
+  }
+
+  let garmentImageUrl = body.garmentImageUrl;
+  let garmentDescription = body.garmentDescription || '';
+  let category = body.category;
+  const selectedColor = body.color || body.selectedColor || '';
+
+  if (body.productId) {
+    try {
+      let product = null;
+      if (mongoose.Types.ObjectId.isValid(body.productId)) {
+        product = await Product.findById(body.productId).lean();
+      }
+      if (!product) {
+        product = await Product.findOne({ productCode: body.productId }).lean();
+      }
+      if (product && !isCustomerVisibleProduct(product)) {
+        const err = new Error(`Sản phẩm [${product.name}] chưa được mở bán.`);
+        err.status = 422;
+        throw err;
+      }
+      if (product) {
+        if (!garmentDescription) {
+          garmentDescription = product.name;
+        }
+        if (!category) {
+          const catStr = Array.isArray(product.category) ? product.category.join(' ') : '';
+          category = detectGarmentCategory(product.name, catStr);
+        }
+        const records = await ProductImage.find({ productId: product._id }).lean();
+        if (selectedColor) {
+          const colorImg = imageUrlForColor(records, selectedColor);
+          if (colorImg) garmentImageUrl = colorImg;
+          if (!garmentDescription.toLowerCase().includes(selectedColor.toLowerCase())) {
+            garmentDescription = `${garmentDescription} màu ${selectedColor}`;
+          }
+        }
+        if (!garmentImageUrl) {
+          garmentImageUrl =
+            product.primaryImageUrl ||
+            product.imageUrl ||
+            pickRepresentativeImage(records)?.imageUrl ||
+            (Array.isArray(product.images) && product.images[0]) ||
+            product.image;
+        }
+      }
+    } catch (prodErr) {
+      if (prodErr.status) throw prodErr;
+      console.warn('[TryOnService] Lỗi tra cứu product:', prodErr.message);
+    }
+  }
+
+  if (!garmentImageUrl) {
+    garmentImageUrl = DEFAULT_GARMENT_FALLBACK;
+  }
+  if (!category) {
+    category = detectGarmentCategory(garmentDescription, '');
+  }
+
+  const crop =
+    body.crop === undefined || body.crop === ''
+      ? true
+      : body.crop === 'true' || body.crop === true;
+
+  const additionalClothing = [];
+  let pairedGarmentImageUrl = body.pairedGarmentImageUrl || body.bottomGarmentImageUrl;
+  let pairedGarmentDescription = body.pairedGarmentDescription || body.bottomGarmentDescription || '';
+  const pairedGarmentCategory =
+    body.pairedGarmentCategory ||
+    (category === 'upper_body' ? 'lower_body' : category === 'lower_body' ? 'upper_body' : 'upper_body');
+  const pairedGarmentColor = body.pairedGarmentColor || body.bottomGarmentColor || '';
+
+  const pairedId = body.pairedGarmentId || body.bottomProductId;
+  if (pairedId) {
+    try {
+      let pairedProd = null;
+      if (mongoose.Types.ObjectId.isValid(pairedId)) {
+        pairedProd = await Product.findById(pairedId).lean();
+      }
+      if (!pairedProd) {
+        pairedProd = await Product.findOne({ productCode: pairedId }).lean();
+      }
+      if (pairedProd) {
+        pairedGarmentDescription = pairedGarmentDescription || pairedProd.name;
+        const pairedRecords = await ProductImage.find({ productId: pairedProd._id }).lean();
+        if (pairedGarmentColor) {
+          const colorImg = imageUrlForColor(pairedRecords, pairedGarmentColor);
+          if (colorImg) pairedGarmentImageUrl = colorImg;
+          if (!pairedGarmentDescription.toLowerCase().includes(pairedGarmentColor.toLowerCase())) {
+            pairedGarmentDescription = `${pairedGarmentDescription} màu ${pairedGarmentColor}`;
+          }
+        }
+        if (!pairedGarmentImageUrl) {
+          pairedGarmentImageUrl =
+            pairedProd.primaryImageUrl ||
+            pickRepresentativeImage(pairedRecords)?.imageUrl ||
+            (Array.isArray(pairedProd.images) && pairedProd.images[0]) ||
+            pairedProd.image;
+        }
+      }
+    } catch (err) {
+      console.warn('[TryOnService] Lỗi tra cứu pairedGarment:', err.message);
+    }
+  }
+
+  if (pairedGarmentImageUrl && pairedGarmentCategory !== 'accessories') {
+    additionalClothing.push({
+      garmentImageUrl: pairedGarmentImageUrl,
+      category: pairedGarmentCategory,
+      garmentDescription: pairedGarmentDescription || 'trang phục phối cùng',
+    });
+  }
+
+  if (category === 'accessories') {
+    const err = new Error(
+      'Túi xách và phụ kiện là món phối kèm tham khảo trong Lookbook. Vui lòng chọn trang phục chính (Đầm, Áo, hoặc Chân váy/Quần) để AI ướm thử phom dáng lên người mẫu!'
+    );
+    err.status = 400;
+    throw err;
+  }
+
+  if (additionalClothing.length > 0) {
+    console.log(
+      `[TryOnService] Ghép set trang phục 2 bước bằng IDM-VTON: Món chính (${garmentDescription}) + ${additionalClothing
+        .map((g) => g.garmentDescription)
+        .join(' + ')}`
+    );
+
+    const step1Result = await generateTryOn({
+      humanImageUrl,
+      garmentImageUrl,
+      category,
+      garmentDescription,
+      crop,
+      steps: 30,
+    });
+
+    let currentModelImage = step1Result.resultImageUrl;
+    const intermediateImages = [step1Result.resultImageUrl];
+
+    for (let i = 0; i < additionalClothing.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const item = additionalClothing[i];
+      console.log(
+        `[TryOnService] Đang ghép trang phục phối thứ ${i + 2}: ${item.garmentDescription} (${item.category})...`
+      );
+      const nextResult = await generateTryOn({
+        humanImageUrl: currentModelImage,
+        garmentImageUrl: item.garmentImageUrl,
+        category: item.category,
+        garmentDescription: item.garmentDescription,
+        crop: false,
+        steps: 30,
+      });
+      currentModelImage = nextResult.resultImageUrl;
+      intermediateImages.push(currentModelImage);
+    }
+
+    return {
+      resultImageUrl: currentModelImage,
+      intermediateImages,
+      category: 'combo_set',
+      totalItems: 1 + additionalClothing.length,
+      selectedColor: selectedColor || null,
+      pairedGarmentColor: pairedGarmentColor || null,
+      message: `Ghép thành công cả set bộ ${1 + additionalClothing.length} món!`,
+    };
+  }
+
+  const tryOnResult = await generateTryOn({
+    humanImageUrl,
+    garmentImageUrl,
+    category,
+    garmentDescription,
+    crop,
+    steps: 30,
+  });
+
+  return {
+    ...tryOnResult,
+    selectedColor: selectedColor || null,
+    pairedGarmentColor: pairedGarmentColor || null,
   };
 }
 

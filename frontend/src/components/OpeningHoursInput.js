@@ -12,7 +12,8 @@ export const DAY_OPTIONS = [
 ];
 
 /**
- * Parse formatted opening hours string into structured time and day object
+ * [UC-12 / UC-13] Phân tách chuỗi giờ mở cửa dạng "09:00 - 21:30 (Thứ 2 - Chủ Nhật)" thành object { fromTime, toTime, fromDay, toDay }.
+ * - Không gọi API; nếu chuỗi trống hoặc sai định dạng thì trả về khung giờ mặc định.
  */
 export const parseOpeningHours = (hoursStr) => {
   const defaultVal = {
@@ -46,15 +47,17 @@ export const parseOpeningHours = (hoursStr) => {
 };
 
 /**
- * Format structured time and day values into standardized opening hours string
+ * [UC-12 / UC-13] Ghép giờ mở/đóng và thứ bắt đầu/kết thúc thành chuỗi chuẩn "HH:mm - HH:mm (Thứ X - Thứ Y)" để lưu DB.
+ * - Không gọi API.
  */
 export const formatOpeningHours = (fTime, tTime, fDay, tDay) => {
   const dayStr = fDay === tDay ? fDay : `${fDay} - ${tDay}`;
-  return `${fTime || '09:00'} - ${tTime || '21:30'} (${dayStr})`;
+  return `${fTime === undefined ? '09:00' : fTime} - ${tTime === undefined ? '21:30' : tTime} (${dayStr})`;
 };
 
 /**
- * OpeningHoursInput - Component for configuring branch store operating hours and days
+ * [UC-12 / UC-13] Component chọn giờ mở/đóng cửa và khoảng ngày hoạt động trong tuần cho chi nhánh.
+ * - Không gọi API; mỗi lần đổi giờ/thứ sẽ chuẩn hóa chuỗi và đẩy lên form cha qua callback onChange(formatted).
  */
 export default function OpeningHoursInput({
   value,
@@ -88,6 +91,7 @@ export default function OpeningHoursInput({
     }
   }, [value]);
 
+  // Không gọi API: cập nhật đồng bộ 4 state giờ/thứ, format lại thành chuỗi chuẩn và gửi lên component cha qua onChange().
   const handleChange = (newFTime, newTTime, newFDay, newTDay) => {
     setFromTime(newFTime);
     setToTime(newTTime);
@@ -103,11 +107,13 @@ export default function OpeningHoursInput({
 
   const fromDayIndex = DAY_OPTIONS.indexOf(fromDay);
   const toDayIndex = DAY_OPTIONS.indexOf(toDay);
+  const isTimeMissing = Boolean(required && (!fromTime || !toTime));
   const isTimeOrderInvalid = Boolean(fromTime && toTime && toTime <= fromTime);
   const isDayOrderInvalid = Boolean(fromDayIndex !== -1 && toDayIndex !== -1 && toDayIndex < fromDayIndex);
-  const hasError = effectiveIsInvalid || isTimeOrderInvalid || isDayOrderInvalid;
-  const currentFormatted = formatOpeningHours(fromTime, toTime, fromDay, toDay);
+  const hasError = effectiveIsInvalid || isTimeMissing || isTimeOrderInvalid || isDayOrderInvalid;
+  const currentFormatted = formatOpeningHours(fromTime || '--:--', toTime || '--:--', fromDay, toDay);
 
+  // Không gọi API: khi đổi "Từ thứ" mà thứ bắt đầu lớn hơn "Đến thứ", tự động kéo "Đến thứ" theo để tránh khoảng ngày ngược rồi gọi handleChange().
   const handleFromDayChange = (newFromDay) => {
     const newFromIdx = DAY_OPTIONS.indexOf(newFromDay);
     const currToIdx = DAY_OPTIONS.indexOf(toDay);
@@ -155,7 +161,7 @@ export default function OpeningHoursInput({
                   required={required}
                   disabled={disabled}
                   value={fromTime}
-                  isInvalid={isTimeOrderInvalid}
+                  isInvalid={isTimeOrderInvalid || Boolean(required && !fromTime)}
                   onChange={(e) => handleChange(e.target.value, toTime, fromDay, toDay)}
                   style={{ fontSize: '13px', borderRadius: '6px', padding: '6px 10px', background: '#FFFFFF' }}
                   title="Giờ mở cửa"
@@ -168,7 +174,7 @@ export default function OpeningHoursInput({
                   required={required}
                   disabled={disabled}
                   value={toTime}
-                  isInvalid={isTimeOrderInvalid}
+                  isInvalid={isTimeOrderInvalid || Boolean(required && !toTime)}
                   onChange={(e) => handleChange(fromTime, e.target.value, fromDay, toDay)}
                   style={{ fontSize: '13px', borderRadius: '6px', padding: '6px 10px', background: '#FFFFFF' }}
                   title="Giờ đóng cửa"
@@ -221,7 +227,11 @@ export default function OpeningHoursInput({
             Hiển thị trên hồ sơ: <span className="fw-semibold text-dark">{currentFormatted}</span>
           </div>
 
-          {isTimeOrderInvalid && isDayOrderInvalid ? (
+          {isTimeMissing ? (
+            <div className="text-danger fw-semibold" style={{ fontSize: '11.5px' }}>
+              Vui lòng nhập đầy đủ giờ mở cửa và giờ đóng cửa
+            </div>
+          ) : isTimeOrderInvalid && isDayOrderInvalid ? (
             <div className="text-danger fw-semibold" style={{ fontSize: '11.5px' }}>
               Giờ đóng cửa phải sau giờ mở cửa & Thứ kết thúc phải sau Thứ bắt đầu
             </div>

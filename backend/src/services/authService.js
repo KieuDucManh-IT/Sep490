@@ -415,7 +415,7 @@ export async function loginGoogle(data = {}) {
           },
         },
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         }
       );
@@ -848,7 +848,7 @@ export async function changePassword(userId, data = {}) {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }
   );
@@ -980,7 +980,7 @@ export async function updateAvatar(userId, file) {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       }
     );
@@ -1179,7 +1179,7 @@ export async function updateProfile(userId, data = {}) {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }
   );

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import HauteCoutureModal from '../HauteCoutureModal';
 import { trackShipmentApi } from '../../services/shippingApi';
 import { cancelRentalOrder } from '../../services/rentalOrderApi';
+import { cancelSalesOrder } from '../../services/salesOrderApi';
 import { createRentalClaim } from '../../services/rentalReturnApi';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import ShipmentReturnModal, {
@@ -810,8 +811,9 @@ function OrderFinancialSummary({ order, isRental }) {
   );
 }
 
-/** 9. Form Hủy Đơn Thuê */
+/** 9. Form hủy đơn */
 function CancelOrderForm({
+  isRental = true,
   cancelReason,
   setCancelReason,
   isSubmitting,
@@ -834,11 +836,13 @@ function CancelOrderForm({
           lineHeight: 1.6,
         }}
       >
-        Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
+        {isRental ? <>Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
         thời điểm bắt đầu thuê từ 24 giờ trở lên: hoàn toàn bộ tiền
         thuê và tiền cọc vào ví Vestora. Hủy khi còn dưới 24 giờ: giữ
         phí một ngày thuê, hoàn phần tiền thuê còn lại và toàn bộ
-        tiền cọc.
+        tiền cọc.</> : <>Bạn được hủy khi đơn chưa có vận đơn, kể cả đã đóng gói xong.
+        Tiền đã thanh toán bằng ví được hoàn toàn bộ về ví Vestora, không thu phí hủy.
+        Đơn COD chưa thanh toán sẽ không phát sinh hoàn tiền.</>}
       </div>
 
       <div>
@@ -853,14 +857,14 @@ function CancelOrderForm({
           }}
         >
           Lý Do Hủy Đơn:{' '}
-          <span style={{ color: '#DC2626' }}>*</span>
+          {isRental ? <span style={{ color: '#DC2626' }}>*</span> : <span>(không bắt buộc)</span>}
         </label>
 
         <textarea
           id="rental-cancel-reason"
           rows={3}
-          required
-          minLength={3}
+          required={isRental}
+          minLength={isRental ? 3 : undefined}
           maxLength={500}
           value={cancelReason}
           onChange={(e) => setCancelReason(e.target.value)}
@@ -905,7 +909,7 @@ function CancelOrderForm({
           type="submit"
           disabled={
             isSubmitting ||
-            cancelReason.trim().length < 3 ||
+            (isRental && cancelReason.trim().length < 3) ||
             cancelReason.trim().length > 500
           }
           style={{
@@ -1218,6 +1222,7 @@ export default function OrderTrackingDetailModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const [saleCancellationBlocked, setSaleCancellationBlocked] = useState(false);
   const [selectedEvidenceImage, setSelectedEvidenceImage] =
     useState(null);
 
@@ -1266,24 +1271,23 @@ export default function OrderTrackingDetailModal({
     }
   }, []);
 
+  const modalOrderId = order?._id;
+  const targetTrackingCode = order?.orderCode || order?.shipment?.trackingCode || modalOrderId;
+
   useEffect(() => {
     cancellationContext.current += 1;
 
-    if (isOpen && order) {
+    if (isOpen && modalOrderId) {
       setViewMode('tracking');
       setActionError('');
       setActionSuccess('');
       cancellationInFlight.current = false;
       setIsSubmitting(false);
       setCancelReason('');
+      setSaleCancellationBlocked(false);
       setDisputeDesc('');
 
-      const targetCode =
-        order.orderCode ||
-        order.shipment?.trackingCode ||
-        order._id;
-
-      fetchTracking(targetCode);
+      fetchTracking(targetTrackingCode);
     } else {
       setTrackingData(null);
       setErrorMsg('');
@@ -1293,13 +1297,20 @@ export default function OrderTrackingDetailModal({
       cancellationContext.current += 1;
       clearTimeout(cancelCloseTimer.current);
     };
-  }, [isOpen, order, fetchTracking]);
+  }, [isOpen, modalOrderId, orderType, targetTrackingCode, fetchTracking]);
 
   if (!isOpen || !order) return null;
 
   const isRental =
     orderType === 'rental' ||
     Boolean(order.rentalFee !== undefined && order.rentalStatus);
+
+  const saleHasOutbound = [...(order.shipments || []), order.shipment].some(
+    (shipment) => shipment?.shipmentType === 'outbound'
+  );
+  const canCancelSale = !isRental && !saleCancellationBlocked && order.canCancel === true &&
+    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    !saleHasOutbound && !order.outboundCreationPending;
 
   const orderItems =
     order.items || order.orderDetails || order.details || [];
@@ -1330,8 +1341,12 @@ export default function OrderTrackingDetailModal({
 
     const reason = cancelReason.trim();
 
-    if (reason.length < 3 || reason.length > 500) {
-      setActionError('Lý do hủy đơn cần từ 3 đến 500 ký tự');
+    if ((!isRental && !canCancelSale) || (isRental && order.rentalStatus !== 'confirmed')) {
+      setActionError('Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại.');
+      return;
+    }
+    if ((isRental && reason.length < 3) || reason.length > 500) {
+      setActionError(isRental ? 'Lý do hủy đơn cần từ 3 đến 500 ký tự' : 'Lý do hủy tối đa 500 ký tự');
       return;
     }
 
@@ -1343,7 +1358,7 @@ export default function OrderTrackingDetailModal({
     setActionError('');
 
     try {
-      const result = await cancelRentalOrder(order._id, reason);
+      const result = await (isRental ? cancelRentalOrder : cancelSalesOrder)(order._id, reason);
 
       if (onOrderUpdated) onOrderUpdated();
 
@@ -1352,7 +1367,9 @@ export default function OrderTrackingDetailModal({
       const summary = result?.data?.refundSummary;
 
       setActionSuccess(
-        summary
+        !isRental
+          ? `Hủy đơn mua thành công!${summary?.totalRefunded > 0 ? ` Hoàn vào ví ${formatCurrencyVND(summary.totalRefunded)}. Không thu phí hủy.` : ''}`
+          : summary
           ? `Hủy đơn thuê thành công! Hoàn vào ví ${formatCurrencyVND(
               summary.rentalFeeRefunded +
                 summary.totalDepositRefunded
@@ -1368,8 +1385,13 @@ export default function OrderTrackingDetailModal({
         setActionError(
           err?.response?.data?.message ||
             err?.message ||
-            'Không thể hủy đơn thuê.'
+            (isRental ? 'Không thể hủy đơn thuê.' : 'Không thể hủy đơn mua.')
         );
+        if (!isRental && err?.status === 409) {
+          setSaleCancellationBlocked(true);
+          setViewMode('tracking');
+          onOrderUpdated?.();
+        }
       }
     } finally {
       if (requestContext === cancellationContext.current) {
@@ -1451,7 +1473,7 @@ export default function OrderTrackingDetailModal({
       onClose={onClose}
       title={
         viewMode === 'cancel'
-          ? 'Hủy Đơn Thuê Trang Phục'
+          ? (isRental ? 'Hủy Đơn Thuê Trang Phục' : 'Hủy Đơn Mua')
           : viewMode === 'dispute'
             ? 'Yêu Cầu Đổi Trả Do Lỗi Sản Xuất (24h)'
             : `Tiến Trình & Chi Tiết Đơn Hàng #${
@@ -1501,9 +1523,10 @@ export default function OrderTrackingDetailModal({
         </div>
       )}
 
-      {/* MODE 1: HỦY ĐƠN THUÊ */}
+      {/* MODE 1: HỦY ĐƠN */}
       {viewMode === 'cancel' && !actionSuccess && (
         <CancelOrderForm
+          isRental={isRental}
           cancelReason={cancelReason}
           setCancelReason={setCancelReason}
           isSubmitting={isSubmitting}
@@ -1694,8 +1717,8 @@ export default function OrderTrackingDetailModal({
 
                       <TrackingProofAndFailureAlerts
                         deliveryProofImage={latestOutbound.deliveryProofImage}
-                        failureReason={latestOutbound.failureReason}
-                        cancellationReason={latestOutbound.cancellationReason}
+                        failureReason={latestOutbound.shipmentStatus === 'failed' ? latestOutbound.failureReason : null}
+                        cancellationReason={latestOutbound.shipmentStatus === 'cancelled' ? latestOutbound.cancellationReason : null}
                         onImageClick={(img) => setSelectedEvidenceImage(img)}
                       />
 
@@ -1788,6 +1811,8 @@ export default function OrderTrackingDetailModal({
                           ? 'Đang chuyển về shop'
                           : latestReturn.shipmentStatus === 'preparing'
                           ? 'Chờ shipper lấy hàng trả'
+                          : latestReturn.shipmentStatus === 'failed'
+                          ? 'Thu hồi thất bại'
                           : latestReturn.shipmentStatus === 'cancelled'
                           ? 'Vận đơn trả đã hủy'
                           : latestReturn.shipmentStatus}
@@ -1975,8 +2000,7 @@ export default function OrderTrackingDetailModal({
             }}
           >
             <div>
-              {/* HỦY ĐƠN THUÊ: giữ điều kiện của main2 */}
-              {isRental && order.rentalStatus === 'confirmed' && (
+              {((isRental && order.rentalStatus === 'confirmed') || canCancelSale) && (
                 <button
                   type="button"
                   onClick={() => setViewMode('cancel')}
@@ -1995,8 +2019,11 @@ export default function OrderTrackingDetailModal({
                   }}
                 >
                   <XCircle size={15} />
-                  <span>Hủy Đơn Thuê</span>
+                  <span>{isRental ? 'Hủy Đơn Thuê' : 'Hủy Đơn Mua'}</span>
                 </button>
+              )}
+              {!isRental && saleHasOutbound && ['draft', 'confirmed', 'processing'].includes(order.orderStatus) && (
+                <p style={{ fontSize: '12px', color: '#57534E' }}>Đơn đã có vận đơn, không thể hủy.</p>
               )}
 
               {/* KHIẾU NẠI ĐƠN THUÊ */}

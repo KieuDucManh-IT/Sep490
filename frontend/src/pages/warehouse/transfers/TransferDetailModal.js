@@ -3,7 +3,7 @@ import { Alert, Modal } from 'react-bootstrap';
 import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
-import { TRANSFER_STATUS_LABELS, labelOf } from '../../../constants/warehouseLabels';
+import { INBOUND_STATUS_LABELS, TRANSFER_STATUS_LABELS, labelOf } from '../../../constants/warehouseLabels';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import TransferLinesTable from './TransferLinesTable';
 import ApprovePanel from './ApprovePanel';
@@ -35,6 +35,27 @@ function canCancel(mode, status) {
   return mode === 'branch' && status === 'requested';
 }
 
+// Phiếu nhập cho phần thiếu và phiếu chuyển tiếp sinh ra từ yêu cầu này
+function LinkedDocuments({ transfer }) {
+  const receipts = transfer.shortageReceipts || [];
+  const forwards = transfer.forwardTransfers || [];
+  if (!receipts.length && !forwards.length) return null;
+  return <div className="wm-detail-grid mb-3">
+    {receipts.length > 0 && <div>
+      <small>Phiếu nhập cho phần thiếu</small>
+      {receipts.map((row) => <strong key={row._id} className="d-block">
+        {row.receiptCode} · {labelOf(INBOUND_STATUS_LABELS, row.status, row.status)}
+      </strong>)}
+    </div>}
+    {forwards.length > 0 && <div>
+      <small>Phiếu chuyển tiếp</small>
+      {forwards.map((row) => <strong key={row._id} className="d-block">
+        {row.transferCode} · {labelOf(TRANSFER_STATUS_LABELS, row.status, row.status)}
+      </strong>)}
+    </div>}
+  </div>;
+}
+
 /** Chi tiết một phiếu điều chuyển kèm panel thao tác theo vai trò. */
 export default function TransferDetailModal({ mode, transfer, staff, storages, busy, error, notice, onAction, onError, onCancel, onHide }) {
   const { status } = transfer;
@@ -55,6 +76,7 @@ export default function TransferDetailModal({ mode, transfer, staff, storages, b
             {transfer.hasDiscrepancy && <span className="wm-status-badge status-cancelled ms-2">Có chênh lệch</span>}</small>
           <Modal.Title as="h2">{locationName(transfer.toLocationId)}</Modal.Title>
           <p>Kho xuất: {locationName(transfer.fromLocationId)} · Người tạo: {transfer.createdBy?.FullName || '—'}</p>
+          {transfer.parentTransferId && <p className="mb-0">Chuyển tiếp từ {transfer.parentTransferId.transferCode}</p>}
         </div>
       </div>
     </Modal.Header>
@@ -63,6 +85,7 @@ export default function TransferDetailModal({ mode, transfer, staff, storages, b
       {notice && <Alert variant="success" className="py-2">{notice}</Alert>}
       <WarehouseWorkflowProgress flow="transfer" status={status} />
       <WarehouseCancelledNote slip={transfer} />
+      <LinkedDocuments transfer={transfer} />
       {guidance && <div className="wm-action-guidance"><PackageCheck size={17} /><div><strong>Bước tiếp theo</strong>{guidance}</div></div>}
       {panel === 'approve' && <ApprovePanel key={panelKey} {...panelProps} staff={staff} />}
       {panel === 'pick' && <PickPanel key={panelKey} {...panelProps} storages={storages} />}

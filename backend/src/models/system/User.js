@@ -4,8 +4,7 @@ import bcrypt from "bcryptjs";
 const nameRegex =
   /^[A-Za-zÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂĐĨŨƠƯàáâãèéêìíòóôõùúýăđĩũơưẠ-ỹ ]+$/u;
 
-const punctuationRegex =
-  /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
+const punctuationRegex = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 
 const informationSchema = new mongoose.Schema(
   {
@@ -71,7 +70,7 @@ const informationSchema = new mongoose.Schema(
       default: "",
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const lockRecordSchema = new mongoose.Schema(
@@ -105,7 +104,7 @@ const lockRecordSchema = new mongoose.Schema(
       default: Date.now,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
 function hidePassword(doc, result) {
@@ -122,10 +121,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       maxlength: 254,
-      match: [
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-        "Email không đúng định dạng",
-      ],
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Email không đúng định dạng"],
     },
 
     PasswordHash: {
@@ -146,11 +142,30 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: [
-          "customer", "admin", "owner", "branch_manager", "warehouse_manager", "warehouse_staff",
+          "customer",
+          "admin",
+          "owner",
+          "branch_manager",
+          "warehouse_manager",
+          "warehouse_staff",
           "shop_owner",
-          "shopOwner", "shopowner", "warehousestaff", "warehouseStaff", "warehouseManager",
-          "CUSTOMER", "ADMIN", "OWNER", "BRANCH_MANAGER", "WAREHOUSE_MANAGER", "WAREHOUSE_STAFF",
-          "SHOP_OWNER", "SHOPOWNER", "WAREHOUSESTAFF", "WAREHOUSEMANAGER"
+          "shipper",
+          "shopOwner",
+          "shopowner",
+          "warehousestaff",
+          "warehouseStaff",
+          "warehouseManager",
+          "CUSTOMER",
+          "ADMIN",
+          "OWNER",
+          "BRANCH_MANAGER",
+          "WAREHOUSE_MANAGER",
+          "WAREHOUSE_STAFF",
+          "SHOP_OWNER",
+          "SHIPPER",
+          "SHOPOWNER",
+          "WAREHOUSESTAFF",
+          "WAREHOUSEMANAGER",
         ],
         message: "Role không hợp lệ",
       },
@@ -172,7 +187,16 @@ const userSchema = new mongoose.Schema(
 
     Status: {
       type: String,
-      enum: ["active", "deactive", "locked", "warning", "ACTIVE", "DEACTIVE", "LOCKED", "WARNING"],
+      enum: [
+        "active",
+        "deactive",
+        "locked",
+        "warning",
+        "ACTIVE",
+        "DEACTIVE",
+        "LOCKED",
+        "WARNING",
+      ],
       default: "active",
     },
 
@@ -268,7 +292,7 @@ const userSchema = new mongoose.Schema(
         return result;
       },
     },
-  }
+  },
 );
 
 // GoogleId duy nhất nếu có.
@@ -279,7 +303,7 @@ userSchema.index(
     partialFilterExpression: {
       GoogleId: { $type: "string" },
     },
-  }
+  },
 );
 
 userSchema.methods.setPassword = async function (password) {
@@ -301,7 +325,7 @@ userSchema.methods.setPassword = async function (password) {
     /\s/u.test(password)
   ) {
     const error = new Error(
-      "Mật khẩu phải có chữ hoa, chữ thường, số, dấu câu và không chứa khoảng trắng"
+      "Mật khẩu phải có chữ hoa, chữ thường, số, dấu câu và không chứa khoảng trắng",
     );
     error.status = 400;
     throw error;
@@ -325,11 +349,10 @@ userSchema.statics.addWarning = function (userId) {
       $inc: { WarningsCount: 1 },
       $currentDate: { LastWarning: true },
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true },
   );
 };
 
-export const User =
-  mongoose.models.User || mongoose.model("User", userSchema);
+export const User = mongoose.models.User || mongoose.model("User", userSchema);
 
 export default User;

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Product } from '../../models/masterdata/Product.js';
 import { ProductImage } from '../../models/masterdata/ProductImages.js';
+import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { missingRequiredPrices } from './productPricing.js';
 import { representativeUrlByProduct } from './productImageHelper.js';
 
@@ -8,6 +9,7 @@ import { appError as fail } from '../warehouse/shared/errors.js';
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
 
+// [UC-14] Service nghiệp vụ cập nhật giá bán, giá thuê/ngày và tiền cọc (hàm updateProductPricing được gọi từ pricingController.updateProductPricing).
 export const pricingService = {
   /**
    * Shop Owner lưu bảng giá (giá bán, giá thuê theo ngày, tiền cọc) cho sản phẩm.
@@ -32,6 +34,7 @@ export const pricingService = {
     if (!Number.isFinite(numericRentalPrice) || numericRentalPrice < 0) throw fail('Giá thuê mỗi ngày phải là số không âm.');
     if (!Number.isFinite(numericDeposit) || numericDeposit < 0) throw fail('Tiền cọc bảo đảm phải là số không âm.');
 
+    // [UC-14] Ràng buộc an toàn tài chính: nếu đã có giá trị trang phục (> 0) thì tiền cọc không được vượt quá 100% giá trị đó.
     if (numericSalePrice > 0 && numericDeposit > numericSalePrice) {
       throw fail(`Tiền cọc bảo đảm không được vượt quá 100% giá trị trang phục (tối đa ${numericSalePrice.toLocaleString('vi-VN')} VND).`);
     }
@@ -39,11 +42,15 @@ export const pricingService = {
     const product = await Product.findById(productId);
     if (!product || product.isDeleted) throw fail('Không tìm thấy sản phẩm hoặc sản phẩm đã bị xóa.', 404);
 
+    const isSaleOnly = String(product.tag || '').toLowerCase() === 'sale';
+    const effectiveRentalPrice = isSaleOnly ? 0 : numericRentalPrice;
+    const effectiveDeposit = isSaleOnly ? 0 : numericDeposit;
+
     const missing = missingRequiredPrices({
       tag: product.tag,
       salePrice: numericSalePrice,
-      rentalPricePerDay: numericRentalPrice,
-      deposit: numericDeposit,
+      rentalPricePerDay: effectiveRentalPrice,
+      deposit: effectiveDeposit,
     });
     if (missing.length) {
       const tagLabel = TAG_LABELS[String(product.tag || '').toLowerCase()] || 'chưa xác định hình thức';
@@ -51,8 +58,8 @@ export const pricingService = {
     }
 
     product.salePrice = numericSalePrice;
-    product.rentalPricePerDay = numericRentalPrice;
-    product.deposit = numericDeposit;
+    product.rentalPricePerDay = effectiveRentalPrice;
+    product.deposit = effectiveDeposit;
     product.isSetPrice = true;
     product.priceSetBy = user?._id || null;
     product.priceSetAt = new Date();
@@ -96,8 +103,19 @@ export const pricingService = {
       Product.countDocuments({ ...base(), isSetPrice: true }),
     ]);
 
-    const images = products.length ? await ProductImage.find({ productId: { $in: products.map((p) => p._id) } }).lean() : [];
+    const productIds = products.map((p) => p._id);
+    const [images, variants] = productIds.length
+      ? await Promise.all([
+          ProductImage.find({ productId: { $in: productIds } }).lean(),
+          ProductVariant.find({ productId: { $in: productIds }, isDeleted: { $ne: true } }).select('productId').lean(),
+        ])
+      : [[], []];
     const imageByProduct = representativeUrlByProduct(images);
+    const variantCountByProduct = new Map();
+    for (const variant of variants) {
+      const key = String(variant.productId);
+      variantCountByProduct.set(key, (variantCountByProduct.get(key) || 0) + 1);
+    }
 
     const data = products.map((product) => {
       const legacy = (Array.isArray(product.images) ? product.images.find((url) => typeof url === 'string' && url.trim()) : '') || product.image || '';
@@ -109,6 +127,7 @@ export const pricingService = {
         salePrice: Number(product.salePrice || 0),
         rentalPricePerDay: Number(product.rentalPricePerDay || 0),
         deposit: Number(product.deposit || 0),
+        variantsCount: variantCountByProduct.get(String(product._id)) || 0,
         categoryName: Array.isArray(product.categoryId) ? product.categoryId.map((c) => c?.name).filter(Boolean).join(', ') : '',
         image,
         images: image ? [image] : [],

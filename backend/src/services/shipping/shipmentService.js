@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
+import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
+import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { SalesReturn } from '../../models/sale&rental/SalesReturn.js';
 import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js';
@@ -10,46 +12,293 @@ import * as ghnService from './ghnService.js';
 import { mapGhnStatus, assertValidSimulatedTransition } from './ghnStatusMapper.js';
 import { resolveGpsToGhn } from './storeGpsResolver.js';
 import { syncSingleShipmentFromGHN } from './shipmentSyncService.js';
-import { getWebhookSecret } from './ghnConfig.js';
+import { getWebhookSecret, getApiUrl, getToken } from './ghnConfig.js';
 import { inTransaction } from '../walletService.js';
 import { recordSalesDelivery, prepareSalesReturnRequest } from '../sale&rental/salesOrderService.js';
 import { prepareRentalReturnRequest } from '../sale&rental/rentalReturnService.js';
+import { withSalesShipmentCreation } from '../sale&rental/salesCancellationService.js';
+import { assertSalesInventoryReady } from '../sale&rental/salesInventoryService.js';
+import {
+  validateShippingInput,
+  calculateFeeSchema,
+  createOutboundSchema,
+  createReturnSchema,
+} from '../../validations/shipping/shipmentValidation.js';
 import {
   fail,
+  normalizeAndValidateVnPhone,
   formatPartyInfo,
   fetchOrderAndValidateScope,
   resolveBranchShippingInfo,
   fetchOrderItemsForGHN,
   calculateCodAmount,
   saveShipmentRecord,
+  activateRentalDeliveryIfEligible,
+  stripInternalReasonTags,
+  syncSalesOutboundShippedStatus,
+  syncSalesReturnShipmentStatus,
+  handleDeliveredOrderSync,
+  updateOrderStatusOnCancelled,
+  executeShipmentTransitionCas,
+  resolveShipmentGhnShopId,
 } from './shipmentHelpers.js';
 
 export { resolveBranchShippingInfo };
 
-const rollbackGhnOrder = async (orderCode, shopId) => {
-  if (!orderCode) return;
-  await ghnService.cancelGHNOrder(orderCode, shopId).catch((cancelErr) => {
-    console.error(`[GHN Rollback Error] Không thể hủy vận đơn mồ côi ${orderCode}:`, cancelErr?.message || cancelErr);
-  });
-};
+// Tập khóa theo dõi các đơn đang xử lý tạo vận đơn in-flight nhằm chặn bấm đúp/gọi song song gây trùng vận đơn GHN
+const inFlightOrderLocks = new Set();
 
-/** Lưu vận đơn vào DB; hoàn tác hủy đơn trên GHN nếu ghi DB thất bại để tránh đơn mồ côi. */
-const saveShipmentOrRollbackGhn = async (recordParams, shopId = undefined) => {
+/**
+ * [UC-53] Khóa tuần tự theo lockKey cho thao tác tạo vận đơn đi/thu hồi trên cùng một đơn hàng.
+ * Gọi từ: createOutboundShipment, createReturnShipment.
+ * Bước tiếp theo: nếu lockKey đang tồn tại trả về HTTP 409; ngược lại thực thi fn() và luôn giải phóng lock trong finally.
+ */
+const withOrderLock = async (lockKey, fn) => {
+  if (inFlightOrderLocks.has(lockKey)) {
+    throw fail('Đang xử lý tạo vận đơn GHN cho đơn hàng này, vui lòng đợi.', 409);
+  }
+  inFlightOrderLocks.add(lockKey);
   try {
-    return await saveShipmentRecord(recordParams);
-  } catch (dbErr) {
-    await rollbackGhnOrder(recordParams?.ghnRes?.order_code, shopId);
-    throw dbErr;
+    return await fn();
+  } finally {
+    inFlightOrderLocks.delete(lockKey);
   }
 };
 
 /**
- * 1. Tính cước phí giao hàng ước tính theo vị trí Cửa hàng chi nhánh (Hỗ trợ GHN v3)
+ * [UC-53] Gọi GHN API tạo đơn và tăng ghnCreateAttempts khi bị timeout để lần thử lại sinh clientOrderCode mới, tránh GHN chặn trùng mã.
+ * Gọi từ: executeShipment (trong createOutboundShipment), executeReturnShipment.
+ */
+const createGhnOrderWithTimeoutTracking = async ({ OrderModel, orderId, payload }) => {
+  try {
+    return await ghnService.createGHNOrder(payload);
+  } catch (ghnErr) {
+    const isAmbiguousAttempt =
+      ghnErr?.code === 'GHN_TIMEOUT' ||
+      (ghnErr?.code === 'GHN_UPSTREAM_ERROR' && Number(ghnErr?.upstreamStatus || 0) >= 500) ||
+      (ghnErr?.status == null && ghnErr?.statusCode == null);
+    if (isAmbiguousAttempt && OrderModel && orderId) {
+      await OrderModel.updateOne({ _id: orderId }, { $inc: { ghnCreateAttempts: 1 } }).catch(() => {});
+    }
+    throw ghnErr;
+  }
+};
+
+/**
+ * [UC-53] Hoàn tác hủy vận đơn vừa tạo trên GHN khi bước lưu DB hoặc cập nhật trạng thái đơn hàng sau đó gặp lỗi.
+ * Bước tiếp theo: nếu GHN báo quá tải ("too many"/"processing") thì đợi 1.2s rồi thử hủy lại một lần nữa; nếu vẫn lỗi thì ghi log cảnh báo vận đơn mồ côi.
+ */
+const rollbackGhnOrder = async (orderCode, shopId) => {
+  if (!orderCode) return true;
+  try {
+    await ghnService.cancelGHNOrder(orderCode, shopId);
+    return true;
+  } catch (cancelErr) {
+    const msg = String(cancelErr?.message || '').toLowerCase();
+    if (msg.includes('too many') || msg.includes('processing')) {
+      await new Promise((r) => setTimeout(r, 1200));
+      try {
+        await ghnService.cancelGHNOrder(orderCode, shopId);
+        return true;
+      } catch (retryErr) {
+        console.error(`[CRITICAL][ORPHAN_GHN_SHIPMENT] Không thể hủy vận đơn ${orderCode}:`, retryErr?.message || retryErr);
+        return false;
+      }
+    }
+    console.error(`[CRITICAL][ORPHAN_GHN_SHIPMENT] Không thể hủy vận đơn ${orderCode}:`, cancelErr?.message || cancelErr);
+    return false;
+  }
+};
+
+/**
+ * [UC-53] Hoàn tác đồng bộ cả vận đơn trên GHN và bản ghi OrderShipment trong MongoDB khi cập nhật Order sau đó thất bại.
+ * Bước tiếp theo: chỉ xóa OrderShipment sau khi GHN hủy thành công; nếu GHN hủy thất bại thì giữ bản ghi để đối soát và tăng ghnCreateAttempts.
+ */
+const rollbackSavedShipmentAndGhn = async ({ savedShipmentId, orderCode, shopId, OrderModel, orderId }) => {
+  const ghnCanceled = await rollbackGhnOrder(orderCode, shopId);
+  if (ghnCanceled) {
+    await OrderShipment.deleteOne({ _id: savedShipmentId }).catch((delErr) => {
+      console.error(`[GHN Rollback Error] Không thể xóa OrderShipment ${savedShipmentId}:`, delErr?.message || delErr);
+    });
+  } else if (OrderModel && orderId) {
+    await OrderModel.updateOne({ _id: orderId }, { $inc: { ghnCreateAttempts: 1 } }).catch(() => {});
+  }
+};
+
+/**
+ * [UC-53] Kiểm tra điều kiện gán hiện vật kho của đơn thuê trước khi tạo vận đơn GHN chiều đi.
+ * Chú ý: chỉ chặn khi đơn đã bắt đầu gán dở dang (0 < assignedCount < totalRequired); đơn chưa gán mã vạch (0/N) vẫn cho phép tạo vận đơn.
+ */
+const assertRentalItemsAssignedIfPresent = async (orderId) => {
+  const rawQuery = RentalOrderDetail.find({ rentalOrderId: orderId });
+  const details = typeof rawQuery?.lean === 'function'
+    ? await rawQuery.lean()
+    : typeof rawQuery?.populate === 'function'
+      ? await rawQuery.populate({ path: 'variantId', select: '_id' }).lean()
+      : [];
+  if (!Array.isArray(details) || details.length === 0) return;
+
+  const detailIds = details.map((d) => d._id).filter(Boolean);
+  const totalRequired = details.reduce((sum, d) => sum + Math.max(1, Number(d.quantity) || 1), 0);
+  const assignedCount = detailIds.length
+    ? await RentalOrderItem.countDocuments({ rentalOrderDetailId: { $in: detailIds }, status: 'assigned' })
+    : 0;
+  // Chỉ chặn khi đơn đã bắt đầu gán dở dang; đơn thuê online chưa gán mã vạch (0/N) vẫn cho tạo vận đơn GHN trực tiếp.
+  if (assignedCount > 0 && assignedCount < totalRequired) {
+    throw fail(`Đơn thuê chưa gán đủ hiện vật kho (${assignedCount}/${totalRequired}) để tạo vận đơn GHN.`, 400);
+  }
+};
+
+/**
+ * [UC-53] Chuẩn hóa và kiểm tra thông số kiện hàng (khối lượng/dài/rộng/cao) phải là số hữu hạn lớn hơn 0, áp dụng giá trị mặc định nếu bỏ trống.
+ */
+const parsePositiveMeasure = (val, defaultVal, label) => {
+  const num = val === undefined || val === null || val === '' ? defaultVal : Number(val);
+  if (!Number.isFinite(num) || num <= 0) {
+    throw fail(`${label} phải lớn hơn 0.`, 400);
+  }
+  return num;
+};
+
+/**
+ * [UC-53] Hoàn tác vận đơn GHN khi ghi DB thất bại; nếu GHN không hủy được thì tăng ghnCreateAttempts
+ * để lần thử lại tạo clientOrderCode mới, đồng thời ánh xạ lỗi E11000 sang HTTP 409.
+ */
+const handleDbSaveErrorWithGhnRollback = async (dbErr, orderCode, shopId = undefined, { OrderModel, orderId } = {}) => {
+  const ghnCanceled = await rollbackGhnOrder(orderCode, shopId);
+  if (!ghnCanceled && OrderModel && orderId) {
+    await OrderModel.updateOne({ _id: orderId }, { $inc: { ghnCreateAttempts: 1 } }).catch(() => {});
+  }
+  if (dbErr?.code === 11000) {
+    throw fail('Đơn hàng đã có vận đơn đang xử lý hoặc trùng mã vận đơn, vui lòng tải lại.', 409);
+  }
+  throw dbErr;
+};
+
+/**
+ * [UC-53] Lưu bản ghi OrderShipment vào MongoDB; tự động hoàn tác hủy đơn trên GHN nếu ghi DB lỗi để tránh tạo đơn mồ côi.
+ * Nếu gặp lỗi trùng khóa unique E11000 thì trả về HTTP 409 yêu cầu người dùng tải lại.
+ */
+const saveShipmentOrRollbackGhn = async (recordParams, shopId = undefined, options = {}) => {
+  try {
+    return await saveShipmentRecord(recordParams);
+  } catch (dbErr) {
+    return handleDbSaveErrorWithGhnRollback(dbErr, recordParams?.ghnRes?.order_code, shopId, options);
+  }
+};
+
+/**
+ * [UC-53] Chuẩn hóa và phân giải địa giới hành chính 2 cấp (GHN v3) hoặc 3 cấp (GHN v2)
+ * cho đầu nhận (outbound) hoặc đầu lấy hàng trả (return).
+ */
+const resolvePartyGhnAddress = async ({
+  input = {},
+  baseAddr = {},
+  partyLabel = 'người nhận',
+}) => {
+  const baseProvinceId = baseAddr.provinceId;
+  const baseWardCode = baseAddr.wardCode;
+  const baseProvinceName = baseAddr.provinceName || baseAddr.city || baseAddr.province || '';
+  const baseWardName = baseAddr.wardName || baseAddr.ward || '';
+  const baseDistrictName = baseAddr.districtName || baseAddr.district || '';
+
+  const effectiveProvinceId = input.provinceId || baseProvinceId;
+  const provinceChanged = Boolean(
+    input.provinceId && Number(input.provinceId) !== Number(baseProvinceId || 0)
+  );
+  const wardChanged = Boolean(
+    provinceChanged || (input.wardCode && String(input.wardCode).trim() !== String(baseWardCode || '').trim())
+  );
+  const effectiveWardCode = input.wardCode || baseWardCode;
+  let resolvedDistrictId = input.districtId || (provinceChanged ? undefined : baseAddr.districtId);
+  let effectiveProvinceName = input.provinceName || (provinceChanged ? '' : baseProvinceName);
+  let effectiveWardName = input.wardName || (wardChanged ? '' : baseWardName);
+  let effectiveDistrictName = provinceChanged ? '' : baseDistrictName;
+
+  const explicitLegacy =
+    input.isNewAddress === false || (input.provinceId && Number(input.provinceId) < 1000000);
+  if (input.isNewAddress === true && input.provinceId && Number(input.provinceId) < 1000000) {
+    throw fail('Mã Tỉnh/Thành v2 không thể đi kèm địa chỉ mới 2 cấp GHN v3.', 400);
+  }
+  const useNewAddress = explicitLegacy
+    ? false
+    : Boolean(
+        input.isNewAddress === true ||
+        (!provinceChanged && !wardChanged && baseAddr.isNewAddress) ||
+        Number(effectiveProvinceId) >= 1000000 ||
+        (!resolvedDistrictId && effectiveProvinceName && effectiveWardName)
+      );
+
+  if (useNewAddress) {
+    if (!effectiveProvinceName && Number(effectiveProvinceId) >= 1000000) {
+      try {
+        const provs = await ghnService.getNewProvinces();
+        const pObj = provs.find((p) => Number(p._id) === Number(effectiveProvinceId));
+        if (pObj) effectiveProvinceName = pObj.name;
+      } catch {}
+    }
+    if ((!effectiveWardName || effectiveWardName === effectiveWardCode) && effectiveProvinceId && effectiveWardCode) {
+      try {
+        const wards = await ghnService.getNewWards(effectiveProvinceId);
+        const wObj = wards.find((w) => String(w._id) === String(effectiveWardCode));
+        if (wObj) effectiveWardName = wObj.name;
+      } catch {}
+    }
+  } else if ((!resolvedDistrictId || !effectiveDistrictName) && (effectiveProvinceId || effectiveWardCode || effectiveWardName)) {
+    const resolved = await resolveGpsToGhn(null, null, {
+      provinceId: effectiveProvinceId,
+      wardCode: effectiveWardCode,
+      ward: effectiveWardName,
+      city: effectiveProvinceName,
+      address: input.address || baseAddr.address || baseAddr.street,
+    });
+    if (!resolvedDistrictId) resolvedDistrictId = resolved.districtId;
+    if (!effectiveDistrictName && resolved.districtName) effectiveDistrictName = resolved.districtName;
+  }
+
+  const trimmedWardName = String(effectiveWardName || '').trim();
+  const isNumericWardPlaceholder = Boolean(
+    trimmedWardName &&
+    effectiveWardCode &&
+    trimmedWardName === String(effectiveWardCode).trim() &&
+    /^\d+$/.test(trimmedWardName)
+  );
+  if (!useNewAddress && !resolvedDistrictId) {
+    throw fail(`Vui lòng chọn Tỉnh/Thành và Quận/Huyện ${partyLabel}.`, 400);
+  }
+  if (useNewAddress && !effectiveProvinceName) {
+    throw fail(`Vui lòng chọn Tỉnh/Thành phố ${partyLabel}.`, 400);
+  }
+  if (useNewAddress && (!trimmedWardName || isNumericWardPlaceholder)) {
+    throw fail(`Vui lòng chọn Phường/Xã ${partyLabel} hợp lệ.`, 400);
+  }
+  if (!trimmedWardName && !effectiveWardCode) {
+    throw fail(`Vui lòng chọn Phường/Xã ${partyLabel}.`, 400);
+  }
+
+  return {
+    provinceId: effectiveProvinceId,
+    wardCode: effectiveWardCode,
+    districtId: useNewAddress ? undefined : resolvedDistrictId,
+    provinceName: effectiveProvinceName,
+    wardName: trimmedWardName,
+    districtName: useNewAddress ? '' : effectiveDistrictName,
+    useNewAddress,
+  };
+};
+
+/**
+ * [UC-53] Tính cước phí giao hàng ước tính theo vị trí Cửa hàng chi nhánh (hỗ trợ cả GHN v3 và v2).
+ * Gọi từ: calculateFeeHandler (`POST /api/shipping/calculate-fee`).
+ * Bước tiếp theo: kiểm tra input qua calculateFeeSchema -> lấy thông tin chi nhánh từ DB -> chuẩn hóa điểm đi/đến (v3 hoặc fallback resolveGpsToGhn) -> gọi ghnService.calculateShippingFee.
  */
 export const calculateOrderShippingFee = async (user, params = {}) => {
+  const validParams = validateShippingInput(calculateFeeSchema, params);
   const {
     orderType,
     orderId,
+    toAddress,
+    fromDistrictId: rawFromDistrictId,
     toProvinceId,
     toDistrictId,
     toWardCode,
@@ -60,21 +309,77 @@ export const calculateOrderShippingFee = async (user, params = {}) => {
     length,
     width,
     height,
-  } = params;
+  } = validParams;
 
-  let resolvedToDistrictId = toDistrictId;
-  const isV3 = Boolean(
-    isNewToAddress ||
-    Number(toProvinceId) >= 1000000 ||
-    (toProvinceName && (String(toProvinceName).toLowerCase().includes('hà nội') || String(toProvinceName).toLowerCase().includes('ha noi')))
+  const normalizedWeight = parsePositiveMeasure(weight, 500, 'Khối lượng kiện hàng (gram)');
+  const normalizedLength = parsePositiveMeasure(length, 30, 'Chiều dài kiện hàng (cm)');
+  const normalizedWidth = parsePositiveMeasure(width, 20, 'Chiều rộng kiện hàng (cm)');
+  const normalizedHeight = parsePositiveMeasure(height, 10, 'Chiều cao kiện hàng (cm)');
+
+  let order = null;
+  let branchInfo = null;
+  let insuranceValue = 0;
+
+  if (orderId && orderType) {
+    order = await fetchOrderAndValidateScope(user, orderType, orderId);
+    branchInfo = await resolveBranchShippingInfo(order);
+    insuranceValue = orderType === 'sale'
+      ? Number(order.totalAmount || 0)
+      : Number(order.rentalFee || 0) + Number(order.depositAmount || 0);
+  } else {
+    try {
+      branchInfo = await resolveBranchShippingInfo(null);
+    } catch {}
+  }
+
+  let fromDistrictId = rawFromDistrictId ? Number(rawFromDistrictId) : branchInfo?.districtId;
+  let fromWardCode = rawFromDistrictId && branchInfo?.isNewAddress ? '' : branchInfo?.wardCode;
+  const branchShopId = branchInfo?.ghnShopId;
+  const trimmedFromWardCode = String(fromWardCode || '').trim();
+  const isFromV3 = Boolean(
+    !rawFromDistrictId &&
+    branchInfo &&
+    (branchInfo.isNewAddress || Number(branchInfo.provinceId) >= 1000000) &&
+    /^\d+$/.test(trimmedFromWardCode) &&
+    Number(trimmedFromWardCode) > 0 &&
+    String(branchInfo.address || '').trim()
   );
 
-  // GHN v3 bãi bỏ cấp huyện (chỉ có Tỉnh -> Phường/Xã).
-  // Nhưng endpoint tính cước v2 của GHN bắt buộc to_district_id.
-  // Khu vực Hà Nội dùng flat-rate quận trung tâm (1488 Ba Đình), không cần quét toàn bộ huyện.
-  if (isV3) {
-    resolvedToDistrictId = resolvedToDistrictId || 1488;
-  } else if (!resolvedToDistrictId && (toProvinceId || toWardCode || toProvinceName)) {
+  // Fallback chi nhánh chính nếu chưa xác định được từ DB (chỉ áp dụng khi không dùng GHN v3)
+  if (!isFromV3 && !fromDistrictId) {
+    fromDistrictId = 1808; // Thạch Thất, Hà Nội (Kho chính / Showroom)
+    fromWardCode = '1B1921';
+  }
+
+  const shipAddr = order?.shippingAddress || {};
+  const trimmedToWardCode = String(toWardCode || '').trim();
+  const explicitLegacyTo = isNewToAddress === false || (Number(toProvinceId) > 0 && Number(toProvinceId) < 1000000);
+  if (isNewToAddress === true && Number(toProvinceId) > 0 && Number(toProvinceId) < 1000000) {
+    throw fail('Mã Tỉnh/Thành v2 không thể đi kèm địa chỉ mới 2 cấp GHN v3.', 400);
+  }
+  const isV3 = explicitLegacyTo ? false : Boolean(isNewToAddress || Number(toProvinceId) >= 1000000);
+  const useNewToFee = Boolean(isV3 && /^\d+$/.test(trimmedToWardCode) && Number(trimmedToWardCode) > 0);
+
+  let resolvedToDistrictId = toDistrictId ? Number(toDistrictId) : undefined;
+  let effToProvinceName = toProvinceName || shipAddr.city || shipAddr.province || '';
+  let effToWardName = toWardName || shipAddr.ward || shipAddr.wardName || '';
+
+  if (useNewToFee) {
+    if (!effToProvinceName && Number(toProvinceId) >= 1000000) {
+      try {
+        const provs = await ghnService.getNewProvinces();
+        const foundProv = Array.isArray(provs) && provs.find((p) => Number(p._id) === Number(toProvinceId));
+        if (foundProv?.name) effToProvinceName = foundProv.name;
+      } catch {}
+    }
+    if (!effToWardName && toProvinceId) {
+      try {
+        const wards = await ghnService.getNewWards(toProvinceId);
+        const foundWard = Array.isArray(wards) && wards.find((w) => String(w._id) === trimmedToWardCode);
+        if (foundWard?.name) effToWardName = foundWard.name;
+      } catch {}
+    }
+  } else if (!resolvedToDistrictId && (toProvinceId || toWardCode || toProvinceName || toWardName)) {
     const resolved = await resolveGpsToGhn(null, null, {
       provinceId: toProvinceId,
       wardCode: toWardCode,
@@ -84,55 +389,61 @@ export const calculateOrderShippingFee = async (user, params = {}) => {
     resolvedToDistrictId = resolved.districtId;
   }
 
-  if (!resolvedToDistrictId) {
+  if (!useNewToFee && !resolvedToDistrictId) {
     throw fail('Vui lòng chọn Tỉnh/Thành và Phường/Xã giao hàng để tính cước phí.', 400);
   }
 
-  let fromDistrictId;
-  let fromWardCode;
+  const baseToAddress = String(toAddress || shipAddr.street || '').trim();
+  const toAddressV2 = useNewToFee
+    ? ghnService.appendNewAddressSuffix(
+        baseToAddress || effToWardName || effToProvinceName,
+        effToWardName,
+        effToProvinceName
+      )
+    : '';
+  const fromAddressV2 = isFromV3
+    ? ghnService.appendNewAddressSuffix(branchInfo.address, branchInfo.wardName, branchInfo.provinceName)
+    : '';
 
-  if (orderId && orderType) {
-    const order = await fetchOrderAndValidateScope(user, orderType, orderId);
-    const branchInfo = await resolveBranchShippingInfo(order);
-    fromDistrictId = branchInfo.districtId;
-    fromWardCode = branchInfo.wardCode;
-  } else {
-    try {
-      const branchInfo = await resolveBranchShippingInfo(null);
-      fromDistrictId = branchInfo?.districtId;
-      fromWardCode = branchInfo?.wardCode;
-    } catch {}
-  }
-
-  // Fallback chi nhánh chính nếu chưa xác định được từ DB
-  if (!fromDistrictId) {
-    fromDistrictId = 1808; // Thạch Thất, Hà Nội (Kho chính / Showroom)
-    fromWardCode = '1B1921';
-  }
-
-  // GHN v2 calculation endpoint không nhận mã phường v3 dạng số 6+ chữ số
-  // Với tính cước nội thành theo quận của GHN, để toWardCode = '' tính ra đúng cước chuẩn
-  let feeToWardCode = String(toWardCode || '');
-  if (isV3 || /^\d{6,}$/.test(feeToWardCode)) {
-    feeToWardCode = '';
-  }
+  const feeToWardCode = useNewToFee || isV3 ? '' : String(toWardCode || '');
 
   return ghnService.calculateShippingFee({
-    fromDistrictId,
-    fromWardCode,
-    toDistrictId: Number(resolvedToDistrictId),
-    toWardCode: feeToWardCode,
-    weight: Number(weight) || 500,
-    length: Number(length) || 30,
-    width: Number(width) || 20,
-    height: Number(height) || 10,
+    shopId: branchShopId,
+    ...(isFromV3
+      ? {
+          isNewFromAddress: true,
+          fromWardIdV2: Number(trimmedFromWardCode),
+          fromAddressV2,
+        }
+      : {
+          fromDistrictId,
+          fromWardCode,
+        }),
+    ...(useNewToFee
+      ? {
+          isNewToAddress: true,
+          toWardIdV2: Number(trimmedToWardCode),
+          toAddressV2,
+        }
+      : {
+          toDistrictId: Number(resolvedToDistrictId),
+          toWardCode: feeToWardCode,
+        }),
+    weight: normalizedWeight,
+    length: normalizedLength,
+    width: normalizedWidth,
+    height: normalizedHeight,
+    insuranceValue,
   });
 };
 
 /**
- * 2. Tạo vận đơn xuất hàng (Outbound: Cửa hàng -> Khách hàng) (Hỗ trợ GHN v3)
+ * [UC-53] Tạo vận đơn xuất hàng chiều đi (Outbound: Cửa hàng -> Khách hàng) qua GHN (hỗ trợ cả GHN v3 và v2).
+ * Gọi từ: createOutboundHandler (`POST /api/shipping/create-outbound`).
+ * Bước tiếp theo: khóa đơn theo orderId -> kiểm tra điều kiện giao/nhận showroom & trạng thái đơn -> chuẩn hóa người gửi/nhận -> gọi GHN tạo đơn & lưu OrderShipment (hoàn tác nếu lỗi DB) -> cập nhật shippingAddress/orderStatus về đơn hàng.
  */
 export const createOutboundShipment = async (user, payload = {}) => {
+  const validPayload = validateShippingInput(createOutboundSchema, payload);
   const {
     orderType,
     orderId,
@@ -151,207 +462,264 @@ export const createOutboundShipment = async (user, payload = {}) => {
     height = 10,
     note = 'Cho khách xem hàng không cho thử đồ',
     customCodAmount,
-  } = payload;
+  } = validPayload;
 
-  const order = await fetchOrderAndValidateScope(
-    user,
-    orderType,
-    orderId
-  );
+  return withOrderLock(`outbound:${orderType}:${String(orderId)}`, async () => {
+    const order = await fetchOrderAndValidateScope(user, orderType, orderId);
 
-  const isPickup = order.deliveryMethod === 'pickup' || (order.note && order.note.includes('Nhận tại Showroom'));
-  if (isPickup) {
-    throw fail('Đơn hàng đăng ký nhận tại showroom (pickup), không thể tạo vận đơn giao hàng qua GHN.', 400);
-  }
-
-  // Kiểm tra trạng thái đơn hợp lệ
-  if (orderType === 'rental') {
-    if (['renting', 'returned'].includes(order.rentalStatus)) {
-      throw fail(`Không thể tạo vận đơn giao cho đơn thuê đang ở trạng thái "${order.rentalStatus}".`, 400);
+    const isPickup =
+      order.deliveryMethod === 'pickup' ||
+      order.shippingAddress?.deliveryMethod === 'pickup' ||
+      Boolean(order.note && order.note.includes('Nhận tại Showroom'));
+    if (isPickup) {
+      throw fail('Đơn hàng đăng ký nhận tại showroom (pickup), không thể tạo vận đơn giao hàng qua GHN.', 400);
     }
-  }
-  if (orderType === 'sale') {
-    if (['completed'].includes(order.orderStatus)) {
+
+    // Kiểm tra trạng thái đơn hợp lệ bên trong lock
+    if (orderType === 'rental') {
+      if (order.rentalStatus !== 'confirmed') {
+        throw fail(`Không thể tạo vận đơn giao cho đơn thuê đang ở trạng thái "${order.rentalStatus}".`, 400);
+      }
+      await assertRentalItemsAssignedIfPresent(order._id);
+    } else if (['cancelled', 'shipped', 'completed'].includes(order.orderStatus)) {
       throw fail(`Không thể tạo vận đơn giao cho đơn bán đang ở trạng thái "${order.orderStatus}".`, 400);
     }
-  }
 
-  // Kiểm tra vận đơn GHN thật đang active (loại bỏ các mã tạm SHP-/TRK-)
-  const activeShipment = await OrderShipment.findOne({
-    orderType,
-    orderId: order._id,
-    shipmentType: 'outbound',
-    shipmentStatus: { $in: ['preparing', 'shipped'] },
-    trackingCode: { $exists: true, $ne: '', $not: /^(SHP|TRK)-/ },
-  }).lean();
-
-  if (activeShipment) {
-    throw fail(`Đơn hàng đã có vận đơn đang xử lý (Mã vận đơn GHN: ${activeShipment.trackingCode}).`, 400);
-  }
-
-  // Chuẩn hóa người gửi (Cửa hàng sở hữu đơn) & người nhận (Khách hàng)
-  const storeSender = await resolveBranchShippingInfo(order);
-  const senderInfo = formatPartyInfo(storeSender);
-
-  const customer = order.customerId || {};
-  const customerInfo = Array.isArray(customer.Information) ? customer.Information[0] : (customer.Information || {});
-  const shipAddr = order.shippingAddress || {};
-
-  const effectiveProvinceId = toProvinceId || shipAddr.provinceId;
-  const effectiveWardCode = toWardCode || shipAddr.wardCode;
-  let resolvedDistrictId = toDistrictId || shipAddr.districtId;
-  let effectiveProvinceName = toProvinceName || shipAddr.city || shipAddr.province || '';
-  let effectiveWardName = toWardName || shipAddr.ward || shipAddr.wardName || '';
-  let effectiveDistrictName = shipAddr.district || '';
-  const useNewToAddress = Boolean(
-    isNewToAddress ||
-    shipAddr.isNewAddress ||
-    Number(effectiveProvinceId) >= 1000000 ||
-    (!resolvedDistrictId && effectiveProvinceName && effectiveWardName)
-  );
-
-  // Nếu là GHN v3 mà chưa có tên Tỉnh / Xã (do client chỉ gửi ID), tự động phân giải từ GHN v3 master data
-  if (useNewToAddress) {
-    if (!effectiveProvinceName && Number(effectiveProvinceId) >= 1000000) {
-      try {
-        const provs = await ghnService.getNewProvinces();
-        const pObj = provs.find((p) => Number(p._id) === Number(effectiveProvinceId));
-        if (pObj) effectiveProvinceName = pObj.name;
-      } catch {}
+    if (orderType === 'sale') {
+      await assertSalesInventoryReady(order);
+      if (!await SalesOrder.exists({ _id: order._id, 'packingVideo.publicId': { $type: 'string' } })) {
+        throw fail('Tải video đóng hàng ở mục 5 trước khi tạo vận đơn.', 422);
+      }
     }
-    if ((!effectiveWardName || effectiveWardName === effectiveWardCode) && effectiveProvinceId && effectiveWardCode) {
-      try {
-        const wards = await ghnService.getNewWards(effectiveProvinceId);
-        const wObj = wards.find((w) => String(w._id) === String(effectiveWardCode));
-        if (wObj) effectiveWardName = wObj.name;
-      } catch {}
-    }
-  }
 
-  // Chỉ suy luận District và DistrictName cho GHN v2 legacy (cần 3 cấp)
-  if (!useNewToAddress && (!resolvedDistrictId || !effectiveDistrictName) && (effectiveProvinceId || effectiveWardCode || effectiveWardName)) {
-    const resolved = await resolveGpsToGhn(null, null, {
-      provinceId: effectiveProvinceId,
-      wardCode: effectiveWardCode,
-      ward: effectiveWardName,
-      city: effectiveProvinceName,
-      address: toAddress || shipAddr.street,
+    // Kiểm tra vận đơn GHN thật đang active (bao gồm cả delivered, loại bỏ các mã tạm SHP-/TRK-)
+    const activeShipment = await OrderShipment.findOne({
+      orderType,
+      orderId: order._id,
+      shipmentType: 'outbound',
+      shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+      trackingCode: { $exists: true, $ne: '', $not: /^(SHP|TRK)-/ },
+    }).lean();
+
+    if (activeShipment) {
+      throw fail(`Đơn hàng đã có vận đơn đang xử lý (Mã vận đơn GHN: ${activeShipment.trackingCode}).`, 400);
+    }
+
+    // Chuẩn hóa người gửi (Cửa hàng sở hữu đơn) & người nhận (Khách hàng)
+    const storeSender = await resolveBranchShippingInfo(order);
+    const senderInfo = formatPartyInfo(storeSender);
+
+    const customer = order.customerId || {};
+    const customerInfo = Array.isArray(customer.Information) ? customer.Information[0] : (customer.Information || {});
+    const shipAddr = order.shippingAddress || {};
+    const partyLoc = await resolvePartyGhnAddress({
+      input: {
+        provinceId: toProvinceId,
+        districtId: toDistrictId,
+        wardCode: toWardCode,
+        provinceName: toProvinceName,
+        wardName: toWardName,
+        isNewAddress: isNewToAddress,
+        address: toAddress,
+      },
+      baseAddr: shipAddr,
+      partyLabel: 'người nhận',
     });
-    if (!resolvedDistrictId) resolvedDistrictId = resolved.districtId;
-    if (!effectiveDistrictName && resolved.districtName) effectiveDistrictName = resolved.districtName;
-  }
+    const effectiveProvinceId = partyLoc.provinceId;
+    const effectiveWardCode = partyLoc.wardCode;
+    const resolvedDistrictId = partyLoc.districtId;
+    const effectiveProvinceName = partyLoc.provinceName;
+    const effectiveWardName = partyLoc.wardName;
+    const effectiveDistrictName = partyLoc.districtName;
+    const useNewToAddress = partyLoc.useNewAddress;
 
-  if (!useNewToAddress && !resolvedDistrictId) throw fail('Vui lòng chọn Tỉnh/Thành và Quận/Huyện người nhận.', 400);
-  if (useNewToAddress && !effectiveProvinceName) throw fail('Vui lòng chọn Tỉnh/Thành phố người nhận.', 400);
-  if (!effectiveWardName && !effectiveWardCode) throw fail('Vui lòng chọn Phường/Xã người nhận.', 400);
+    const receiverInfo = formatPartyInfo({
+      name: toName || shipAddr.receiverName || shipAddr.toName || customer.FullName || 'Khách Hàng',
+      phone: toPhone || shipAddr.phone || shipAddr.toPhone || customerInfo?.Phone || customer.phone || '',
+      address: toAddress || shipAddr.street || customerInfo?.AddressDetail || customerInfo?.Address || customer.address || '',
+      provinceId: effectiveProvinceId,
+      districtId: useNewToAddress ? undefined : resolvedDistrictId,
+      wardCode: effectiveWardCode,
+      provinceName: effectiveProvinceName,
+      districtName: useNewToAddress ? '' : (effectiveDistrictName || shipAddr.district || ''),
+      wardName: effectiveWardName,
+      isNewAddress: useNewToAddress,
+    });
 
-  const receiverInfo = formatPartyInfo({
-    name: toName || shipAddr.receiverName || shipAddr.toName || customer.FullName || 'Khách Hàng',
-    phone: toPhone || shipAddr.phone || shipAddr.toPhone || customerInfo?.Phone || customer.phone || '',
-    address: toAddress || shipAddr.street || customerInfo?.AddressDetail || customerInfo?.Address || customer.address || '',
-    provinceId: effectiveProvinceId,
-    districtId: useNewToAddress ? undefined : resolvedDistrictId,
-    wardCode: effectiveWardCode,
-    provinceName: effectiveProvinceName,
-    districtName: useNewToAddress ? '' : (effectiveDistrictName || shipAddr.district || ''),
-    wardName: effectiveWardName,
-    isNewAddress: useNewToAddress,
+    receiverInfo.phone = normalizeAndValidateVnPhone(receiverInfo.phone);
+    if (!receiverInfo.address) throw fail('Địa chỉ giao hàng không được để trống.', 400);
+
+    const normalizedWeight = parsePositiveMeasure(weight, 500, 'Khối lượng kiện hàng (gram)');
+    const normalizedLength = parsePositiveMeasure(length, 30, 'Chiều dài kiện hàng (cm)');
+    const normalizedWidth = parsePositiveMeasure(width, 20, 'Chiều rộng kiện hàng (cm)');
+    const normalizedHeight = parsePositiveMeasure(height, 10, 'Chiều cao kiện hàng (cm)');
+
+    const calculatedCod = calculateCodAmount(order, orderType, customCodAmount);
+    const ghnItems = await fetchOrderItemsForGHN(orderType, order._id);
+    const insuranceValue = orderType === 'sale'
+      ? Number(order.totalAmount || 0)
+      : Number(order.rentalFee || 0) + Number(order.depositAmount || 0);
+
+    const OrderModel = orderType === 'rental' ? RentalOrder : SalesOrder;
+
+    // Đếm số lần tạo vận đơn của đơn hàng này để sinh clientOrderCode duy nhất, tránh GHN khóa mã trùng khi retry/timeout
+    const previousShipmentsCount = await OrderShipment.countDocuments({
+      orderType,
+      orderId: order._id,
+      shipmentType: 'outbound',
+    });
+    const attemptOffset = Math.max(previousShipmentsCount, Number(order.ghnCreateAttempts || 0));
+    const clientOrderCode = attemptOffset > 0
+      ? `${order.orderCode}-R${attemptOffset}`
+      : order.orderCode;
+
+    const executeShipment = async (markProviderAccepted = () => {}) => {
+      // Gọi GHN API tạo đơn (nếu GHN timeout -> tăng ghnCreateAttempts để lần retry đổi mã không bị GHN chặn trùng)
+      const ghnRes = await createGhnOrderWithTimeoutTracking({
+        OrderModel,
+        orderId: order._id,
+        payload: {
+          shopId: storeSender.ghnShopId,
+          fromName: senderInfo.name,
+          fromPhone: senderInfo.phone,
+          fromAddress: senderInfo.address,
+          fromDistrictId: storeSender.isNewAddress ? undefined : storeSender.districtId,
+          fromWardCode: storeSender.wardCode,
+          fromProvinceName: storeSender.provinceName || senderInfo.provinceName,
+          fromWardName: storeSender.wardName || senderInfo.wardName,
+          isNewFromAddress: Boolean(storeSender.isNewAddress),
+          toName: receiverInfo.name,
+          toPhone: receiverInfo.phone,
+          toAddress: receiverInfo.address,
+          toWardCode: receiverInfo.wardCode || toWardCode,
+          toDistrictId: useNewToAddress ? undefined : (resolvedDistrictId ? Number(resolvedDistrictId) : undefined),
+          toProvinceName: receiverInfo.provinceName,
+          toWardName: receiverInfo.wardName,
+          isNewToAddress: receiverInfo.isNewAddress,
+          codAmount: calculatedCod,
+          insuranceValue,
+          weight: normalizedWeight,
+          length: normalizedLength,
+          width: normalizedWidth,
+          height: normalizedHeight,
+          note,
+          items: ghnItems,
+          clientOrderCode,
+        },
+      });
+
+      markProviderAccepted();
+      // Lưu vận đơn (nếu dính E11000 hoặc lỗi DB -> rollback hủy đơn GHN)
+      const savedShipment = await saveShipmentOrRollbackGhn({
+        user,
+        order,
+        orderType,
+        shipmentType: 'outbound',
+        ghnRes,
+        senderInfo,
+        receiverInfo,
+        codAmount: calculatedCod,
+        weight: normalizedWeight,
+        length: normalizedLength,
+        width: normalizedWidth,
+        height: normalizedHeight,
+        note,
+        items: ghnItems,
+        initialDescription: 'Đơn hàng đã được tạo thành công, đang chờ bàn giao cho bưu tá vận chuyển',
+      }, storeSender.ghnShopId, { OrderModel, orderId: order._id });
+
+      // Lưu ngược thông tin & mã hành chính vào đơn hàng (sạch v2 nếu chuyển sang v3)
+      const updateFields = {
+        'shippingAddress.receiverName': receiverInfo.name,
+        'shippingAddress.phone': receiverInfo.phone,
+        'shippingAddress.street': receiverInfo.address,
+        'shippingAddress.city': effectiveProvinceName || shipAddr.city || '',
+        'shippingAddress.ward': effectiveWardName || shipAddr.ward || '',
+        'shippingAddress.isNewAddress': useNewToAddress,
+      };
+      const numericProvId = Number(effectiveProvinceId ?? receiverInfo.provinceId);
+      if (Number.isInteger(numericProvId) && numericProvId > 0) {
+        updateFields['shippingAddress.provinceId'] = numericProvId;
+      }
+      const cleanWardCode = String(effectiveWardCode || receiverInfo.wardCode || '').trim();
+      if (cleanWardCode && cleanWardCode !== 'undefined') {
+        updateFields['shippingAddress.wardCode'] = cleanWardCode;
+      }
+      if (useNewToAddress) {
+        updateFields['shippingAddress.districtId'] = null;
+        updateFields['shippingAddress.district'] = '';
+      } else {
+        updateFields['shippingAddress.districtId'] = resolvedDistrictId ? Number(resolvedDistrictId) : null;
+        updateFields['shippingAddress.district'] = effectiveDistrictName || shipAddr.district || '';
+      }
+
+      if (orderType === 'sale' && ['draft', 'confirmed'].includes(order.orderStatus)) {
+        updateFields.orderStatus = 'processing';
+      }
+
+      const statusFilter = orderType === 'rental'
+        ? { rentalStatus: 'confirmed' }
+        : { orderStatus: { $in: ['draft', 'confirmed', 'processing'] } };
+
+      let orderUpdateRes;
+      try {
+        orderUpdateRes = await OrderModel.updateOne(
+          { _id: order._id, ...statusFilter },
+          { $set: updateFields }
+        );
+      } catch (updateErr) {
+        await rollbackSavedShipmentAndGhn({
+          savedShipmentId: savedShipment._id,
+          orderCode: ghnRes?.order_code,
+          shopId: storeSender.ghnShopId,
+          OrderModel,
+          orderId: order._id,
+        });
+        throw updateErr;
+      }
+
+      // Nếu đơn hàng vừa chuyển trạng thái không hợp lệ (VD: cancelled) trong lúc gọi GHN -> hoàn tác xóa vận đơn & hủy trên GHN
+      if (orderUpdateRes && orderUpdateRes.matchedCount === 0) {
+        await rollbackSavedShipmentAndGhn({
+          savedShipmentId: savedShipment._id,
+          orderCode: ghnRes?.order_code,
+          shopId: storeSender.ghnShopId,
+          OrderModel,
+          orderId: order._id,
+        });
+        throw fail('Đơn hàng đã chuyển trạng thái không thể tạo vận đơn GHN.', 409);
+      }
+
+      return savedShipment;
+    };
+    if (orderType === 'sale') {
+      // Validate local configuration before taking a claim that survives uncertain provider failures.
+      getApiUrl();
+      getToken();
+    }
+    return orderType === 'sale'
+      ? withSalesShipmentCreation(order._id, executeShipment, () => assertSalesInventoryReady(order))
+      : executeShipment();
   });
-
-  if (!receiverInfo.phone) throw fail('Số điện thoại người nhận không được để trống.', 400);
-  if (!receiverInfo.address) throw fail('Địa chỉ giao hàng không được để trống.', 400);
-
-  const calculatedCod = calculateCodAmount(order, orderType, customCodAmount);
-  const ghnItems = await fetchOrderItemsForGHN(orderType, order._id, weight);
-
-  // Đếm số lần tạo vận đơn của đơn hàng này để sinh clientOrderCode duy nhất, tránh GHN khóa mã trùng khi retry
-  const previousShipmentsCount = await OrderShipment.countDocuments({
-    orderId: order._id,
-    shipmentType: 'outbound',
-  });
-  const clientOrderCode = previousShipmentsCount > 0
-    ? `${order.orderCode}-R${previousShipmentsCount}`
-    : order.orderCode;
-
-  // Gọi GHN API tạo đơn
-  const ghnRes = await ghnService.createGHNOrder({
-    shopId: storeSender.ghnShopId,
-    fromName: senderInfo.name,
-    fromPhone: senderInfo.phone,
-    fromAddress: senderInfo.address,
-    fromDistrictId: storeSender.districtId,
-    fromWardCode: storeSender.wardCode,
-    toName: receiverInfo.name,
-    toPhone: receiverInfo.phone,
-    toAddress: receiverInfo.address,
-    toWardCode: receiverInfo.wardCode || toWardCode,
-    toDistrictId: useNewToAddress ? undefined : (resolvedDistrictId ? Number(resolvedDistrictId) : undefined),
-    toProvinceName: receiverInfo.provinceName,
-    toWardName: receiverInfo.wardName || receiverInfo.wardCode,
-    isNewToAddress: receiverInfo.isNewAddress,
-    codAmount: calculatedCod,
-    weight: Number(weight) || 500,
-    length: Number(length) || 30,
-    width: Number(width) || 20,
-    height: Number(height) || 10,
-    note,
-    items: ghnItems,
-    clientOrderCode,
-  });
-
-  // Lưu vận đơn
-  const savedShipment = await saveShipmentOrRollbackGhn({
-    user,
-    order,
-    orderType,
-    shipmentType: 'outbound',
-    ghnRes,
-    senderInfo,
-    receiverInfo,
-    codAmount: calculatedCod,
-    weight,
-    length,
-    width,
-    height,
-    note,
-    items: ghnItems,
-    initialDescription: 'Đơn hàng đã được tạo thành công, đang chờ bàn giao cho bưu tá vận chuyển',
-  }, storeSender.ghnShopId);
-
-  // Lưu ngược mã hành chính GHN vào đơn hàng để phục vụ tra cứu và retry
-  // Đồng thời khôi phục trạng thái đơn hàng sang active nếu trước đó bị hủy do hủy vận đơn
-  const OrderModel = orderType === 'rental' ? RentalOrder : SalesOrder;
-  const updateFields = {
-    'shippingAddress.provinceId': Number(effectiveProvinceId) || receiverInfo.provinceId,
-    'shippingAddress.wardCode': String(effectiveWardCode || receiverInfo.wardCode),
-    'shippingAddress.city': effectiveProvinceName || shipAddr.city || '',
-    'shippingAddress.ward': effectiveWardName || shipAddr.ward || '',
-    'shippingAddress.isNewAddress': useNewToAddress,
-  };
-  if (!useNewToAddress) {
-    updateFields['shippingAddress.districtId'] = resolvedDistrictId ? Number(resolvedDistrictId) : null;
-    updateFields['shippingAddress.district'] = effectiveDistrictName || shipAddr.district || '';
-  }
-
-  if (orderType === 'rental') {
-    updateFields.rentalStatus = 'confirmed';
-  } else if (orderType === 'sale') {
-    updateFields.orderStatus = 'processing';
-    updateFields.cancelledAt = null;
-  }
-
-  await OrderModel.updateOne(
-    { _id: order._id },
-    { $set: updateFields }
-  ).catch(() => { });
-
-  return savedShipment;
 };
 
 /**
- * 3. Tạo vận đơn thu hồi (Return: Khách hàng -> Cửa hàng) cho Đơn thuê & Đơn mua (Hỗ trợ GHN v3)
+ * [UC-53] Tạo vận đơn thu hồi hàng trả về cửa hàng (Return: Khách hàng -> Cửa hàng) cho Đơn thuê và Đơn mua (hỗ trợ GHN v3 và v2).
+ * Gọi từ: createReturnHandler (`POST /api/shipping/create-return`).
+ * Bước tiếp theo: khóa tuần tự theo `return:<orderType>:<orderId>` qua withOrderLock rồi gọi executeReturnShipment.
  */
 export const createReturnShipment = async (user, payload = {}) => {
+  const validPayload = validateShippingInput(createReturnSchema, payload);
+  const { orderId, orderType = 'rental' } = validPayload;
+  return withOrderLock(`return:${orderType}:${String(orderId || '')}`, () =>
+    executeReturnShipment(user, validPayload)
+  );
+};
+
+/**
+ * [UC-53] Luồng thực thi tạo vận đơn thu hồi qua GHN: kiểm tra trạng thái đơn/vận đơn đang chạy -> chuẩn bị dữ liệu trả (sale/rental) -> suy luận địa chỉ lấy hàng v3/v2 -> đảo chiều gửi (Khách)/nhận (Cửa hàng) -> tạo đơn GHN (phí chiều thu hồi shop chịu `paymentTypeId: 2`) -> lưu DB hoặc hoàn tác GHN nếu lỗi.
+ */
+const executeReturnShipment = async (user, payload = {}) => {
   const {
     orderId,
     orderType = 'rental',
@@ -372,10 +740,6 @@ export const createReturnShipment = async (user, payload = {}) => {
     height,
     note,
   } = payload;
-
-  if (!['rental', 'sale'].includes(orderType)) {
-    throw fail('Loại đơn hàng thu hồi không hợp lệ (rental hoặc sale).', 400);
-  }
 
   const isSale = orderType === 'sale';
   const effectiveNote = note || (isSale
@@ -419,10 +783,10 @@ export const createReturnShipment = async (user, payload = {}) => {
     rentalPrep = await prepareRentalReturnRequest(order, { requestedItems });
   }
 
-  const effectiveWeight = Number(weight) || outboundShipment?.weight || 500;
-  const effectiveLength = Number(length) || outboundShipment?.length || 20;
-  const effectiveWidth = Number(width) || outboundShipment?.width || 20;
-  const effectiveHeight = Number(height) || outboundShipment?.height || 10;
+  const effectiveWeight = parsePositiveMeasure(weight ?? outboundShipment?.weight, 500, 'Khối lượng kiện hàng (gram)');
+  const effectiveLength = parsePositiveMeasure(length ?? outboundShipment?.length, 20, 'Chiều dài kiện hàng (cm)');
+  const effectiveWidth = parsePositiveMeasure(width ?? outboundShipment?.width, 20, 'Chiều rộng kiện hàng (cm)');
+  const effectiveHeight = parsePositiveMeasure(height ?? outboundShipment?.height, 10, 'Chiều cao kiện hàng (cm)');
 
   // Kiểm tra đơn thu hồi đang active hoặc chờ nghiệm thu KCS (vận đơn delivered chưa có RentalReturn completed)
   const activeReturnShipment = await OrderShipment.findOne(
@@ -440,10 +804,10 @@ export const createReturnShipment = async (user, payload = {}) => {
     if (activeReturnShipment.shipmentStatus === 'delivered') {
       const settledRentalBatch = !isSale
         ? await RentalReturn.exists({
-            rentalOrderId: order._id,
-            shipmentId: activeReturnShipment._id,
-            returnStatus: 'completed',
-          })
+          rentalOrderId: order._id,
+          shipmentId: activeReturnShipment._id,
+          returnStatus: 'completed',
+        })
         : false;
       if (!settledRentalBatch) {
         throw fail(`Hàng đã được giao về cửa hàng (Mã vận đơn GHN: ${activeReturnShipment.trackingCode || 'LY...'}), vui lòng tiến hành nghiệm thu để hoàn tất đợt trả này.`, 400);
@@ -453,72 +817,60 @@ export const createReturnShipment = async (user, payload = {}) => {
     }
   }
 
-  // Tự động suy luận District nếu chỉ có Tỉnh & Xã
-  let resolvedDistrictId = fromDistrictId;
+  // Ưu tiên thông tin người nhận thực tế trên vận đơn chiều đi (khi đảo chiều lấy hàng), sau đó mới fallback địa chỉ đơn hàng
+  const outboundReceiver = outboundShipment?.receiverInfo || {};
   const shipAddr = order.shippingAddress || {};
-  let effectiveFromProvinceName = fromProvinceName || shipAddr.city || shipAddr.province || '';
-  let effectiveFromWardName = fromWardName || shipAddr.ward || shipAddr.wardName || '';
-  let effectiveFromDistrictName = shipAddr.district || '';
-  const effectiveFromProvinceId = fromProvinceId || shipAddr.provinceId;
-  const effectiveFromWardCode = fromWardCode || shipAddr.wardCode;
-  const useNewFromAddress = Boolean(
-    isNewFromAddress ||
-    shipAddr.isNewAddress ||
-    Number(effectiveFromProvinceId) >= 1000000 ||
-    (!resolvedDistrictId && effectiveFromProvinceName && effectiveFromWardName)
-  );
-
-  if (useNewFromAddress) {
-    if (!effectiveFromProvinceName && Number(effectiveFromProvinceId) >= 1000000) {
-      try {
-        const provs = await ghnService.getNewProvinces();
-        const pObj = provs.find((p) => Number(p._id) === Number(effectiveFromProvinceId));
-        if (pObj) effectiveFromProvinceName = pObj.name;
-      } catch {}
-    }
-    if ((!effectiveFromWardName || effectiveFromWardName === effectiveFromWardCode) && effectiveFromProvinceId && effectiveFromWardCode) {
-      try {
-        const wards = await ghnService.getNewWards(effectiveFromProvinceId);
-        const wObj = wards.find((w) => String(w._id) === String(effectiveFromWardCode));
-        if (wObj) effectiveFromWardName = wObj.name;
-      } catch {}
-    }
-  }
-
-  // Chỉ suy luận District cho GHN v2 legacy (cần 3 cấp)
-  if (!useNewFromAddress && (!resolvedDistrictId || !effectiveFromDistrictName) && (effectiveFromProvinceId || effectiveFromWardCode || effectiveFromWardName)) {
-    const resolved = await resolveGpsToGhn(null, null, {
-      provinceId: effectiveFromProvinceId,
-      wardCode: effectiveFromWardCode,
-      ward: effectiveFromWardName,
-      city: effectiveFromProvinceName,
-      address: fromAddress,
-    });
-    if (!resolvedDistrictId) resolvedDistrictId = resolved.districtId;
-    if (!effectiveFromDistrictName && resolved.districtName) effectiveFromDistrictName = resolved.districtName;
-  }
-
-  if (!useNewFromAddress && !resolvedDistrictId) throw fail('Vui lòng chọn Tỉnh/Thành lấy hàng trả.', 400);
-  if (useNewFromAddress && !effectiveFromProvinceName) throw fail('Tỉnh/Thành phố lấy hàng trả không được để trống.', 400);
-  if (!effectiveFromWardName && !effectiveFromWardCode) throw fail('Phường/Xã lấy hàng trả không được để trống.', 400);
-
-  // Đảo chiều: Người gửi là Khách, Người nhận là Cửa hàng
   const customer = order.customerId || {};
   const customerInfo = Array.isArray(customer.Information) ? customer.Information[0] : (customer.Information || {});
+  const basePickup = {
+    name: outboundReceiver.name || shipAddr.receiverName || shipAddr.toName || customer.FullName || 'Khách Hàng',
+    phone: outboundReceiver.phone || shipAddr.phone || shipAddr.toPhone || customerInfo?.Phone || customer.phone || '',
+    address: outboundReceiver.address || shipAddr.street || customerInfo?.AddressDetail || customerInfo?.Address || customer.address || '',
+    provinceId: outboundReceiver.provinceId || shipAddr.provinceId,
+    districtId: outboundReceiver.districtId || shipAddr.districtId,
+    wardCode: outboundReceiver.wardCode || shipAddr.wardCode,
+    provinceName: outboundReceiver.provinceName || shipAddr.city || shipAddr.province || '',
+    districtName: outboundReceiver.districtName || shipAddr.district || '',
+    wardName: outboundReceiver.wardName || shipAddr.ward || shipAddr.wardName || '',
+    isNewAddress: outboundReceiver.provinceId != null ? outboundReceiver.isNewAddress : shipAddr.isNewAddress,
+  };
+
+  const pickupLoc = await resolvePartyGhnAddress({
+    input: {
+      provinceId: fromProvinceId,
+      districtId: fromDistrictId,
+      wardCode: fromWardCode,
+      provinceName: fromProvinceName,
+      wardName: fromWardName,
+      isNewAddress: isNewFromAddress,
+      address: fromAddress,
+    },
+    baseAddr: basePickup,
+    partyLabel: 'lấy hàng trả',
+  });
+  const effectiveFromProvinceId = pickupLoc.provinceId;
+  const effectiveFromWardCode = pickupLoc.wardCode;
+  const resolvedDistrictId = pickupLoc.districtId;
+  const effectiveFromProvinceName = pickupLoc.provinceName;
+  const effectiveFromWardName = pickupLoc.wardName;
+  const effectiveFromDistrictName = pickupLoc.districtName;
+  const useNewFromAddress = pickupLoc.useNewAddress;
+
+  // Đảo chiều: Người gửi là Khách, Người nhận là Cửa hàng
   const senderInfo = formatPartyInfo({
-    name: fromName || shipAddr.receiverName || shipAddr.toName || customer.FullName || 'Khách Hàng',
-    phone: fromPhone || shipAddr.phone || shipAddr.toPhone || customerInfo?.Phone || customer.phone || '',
-    address: fromAddress || shipAddr.street || customerInfo?.AddressDetail || customerInfo?.Address || customer.address || '',
+    name: fromName || basePickup.name,
+    phone: fromPhone || basePickup.phone,
+    address: fromAddress || basePickup.address,
     provinceId: effectiveFromProvinceId,
     districtId: useNewFromAddress ? undefined : resolvedDistrictId,
     wardCode: effectiveFromWardCode,
     provinceName: effectiveFromProvinceName,
-    districtName: useNewFromAddress ? '' : (effectiveFromDistrictName || shipAddr.district || ''),
+    districtName: useNewFromAddress ? '' : effectiveFromDistrictName,
     wardName: effectiveFromWardName,
     isNewAddress: useNewFromAddress,
   });
 
-  if (!senderInfo.phone) throw fail('Số điện thoại người trả không được để trống.', 400);
+  senderInfo.phone = normalizeAndValidateVnPhone(senderInfo.phone, 'người trả hàng');
   if (!senderInfo.address) throw fail('Địa chỉ lấy hàng trả không được để trống.', 400);
 
   const storeReceiver = await resolveBranchShippingInfo(order);
@@ -529,10 +881,12 @@ export const createReturnShipment = async (user, payload = {}) => {
     orderType,
     shipmentType: 'return',
   });
-  const clientOrderCode = previousReturnCount > 0
-    ? `RET-${order.orderCode}-R${previousReturnCount}`
+  const returnAttemptOffset = Math.max(previousReturnCount, Number(order.ghnCreateAttempts || 0));
+  const clientOrderCode = returnAttemptOffset > 0
+    ? `RET-${order.orderCode}-R${returnAttemptOffset}`
     : `RET-${order.orderCode}`;
 
+  // Khóa lạc quan (optimistic lock) theo returnFlowVersion cho đơn thuê để chặn 2 request tạo đơn thu hồi chạy song song sau khi vượt qua check ban đầu
   if (!isSale && RentalOrder.db?.readyState === 1) {
     const versionFilter = order.returnFlowVersion == null
       ? { $or: [{ returnFlowVersion: 0 }, { returnFlowVersion: null }, { returnFlowVersion: { $exists: false } }] }
@@ -546,44 +900,78 @@ export const createReturnShipment = async (user, payload = {}) => {
     }
   }
 
-  const ghnRes = await ghnService.createGHNOrder({
-    shopId: storeReceiver.ghnShopId,
-    paymentTypeId: 2, // Chiều thu hồi: Shop / Branch Manager (Người nhận) chịu cước và thanh toán cho shipper
-    fromName: senderInfo.name,
-    fromPhone: senderInfo.phone,
-    fromAddress: senderInfo.address,
-    fromDistrictId: useNewFromAddress ? undefined : (resolvedDistrictId ? Number(resolvedDistrictId) : undefined),
-    fromWardCode: senderInfo.wardCode || effectiveFromWardCode,
-    fromProvinceName: senderInfo.provinceName,
-    fromWardName: senderInfo.wardName || senderInfo.wardCode,
-    isNewFromAddress: senderInfo.isNewAddress,
-    toName: receiverInfo.name,
-    toPhone: receiverInfo.phone,
-    toAddress: receiverInfo.address,
-    toWardCode: storeReceiver.wardCode,
-    toDistrictId: storeReceiver.districtId,
-    returnPhone: storeReceiver.phone || receiverInfo.phone,
-    returnAddress: storeReceiver.address || receiverInfo.address,
-    returnDistrictId: storeReceiver.districtId,
-    returnWardCode: storeReceiver.wardCode,
-    codAmount: 0,
-    weight: effectiveWeight,
-    length: effectiveLength,
-    width: effectiveWidth,
-    height: effectiveHeight,
-    items: isSale ? salePrep.ghnItems : (rentalPrep?.ghnItems || []),
-    note: isSale
-      ? `[HÀNG MUA HOÀN TRẢ VỀ CỬA HÀNG] ${effectiveNote}`
-      : `[ĐỒ THUÊ HOÀN TRẢ VỀ CỬA HÀNG] ${effectiveNote}`,
-    clientOrderCode,
+  const ReturnOrderModel = isSale ? SalesOrder : RentalOrder;
+  const ghnRes = await createGhnOrderWithTimeoutTracking({
+    OrderModel: ReturnOrderModel,
+    orderId: order._id,
+    payload: {
+      shopId: storeReceiver.ghnShopId,
+      paymentTypeId: 2, // Chiều thu hồi: Shop / Branch Manager (Người nhận) chịu cước và thanh toán cho shipper
+      fromName: senderInfo.name,
+      fromPhone: senderInfo.phone,
+      fromAddress: senderInfo.address,
+      fromDistrictId: useNewFromAddress ? undefined : (resolvedDistrictId ? Number(resolvedDistrictId) : undefined),
+      fromWardCode: senderInfo.wardCode || effectiveFromWardCode,
+      fromProvinceName: senderInfo.provinceName,
+      fromWardName: senderInfo.wardName,
+      isNewFromAddress: senderInfo.isNewAddress,
+      toName: receiverInfo.name,
+      toPhone: receiverInfo.phone,
+      toAddress: receiverInfo.address,
+      toWardCode: storeReceiver.wardCode,
+      toDistrictId: storeReceiver.isNewAddress ? undefined : storeReceiver.districtId,
+      toProvinceName: storeReceiver.provinceName || receiverInfo.provinceName,
+      toWardName: storeReceiver.wardName || receiverInfo.wardName,
+      isNewToAddress: Boolean(storeReceiver.isNewAddress),
+      returnPhone: storeReceiver.phone || receiverInfo.phone,
+      returnAddress: storeReceiver.isNewAddress ? undefined : (storeReceiver.address || receiverInfo.address),
+      returnDistrictId: storeReceiver.isNewAddress ? undefined : storeReceiver.districtId,
+      returnWardCode: storeReceiver.isNewAddress ? undefined : storeReceiver.wardCode,
+      codAmount: 0,
+      weight: effectiveWeight,
+      length: effectiveLength,
+      width: effectiveWidth,
+      height: effectiveHeight,
+      items: isSale ? salePrep.ghnItems : (rentalPrep?.ghnItems || []),
+      note: isSale
+        ? `[HÀNG MUA HOÀN TRẢ VỀ CỬA HÀNG] ${effectiveNote}`
+        : `[ĐỒ THUÊ HOÀN TRẢ VỀ CỬA HÀNG] ${effectiveNote}`,
+      clientOrderCode,
+    },
   });
 
   const initialDescription = isSale
     ? 'Đã tạo yêu cầu trả hàng mua qua GHN, đang chờ bưu tá đến lấy hàng'
     : 'Đã tạo yêu cầu thu hồi trang phục, đang chờ bưu tá đến lấy đồ từ khách hàng';
 
+  const closeFailedReturnShipments = async (session = null) => {
+    if (OrderShipment.db?.readyState !== 1) return;
+    await OrderShipment.updateMany(
+      {
+        orderId: order._id,
+        orderType,
+        shipmentType: 'return',
+        shipmentStatus: 'failed',
+      },
+      {
+        $set: {
+          shipmentStatus: 'cancelled',
+          cancellationReason: 'Đã tạo vận đơn thu hồi mới thay thế',
+        },
+        $push: {
+          statusHistory: {
+            status: 'cancelled',
+            description: 'Đã đóng vận đơn thất bại cũ để tạo vận đơn thu hồi mới',
+            timestamp: new Date(),
+          },
+        },
+      },
+      session ? { session } : {}
+    );
+  };
+
   if (!isSale) {
-    return await saveShipmentOrRollbackGhn({
+    const savedRentalReturn = await saveShipmentOrRollbackGhn({
       user,
       order,
       orderType: 'rental',
@@ -599,11 +987,47 @@ export const createReturnShipment = async (user, payload = {}) => {
       note: effectiveNote,
       items: rentalPrep?.snapshotItems || [],
       initialDescription,
-    }, storeReceiver.ghnShopId);
+    }, storeReceiver.ghnShopId, { OrderModel: RentalOrder, orderId: order._id });
+    await closeFailedReturnShipments().catch(() => {});
+    return savedRentalReturn;
   }
 
+  // Với đơn mua (sale): mở MongoDB transaction tạo phiếu SalesReturn + SalesReturnDetail, khóa trạng thái SalesOrder.returnStatus từ 'none' -> 'requested' và lưu OrderShipment
   try {
     return await inTransaction(async (session) => {
+      const freshOrder = await SalesOrder.findById(order._id)
+        .select('returnStatus returnFlowVersion')
+        .session(session);
+      if (!freshOrder) {
+        throw fail('Không tìm thấy đơn mua.', 404);
+      }
+
+      const isRetryingFailedReturn = ['requested', 'returning'].includes(freshOrder.returnStatus);
+      if (freshOrder.returnStatus !== 'none') {
+        const hasActiveReturn = await OrderShipment.exists({
+          orderId: order._id,
+          orderType: 'sale',
+          shipmentType: 'return',
+          shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+        }).session(session);
+        const hasFailedReturn = await OrderShipment.exists({
+          orderId: order._id,
+          orderType: 'sale',
+          shipmentType: 'return',
+          shipmentStatus: 'failed',
+        }).session(session);
+        if (!isRetryingFailedReturn || hasActiveReturn || !hasFailedReturn) {
+          throw fail('Đơn mua vừa được tạo yêu cầu trả hàng trước đó, vui lòng tải lại.', 409);
+        }
+        // Đóng phiếu trả & vận đơn thất bại cũ trước khi phát hành vận đơn thu hồi mới.
+        await SalesReturn.updateMany(
+          { salesOrderId: order._id, returnStatus: 'requested' },
+          { $set: { returnStatus: 'cancelled' } },
+          { session }
+        );
+        await closeFailedReturnShipments(session);
+      }
+
       const locId = order.locationId?._id || order.locationId;
       const [receipt] = await SalesReturn.create([{
         returnCode: `RET-SO-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
@@ -626,8 +1050,15 @@ export const createReturnShipment = async (user, payload = {}) => {
         { session }
       );
 
+      const claimedFilter = {
+        _id: order._id,
+        returnStatus: freshOrder.returnStatus,
+        ...(freshOrder.returnFlowVersion == null
+          ? { $or: [{ returnFlowVersion: 0 }, { returnFlowVersion: null }, { returnFlowVersion: { $exists: false } }] }
+          : { returnFlowVersion: freshOrder.returnFlowVersion }),
+      };
       const claimedOrder = await SalesOrder.updateOne(
-        { _id: order._id, returnStatus: 'none' },
+        claimedFilter,
         {
           $set: { returnId: receipt._id, returnStatus: 'requested' },
           $inc: { returnFlowVersion: 1 },
@@ -666,17 +1097,26 @@ export const createReturnShipment = async (user, payload = {}) => {
       });
     });
   } catch (dbErr) {
-    await rollbackGhnOrder(ghnRes?.order_code, storeReceiver.ghnShopId);
-    throw dbErr;
+    // Hoàn tác hủy vận đơn trên GHN nếu lưu SalesReturn/OrderShipment vào DB thất bại để tránh tạo đơn mồ côi
+    return handleDbSaveErrorWithGhnRollback(dbErr, ghnRes?.order_code, storeReceiver.ghnShopId, {
+      OrderModel: SalesOrder,
+      orderId: order._id,
+    });
   }
 };
 
 /**
- * 4. Hủy vận đơn trên GHN
+ * [UC-53] Hủy vận đơn đang ở trạng thái chuẩn bị lấy hàng (`preparing`) trên cổng GHN và cập nhật DB.
+ * Gọi từ: cancelShipmentHandler (`PUT /api/shipping/:id/cancel`).
+ * Bước tiếp theo: xác thực quyền chi nhánh -> chặn vận đơn mô phỏng hoặc khác `preparing` -> gọi ghnService.cancelGHNOrder (bỏ qua nếu GHN đã hủy/không tồn tại) -> lưu trạng thái `cancelled` và đồng bộ `syncSalesReturnShipmentStatus` nếu là đơn hoàn hàng mua.
  */
 export const cancelShipment = async (user, shipmentId, reason = '') => {
   if (!mongoose.isValidObjectId(shipmentId)) {
     throw fail('Mã vận đơn không hợp lệ.', 400);
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (cleanReason.length < 3 || cleanReason.length > 500) {
+    throw fail('Lý do hủy vận đơn phải từ 3 đến 500 ký tự.', 400);
   }
 
   const shipment = await OrderShipment.findById(shipmentId);
@@ -685,8 +1125,12 @@ export const cancelShipment = async (user, shipmentId, reason = '') => {
   }
 
   // Kiểm tra quyền theo chi nhánh thông qua đơn hàng
+  let branchShopId;
   if (shipment.orderType && shipment.orderId) {
-    await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
+    const scopedOrder = await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
+    branchShopId = scopedOrder?.locationId?.shopId?.ghnShopId
+      || scopedOrder?.locationId?.ghnShopId
+      || (await resolveBranchShippingInfo(scopedOrder).catch(() => null))?.ghnShopId;
   }
 
   if (shipment.isSimulated) {
@@ -699,7 +1143,7 @@ export const cancelShipment = async (user, shipmentId, reason = '') => {
 
   if (shipment.trackingCode) {
     try {
-      await ghnService.cancelGHNOrder(shipment.trackingCode);
+      await ghnService.cancelGHNOrder(shipment.trackingCode, branchShopId);
     } catch (ghnErr) {
       const errMsg = String(ghnErr?.message || '');
       const isNotFoundOrCancelled = errMsg.includes('không tồn tại') || errMsg.includes('tenant_order_detail') || errMsg.includes('cancel');
@@ -709,48 +1153,41 @@ export const cancelShipment = async (user, shipmentId, reason = '') => {
     }
   }
 
-  shipment.shipmentStatus = 'cancelled';
-  shipment.cancellationReason = reason || 'Quản lý chi nhánh hủy đơn';
-  shipment.statusHistory.push({
+  const cancelReason = cleanReason;
+  const cancelEntry = {
     status: 'cancelled',
     ghnStatus: 'cancel',
-    description: `Đã hủy vận đơn: ${reason || 'Theo yêu cầu của cửa hàng'}`,
+    description: `Đã hủy vận đơn: ${cleanReason}`,
     timestamp: new Date(),
+  };
+
+  const { updated, conflicted } = await executeShipmentTransitionCas({
+    shipment,
+    previousStatus: 'preparing',
+    nextStatus: 'cancelled',
+    setFields: {
+      shipmentStatus: 'cancelled',
+      cancellationReason: cancelReason,
+    },
+    historyEntry: cancelEntry,
   });
 
-  await shipment.save();
-
-  // Đồng bộ hủy vận đơn outbound hoặc return sang đơn hàng của khách.
-  if (shipment.shipmentType === 'return' && shipment.orderType === 'sale') {
-    await syncSalesReturnShipmentStatus(shipment, 'cancelled');
-  } else if (shipment.shipmentType === 'outbound') {
-    const cancelNote = reason ? `[Hủy vận đơn GHN: ${reason}]` : '[Hủy vận đơn GHN]';
-    if (shipment.orderType === 'rental') {
-      const order = await RentalOrder.findById(shipment.orderId);
-      if (order && !['returned', 'renting'].includes(order.rentalStatus)) {
-        order.rentalStatus = 'cancelled';
-        order.cancelReason = reason || order.cancelReason || null;
-        order.cancelledAt = new Date();
-        order.note = order.note ? `${order.note} ${cancelNote}` : cancelNote;
-        await order.save();
-      }
-    } else if (shipment.orderType === 'sale') {
-      const order = await SalesOrder.findById(shipment.orderId);
-      if (order && !['completed'].includes(order.orderStatus)) {
-        order.orderStatus = 'cancelled';
-        order.cancelReason = reason || order.cancelReason || null;
-        order.cancelledAt = new Date();
-        order.note = order.note ? `${order.note} ${cancelNote}` : cancelNote;
-        await order.save();
-      }
-    }
+  if (conflicted || !updated) {
+    throw fail('Vận đơn vừa thay đổi trạng thái bởi thao tác khác, không thể hủy.', 409);
   }
 
-  return shipment;
+  // Đồng bộ hủy vận đơn thu hồi (return) sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng.
+  if (updated.shipmentType === 'return' && updated.orderType === 'sale') {
+    await syncSalesReturnShipmentStatus(updated, 'cancelled');
+  }
+
+  return updated;
 };
 
 /**
- * 5. Lấy danh sách vận đơn theo Order ID
+ * [UC-53] Lấy danh sách toàn bộ vận đơn (outbound & return) theo Order ID và tự động đồng bộ trạng thái mới nhất từ GHN cho các vận đơn đang xử lý/đang giao (`preparing`, `shipped`).
+ * Gọi từ: getShipmentsByOrderHandler (`GET /api/shipping/order/:orderType/:orderId`).
+ * Bước tiếp theo: kiểm tra quyền truy cập đơn hàng -> truy vấn OrderShipment sắp xếp mới nhất -> gọi song song `syncSingleShipmentFromGHN` (thuộc UC-72) -> trả về danh sách vận đơn.
  */
 export const getShipmentsByOrderId = async (user, orderType, orderId) => {
   await fetchOrderAndValidateScope(user, orderType, orderId);
@@ -760,12 +1197,23 @@ export const getShipmentsByOrderId = async (user, orderType, orderId) => {
     .populate({ path: 'createdBy', select: 'FullName Email' });
 
   // Tự động đồng bộ các đơn đang trong hành trình trực tiếp từ GHN
-  const syncPromises = shipments
-    .filter((s) => s.trackingCode && ['preparing', 'shipped'].includes(s.shipmentStatus))
-    .map((s) => syncSingleShipmentFromGHN(s).catch(() => null));
-
-  if (syncPromises.length > 0) {
-    await Promise.all(syncPromises);
+  const syncTargets = shipments.filter(
+    (s) => s.trackingCode && ['preparing', 'shipped'].includes(s.shipmentStatus)
+  );
+  if (syncTargets.length > 0) {
+    const synced = await Promise.all(
+      syncTargets.map((s) => syncSingleShipmentFromGHN(s).catch(() => null))
+    );
+    synced.forEach((updated) => {
+      if (!updated?._id) return;
+      const idx = shipments.findIndex((s) => String(s._id) === String(updated._id));
+      if (idx === -1) return;
+      const prevCreator = shipments[idx]?.createdBy;
+      const plainUpdated = updated.toObject ? updated.toObject() : updated;
+      shipments[idx] = prevCreator?.FullName && !plainUpdated.createdBy?.FullName
+        ? { ...plainUpdated, createdBy: prevCreator }
+        : plainUpdated;
+    });
   }
 
   return shipments.map((s) => (s.toObject ? s.toObject() : s));
@@ -776,84 +1224,17 @@ export const getShipmentsByOrderId = async (user, orderType, orderId) => {
 // ============================================================================
 
 /**
- * Đồng bộ trạng thái vận đơn hoàn trả đơn mua sang SalesOrder & SalesReturn
+ * Đồng bộ trạng thái vận đơn hoàn trả đơn mua sang SalesOrder & SalesReturn.
+ * Export để `shipperService.updateManualShipmentStatus` tái sử dụng không bị lặp code.
  */
-const syncSalesReturnShipmentStatus = async (shipment, internalStatus) => {
-  if (shipment?.orderType !== 'sale' || shipment?.shipmentType !== 'return') return;
-
-  if (internalStatus === 'shipped') {
-    await SalesOrder.updateOne(
-      { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning'] } },
-      { $set: { returnStatus: 'returning' }, $inc: { returnFlowVersion: 1 } }
-    );
-  } else if (internalStatus === 'delivered') {
-    await SalesOrder.updateOne(
-      { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning', 'received'] } },
-      { $set: { returnStatus: 'received' }, $inc: { returnFlowVersion: 1 } }
-    );
-  } else if (internalStatus === 'cancelled') {
-    await SalesReturn.updateMany(
-      { salesOrderId: shipment.orderId, returnStatus: 'requested' },
-      { $set: { returnStatus: 'cancelled' } }
-    );
-    await SalesOrder.updateOne(
-      { _id: shipment.orderId, returnStatus: { $in: ['requested', 'returning'] } },
-      { $set: { returnStatus: 'none', returnId: null }, $inc: { returnFlowVersion: 1 } }
-    );
-  }
-};
+export { syncSalesReturnShipmentStatus, updateOrderStatusOnCancelled };
 
 /**
- * Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công
+ * Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công.
+ * Export để cả webhook GHN lẫn `shipperService` dùng chung một nguồn sự thật.
  */
-const updateOrderStatusOnDelivered = async (shipment, actionTime) => {
-  if (shipment.orderType === 'sale') {
-    if (shipment.shipmentType === 'return') {
-      await syncSalesReturnShipmentStatus(shipment, 'delivered');
-    } else {
-      await recordSalesDelivery(shipment, actionTime);
-    }
-  } else if (shipment.orderType === 'rental') {
-    if (shipment.shipmentType === 'outbound') {
-      const rental = await RentalOrder.findOne({ _id: shipment.orderId });
-      // Chỉ kích hoạt chu kỳ thuê một lần khi bưu tá giao thành công thực tế
-      if (rental && !rental.actualDeliveryDate && rental.rentalStatus !== 'renting') {
-        const durationMs = rental.dueDate && rental.startDate
-          ? Math.max(86400000, new Date(rental.dueDate).getTime() - new Date(rental.startDate).getTime())
-          : 3 * 86400000;
-        rental.rentalStatus = 'renting';
-        rental.actualDeliveryDate = actionTime;
-        rental.actualPickupDate = actionTime;
-        rental.startDate = actionTime;
-        rental.dueDate = new Date(actionTime.getTime() + durationMs);
-        await rental.save();
-      }
-    } else if (shipment.shipmentType === 'return') {
-      // Vận đơn thu hồi đã giao về Showroom; giữ nguyên tiền cọc chờ Shop KCS.
-    }
-  }
-};
-
-/** Đồng bộ hủy vận đơn outbound hoặc return từ GHN sang trạng thái đơn hàng. */
-const updateOrderStatusOnCancelled = async (shipment, actionTime) => {
-  if (shipment.shipmentType === 'return' && shipment.orderType === 'sale') {
-    await syncSalesReturnShipmentStatus(shipment, 'cancelled');
-    return;
-  }
-  if (shipment.shipmentType !== 'outbound') return;
-
-  if (shipment.orderType === 'sale') {
-    await SalesOrder.findOneAndUpdate(
-      { _id: shipment.orderId, orderStatus: { $in: ['draft', 'confirmed', 'processing', 'shipped'] } },
-      { orderStatus: 'cancelled', cancelledAt: actionTime, cancelReason: shipment.cancellationReason || null }
-    );
-  } else if (shipment.orderType === 'rental') {
-    await RentalOrder.findOneAndUpdate(
-      { _id: shipment.orderId, rentalStatus: { $in: ['draft', 'confirmed'] } },
-      { rentalStatus: 'cancelled', cancelledAt: actionTime, cancelReason: shipment.cancellationReason || null }
-    );
-  }
-};
+export const updateOrderStatusOnDelivered = async (shipment, actionTime) =>
+  handleDeliveredOrderSync(shipment, actionTime, recordSalesDelivery);
 
 /**
  * 6. Xử lý tín hiệu Webhook từ GHN
@@ -887,10 +1268,13 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     );
   }
 
+  const mapped = mapGhnStatus(status, shipment.shipmentType);
+
   if (
     isSimulated &&
     shipment.orderType === 'sale' &&
     shipment.shipmentType === 'outbound' &&
+    ['shipped', 'delivered'].includes(mapped.internalStatus) &&
     !await SalesOrder.exists({
       _id: shipment.orderId,
       'packingVideo.publicId': { $type: 'string' },
@@ -902,7 +1286,6 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     );
   }
 
-  const mapped = mapGhnStatus(status);
   const actionTime = time ? new Date(time) : new Date();
 
   // 1. Rollback Guard & Terminal Guard
@@ -934,7 +1317,8 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
   // mà không qua xác minh ngược trực tiếp với GHN API (bỏ qua nếu là sự kiện mô phỏng)
   if (!isSimulated && shipment.shipmentStatus === 'preparing' && mapped.internalStatus === 'delivered') {
     try {
-      const ghnDetail = await ghnService.getGHNOrderDetail(order_code);
+      const verifyShopId = payload.shop_id || payload.shopId || (await resolveShipmentGhnShopId(shipment));
+      const ghnDetail = await ghnService.getGHNOrderDetail(order_code, verifyShopId);
       if (!ghnDetail || !['delivered'].includes(ghnDetail.status)) {
         return {
           success: false,
@@ -962,155 +1346,76 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     return { success: true, message: 'Sự kiện trùng lặp đã được ghi nhận trước đó' };
   }
 
-  // Cập nhật bản ghi vận đơn
-  shipment.shipmentStatus = mapped.internalStatus;
+  const previousStatus = shipment.shipmentStatus;
+  const setFields = {
+    shipmentStatus: mapped.internalStatus,
+    lastSyncedAt: new Date(),
+  };
   if (fee && typeof fee.total === 'number') {
-    shipment.shippingFee = fee.total;
+    setFields.shippingFee = fee.total;
   }
   if (mapped.internalStatus === 'shipped' && !shipment.shippedAt) {
-    shipment.shippedAt = actionTime;
+    setFields.shippedAt = actionTime;
   }
   if (mapped.internalStatus === 'delivered') {
-    if (!shipment.deliveredAt) shipment.deliveredAt = actionTime;
-    if (evidenceImage) shipment.deliveryProofImage = evidenceImage;
+    if (!shipment.deliveredAt) setFields.deliveredAt = actionTime;
+    if (evidenceImage) setFields.deliveryProofImage = evidenceImage;
   }
-  if (mapped.internalStatus === 'failed') {
-    if (failReason || reason) shipment.failureReason = failReason || reason;
+  if (mapped.internalStatus === 'failed' && (failReason || reason)) {
+    setFields.failureReason = failReason || reason;
   }
+  if (mapped.internalStatus === 'cancelled' && reason) {
+    setFields.cancellationReason = reason;
+  }
+
+  const displayReason = stripInternalReasonTags(failReason || reason || '');
 
   let finalDescription = mapped.description;
-  if (mapped.internalStatus === 'failed' && (failReason || reason)) {
-    finalDescription = `Giao hàng thất bại: ${failReason || reason}`;
-  } else if (reason) {
-    finalDescription = `${mapped.description} (${reason})`;
+  if (mapped.internalStatus === 'failed' && displayReason) {
+    finalDescription = `${shipment.shipmentType === 'return' ? 'Thu hồi thất bại' : 'Giao hàng thất bại'}: ${displayReason}`;
+  } else if (displayReason && !displayReason.includes(mapped.description)) {
+    finalDescription = `${mapped.description} (${displayReason})`;
   }
 
-  shipment.statusHistory.push({
+  const historyEntry = {
     status: mapped.internalStatus,
     ghnStatus: status,
     description: finalDescription,
     timestamp: actionTime,
     evidenceImage: evidenceImage || null,
-    failReason: failReason || (mapped.internalStatus === 'failed' ? reason : null),
+    failReason: failReason || (mapped.internalStatus === 'failed' ? displayReason || null : null),
+  };
+
+  // Chốt CAS trạng thái vận đơn trước khi đồng bộ sang đơn hàng; hoàn tác bù trừ nếu đồng bộ giao hàng thất bại.
+  const { updated: updatedShipment, conflicted } = await executeShipmentTransitionCas({
+    shipment,
+    previousStatus,
+    nextStatus: mapped.internalStatus,
+    setFields,
+    historyEntry,
+    actionTime,
+    onDelivered: updateOrderStatusOnDelivered,
   });
 
-  shipment.lastSyncedAt = new Date();
-  try {
-    await shipment.save();
-  } catch {
-    await OrderShipment.updateOne(
-      { _id: shipment._id },
-      {
-        $set: {
-          shipmentStatus: shipment.shipmentStatus,
-          shippingFee: shipment.shippingFee,
-          shippedAt: shipment.shippedAt,
-          deliveredAt: shipment.deliveredAt,
-          lastSyncedAt: shipment.lastSyncedAt,
-          statusHistory: shipment.statusHistory,
-        },
-      }
-    );
+  if (conflicted || !updatedShipment) {
+    if (isSimulated) {
+      throw fail('Trạng thái vận đơn vừa thay đổi bởi thao tác khác, vui lòng tải lại trang.', 409);
+    }
+    return {
+      success: true,
+      message: 'Bỏ qua webhook: trạng thái vận đơn vừa thay đổi bởi luồng khác',
+    };
   }
 
   // Kích hoạt cập nhật trạng thái đơn hàng theo bước vận đơn
   if (mapped.internalStatus === 'shipped') {
-    await syncSalesReturnShipmentStatus(shipment, 'shipped');
-  } else if (mapped.internalStatus === 'delivered') {
-    await updateOrderStatusOnDelivered(shipment, actionTime);
+    await syncSalesOutboundShippedStatus(updatedShipment, actionTime);
+    await syncSalesReturnShipmentStatus(updatedShipment, 'shipped');
   } else if (mapped.internalStatus === 'cancelled') {
-    await updateOrderStatusOnCancelled(shipment, actionTime);
+    await updateOrderStatusOnCancelled(updatedShipment, actionTime);
   }
 
-  return { success: true, message: 'Webhook đã được xử lý thành công', shipment };
+  return { success: true, message: 'Webhook đã được xử lý thành công', shipment: updatedShipment };
 };
 
-/**
- * 7. Branch Manager cập nhật trạng thái vận đơn thủ công (FSM & Enum Safe)
- */
-export const updateManualShipmentStatus = async (user, shipmentId, newStatus, reason = '') => {
-  const VALID_MANUAL_TRANSITIONS = {
-    preparing: ['shipped', 'failed', 'cancelled'],
-    shipped: ['delivered', 'failed'],
-    failed: ['shipped', 'cancelled'],
-    delivered: [],
-    cancelled: [],
-  };
-
-  const shipment = await OrderShipment.findById(shipmentId);
-  if (!shipment) {
-    throw fail('Không tìm thấy thông tin vận đơn', 404);
-  }
-
-  // 1. Phân quyền chi nhánh (BOLA protection)
-  await fetchOrderAndValidateScope(user, shipment.orderType, shipment.orderId);
-  if (shipment.isSimulated) {
-    throw fail(
-      'Hãy cập nhật vận chuyển mô phỏng trong cửa sổ trả hàng.',
-      409
-    );
-  }
-
-  if (
-    shipment.orderType === 'sale' &&
-    shipment.shipmentType === 'outbound' &&
-    ['shipped', 'delivered'].includes(newStatus) &&
-    !await SalesOrder.exists({
-      _id: shipment.orderId,
-      'packingVideo.publicId': { $type: 'string' },
-    })
-  ) {
-    throw fail(
-      'Chi nhánh phải tải video đóng hàng ở mục 5 trước khi giao hàng.',
-      422
-    );
-  }
-
-  // 2. Kiểm tra quy tắc chuyển dịch FSM
-  const allowedTransitions = VALID_MANUAL_TRANSITIONS[shipment.shipmentStatus] || [];
-  if (!allowedTransitions.includes(newStatus)) {
-    throw fail(`Không thể chuyển trạng thái từ [${shipment.shipmentStatus}] sang [${newStatus}]`, 400);
-  }
-
-  const actionTime = new Date();
-  shipment.shipmentStatus = newStatus;
-  if (newStatus === 'shipped' && !shipment.shippedAt) {
-    shipment.shippedAt = actionTime;
-  }
-  if (newStatus === 'delivered' && !shipment.deliveredAt) {
-    shipment.deliveredAt = actionTime;
-  }
-
-  const managerName = user?.FullName || user?.name || 'Quản lý chi nhánh';
-  shipment.statusHistory.push({
-    status: newStatus,
-    ghnStatus: `MANUAL_${newStatus.toUpperCase()}`,
-    description: reason ? `Cập nhật thủ công: ${reason}` : `Cập nhật thủ công bởi ${managerName}`,
-    timestamp: actionTime,
-  });
-
-  shipment.lastSyncedAt = actionTime;
-  await shipment.save();
-
-  // 3. Đồng bộ trạng thái đơn hàng an toàn (Enum Safety Guard)
-  if (newStatus === 'shipped') {
-    if (shipment.orderType === 'sale' && shipment.shipmentType === 'return') {
-      await syncSalesReturnShipmentStatus(shipment, 'shipped');
-    } else if (
-      shipment.orderType === 'sale' &&
-      shipment.shipmentType === 'outbound'
-    ) {
-      await SalesOrder.findOneAndUpdate(
-        { _id: shipment.orderId, orderStatus: { $nin: ['cancelled'] } },
-        { orderStatus: 'shipped' }
-      );
-    }
-    // RentalOrder giữ 'confirmed' (không có enum 'shipped')
-  } else if (newStatus === 'delivered') {
-    await updateOrderStatusOnDelivered(shipment, actionTime);
-  } else if (newStatus === 'cancelled') {
-    await updateOrderStatusOnCancelled(shipment, actionTime);
-  }
-
-  return shipment;
-};
+// Nghiệp vụ riêng cho Shipper (listShipperShipments, updateManualShipmentStatus) đã tách sang `services/shipper/shipperService.js`.

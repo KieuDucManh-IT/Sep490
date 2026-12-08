@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import '../system/User.js';
 
 export const DEFAULT_SHOP_IMAGE =
-  'https://res.cloudinary.com/dw00bqqfi/image/upload/v1793286849/vestora/shops/avatar/1793286868885-6a291daa-8576-4622-bfde-842ca9b65cc6.webp';
+  'https://res.cloudinary.com/dw00bqqfi/image/upload/v1795939912/vestora/shops/avatar/1795939929157-46516ef1-06ec-4b93-a518-145ea6debcec.webp';
 export const DEFAULT_SHOP_BANNER =
   'https://res.cloudinary.com/dw00bqqfi/image/upload/v1793286857/vestora/shops/banner/1793286876464-e4aff2b7-36c9-45c7-85a0-f89084b489d5.webp';
 
@@ -48,6 +48,7 @@ const shopSchema = new mongoose.Schema(
     provinceId: { type: Number, default: null },
     districtId: { type: Number, default: null },
     wardCode: { type: String, default: null, trim: true },
+    isNewAddress: { type: Boolean, default: false },
     latitude: {
       type: Number,
       default: null,

@@ -8,36 +8,6 @@ import * as rentalReturnService from '../../services/sale&rental/rentalReturnSer
 import { RentalReturn } from '../../models/sale&rental/RentalReturn.js';
 import { RentalReturnDetail } from '../../models/sale&rental/RentalReturnDetail.js';
 
-export const createReturn = async (req, res, next) => {
-  const service = req?.deps?.rentalReturnService || rentalReturnService;
-  try {
-    const { id: rentalOrderId } = req.params;
-    const { items, note } = req.body;
-
-    const result = await service.createReturnReceiptAndSettle({
-      rentalOrderId,
-      receivedBy: req.user?._id,
-      items,
-      note,
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: result.message,
-      data: result.rentalReturn,
-      settlementSummary: result.settlementSummary,
-    });
-  } catch (error) {
-    if (error.status) {
-      return res.status(error.status).json({
-        success: false,
-        message: error.message,
-      });
-    }
-    next(error);
-  }
-};
-
 export const getReturnById = async (req, res, next) => {
   try {
     const { id } = req.params;

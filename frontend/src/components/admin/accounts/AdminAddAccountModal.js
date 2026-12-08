@@ -13,8 +13,8 @@ export default function AdminAddAccountModal({
   setShowAddConfirmPwd,
   isSubmittingAdd,
   onSubmit,
-  shops = [],
-  loadingShops = false
+  hasShopOwner = false,
+  hasWarehouseManager = false
 }) {
   if (!isOpen) return null;
 
@@ -160,19 +160,19 @@ export default function AdminAddAccountModal({
                         const newRole = e.target.value;
                         setAddForm({
                           ...addForm,
-                          role: newRole,
-                          shopId: newRole === 'branch_manager' ? addForm.shopId : ''
+                          role: newRole
                         });
                         if (addFormErrors.role) setAddFormErrors({ ...addFormErrors, role: '' });
-                        if (newRole !== 'branch_manager' && addFormErrors.shopId) {
-                          setAddFormErrors({ ...addFormErrors, shopId: '' });
-                        }
                       }}
                     >
                       <option value="">Chọn vai trò nhân viên</option>
-                      <option value="shopOwner">Chủ cửa hàng (shopOwner) - Quản lý toàn chuỗi</option>
+                      <option value="SHOP_OWNER" disabled={hasShopOwner}>
+                        Chủ cửa hàng (SHOP_OWNER) - Quản lý toàn chuỗi {hasShopOwner ? '(Đã có trên hệ thống)' : ''}
+                      </option>
                       <option value="branch_manager">Quản lý chi nhánh (branch_manager) - Phụ trách cơ sở</option>
-                      <option value="warehouse_manager">Quản lý kho (warehouse_manager)</option>
+                      <option value="warehouse_manager" disabled={hasWarehouseManager}>
+                        Quản lý kho (warehouse_manager) {hasWarehouseManager ? '(Đã có trên hệ thống)' : ''}
+                      </option>
                       <option value="warehouse_staff">Nhân viên kho (warehouse_staff)</option>
                     </select>
                   </div>
@@ -203,47 +203,6 @@ export default function AdminAddAccountModal({
                     </span>
                   </div>
                 </div>
-
-                {addForm.role === 'branch_manager' && (
-                  <div className="admin-acc-form-group">
-                    <label className="admin-acc-form-label">
-                      Cơ sở / Chi nhánh quản lý <span style={{ color: '#EF4444' }}>*</span>
-                    </label>
-                    <div className="admin-acc-input-wrap">
-                      <span className="admin-acc-input-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                          <polyline points="9 22 9 12 15 12 15 22" />
-                        </svg>
-                      </span>
-                      <select
-                        className={`admin-acc-form-select ${addFormErrors.shopId ? 'error' : ''}`}
-                        value={addForm.shopId || ''}
-                        onChange={(e) => {
-                          setAddForm({ ...addForm, shopId: e.target.value });
-                          if (addFormErrors.shopId) setAddFormErrors({ ...addFormErrors, shopId: '' });
-                        }}
-                      >
-                        <option value="">-- Chọn cơ sở phân công cho Quản lý chi nhánh --</option>
-                        {loadingShops ? (
-                          <option value="" disabled>Đang tải danh sách cơ sở từ máy chủ...</option>
-                        ) : (
-                          shops.map((shop) => (
-                            <option key={shop._id} value={shop._id}>
-                              {shop.name} {shop.city ? `(${shop.city})` : ''}
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    </div>
-                    {addFormErrors.shopId && (
-                      <span className="admin-acc-field-error">{addFormErrors.shopId}</span>
-                    )}
-                    <span className="admin-acc-field-hint">
-                      Quản lý chi nhánh phụ trách vận hành và quản lý trực tiếp tại cơ sở này
-                    </span>
-                  </div>
-                )}
               </div>
             </div>
 

@@ -8,12 +8,20 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
-import { getUserLocation, setUserLocation } from '../utils/userLocation';
+import { getUserLocation, setUserLocation, detectBrowserLocation } from '../utils/userLocation';
 import { PROVINCE_DEFAULT_COORDS } from '../pages/owner/branches/utils/branchConstants';
 import { reverseGeocodeApi } from '../services/shopApi';
 
+const normalizeViText = (str = '') =>
+  String(str)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+
 const ALL_PROVINCES = Object.keys(PROVINCE_DEFAULT_COORDS)
-  .filter((name) => !name.startsWith('Thành phố '))
+  .filter((name) => !name.startsWith('Thành phố ') && name !== 'Huế')
   .sort((a, b) => a.localeCompare(b, 'vi'));
 
 export default function NavbarLocationWidget() {
@@ -23,15 +31,26 @@ export default function NavbarLocationWidget() {
   const [errorMessage, setErrorMessage] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const popoverRef = useRef(null);
+  const mountedRef = useRef(true);
+  const gpsSeqRef = useRef(0);
 
+  // Tự động đọc lại vị trí mới và cập nhật giao diện mỗi khi vị trí người dùng thay đổi; đồng thời hủy lắng nghe khi component biến mất (unmount) để tránh rò rỉ bộ nhớ.
   useEffect(() => {
+    mountedRef.current = true;
     const handleUpdate = () => {
+      gpsSeqRef.current += 1;
+      setLocating(false);
       setCurrentLocation(getUserLocation());
     };
     window.addEventListener('userLocationChanged', handleUpdate);
-    return () => window.removeEventListener('userLocationChanged', handleUpdate);
+    return () => {
+      mountedRef.current = false;
+      gpsSeqRef.current += 1;
+      window.removeEventListener('userLocationChanged', handleUpdate);
+    };
   }, []);
 
+  // Tự động đóng hộp thoại/menu chọn vị trí (setIsOpen(false)) khi người dùng click chuột ra bên ngoài vùng của nó.
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target)) {
@@ -44,61 +63,54 @@ export default function NavbarLocationWidget() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
+  // Chọn vị trí từ dropdown
   const handleSelectCity = (city) => {
+    gpsSeqRef.current += 1;
+    setLocating(false);
     setUserLocation({ city, isExactGps: false });
     setIsOpen(false);
     setSearchTerm('');
     setErrorMessage(null);
   };
 
-  const handleQuickGps = () => {
-    if (!navigator.geolocation) {
-      setErrorMessage('Trình duyệt của bạn không hỗ trợ định vị Geolocation.');
-      return;
-    }
-
+  //Nút "Lấy vị trí hiện tại (GPS)"
+  const handleQuickGps = async () => {
+    const seq = ++gpsSeqRef.current;
     setLocating(true);
     setErrorMessage(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          let detectedCity = '';
-          try {
-            const res = await reverseGeocodeApi(latitude, longitude);
-            if (res?.success && res.data?.city) {
-              detectedCity = res.data.city;
-            }
-          } catch (_) {}
+    try {
+      const detected = await detectBrowserLocation(reverseGeocodeApi);
+      if (!mountedRef.current || seq !== gpsSeqRef.current) return;
 
-          setUserLocation({
-            city: detectedCity || currentLocation.city,
-            latitude,
-            longitude,
-            isExactGps: true,
-          });
-          setIsOpen(false);
-          setSearchTerm('');
-        } catch (err) {
-          console.warn('Lỗi xử lý GPS:', err);
-        } finally {
-          setLocating(false);
-        }
-      },
-      (err) => {
-        setLocating(false);
+      setUserLocation({
+        city: detected.city,
+        latitude: detected.latitude,
+        longitude: detected.longitude,
+        isExactGps: true,
+      });
+      setIsOpen(false);
+      setSearchTerm('');
+    } catch (err) {
+      if (!mountedRef.current || seq !== gpsSeqRef.current) return;
+      if (err?.code === 'UNSUPPORTED') {
+        setErrorMessage('Trình duyệt của bạn không hỗ trợ định vị Geolocation.');
+      } else {
         setErrorMessage(
-          err.code === 1
+          err?.code === 1
             ? 'Quyền định vị bị từ chối. Vui lòng chọn Tỉnh/Thành từ danh sách.'
             : 'Không thể nhận tín hiệu GPS lúc này.'
         );
-      },
-      { timeout: 8000, enableHighAccuracy: false }
-    );
+      }
+    } finally {
+      if (mountedRef.current && seq === gpsSeqRef.current) {
+        setLocating(false);
+      }
+    }
   };
 
+  const normalizedSearch = normalizeViText(searchTerm);
   const filteredProvinces = ALL_PROVINCES.filter((p) =>
-    p.toLowerCase().includes(searchTerm.toLowerCase().trim())
+    normalizeViText(p).includes(normalizedSearch)
   );
 
   return (
@@ -139,6 +151,7 @@ export default function NavbarLocationWidget() {
             top: 'calc(100% + 8px)',
             right: 0,
             width: '280px',
+            maxWidth: 'calc(100vw - 24px)',
             background: '#ffffff',
             borderRadius: '12px',
             boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
@@ -239,8 +252,13 @@ export default function NavbarLocationWidget() {
           >
             {filteredProvinces.length > 0 ? (
               filteredProvinces.map((p) => {
+                const normalizedCurrent = normalizeViText(
+                  (currentLocation?.shortCity || currentLocation?.city || '').replace(/^(Thành phố|Tỉnh)\s+/i, '')
+                );
+                const normalizedProvince = normalizeViText(p);
                 const isSelected =
-                  currentLocation?.shortCity === p || currentLocation?.city?.includes(p);
+                  normalizedProvince === normalizedCurrent ||
+                  (p === 'Thừa Thiên Huế' && normalizedCurrent === 'hue');
                 return (
                   <div
                     key={p}

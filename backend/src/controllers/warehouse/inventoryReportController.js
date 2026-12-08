@@ -1,20 +1,13 @@
-import { getIndividualItemDetails, getInventoryReport } from '../../services/warehouse/inventoryReportService.js';
+// Báo cáo tồn kho tổng.
+import { asyncHandler, ok } from './shared/http.js';
+import * as reportService from '../../services/warehouse/inventoryReportService.js';
 
-export const inventoryReport = async (req, res, next) => {
-  try {
-    res.json({ success: true, data: await getInventoryReport(req.query) });
-  } catch (error) {
-    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
-    return next(error);
-  }
-};
+export const inventoryReport = asyncHandler(async (req, res) => {
+  const data = await reportService.getInventoryReport(req.query);
+  ok(res, data);
+});
 
-export const inventoryReportDetails = async (req, res, next) => {
-  try {
-    const items = await getIndividualItemDetails(req.query);
-    res.json({ success: true, data: items });
-  } catch (error) {
-    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
-    return next(error);
-  }
-};
+export const inventoryReportDetails = asyncHandler(async (req, res) => {
+  const data = await reportService.getIndividualItemDetails(req.query);
+  ok(res, data);
+});

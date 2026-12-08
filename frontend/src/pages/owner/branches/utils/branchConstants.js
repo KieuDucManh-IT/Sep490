@@ -1,8 +1,14 @@
+/**
+ * [UC-13] URL ảnh đại diện (Logo) mặc định khi tạo chi nhánh mới chưa tải ảnh riêng.
+ */
 export const DEFAULT_SHOP_IMAGE =
-  'https://res.cloudinary.com/dw00bqqfi/image/upload/v1793286849/vestora/shops/avatar/1793286868885-6a291daa-8576-4622-bfde-842ca9b65cc6.webp';
+  'https://res.cloudinary.com/dw00bqqfi/image/upload/v1795939912/vestora/shops/avatar/1795939929157-46516ef1-06ec-4b93-a518-145ea6debcec.webp';
 export const DEFAULT_SHOP_BANNER =
   'https://res.cloudinary.com/dw00bqqfi/image/upload/v1793286857/vestora/shops/banner/1793286876464-e4aff2b7-36c9-45c7-85a0-f89084b489d5.webp';
 
+/**
+ * [UC-13] Bản đồ tọa độ GPS trung tâm mặc định của các tỉnh/thành phố Việt Nam (dùng khi chưa có GPS chi tiết).
+ */
 export const PROVINCE_DEFAULT_COORDS = {
   // Các thành phố trực thuộc trung ương
   'Hà Nội': { lat: 21.028511, lng: 105.854167 },
@@ -82,20 +88,26 @@ export const PROVINCE_DEFAULT_COORDS = {
   'Vĩnh Long': { lat: 10.253611, lng: 105.972222 },
 };
 
+/**
+ * [UC-12 / UC-13] Danh sách Tỉnh/Thành phố dự phòng khi API danh mục GHN gặp sự cố hoặc phản hồi chậm.
+ */
 export const FALLBACK_PROVINCES = [
-  { code: 1, name: 'Thành phố Hà Nội' },
-  { code: 79, name: 'Thành phố Hồ Chí Minh' },
-  { code: 48, name: 'Thành phố Đà Nẵng' },
-  { code: 31, name: 'Thành phố Hải Phòng' },
-  { code: 92, name: 'Thành phố Cần Thơ' },
-  { code: 46, name: 'Thành phố Huế' },
-  { code: 22, name: 'Thành phố Quảng Ninh' },
-  { code: 56, name: 'Tỉnh Khánh Hòa' },
-  { code: 68, name: 'Tỉnh Lâm Đồng' },
-  { code: 75, name: 'Thành phố Đồng Nai' },
-  { code: 24, name: 'Thành phố Bắc Ninh' },
+  { code: 1, name: 'Thành phố Hà Nội', _isFallback: true },
+  { code: 79, name: 'Thành phố Hồ Chí Minh', _isFallback: true },
+  { code: 48, name: 'Thành phố Đà Nẵng', _isFallback: true },
+  { code: 31, name: 'Thành phố Hải Phòng', _isFallback: true },
+  { code: 92, name: 'Thành phố Cần Thơ', _isFallback: true },
+  { code: 46, name: 'Thành phố Huế', _isFallback: true },
+  { code: 22, name: 'Thành phố Quảng Ninh', _isFallback: true },
+  { code: 56, name: 'Tỉnh Khánh Hòa', _isFallback: true },
+  { code: 68, name: 'Tỉnh Lâm Đồng', _isFallback: true },
+  { code: 75, name: 'Thành phố Đồng Nai', _isFallback: true },
+  { code: 24, name: 'Thành phố Bắc Ninh', _isFallback: true },
 ];
 
+/**
+ * [UC-13] Giá trị khởi tạo rỗng mặc định cho form Tạo mới chi nhánh trong BranchFormModal.
+ */
 export const INITIAL_BRANCH_FORM_DATA = {
   name: '',
   imageUrl: DEFAULT_SHOP_IMAGE,
@@ -104,8 +116,11 @@ export const INITIAL_BRANCH_FORM_DATA = {
   openingHours: '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
   description: '',
   address: '',
-  city: 'Thành phố Hà Nội',
+  city: 'Hà Nội',
   ward: '',
+  provinceId: null,
+  wardCode: null,
+  isNewAddress: false,
   latitude: '21.028511',
   longitude: '105.854167',
   managerId: '',

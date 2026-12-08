@@ -1,19 +1,36 @@
-// TASK-011 — Hàm thuần gom báo cáo tồn kho từ InventoryBalance (không truy vấn DB, có unit test).
-// Mọi sản phẩm (quản lý theo món, TASK-015) lấy số từ balance; "Đang cho thuê" = balance.quantityRenting;
-// "Quá hạn trả" tính lúc đọc (RentalOrderItem handed_over của đơn quá dueDate) và gắn vào dòng storageId null.
+// Các hàm gom số liệu cho báo cáo tồn kho, không đụng tới DB
 import { availableOf } from './balanceQueryService.js';
 
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
 const idOf = (value) => String(value?._id || value || '');
-export const reportKey = (locationId, storageId, variantId) => `${idOf(locationId)}:${storageId ? idOf(storageId) : 'none'}:${idOf(variantId)}`;
-export const EMPTY_SUMMARY = Object.freeze({ totalOnHand: 0, totalAvailable: 0, totalReserved: 0, totalUnavailable: 0, totalRenting: 0, totalOverdue: 0 });
-const QUANTITY_FIELDS = ['quantityOnHand', 'quantityAvailable', 'quantityReserved', 'quantityUnavailable', 'quantityRenting', 'quantityOverdue'];
+export const reportKey = (locationId, storageId, variantId) =>
+  `${idOf(locationId)}:${storageId ? idOf(storageId) : 'none'}:${idOf(variantId)}`;
+export const EMPTY_SUMMARY = Object.freeze({
+  totalOnHand: 0,
+  totalAvailable: 0,
+  totalReserved: 0,
+  totalUnavailable: 0,
+  totalRenting: 0,
+  totalOverdue: 0,
+});
+const QUANTITY_FIELDS = [
+  'quantityOnHand',
+  'quantityAvailable',
+  'quantityReserved',
+  'quantityUnavailable',
+  'quantityRenting',
+  'quantityOverdue',
+];
 
+// Ghép tên các danh mục của sản phẩm
 export const categoryNamesForProduct = (product) => {
-  const categories = Array.isArray(product?.categoryId) ? product.categoryId : product?.categoryId ? [product.categoryId] : [];
+  const value = product?.categoryId;
+  const single = value ? [value] : [];
+  const categories = Array.isArray(value) ? value : single;
   return categories.map((category) => category?.name).filter(Boolean).join(', ');
 };
 
+// Tìm khu, dãy hoặc kệ chứa vị trí này
 export const storageNodeAtLevel = (storageId, level, storageById) => {
   if (!storageId) return null;
   let cursor = storageById.get(String(storageId));
@@ -27,6 +44,7 @@ export const storageNodeAtLevel = (storageId, level, storageById) => {
   return fallback;
 };
 
+// Đường dẫn đầy đủ của vị trí
 export const storagePathFor = (storageId, storageById) => {
   if (!storageId) return 'Chưa gán vị trí';
   const parts = [];
@@ -40,12 +58,15 @@ export const storagePathFor = (storageId, storageById) => {
   return parts.length ? parts.join(' / ') : 'Không tìm thấy vị trí';
 };
 
-/**
- * Dòng cơ sở (location, kệ, biến thể) từ balance.
- * - `overdue`: [{ locationId, variantId, quantity }] → cộng vào dòng `storageId: null` (nơi ghi quantityRenting).
- * - `itemCount` = quantityOnHand của balance (mọi sản phẩm quản lý theo món, TASK-015) — không đếm món.
- */
-export const buildBalanceReportRows = ({ balances = [], overdue = [], variantById, locationById, storageById = new Map() }) => {
+// Tạo các dòng báo cáo ban đầu từ tồn kho
+// Hàng quá hạn trả cộng vào dòng không có kệ
+export const buildBalanceReportRows = ({
+  balances = [],
+  overdue = [],
+  variantById,
+  locationById,
+  storageById = new Map(),
+}) => {
   const rows = new Map();
   const ensureRow = (location, storageId, variant) => {
     const key = reportKey(location._id, storageId, variant._id);
@@ -105,8 +126,12 @@ export const buildBalanceReportRows = ({ balances = [], overdue = [], variantByI
   return [...rows.values()];
 };
 
-/** Gom dòng cơ sở theo cấp vị trí (zone/row/shelf) và cấp mặt hàng (product/variant), lọc dòng trống, sắp xếp. */
-export const rollupReportRows = (baseRows, { storageLevel = 'shelf', itemLevel = 'variant', storageById = new Map() } = {}) => {
+// Gom báo cáo theo cấp vị trí và mặt hàng người dùng chọn
+export const rollupReportRows = (baseRows, {
+  storageLevel = 'shelf',
+  itemLevel = 'variant',
+  storageById = new Map(),
+} = {}) => {
   const rollups = new Map();
   for (const source of baseRows) {
     const storage = storageNodeAtLevel(source.storageId, storageLevel, storageById);
@@ -133,10 +158,20 @@ export const rollupReportRows = (baseRows, { storageLevel = 'shelf', itemLevel =
     row.itemCount += source.itemCount || 0;
   }
   return [...rollups.values()]
-    .filter((row) => row.quantityOnHand > 0 || row.quantityReserved > 0 || row.quantityUnavailable > 0 || row.quantityRenting > 0 || row.quantityOverdue > 0)
-    .sort((a, b) => `${a.locationCode} ${a.storagePath} ${a.productName} ${a.sku} ${a.key}`.localeCompare(`${b.locationCode} ${b.storagePath} ${b.productName} ${b.sku} ${b.key}`, 'vi'));
+    .filter((row) =>
+      row.quantityOnHand > 0
+        || row.quantityReserved > 0
+        || row.quantityUnavailable > 0
+        || row.quantityRenting > 0
+        || row.quantityOverdue > 0)
+    .sort((a, b) =>
+      `${a.locationCode} ${a.storagePath} ${a.productName} ${a.sku} ${a.key}`.localeCompare(
+        `${b.locationCode} ${b.storagePath} ${b.productName} ${b.sku} ${b.key}`,
+        'vi',
+      ));
 };
 
+// Tính dòng tổng
 export const summarizeReport = (items) => items.reduce((total, row) => ({
   totalOnHand: total.totalOnHand + row.quantityOnHand,
   totalAvailable: total.totalAvailable + row.quantityAvailable,

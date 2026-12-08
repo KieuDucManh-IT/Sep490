@@ -2,7 +2,7 @@ import { resolveReverseGeocode } from '../shop/geoService.js';
 import * as ghnService from './ghnService.js';
 
 /**
- * Tính khoảng cách đường chim bay giữa 2 tọa độ GPS theo công thức Haversine (km)
+ * [UC-53] Tính khoảng cách đường chim bay giữa 2 tọa độ GPS theo công thức Haversine (km).
  */
 export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
   if (!lat1 || !lon1 || !lat2 || !lon2) return null;
@@ -29,7 +29,8 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
 };
 
 /**
- * Tìm Cửa hàng gần nhất với tọa độ của khách hàng
+ * [UC-53] Tìm Cửa hàng/chi nhánh gần nhất với tọa độ khách hàng bằng khoảng cách Haversine (phục vụ định tuyến đơn hàng/thu hồi).
+ * - Bước tiếp theo: Trả về { store, distanceKm } cho shipmentHelpers / shipmentService hoặc null nếu thiếu tọa độ hợp lệ.
  */
 export const findNearestStore = (customerCoords = {}, storeList = []) => {
   const { latitude, longitude } = customerCoords;
@@ -54,24 +55,50 @@ export const findNearestStore = (customerCoords = {}, storeList = []) => {
 };
 
 /**
- * Chuẩn hóa xâu tiếng Việt không dấu để so khớp linh hoạt
+ * [UC-53] Chuẩn hóa tên hành chính tiếng Việt (chuyển 'đ' -> 'd', bỏ dấu NFD, bỏ tiền tố tp/tỉnh/quận/huyện/phường/xã và dấu câu) để so khớp linh hoạt.
  */
 const cleanString = (str) =>
   String(str || '')
+    .replace(/đ/gi, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/^(tp\.|t\.|h\.|q\.|p\.|tx\.|tt\.|xa|phuong|quan|huyen|thanh pho)\s+/i, '')
-    .replace(/[\s\-_]/g, '');
+    .replace(/^(tp\.?|t\.?|h\.?|q\.?|p\.?|tx\.?|tt\.?|xa|phuong|quan|huyen|thanh pho)\s+/i, '')
+    .replace(/[\s\-_,.]/g, '');
+
+// [UC-53] Chuẩn hóa xâu giữ khoảng trắng giữa các từ không dấu để so khớp chính xác ranh giới tên Quận/Huyện trong địa chỉ đầy đủ.
+const normalizeRawAscii = (str) =>
+  String(str || '')
+    .replace(/đ/gi, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+// [UC-53] Helper tìm phần tử khớp nhất trong danh mục: luôn ưu tiên khớp chính xác (isExact) trước, chỉ tìm gần đúng (isPartial) nếu chưa thấy.
+const findBestMatch = (list, isExact, isPartial) => {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return list.find(isExact) || (isPartial ? list.find(isPartial) : null) || null;
+};
 
 /**
- * Tự động chuyển đổi Tọa độ GPS (Vĩ độ, Kinh độ) của Cửa hàng sang mã Tỉnh/Huyện/Xã GHN
- * Hỗ trợ chuyển đổi mã v3 (1000000 Hà Nội) sang v2 phục vụ truy vấn quận huyện
+ * [UC-53] Tự động suy xuất bộ mã GHN v2 (provinceId, districtId, wardCode) từ tọa độ GPS và địa chỉ văn bản của Cửa hàng/Khách hàng.
+ * - Được gọi từ: shipmentHelpers.resolveBranchShippingInfo & shipmentService (tính cước / tạo đơn GHN).
+ * - Chức năng: Chuyển đổi tỉnh v3 (1000000 Hà Nội -> 201), gọi geoService.resolveReverseGeocode nếu có GPS,
+ *   lần lượt đối soát Tỉnh -> Quận/Huyện (hoặc tra ngược Quận từ Phường qua getWardsByProvince) -> Phường/Xã -> fallback Quận Ba Đình (1488) nếu là Hà Nội.
+ * - Bước tiếp theo: Trả về { provinceId, districtId, wardCode, districtName } để gọi API tính cước/tạo vận đơn GHN.
  */
 export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) => {
-  let matchedProvinceId = fallbackInfo.provinceId ? Number(fallbackInfo.provinceId) : null;
+  // Quy ước v3 -> v2: nếu provinceId >= 1.000.000 thì không thể dùng trực tiếp ở API District v2 (Hà Nội 1000000 đổi sang 201).
+  const rawProvId = fallbackInfo.provinceId ? Number(fallbackInfo.provinceId) : null;
+  let matchedProvinceId = rawProvId && rawProvId >= 1000000
+    ? (rawProvId === 1000000 ? 201 : null)
+    : rawProvId;
   let matchedDistrictId = fallbackInfo.districtId ? Number(fallbackInfo.districtId) : null;
-  let matchedWardCode = fallbackInfo.wardCode ? String(fallbackInfo.wardCode) : '';
+  let matchedWardCode = rawProvId && rawProvId >= 1000000
+    ? ''
+    : (fallbackInfo.wardCode ? String(fallbackInfo.wardCode) : '');
   let matchedDistrictName = fallbackInfo.districtName || '';
 
   // Nếu cửa hàng đã có sẵn đầy đủ mã GHN, trả về ngay
@@ -89,6 +116,15 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
     let geoDistrict = fallbackInfo.district || '';
     let geoWard = fallbackInfo.ward || '';
 
+    // Nếu nhận provinceId v3 ngoài Hà Nội mà thiếu tên Tỉnh, tra cứu từ danh mục GHN v3
+    if (!geoCity && rawProvId && rawProvId > 1000000) {
+      try {
+        const newProvs = await ghnService.getNewProvinces();
+        const foundNew = Array.isArray(newProvs) && newProvs.find((p) => Number(p._id) === rawProvId);
+        if (foundNew?.name) geoCity = foundNew.name;
+      } catch {}
+    }
+
     // Nếu có tọa độ GPS -> Giải mã địa chỉ hành chính từ tọa độ
     if (latitude && longitude) {
       const geoRes = await resolveReverseGeocode(Number(latitude), Number(longitude));
@@ -99,28 +135,43 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
       }
     }
 
-    // Kết hợp địa chỉ text để tăng độ chính xác so khớp
-    const combinedAddress = `${fallbackInfo.address || ''} ${geoCity} ${geoDistrict} ${geoWard}`.toLowerCase();
+    // Kết hợp địa chỉ text (đã chuẩn hóa không dấu + đ -> d) để so khớp chính xác
+    const combinedRaw = `${fallbackInfo.address || ''} ${geoCity} ${geoDistrict} ${geoWard}`;
+    const cleanCombined = cleanString(combinedRaw);
 
-    // 1. So khớp Tỉnh / Thành phố
+    // 1. So khớp Tỉnh / Thành phố (ưu tiên khớp chính xác trước khi khớp chứa chuỗi con)
     const provinces = await ghnService.getProvinces();
     if (!matchedProvinceId && Array.isArray(provinces)) {
       const cleanCity = cleanString(geoCity);
-      const foundProv = provinces.find((p) => {
-        const pClean = cleanString(p.ProvinceName);
-        return (
-          pClean === cleanCity ||
-          cleanCity.includes(pClean) ||
-          pClean.includes(cleanCity) ||
-          (p.NameExtension && p.NameExtension.some((ext) => cleanString(ext) === cleanCity))
-        );
-      });
+      let foundProv = cleanCity
+        ? findBestMatch(
+            provinces,
+            (p) => {
+              const pClean = cleanString(p.ProvinceName);
+              const extExact =
+                Array.isArray(p.NameExtension) &&
+                p.NameExtension.some((ext) => cleanString(ext) === cleanCity);
+              return pClean === cleanCity || extExact;
+            },
+            (p) => {
+              const pClean = cleanString(p.ProvinceName);
+              return pClean.length > 2 && cleanCity.length > 2 && (cleanCity.includes(pClean) || pClean.includes(cleanCity));
+            }
+          )
+        : null;
+
+      if (!foundProv && cleanCombined) {
+        foundProv = provinces.find((p) => {
+          const pClean = cleanString(p.ProvinceName);
+          return pClean.length > 2 && cleanCombined.includes(pClean);
+        });
+      }
 
       if (foundProv) {
         matchedProvinceId = foundProv.ProvinceID;
-      } else if (combinedAddress.includes('hồ chí minh') || combinedAddress.includes('hcm') || combinedAddress.includes('sài gòn')) {
+      } else if (cleanCombined.includes('hochiminh') || cleanCombined.includes('tphcm') || cleanCombined.includes('saigon')) {
         matchedProvinceId = 202; // TP.HCM
-      } else {
+      } else if (cleanCombined.includes('hanoi')) {
         matchedProvinceId = 201; // Hà Nội
       }
     }
@@ -128,20 +179,38 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
     // Ánh xạ provinceId v3 sang v2 để tra cứu District GHN (Hà Nội v3 là 1000000 -> v2 là 201)
     const v2ProvinceId = matchedProvinceId === 1000000 ? 201 : matchedProvinceId;
 
-    // 2. So khớp Quận / Huyện theo Tỉnh
+    // 2. So khớp Quận / Huyện theo Tỉnh (khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedDistrictId && v2ProvinceId) {
       try {
         const districts = await ghnService.getDistricts(v2ProvinceId);
         if (Array.isArray(districts) && districts.length > 0) {
-          const foundDist = districts.find((d) => {
-            const dClean = cleanString(d.DistrictName);
-            const extMatch = d.NameExtension && d.NameExtension.some((ext) => combinedAddress.includes(cleanString(ext)));
-            return (
-              (geoDistrict && (dClean === cleanString(geoDistrict) || cleanString(geoDistrict).includes(dClean))) ||
-              combinedAddress.includes(dClean) ||
-              extMatch
-            );
-          });
+          const cleanGeoDist = cleanString(geoDistrict);
+          const combinedSpaced = ` ${normalizeRawAscii(combinedRaw)} `;
+          const foundDist = findBestMatch(
+            districts,
+            (d) => {
+              const dClean = cleanString(d.DistrictName);
+              const dFullAscii = normalizeRawAscii(d.DistrictName);
+              return (
+                (cleanGeoDist && dClean === cleanGeoDist) ||
+                (dFullAscii.length > 2 && combinedSpaced.includes(` ${dFullAscii} `))
+              );
+            },
+            (d) => {
+              const dClean = cleanString(d.DistrictName);
+              const extMatch =
+                Array.isArray(d.NameExtension) &&
+                d.NameExtension.some((ext) => {
+                  const extClean = cleanString(ext);
+                  return extClean.length > 2 && cleanCombined.includes(extClean);
+                });
+              return (
+                (cleanGeoDist && dClean.length > 2 && cleanGeoDist.includes(dClean)) ||
+                (dClean.length > 2 && cleanCombined.includes(dClean)) ||
+                extMatch
+              );
+            }
+          );
 
           if (foundDist) {
             matchedDistrictId = foundDist.DistrictID;
@@ -151,21 +220,31 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
       } catch {}
     }
 
-    // 2.1 Tra cứu Quận/Huyện từ Phường/Xã (nếu có xã mà chưa xác định được quận)
+    // 2.1 Tra cứu Quận/Huyện từ Phường/Xã (nếu có xã mà chưa xác định được quận — khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedDistrictId && v2ProvinceId && (geoWard || fallbackInfo.ward || fallbackInfo.wardCode)) {
       try {
         const provWards = await ghnService.getWardsByProvince(v2ProvinceId);
         if (Array.isArray(provWards) && provWards.length > 0) {
           const targetWard = cleanString(geoWard || fallbackInfo.ward);
           const targetCode = String(fallbackInfo.wardCode || '').trim().toLowerCase();
-          const foundWard = provWards.find((w) => {
-            const wName = cleanString(w.WardName);
-            const wCode = String(w.WardCode || '').toLowerCase();
-            return (
-              (targetCode && wCode === targetCode) ||
-              (targetWard && (wName === targetWard || targetWard.includes(wName) || wName.includes(targetWard)))
-            );
-          });
+          const foundWard = findBestMatch(
+            provWards,
+            (w) => {
+              const wName = cleanString(w.WardName);
+              const wCode = String(w.WardCode || '').toLowerCase();
+              return (targetCode && wCode === targetCode) || (targetWard && wName === targetWard);
+            },
+            (w) => {
+              const wName = cleanString(w.WardName);
+              return (
+                targetWard &&
+                wName &&
+                targetWard.length > 2 &&
+                wName.length > 2 &&
+                (targetWard.includes(wName) || wName.includes(targetWard))
+              );
+            }
+          );
           if (foundWard) {
             matchedDistrictId = foundWard.DistrictID;
             matchedDistrictName = foundWard.DistrictName;
@@ -178,29 +257,42 @@ export const resolveGpsToGhn = async (latitude, longitude, fallbackInfo = {}) =>
     // Fallback cho Hà Nội nếu chưa xác định được District
     if (
       !matchedDistrictId &&
-      (v2ProvinceId === 201 ||
-        matchedProvinceId === 1000000 ||
-        combinedAddress.includes('hà nội') ||
-        combinedAddress.includes('ha noi'))
+      (v2ProvinceId === 201 || matchedProvinceId === 1000000)
     ) {
       matchedDistrictId = 1488; // Ba Đình, Hà Nội
       matchedDistrictName = 'Quận Ba Đình';
     }
 
-    // 3. So khớp Phường / Xã theo Quận (v2)
+    // 3. So khớp Phường / Xã theo Quận (v2 — khớp chính xác trước, khớp chuỗi con sau)
     if (!matchedWardCode && matchedDistrictId) {
       try {
         const wards = await ghnService.getWards(matchedDistrictId);
         if (Array.isArray(wards) && wards.length > 0) {
-          const foundWard = wards.find((w) => {
-            const wClean = cleanString(w.WardName);
-            const extMatch = w.NameExtension && w.NameExtension.some((ext) => combinedAddress.includes(cleanString(ext)));
-            return (
-              (geoWard && (wClean === cleanString(geoWard) || cleanString(geoWard).includes(wClean))) ||
-              combinedAddress.includes(wClean) ||
-              extMatch
-            );
-          });
+          const cleanGeoWard = cleanString(geoWard);
+          const foundWard = findBestMatch(
+            wards,
+            (w) => {
+              const wClean = cleanString(w.WardName);
+              const extExact =
+                Array.isArray(w.NameExtension) &&
+                w.NameExtension.some((ext) => cleanGeoWard && cleanString(ext) === cleanGeoWard);
+              return (cleanGeoWard && wClean === cleanGeoWard) || extExact;
+            },
+            (w) => {
+              const wClean = cleanString(w.WardName);
+              const extMatch =
+                Array.isArray(w.NameExtension) &&
+                w.NameExtension.some((ext) => {
+                  const extClean = cleanString(ext);
+                  return extClean.length > 2 && cleanCombined.includes(extClean);
+                });
+              return (
+                (cleanGeoWard && wClean.length > 2 && cleanGeoWard.includes(wClean)) ||
+                (wClean.length > 2 && cleanCombined.includes(wClean)) ||
+                extMatch
+              );
+            }
+          );
 
           if (foundWard) {
             matchedWardCode = String(foundWard.WardCode);

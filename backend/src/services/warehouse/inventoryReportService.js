@@ -1,3 +1,4 @@
+// Báo cáo tồn kho và danh sách món, chỉ đọc
 import mongoose from 'mongoose';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
@@ -9,21 +10,31 @@ import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { getBalances } from './balanceQueryService.js';
-import { EMPTY_SUMMARY, buildBalanceReportRows, rollupReportRows, summarizeReport } from './inventoryReportRules.js';
+import {
+  EMPTY_SUMMARY,
+  buildBalanceReportRows,
+  rollupReportRows,
+  summarizeReport,
+} from './inventoryReportRules.js';
 
 const invalid = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const OPEN_RENTAL_STATUSES = ['renting', 'partially_returned', 'overdue'];
 
-/**
- * Số món QUÁ HẠN trả theo (locationId, variantId), tính lúc đọc, không lưu vào balance:
- * RentalOrder (dueDate < now, chưa trả) → RentalOrderDetail (variantId) → đếm RentalOrderItem `handed_over`.
- * TASK-011: không đếm món; chi nhánh lấy từ RentalOrder.locationId.
- */
+// Đếm số món khách thuê quá hạn chưa trả
+// Số này tính lúc xem chứ không lưu lại
 const overdueByVariantLocation = async (locationIds, now = new Date()) => {
-  const orders = await RentalOrder.find({ locationId: { $in: locationIds }, rentalStatus: { $in: OPEN_RENTAL_STATUSES }, dueDate: { $lt: now } }).select('_id locationId').lean();
+  const orders = await RentalOrder.find({
+    locationId: { $in: locationIds },
+    rentalStatus: { $in: OPEN_RENTAL_STATUSES },
+    dueDate: { $lt: now },
+  })
+    .select('_id locationId')
+    .lean();
   if (!orders.length) return [];
   const locationByOrder = new Map(orders.map((order) => [String(order._id), order.locationId]));
-  const details = await RentalOrderDetail.find({ rentalOrderId: { $in: orders.map((order) => order._id) } }).select('_id rentalOrderId variantId').lean();
+  const details = await RentalOrderDetail.find({ rentalOrderId: { $in: orders.map((order) => order._id) } })
+    .select('_id rentalOrderId variantId')
+    .lean();
   if (!details.length) return [];
   const counts = await RentalOrderItem.aggregate([
     { $match: { rentalOrderDetailId: { $in: details.map((detail) => detail._id) }, status: 'handed_over' } },
@@ -31,28 +42,50 @@ const overdueByVariantLocation = async (locationIds, now = new Date()) => {
   ]);
   const countByDetail = new Map(counts.map((row) => [String(row._id), row.quantity]));
   return details
-    .map((detail) => ({ locationId: locationByOrder.get(String(detail.rentalOrderId)), variantId: detail.variantId, quantity: countByDetail.get(String(detail._id)) || 0 }))
+    .map((detail) => ({
+      locationId: locationByOrder.get(String(detail.rentalOrderId)),
+      variantId: detail.variantId,
+      quantity: countByDetail.get(String(detail._id)) || 0,
+    }))
     .filter((row) => row.quantity > 0);
 };
 
-/** TASK-011: mọi số lượng đọc từ InventoryBalance; "Đang giữ" gồm giữ chỗ của đơn thuê/bán và phiếu kho. */
-export const getInventoryReport = async ({ locationId = '', storageLevel = 'shelf', itemLevel = 'variant' } = {}) => {
+// Báo cáo tồn kho theo kho, kệ và mặt hàng
+export const getInventoryReport = async ({
+  locationId = '',
+  storageLevel = 'shelf',
+  itemLevel = 'variant',
+} = {}) => {
   if (locationId && !mongoose.isValidObjectId(locationId)) throw invalid('Kho/cửa hàng không hợp lệ.');
   if (!['zone', 'row', 'shelf'].includes(storageLevel)) throw invalid('Cấp vị trí không hợp lệ.');
   if (!['product', 'variant'].includes(itemLevel)) throw invalid('Cấp mặt hàng không hợp lệ.');
-  const locations = await InventoryLocation.find().populate('managerId', 'FullName Email').sort({ name: 1 }).lean();
-  const selectedLocations = locationId ? locations.filter((location) => String(location._id) === String(locationId)) : locations;
+  const locations = await InventoryLocation.find()
+    .populate('managerId', 'FullName Email')
+    .sort({ name: 1 })
+    .lean();
+  const selectedLocations = locationId
+    ? locations.filter((location) => String(location._id) === String(locationId))
+    : locations;
   const locationIds = selectedLocations.map((location) => location._id);
-  const storageLocations = await StorageLocation.find(locationId ? { locationId } : {}).select('_id code name type parentStorageId').lean();
+  const storageLocations = await StorageLocation.find(locationId ? { locationId } : {})
+    .select('_id code name type parentStorageId')
+    .lean();
   const locationById = new Map(selectedLocations.map((location) => [String(location._id), location]));
   const storageById = new Map(storageLocations.map((storage) => [String(storage._id), storage]));
   if (!locationIds.length) return { items: [], summary: { ...EMPTY_SUMMARY }, locations };
 
-  const [balances, overdue] = await Promise.all([getBalances({ locationIds }), overdueByVariantLocation(locationIds)]);
+  const [balances, overdue] = await Promise.all([
+    getBalances({ locationIds }),
+    overdueByVariantLocation(locationIds),
+  ]);
   const variantIds = [...new Set([...balances, ...overdue].map((row) => String(row.variantId)))];
   const variants = await ProductVariant.find({ _id: { $in: variantIds } })
     .select('sku size color productId')
-    .populate({ path: 'productId', select: 'productCode name tag categoryId', populate: { path: 'categoryId', select: 'name' } })
+    .populate({
+      path: 'productId',
+      select: 'productCode name tag categoryId',
+      populate: { path: 'categoryId', select: 'name' },
+    })
     .lean();
   const variantById = new Map(variants.map((variant) => [String(variant._id), variant]));
   const baseRows = buildBalanceReportRows({ balances, overdue, variantById, locationById, storageById });
@@ -60,22 +93,28 @@ export const getInventoryReport = async ({ locationId = '', storageLevel = 'shel
   return { items, summary: summarizeReport(items), locations };
 };
 
-/** Mặc định ẩn món đã rời kho (TASK-016 C4); `statuses=sold,lost,...` để xem riêng các trạng thái đó. */
+// Bình thường ẩn các món đã rời kho, muốn xem thì lọc theo trạng thái
 const HIDDEN_ITEM_STATUSES = ['disposed', 'renting', 'in_transit', 'sold', 'lost'];
 const ITEM_STATUSES = ['available', 'reserved', 'unavailable', 'maintenance', ...HIDDEN_ITEM_STATUSES];
 
 const parseStatuses = (value) => {
-  const list = (Array.isArray(value) ? value : String(value || '').split(',')).map((row) => String(row).trim()).filter(Boolean);
-  if (list.some((status) => !ITEM_STATUSES.includes(status))) throw invalid('Trạng thái món hàng không hợp lệ.');
+  const list = (Array.isArray(value) ? value : String(value || '').split(','))
+    .map((row) => String(row).trim())
+    .filter(Boolean);
+  if (list.some((status) => !ITEM_STATUSES.includes(status))) {
+    throw invalid('Trạng thái món hàng không hợp lệ.');
+  }
   return list;
 };
 
-/** Món `sold` → mã đơn bán (SalesOrderDetail.itemIds). Một truy vấn cho cả danh sách. */
+// Gắn thêm đơn bán cho các món đã bán
 const attachSoldOrders = async (rows) => {
   const soldIds = rows.filter((row) => row.status === 'sold').map((row) => row._id);
   if (!soldIds.length) return rows;
-  const details = await SalesOrderDetail.find({ itemIds: { $in: soldIds } }).select('itemIds salesOrderId')
-    .populate('salesOrderId', 'orderCode').lean();
+  const details = await SalesOrderDetail.find({ itemIds: { $in: soldIds } })
+    .select('itemIds salesOrderId')
+    .populate('salesOrderId', 'orderCode')
+    .lean();
   const orderByItem = new Map();
   for (const detail of details) {
     for (const itemId of detail.itemIds || []) orderByItem.set(String(itemId), detail.salesOrderId);
@@ -87,11 +126,14 @@ const attachSoldOrders = async (rows) => {
   return rows;
 };
 
+// Xem từng món của một sản phẩm hoặc biến thể
 export const getIndividualItemDetails = async ({
   locationId, storageId, variantId, productId, itemLevel = 'variant', availableOnly = false, statuses,
 }) => {
   if (!mongoose.isValidObjectId(locationId)) throw invalid('Kho/cửa hàng không hợp lệ.');
-  if (storageId && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) throw invalid('Vị trí lưu trữ không hợp lệ.');
+  if (storageId && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) {
+    throw invalid('Vị trí lưu trữ không hợp lệ.');
+  }
   if (!['product', 'variant'].includes(itemLevel)) throw invalid('Cấp mặt hàng không hợp lệ.');
   let variantIds;
   if (itemLevel === 'product') {
@@ -128,16 +170,39 @@ export const getIndividualItemDetails = async ({
     }).map((storage) => storage._id);
     query.storageId = { $in: descendantIds };
   }
-  const rows = await InventoryItem.find(query).select('itemCode serialNumber status inboundReceiptDetail storageId').populate('variantId', 'sku size color').populate({
-    path: 'inboundReceiptDetail',
-    select: 'receiptDetailCode receiptId unitCost createdAt',
-    populate: { path: 'receiptId', select: 'receiptCode supplierId receivedAt createdAt', populate: { path: 'supplierId', select: 'supplierCode name' } },
-  }).populate('storageId', 'code name type').sort({ itemCode: 1 }).lean();
-  const missingReceiptCodes = rows.filter((row) => row.inboundReceiptDetail && !row.inboundReceiptDetail.receiptDetailCode);
-  const receiptIds = [...new Set(missingReceiptCodes.map((row) => String(row.inboundReceiptDetail.receiptId?._id || row.inboundReceiptDetail.receiptId)).filter(Boolean))];
+  const rows = await InventoryItem.find(query)
+    .select('itemCode serialNumber status inboundReceiptDetail storageId')
+    .populate('variantId', 'sku size color')
+    .populate({
+      path: 'inboundReceiptDetail',
+      select: 'receiptDetailCode receiptId unitCost createdAt',
+      populate: {
+        path: 'receiptId',
+        select: 'receiptCode supplierId receivedAt createdAt',
+        populate: { path: 'supplierId', select: 'supplierCode name' },
+      },
+    })
+    .populate('storageId', 'code name type')
+    .sort({ itemCode: 1 })
+    .lean();
+  const missingReceiptCodes = rows.filter((row) =>
+    row.inboundReceiptDetail && !row.inboundReceiptDetail.receiptDetailCode);
+  const receiptIds = [
+    ...new Set(
+      missingReceiptCodes.map((row) =>
+        String(row.inboundReceiptDetail.receiptId?._id || row.inboundReceiptDetail.receiptId))
+        .filter(Boolean),
+    ),
+  ];
   for (const receiptId of receiptIds) {
-    const receiptCode = missingReceiptCodes.find((row) => String(row.inboundReceiptDetail.receiptId?._id || row.inboundReceiptDetail.receiptId) === receiptId)?.inboundReceiptDetail.receiptId?.receiptCode;
-    const details = await InboundReceiptDetail.find({ receiptId }).sort({ createdAt: 1, _id: 1 }).select('_id receiptDetailCode').lean();
+    const receiptCode = missingReceiptCodes.find((row) =>
+      String(
+        row.inboundReceiptDetail.receiptId?._id || row.inboundReceiptDetail.receiptId,
+      ) === receiptId)?.inboundReceiptDetail.receiptId?.receiptCode;
+    const details = await InboundReceiptDetail.find({ receiptId })
+      .sort({ createdAt: 1, _id: 1 })
+      .select('_id receiptDetailCode')
+      .lean();
     const occupied = new Set(details.map((detail) => detail.receiptDetailCode).filter(Boolean));
     const updates = [];
     for (let index = 0; index < details.length; index += 1) {
@@ -148,9 +213,13 @@ export const getIndividualItemDetails = async ({
       let suffix = 2;
       while (occupied.has(code)) code = `${prefix}-${String(index + 1).padStart(2, '0')}-${suffix++}`;
       occupied.add(code);
-      updates.push({ updateOne: { filter: { _id: detail._id }, update: { $set: { receiptDetailCode: code } } } });
+      updates.push({
+        updateOne: { filter: { _id: detail._id }, update: { $set: { receiptDetailCode: code } } },
+      });
       for (const row of missingReceiptCodes) {
-        if (String(row.inboundReceiptDetail._id) === String(detail._id)) row.inboundReceiptDetail.receiptDetailCode = code;
+        if (String(row.inboundReceiptDetail._id) === String(detail._id)) {
+          row.inboundReceiptDetail.receiptDetailCode = code;
+        }
       }
     }
     if (updates.length) await InboundReceiptDetail.bulkWrite(updates);

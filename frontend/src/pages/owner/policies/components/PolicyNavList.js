@@ -2,23 +2,24 @@ import React, { memo, useCallback, useMemo } from 'react';
 import { Plus, Check, Layers } from 'lucide-react';
 
 /**
- * PolicyNavList - Danh sách chuyển đổi tab chính sách kinh doanh động
- * Hỗ trợ WAI-ARIA tablist đầy đủ và điều hướng bàn phím (Arrow Up/Down, Home, End)
- * Cho phép Shop Owner thêm mới chính sách bất kỳ lúc nào.
+ * [UC-15] Danh sách điều hướng các tab chính sách kinh doanh bên cột trái của trang Cấu hình Chính sách (Shop Owner).
+ * - Chức năng: Hiển thị số lượng chính sách, trạng thái BẬT/ẨN, dấu kiểm tra đã có nội dung và hỗ trợ chuyển tab bằng phím mũi tên, Home/End.
+ * - Bước tiếp theo: Khi chọn mục -> gọi onSelectId(itemId) để PolicyEditorCard hiển thị nội dung tương ứng; bấm nút thêm -> gọi onOpenCreateModal() mở CreatePolicyModal.
  */
 function PolicyNavList({
   policies = [],
   activeId,
   onSelectId,
   onOpenCreateModal,
+  disabled = false,
 }) {
   const list = useMemo(() => (Array.isArray(policies) ? policies : []), [policies]);
 
-  // Xử lý điều hướng bằng bàn phím theo chuẩn WAI-ARIA
+  // Hỗ trợ di chuyển vòng tròn giữa các tab chính sách bằng phím mũi tên Lên/Xuống/Trái/Phải và Home/End.
   const handleKeyDown = useCallback(
     (e, currentIndex) => {
       const total = list.length;
-      if (total === 0) return;
+      if (disabled || total === 0) return;
 
       let nextIndex = null;
 
@@ -36,6 +37,7 @@ function PolicyNavList({
         nextIndex = total - 1;
       }
 
+      // Chuyển tab đang chọn và tự động đưa tiêu điểm bàn phím (focus) vào nút tab mới.
       if (nextIndex !== null) {
         const nextId = list[nextIndex]._id;
         onSelectId(nextId);
@@ -45,7 +47,7 @@ function PolicyNavList({
         }
       }
     },
-    [list, onSelectId]
+    [disabled, list, onSelectId]
   );
 
   return (
@@ -85,6 +87,7 @@ function PolicyNavList({
               aria-controls={`policy-tabpanel-${itemId}`}
               onClick={() => onSelectId(itemId)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
+              disabled={disabled}
               className={`policy-nav-item ${isSelected ? 'active' : ''}`}
             >
               <div className="policy-nav-icon-wrapper">
@@ -126,6 +129,7 @@ function PolicyNavList({
         type="button"
         className="btn-add-policy"
         onClick={onOpenCreateModal}
+        disabled={disabled}
         title="Thêm một chính sách kinh doanh mới cho chuỗi"
       >
         <Plus size={16} />

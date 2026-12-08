@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, X, Sparkles, Download } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 import '../../styles/PhotoTryOn.css';
 import tryOnApi from '../../services/tryOnApi';
 import productService from '../../services/productService';
 import wardrobeApi from '../../services/wardrobeApi';
+import { useAuth } from '../../context/AuthContext';
+import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
+import { ORDER_TYPES } from '../../services/cart/cartTypes';
 import TryOnModelUploader from '../../components/tryon/TryOnModelUploader';
 import TryOnStageViewer from '../../components/tryon/TryOnStageViewer';
 import TryOnProductSelector from '../../components/tryon/TryOnProductSelector';
@@ -13,6 +16,8 @@ import TryOnBottomBar from '../../components/tryon/TryOnBottomBar';
 import TryOnPhotoGuideModal from '../../components/tryon/TryOnPhotoGuideModal';
 
 export default function PhotoTryOnPage() {
+  const { user } = useAuth();
+  const isAuthenticated = Boolean(user);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef(null);
@@ -118,8 +123,8 @@ export default function PhotoTryOnPage() {
           list = res;
         }
 
-        // Lọc bỏ 100% trang sức (nhẫn, bông tai, vòng...)
-        list = list.filter((item) => !isJewelry(item));
+        // Lọc bỏ 100% trang sức và sản phẩm không hỗ trợ thử đồ AI
+        list = list.filter((item) => item && item.aiTryOn !== false && item.aiTryOn !== 'false' && !isJewelry(item));
         setCatalogProducts(list);
 
         // Nếu trên URL không có param ?product/productId, tự động lấy sản phẩm thật đầu tiên từ database
@@ -262,6 +267,12 @@ export default function PhotoTryOnPage() {
 
   // Handle local user photo selection
   const handleFileChange = (e) => {
+    if (!isAuthenticated) {
+      if (e?.target) e.target.value = '';
+      setErrorMessage('Vui lòng đăng nhập để tải ảnh lên và sử dụng tính năng thử đồ AI!');
+      return;
+    }
+
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -270,8 +281,8 @@ export default function PhotoTryOnPage() {
       return;
     }
 
-    if (file.size > 25 * 1024 * 1024) {
-      setErrorMessage('Dung lượng ảnh vượt quá 25MB. Vui lòng chọn ảnh nhẹ hơn.');
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage('Dung lượng ảnh vượt quá 5MB. Vui lòng chọn ảnh nhẹ hơn.');
       return;
     }
 
@@ -437,6 +448,11 @@ export default function PhotoTryOnPage() {
 
   // Trigger AI IDM-VTON Try-On
   const handleGenerateTryOn = async () => {
+    if (!isAuthenticated) {
+      setErrorMessage('Vui lòng đăng nhập để tải ảnh lên và sử dụng tính năng thử đồ AI!');
+      return;
+    }
+
     if (!hasPhotoConsent) {
       setErrorMessage('Vui lòng tích chọn đồng ý cho phép ứng dụng sử dụng hình ảnh trước khi ghép đồ AI!');
       return;
@@ -635,7 +651,114 @@ export default function PhotoTryOnPage() {
     (Array.isArray(product?.images) && product.images[0]) ||
     FALLBACK_GARMENT_IMAGE;
 
-  const currentDisplayImage = showOriginal ? activeModelImage : resultImage || activeModelImage;
+  const resolveProductWithVariants = async (prod) => {
+    if (!prod?._id || prod._id === 'sample-001') return prod;
+    if (Array.isArray(prod.variants) && prod.variants.length > 0) return prod;
+    try {
+      const res = await productService.getProductById(prod._id);
+      return res?.data?.data || res?.data || prod;
+    } catch {
+      return prod;
+    }
+  };
+
+  const buildRentalCartItem = (prod, size, color) => {
+    const variants = Array.isArray(prod?.variants)
+      ? prod.variants.filter((v) => v?.isActive !== false && isValidObjectId(v?._id))
+      : [];
+    const matchedVariant =
+      variants.find((v) => (!size || v.size === size) && (!color || v.color === color)) ||
+      variants.find((v) => !size || v.size === size) ||
+      variants[0];
+
+    if (!matchedVariant?._id) return null;
+
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 3);
+    const fmt = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const rawStock = matchedVariant.quantity ?? prod.totalStock;
+    const parsedStock = rawStock !== undefined && rawStock !== null && rawStock !== '' ? Number(rawStock) : null;
+
+    return {
+      productId: String(prod._id),
+      variantId: String(matchedVariant._id),
+      sku: matchedVariant.sku || prod.productCode || prod.sku || '',
+      name: String(prod.name || 'Sản phẩm thời trang'),
+      size: matchedVariant.size || size || 'F',
+      color: matchedVariant.color || color || 'Mặc định',
+      thumbnailImage:
+        (color && prod?.colorImages?.[color]) ||
+        prod.primaryImageUrl ||
+        prod.imageUrl ||
+        (Array.isArray(prod.images) && prod.images[0]) ||
+        '',
+      orderType: ORDER_TYPES.RENTAL,
+      quantity: 1,
+      availableStock: Number.isFinite(parsedStock) ? parsedStock : null,
+      rentalPricePerDay:
+        Number(prod.rentalPricePerDay) ||
+        Math.round((Number(prod.rentalPricePer3Days) || 350000) / 3),
+      depositAmount: Number(prod.depositAmount) || 0,
+      startDate: fmt(start),
+      dueDate: fmt(due),
+      rentalDays: 3,
+      salePrice: 0,
+      selectedBranch: null,
+    };
+  };
+
+  const handleRentOutfit = async () => {
+    // Nếu chỉ có 1 sản phẩm thì giữ nguyên luồng sang trang chi tiết sản phẩm đó
+    if (!pairedGarment?._id) {
+      if (product?._id && product._id !== 'sample-001') {
+        navigate(`/product/${product._id}`);
+      } else {
+        navigate('/catalog');
+      }
+      return;
+    }
+
+    const targets = [];
+    if (product?._id && product._id !== 'sample-001') {
+      targets.push({ prod: product, size: selectedSize, color: selectedColor });
+    }
+    targets.push({ prod: pairedGarment, size: pairedGarmentSize, color: pairedGarmentColor });
+
+    const resolvedProducts = await Promise.all(
+      targets.map(async (item) => ({
+        ...item,
+        prod: await resolveProductWithVariants(item.prod),
+      }))
+    );
+
+    const cartStore = useCartStore.getState();
+    let addedCount = 0;
+    let lastError = '';
+
+    for (const item of resolvedProducts) {
+      const cartItem = buildRentalCartItem(item.prod, item.size, item.color);
+      if (!cartItem) {
+        lastError = `Không tìm thấy phiên bản còn hàng cho "${item.prod?.name || 'sản phẩm'}".`;
+        continue;
+      }
+      const res = cartStore.addItem(cartItem);
+      if (res && !res.success) {
+        lastError = res.errorMessage || res.error || 'Không thể thêm sản phẩm vào giỏ hàng.';
+      } else {
+        addedCount += 1;
+      }
+    }
+
+    if (addedCount > 0) {
+      navigate('/cart');
+      return;
+    }
+
+    setErrorMessage(lastError || 'Không thể thêm set đồ vào giỏ hàng.');
+  };
 
   return (
     <div className="tryon-room-container">
@@ -778,6 +901,11 @@ export default function PhotoTryOnPage() {
           onFileChange={handleFileChange}
           onResetUserPhoto={handleResetUserPhoto}
           onOpenGuideModal={() => setShowPhotoGuideModal(true)}
+          isAuthenticated={isAuthenticated}
+          onRequireLogin={() => {
+            setErrorMessage('Vui lòng đăng nhập để tải ảnh lên và sử dụng tính năng thử đồ AI!');
+            navigate(`/login?returnUrl=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+          }}
         />
 
         {/* CENTER PANEL: Real-time 3D AR Stage - Dual Split View */}
@@ -848,13 +976,22 @@ export default function PhotoTryOnPage() {
         isSavingWardrobe={isSavingWardrobe}
         onSaveToWardrobe={handleSaveToWardrobe}
         onDownload={handleDownload}
+        onRentClick={handleRentOutfit}
       />
 
       {/* POPUP MODAL: Mẹo chọn ảnh chuẩn để AI ghép đẹp nhất */}
       <TryOnPhotoGuideModal
         isOpen={showPhotoGuideModal}
         onClose={() => setShowPhotoGuideModal(false)}
-        onUploadClick={() => fileInputRef.current?.click()}
+        onUploadClick={() => {
+          if (!isAuthenticated) {
+            setShowPhotoGuideModal(false);
+            setErrorMessage('Vui lòng đăng nhập để tải ảnh lên và sử dụng tính năng thử đồ AI!');
+            navigate(`/login?returnUrl=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+            return;
+          }
+          fileInputRef.current?.click();
+        }}
       />
     </div>
   );

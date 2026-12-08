@@ -1,6 +1,5 @@
-// Chuẩn hóa vai trò người dùng một lần cho mọi service kho.
-// Tài khoản có thể ghi role là "Warehouse Staff", "warehouse_staff" hay "warehouse-staff":
-// tất cả đều được coi là cùng một vai trò. File này không import DB để unit test chạy độc lập.
+// Kiểm tra vai trò người dùng
+// Role trong DB ghi nhiều kiểu khác nhau nên phải đưa về một dạng trước khi so
 import { appError } from './errors.js';
 
 export const ROLES = {
@@ -8,15 +7,13 @@ export const ROLES = {
   WAREHOUSE_MANAGER: 'warehousemanager',
   WAREHOUSE_STAFF: 'warehousestaff',
   BRANCH_MANAGER: 'branchmanager',
+  SHIPPER: 'shipper',
 };
 
-/** Regex tìm tài khoản nhân viên kho trong DB, chấp nhận mọi cách viết role ở trên. */
+// Dùng để tìm nhân viên kho trong DB
 export const WAREHOUSE_STAFF_ROLE_PATTERN = /^warehouse[\s_-]?staff$/i;
 
-/**
- * Đưa role về dạng so sánh được: bỏ khoảng trắng, `_`, `-`, chữ thường.
- * Nhận user (đọc `Role` hoặc `role`) hoặc chuỗi role.
- */
+// Đưa role về cùng một dạng
 export const normalizeRole = (userOrRole) => {
   const raw = typeof userOrRole === 'string' ? userOrRole : (userOrRole?.Role || userOrRole?.role);
   return String(raw || '')
@@ -25,21 +22,25 @@ export const normalizeRole = (userOrRole) => {
     .replace(/[\s_-]/g, '');
 };
 
-/** true nếu role của user nằm trong danh sách (danh sách cũng được chuẩn hóa). */
+// Người dùng có thuộc một trong các vai trò này không
 export const hasRole = (user, roles) => roles.map(normalizeRole).includes(normalizeRole(user));
 
 export const isAdmin = (user) => normalizeRole(user) === ROLES.ADMIN;
 export const isWarehouseManager = (user) => normalizeRole(user) === ROLES.WAREHOUSE_MANAGER;
 export const isWarehouseStaff = (user) => normalizeRole(user) === ROLES.WAREHOUSE_STAFF;
 export const isBranchManager = (user) => normalizeRole(user) === ROLES.BRANCH_MANAGER;
+export const isShipper = (user) => normalizeRole(user) === ROLES.SHIPPER;
 
-/** Quản lý kho hoặc admin: nhóm được duyệt/hủy phiếu kho ở hầu hết nghiệp vụ. */
+// Quản lý kho hoặc admin
 export const isWarehouseManagerOrAdmin = (user) => isWarehouseManager(user) || isAdmin(user);
 
-/** Ném 403 với message cho trước nếu user không thuộc các role được phép. */
+// Quản lý chi nhánh hoặc admin
+export const isBranchManagerOrAdmin = (user) => isBranchManager(user) || isAdmin(user);
+
+// Không đúng vai trò thì báo lỗi
 export const requireRole = (user, roles, message) => {
   if (!hasRole(user, roles)) throw appError(message, 403);
 };
 
-/** So sánh id người dùng với một field có thể đã populate (object có _id) hoặc chỉ là ObjectId. */
+// So sánh người dùng, dùng được cả khi đã populate
 export const isSameUser = (value, user) => String(value?._id || value || '') === String(user?._id || '');

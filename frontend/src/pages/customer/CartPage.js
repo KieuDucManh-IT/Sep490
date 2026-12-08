@@ -65,7 +65,7 @@ export default function CartPage() {
       </div>
 
       {/* Main Grid Layout */}
-      <div className="cart-main-grid">
+      <div className={`cart-main-grid${hasItems ? '' : ' cart-main-grid--empty'}`}>
         {/* LEFT COLUMN: Cart Items Panel */}
         <div className="cart-items-panel">
           {!hasItems ? (
@@ -144,6 +144,7 @@ export default function CartPage() {
             <>
               {/* Action Bar */}
               <div
+                className="cart-page-action-bar"
                 style={{
                   background: '#FFFFFF',
                   borderRadius: '10px',
@@ -244,16 +245,7 @@ export default function CartPage() {
         {/* RIGHT COLUMN: Order Summary */}
         {hasItems && (
           <div className="cart-summary-panel">
-            <div
-              style={{
-                background: '#FFFFFF',
-                borderRadius: '12px',
-                border: '1px solid #E5E0D8',
-                padding: '24px',
-                position: 'sticky',
-                top: '100px',
-              }}
-            >
+            <div className="cart-page-summary-card">
               <h3
                 style={{
                   fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif",

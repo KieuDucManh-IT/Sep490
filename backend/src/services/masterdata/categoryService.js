@@ -47,7 +47,7 @@ export const categoryService = {
     if (await Category.exists({ parentCategoryId: id, isDeleted: { $ne: true } })) throw fail('Không thể xóa loại đang có loại con.');
     const { Product } = await import('../../models/masterdata/Product.js');
     if (await Product.exists({ categoryId: id, isDeleted: { $ne: true } })) throw fail('Không thể xóa loại đang được sản phẩm sử dụng.');
-    return Category.findByIdAndUpdate(id, { $set: { isDeleted: true, status: 'inactive' } }, { new: true });
+    return Category.findByIdAndUpdate(id, { $set: { isDeleted: true, status: 'inactive' } }, { returnDocument: 'after' });
   },
 };
 

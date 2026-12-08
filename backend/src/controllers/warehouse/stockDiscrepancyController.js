@@ -1,26 +1,25 @@
-import {
-  countDiscrepancies, getDiscrepancy, listDiscrepancies, resolveDiscrepancy,
-} from '../../services/warehouse/stockDiscrepancyService.js';
+// Phiếu chênh lệch khi điều chuyển.
+import { asyncHandler, ok } from './shared/http.js';
+import * as discrepancyService from '../../services/warehouse/stockDiscrepancyService.js';
 
-const handleError = (error, res, next) => {
-  if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
-  if (error.code === 11000) return res.status(409).json({ success: false, message: 'Mã phiếu chênh lệch đã tồn tại.' });
-  return next(error);
-};
+const errorOptions = { duplicateMessage: 'Mã phiếu chênh lệch đã tồn tại.' };
 
-export const listDiscrepancyRows = async (req, res, next) => {
-  try { res.json({ success: true, data: await listDiscrepancies(req.user, req.query) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const countDiscrepancyRows = async (req, res, next) => {
-  try { res.json({ success: true, data: await countDiscrepancies(req.user, req.query) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const getDiscrepancyRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await getDiscrepancy(req.params.id, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
-export const resolveDiscrepancyRow = async (req, res, next) => {
-  try { res.json({ success: true, data: await resolveDiscrepancy(req.params.id, req.body, req.user) }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const listDiscrepancies = asyncHandler(async (req, res) => {
+  const data = await discrepancyService.listDiscrepancies(req.user, req.query);
+  ok(res, data);
+}, errorOptions);
+
+export const countDiscrepancies = asyncHandler(async (req, res) => {
+  const data = await discrepancyService.countDiscrepancies(req.user, req.query);
+  ok(res, data);
+}, errorOptions);
+
+export const getDiscrepancy = asyncHandler(async (req, res) => {
+  const data = await discrepancyService.getDiscrepancy(req.params.id, req.user);
+  ok(res, data);
+}, errorOptions);
+
+export const resolveDiscrepancy = asyncHandler(async (req, res) => {
+  const data = await discrepancyService.resolveDiscrepancy(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);

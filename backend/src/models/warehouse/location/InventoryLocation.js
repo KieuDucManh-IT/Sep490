@@ -6,7 +6,7 @@ const inventoryLocationSchema = new mongoose.Schema({
   type: { type: String, required: true, enum: ['warehouse', 'store'] },
   address: { type: String, trim: true },
   note: { type: String, trim: true },
-  maxCapacity: { type: Number, min: 0, validate: Number.isInteger, default: null },
+  maxCapacity: { type: Number, min: 0, validate: (value) => value == null || Number.isInteger(value), default: null },
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   status: { type: String, default: 'active', enum: ['active', 'inactive'] },
   shopId: { type: mongoose.Schema.Types.ObjectId, ref: 'Shop', default: null }

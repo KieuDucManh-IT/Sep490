@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Row, Col, Spinner } from 'react-bootstrap';
 import { RefreshCw, Sparkles, Plus } from 'lucide-react';
 import OwnerSidebar from '../../components/OwnerSidebar';
@@ -6,7 +6,7 @@ import OwnerTopHeader from '../../components/OwnerTopHeader';
 import PolicyNavList from './policies/components/PolicyNavList';
 import PolicyEditorCard from './policies/components/PolicyEditorCard';
 import CreatePolicyModal from './policies/components/CreatePolicyModal';
-import ShopSettingsActionBar from './settings/components/ShopSettingsActionBar';
+import PolicyActionBar from './policies/components/PolicyActionBar';
 import {
   getMyPolicies,
   updateMyPolicies,
@@ -19,12 +19,14 @@ import '../../styles/AdminDashboard.css';
 import '../../styles/OwnerPolicies.css';
 
 /**
- * Chuẩn hóa danh sách chính sách thành mảng các đối tượng chính sách
+ * [UC-15] Chuẩn hóa dữ liệu chính sách trả về từ Backend (hỗ trợ cả dạng mảng hoặc object key-value cũ)
+ * thành danh sách đồng nhất phục vụ trình biên tập, giữ nguyên trường slug key.
  */
-const normalizePoliciesArray = (raw) => {
+export const normalizePoliciesArray = (raw) => {
   if (Array.isArray(raw)) {
     return raw.map((item, idx) => ({
       _id: item._id || item.id || `policy-${idx}`,
+      key: item.key || '',
       title: item.title || '',
       summary: item.summary || '',
       content: item.content || '',
@@ -34,6 +36,7 @@ const normalizePoliciesArray = (raw) => {
   if (raw && typeof raw === 'object') {
     return Object.entries(raw).map(([key, val], idx) => ({
       _id: val?._id || val?.id || key || `policy-${idx}`,
+      key: val?.key || key || '',
       title: val?.title || '',
       summary: val?.summary || '',
       content: val?.content || '',
@@ -43,6 +46,16 @@ const normalizePoliciesArray = (raw) => {
   return [];
 };
 
+const clonePolicies = (list) => (Array.isArray(list) ? list.map((item) => ({ ...item })) : []);
+
+/**
+ * [UC-15] Trang Cấu hình Chính sách Kinh doanh toàn chuỗi dành cho Shop Owner.
+ * - Kết nối API thông qua businessPolicyService:
+ *   + GET /api/shops/policies/my-policy (tải toàn bộ danh sách chính sách)
+ *   + POST /api/shops/policies (tạo chính sách mới qua CreatePolicyModal)
+ *   + PUT /api/shops/policies/my-policy (lưu hàng loạt thay đổi trên các tab)
+ *   + DELETE /api/shops/policies/:id (xóa chính sách)
+ */
 export default function OwnerPoliciesPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeId, setActiveId] = useState('');
@@ -54,18 +67,45 @@ export default function OwnerPoliciesPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [toast, setToast] = useState(null);
 
-  // Tải dữ liệu chính sách từ Backend
+  const toastTimerRef = useRef(null);
+  const isBusy = loading || saving || creating || deleting;
+
+  const showToast = useCallback((type, message, duration = 4000) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast({ type, message });
+    if (duration > 0) {
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, duration);
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+  }, []);
+
+  /**
+   * [UC-15] Tải toàn bộ chính sách chuỗi từ máy chủ và thiết lập tab đang chọn mặc định.
+   */
   const fetchPoliciesData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getMyPolicies();
-      const rawList = res?.data || res;
+      const rawList = res?.data ?? res;
       const normalized = normalizePoliciesArray(rawList);
 
       setPolicies(normalized);
-      setInitialPolicies(JSON.parse(JSON.stringify(normalized)));
+      setInitialPolicies(clonePolicies(normalized));
+      setToast(null);
 
       if (normalized.length > 0) {
         setActiveId((prev) => {
@@ -76,28 +116,26 @@ export default function OwnerPoliciesPage() {
         setActiveId('');
       }
     } catch (error) {
-      setToast({
-        type: 'danger',
-        message: error.message || 'Không thể tải chính sách kinh doanh của chuỗi.',
-      });
+      showToast('danger', error.message || 'Không thể tải chính sách kinh doanh của chuỗi.', 5000);
       setPolicies([]);
       setInitialPolicies([]);
+      setActiveId('');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     fetchPoliciesData();
   }, [fetchPoliciesData]);
 
-  // Kiểm tra trạng thái có thay đổi dữ liệu chưa lưu (isDirty)
+  // So sánh dữ liệu đang chỉnh sửa với bản gốc để xác định có thay đổi chưa lưu hay không.
   const isDirty = useMemo(() => {
     if (!policies || !initialPolicies) return false;
     return JSON.stringify(policies) !== JSON.stringify(initialPolicies);
   }, [policies, initialPolicies]);
 
-  // Cảnh báo người dùng khi cố đóng tab / rời trang khi còn thay đổi chưa lưu
+  // Cảnh báo trình duyệt nếu Shop Owner đóng/tải lại trang khi vẫn còn chỉnh sửa chưa lưu.
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
@@ -111,52 +149,80 @@ export default function OwnerPoliciesPage() {
     };
   }, [isDirty]);
 
-  // Cập nhật từng trường của chính sách đang chọn
+  const handleOpenCreateModal = useCallback(() => {
+    if (isBusy) return;
+    setCreateError('');
+    setShowCreateModal(true);
+  }, [isBusy]);
+
+  const handleCloseCreateModal = useCallback(() => {
+    if (creating) return;
+    setCreateError('');
+    setShowCreateModal(false);
+  }, [creating]);
+
+  const handleRefresh = useCallback(() => {
+    if (isBusy) return;
+    if (
+      isDirty &&
+      !window.confirm('Bạn có thay đổi chưa lưu. Tải lại dữ liệu sẽ hủy các thay đổi này. Bạn có muốn tiếp tục không?')
+    ) {
+      return;
+    }
+    fetchPoliciesData();
+  }, [isBusy, isDirty, fetchPoliciesData]);
+
+  /**
+   * [UC-15] Cập nhật một trường (title, summary, content, isActive) của chính sách theo ID trong state cục bộ.
+   */
   const handleFieldChange = useCallback((id, field, value) => {
     setPolicies((prev) =>
       prev.map((item) => (item._id === id ? { ...item, [field]: value } : item))
     );
   }, []);
 
-  // Khôi phục về dữ liệu ban đầu
+  /**
+   * [UC-15] Hoàn tác toàn bộ chỉnh sửa chưa lưu về lại trạng thái initialPolicies ban đầu.
+   */
   const handleReset = useCallback(() => {
-    if (initialPolicies) {
-      setPolicies(JSON.parse(JSON.stringify(initialPolicies)));
-      setToast({
-        type: 'info',
-        message: 'Đã hoàn tác các thay đổi chưa lưu.',
-      });
-      setTimeout(() => setToast(null), 3000);
+    if (isBusy || !initialPolicies) return;
+    const restored = clonePolicies(initialPolicies);
+    setPolicies(restored);
+    if (restored.length > 0 && !restored.some((p) => p._id === activeId)) {
+      setActiveId(restored[0]._id);
     }
-  }, [initialPolicies]);
+    showToast('info', 'Đã hoàn tác các thay đổi chưa lưu.', 3000);
+  }, [isBusy, initialPolicies, activeId, showToast]);
 
-  // Lưu các chỉnh sửa chính sách lên máy chủ
+  /**
+   * [UC-15] Kiểm tra hợp lệ toàn bộ danh sách chính sách (không rỗng, không trùng tên) và gửi lưu hàng loạt lên máy chủ.
+   */
   const handleSave = async (e) => {
     if (e) e.preventDefault();
-    if (!isDirty || saving) return;
+    if (!isDirty || isBusy) return;
 
-    // Validate tên chính sách không được để trống
     const emptyIndex = policies.findIndex((p) => !p.title || !String(p.title).trim());
     if (emptyIndex !== -1) {
       const invalidPolicy = policies[emptyIndex];
-      setToast({
-        type: 'danger',
-        message: `Tên chính sách (mục số ${emptyIndex + 1}) không được để trống. Vui lòng nhập tên chính sách trước khi lưu.`,
-      });
+      showToast(
+        'danger',
+        `Tên chính sách (mục số ${emptyIndex + 1}) không được để trống. Vui lòng nhập tên chính sách trước khi lưu.`,
+        5000
+      );
       setActiveId(invalidPolicy._id);
       return;
     }
 
-    // Validate tên chính sách không được trùng lặp
     const seenTitles = new Map();
     for (let i = 0; i < policies.length; i++) {
       const p = policies[i];
       const clean = String(p.title || '').trim().toLowerCase();
       if (seenTitles.has(clean)) {
-        setToast({
-          type: 'danger',
-          message: `Tên chính sách "${p.title.trim()}" bị trùng lặp. Vui lòng đặt tên phân biệt trước khi lưu.`,
-        });
+        showToast(
+          'danger',
+          `Tên chính sách "${p.title.trim()}" bị trùng lặp. Vui lòng đặt tên phân biệt trước khi lưu.`,
+          5000
+        );
         setActiveId(p._id);
         return;
       }
@@ -166,30 +232,27 @@ export default function OwnerPoliciesPage() {
     setSaving(true);
     try {
       const res = await updateMyPolicies(policies);
-      const rawList = res?.data || policies;
+      const rawList = Array.isArray(res) ? res : (res?.data || policies);
       const normalized = normalizePoliciesArray(rawList);
 
       setPolicies(normalized);
-      setInitialPolicies(JSON.parse(JSON.stringify(normalized)));
-
-      setToast({
-        type: 'success',
-        message: 'Lưu cấu hình chính sách kinh doanh toàn chuỗi thành công!',
-      });
-      setTimeout(() => setToast(null), 4000);
+      setInitialPolicies(clonePolicies(normalized));
+      showToast('success', 'Lưu cấu hình chính sách kinh doanh toàn chuỗi thành công!', 4000);
     } catch (error) {
-      setToast({
-        type: 'danger',
-        message: error.message || 'Không thể lưu chính sách, vui lòng thử lại.',
-      });
+      showToast('danger', error.message || 'Không thể lưu chính sách, vui lòng thử lại.', 5000);
     } finally {
       setSaving(false);
     }
   };
 
-  // Tạo mới chính sách (Create Policy)
+  /**
+   * [UC-15] Tạo mới chính sách kinh doanh từ dữ liệu của CreatePolicyModal.
+   * Cập nhật độc lập policies & initialPolicies để không làm mất trạng thái isDirty của tab khác.
+   */
   const handleCreatePolicy = async (newPolicyData) => {
+    if (isBusy) return;
     setCreating(true);
+    setCreateError('');
     try {
       const res = await createPolicy(newPolicyData);
       const createdItem = (res && (res._id || res.id)) ? res : (res?.data || newPolicyData);
@@ -202,70 +265,68 @@ export default function OwnerPoliciesPage() {
         isActive: createdItem.isActive !== false,
       };
 
-      setPolicies((prev) => {
-        const updated = [...prev, normalizedCreated];
-        setInitialPolicies(JSON.parse(JSON.stringify(updated)));
-        return updated;
-      });
+      setPolicies((prev) => [...prev, normalizedCreated]);
+      setInitialPolicies((prev) => [...prev, { ...normalizedCreated }]);
 
       setActiveId(normalizedCreated._id);
       setShowCreateModal(false);
-
-      setToast({
-        type: 'success',
-        message: `Đã tạo chính sách "${normalizedCreated.title}" thành công!`,
-      });
-      setTimeout(() => setToast(null), 4000);
+      setCreateError('');
+      showToast('success', `Đã tạo chính sách "${normalizedCreated.title}" thành công!`, 4000);
     } catch (error) {
-      setToast({
-        type: 'danger',
-        message: error.message || 'Không thể tạo chính sách mới.',
-      });
+      const errMsg = error.message || 'Không thể tạo chính sách mới.';
+      setCreateError(errMsg);
     } finally {
       setCreating(false);
     }
   };
 
-  // Xóa chính sách (Delete Policy)
+  /**
+   * [UC-15] Xóa một chính sách khỏi hệ thống chuỗi theo ID, bảo toàn chỉnh sửa chưa lưu ở các mục còn lại.
+   */
   const handleDeletePolicy = async (idToDelete) => {
-    if (!idToDelete || deleting) return;
+    if (!idToDelete || isBusy) return;
 
     setDeleting(true);
     try {
       const res = await deletePolicy(idToDelete);
       const rawList = Array.isArray(res) ? res : (res?.data || null);
-      let remainingList;
-      if (Array.isArray(rawList)) {
-        remainingList = normalizePoliciesArray(rawList);
-      } else {
-        remainingList = policies.filter((p) => String(p._id) !== String(idToDelete));
-      }
+      const normalizedRemaining = Array.isArray(rawList) ? normalizePoliciesArray(rawList) : null;
 
-      setPolicies(remainingList);
-      setInitialPolicies(JSON.parse(JSON.stringify(remainingList)));
+      setPolicies((prev) =>
+        prev
+          .filter((p) => String(p._id) !== String(idToDelete))
+          .map((p) => {
+            const serverMatch = normalizedRemaining?.find((r) => String(r._id) === String(p._id));
+            return serverMatch ? { ...p, key: serverMatch.key || p.key } : p;
+          })
+      );
 
-      if (String(activeId) === String(idToDelete) || !remainingList.some((p) => String(p._id) === String(activeId))) {
-        setActiveId(remainingList.length > 0 ? remainingList[0]._id : '');
-      }
+      setInitialPolicies((prev) =>
+        normalizedRemaining
+          ? clonePolicies(normalizedRemaining)
+          : prev.filter((p) => String(p._id) !== String(idToDelete))
+      );
 
-      setToast({
-        type: 'success',
-        message: 'Đã xóa chính sách thành công khỏi chuỗi.',
+      setActiveId((prevActive) => {
+        if (String(prevActive) === String(idToDelete)) {
+          return normalizedRemaining?.[0]?._id || '';
+        }
+        return prevActive;
       });
-      setTimeout(() => setToast(null), 3000);
+
+      showToast('success', 'Đã xóa chính sách thành công khỏi chuỗi.', 3000);
     } catch (error) {
-      setToast({
-        type: 'danger',
-        message: error.message || 'Không thể xóa chính sách.',
-      });
+      showToast('danger', error.message || 'Không thể xóa chính sách.', 5000);
     } finally {
       setDeleting(false);
     }
   };
 
+  // Bản ghi chính sách đang được chọn và ID đồng bộ giữa cột trái & thẻ biên tập.
   const activePolicyData = useMemo(() => {
     return policies.find((p) => p._id === activeId) || policies[0] || null;
   }, [policies, activeId]);
+  const effectiveActiveId = activePolicyData?._id || '';
 
   return (
     <div className="shop-dashboard-layout">
@@ -300,8 +361,8 @@ export default function OwnerPoliciesPage() {
                 <button
                   type="button"
                   className="taskbar-add-btn"
-                  onClick={() => setShowCreateModal(true)}
-                  disabled={loading}
+                  onClick={handleOpenCreateModal}
+                  disabled={isBusy}
                   title="Tạo thêm chính sách mới cho chuỗi"
                 >
                   <Plus size={15} />
@@ -311,8 +372,8 @@ export default function OwnerPoliciesPage() {
                 <button
                   type="button"
                   className="taskbar-refresh-btn"
-                  onClick={fetchPoliciesData}
-                  disabled={loading}
+                  onClick={handleRefresh}
+                  disabled={isBusy}
                   title="Tải lại dữ liệu từ máy chủ"
                 >
                   <RefreshCw size={14} className={loading ? 'fa-spin' : ''} />
@@ -342,7 +403,8 @@ export default function OwnerPoliciesPage() {
                   <button
                     type="button"
                     className="taskbar-add-btn"
-                    onClick={() => setShowCreateModal(true)}
+                    onClick={handleOpenCreateModal}
+                    disabled={isBusy}
                   >
                     <Plus size={15} />
                     <span>Tạo Chính Sách Đầu Tiên</span>
@@ -357,9 +419,10 @@ export default function OwnerPoliciesPage() {
                   <Col lg={4} md={5}>
                     <PolicyNavList
                       policies={policies}
-                      activeId={activeId}
+                      activeId={effectiveActiveId}
                       onSelectId={setActiveId}
-                      onOpenCreateModal={() => setShowCreateModal(true)}
+                      onOpenCreateModal={handleOpenCreateModal}
+                      disabled={isBusy}
                     />
                   </Col>
 
@@ -367,21 +430,23 @@ export default function OwnerPoliciesPage() {
                   <Col lg={8} md={7}>
                     {activePolicyData ? (
                       <PolicyEditorCard
-                        activeId={activePolicyData._id}
+                        activeId={effectiveActiveId}
                         policyData={activePolicyData}
                         policies={policies}
                         onChangeField={handleFieldChange}
                         onDeletePolicy={handleDeletePolicy}
                         isDeleting={deleting}
+                        disabled={isBusy}
                       />
                     ) : null}
                   </Col>
                 </Row>
 
-                {/* Thanh tác vụ nổi (Sticky Bottom Action Bar) */}
-                <ShopSettingsActionBar
+                {/* Thanh tác vụ nổi cuối trang (hiển thị trạng thái thay đổi, Hoàn tác & Lưu) */}
+                <PolicyActionBar
                   isDirty={isDirty}
                   saving={saving}
+                  disabled={isBusy}
                   onReset={handleReset}
                 />
               </form>
@@ -393,15 +458,17 @@ export default function OwnerPoliciesPage() {
       {/* Modal Tạo Chính Sách Mới */}
       <CreatePolicyModal
         show={showCreateModal}
-        onHide={() => setShowCreateModal(false)}
+        onHide={handleCloseCreateModal}
         onCreate={handleCreatePolicy}
         isCreating={creating}
         existingPolicies={policies}
+        submitError={createError}
+        onClearSubmitError={() => setCreateError('')}
       />
 
       {/* Thông báo dạng Toast nổi */}
       {toast ? (
-        <div className={`store-floating-toast ${toast.type}`} role="status" aria-live="polite">
+        <div className={`owner-policies-toast ${toast.type}`} role="status" aria-live="polite">
           <span>{toast.type === 'success' ? '✓' : toast.type === 'danger' ? '⚠️' : 'ℹ️'}</span>
           <span>{toast.message}</span>
         </div>

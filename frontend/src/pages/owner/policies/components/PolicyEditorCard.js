@@ -1,54 +1,41 @@
 import React, { memo, useState } from 'react';
 import { Form, Spinner } from 'react-bootstrap';
 import { Sparkles, Eye, Info, Edit3, Trash2, FileText } from 'lucide-react';
+import { parsePolicyContentBlocks } from '../../../../utils/policyFormatter';
 
+/**
+ * [UC-15] Hiển thị xem trước nội dung điều khoản bằng formatter dùng chung với Cổng Khách Hàng
+ * (hỗ trợ cả số Ả Rập `1.` và số La Mã `I.`, danh sách `-`/`*`, đoạn `<p>`).
+ */
 function renderFormattedPreview(text) {
-  if (!text) {
+  const blocks = parsePolicyContentBlocks(text);
+  if (blocks.length === 0) {
     return <p className="text-muted fst-italic">Chưa có nội dung điều khoản chi tiết.</p>;
   }
 
-  const lines = text.split('\n');
-  const elements = [];
-  let currentList = [];
-
-  const flushList = () => {
-    if (currentList.length > 0) {
-      elements.push(
-        <ul key={`ul-${elements.length}`}>
-          {currentList.map((item, idx) => (
-            <li key={idx}>{item}</li>
+  return blocks.map((block, idx) => {
+    if (block.type === 'heading') {
+      return <h3 key={`h3-${idx}`}>{block.text}</h3>;
+    }
+    if (block.type === 'list') {
+      return (
+        <ul key={`ul-${idx}`}>
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>{item}</li>
           ))}
         </ul>
       );
-      currentList = [];
     }
-  };
-
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    if (!trimmed) {
-      flushList();
-      return;
-    }
-
-    if (/^\d+\./.test(trimmed)) {
-      flushList();
-      elements.push(<h3 key={`h3-${idx}`}>{trimmed}</h3>);
-    } else if (trimmed.startsWith('-') || trimmed.startsWith('*')) {
-      currentList.push(trimmed.substring(1).trim());
-    } else {
-      flushList();
-      elements.push(<p key={`p-${idx}`}>{trimmed}</p>);
-    }
+    return <p key={`p-${idx}`}>{block.text}</p>;
   });
-
-  flushList();
-  return elements;
 }
 
 /**
- * PolicyEditorCard - Thẻ biên tập chi tiết từng phân đoạn chính sách
- * Hỗ trợ WAI-ARIA tabpanel, Form Labels, Character Counters, Live Preview & Xóa chính sách
+ * [UC-15] Thẻ biên tập nội dung chi tiết cho từng chính sách kinh doanh (Shop Owner).
+ * - Chức năng: Chỉnh sửa tiêu đề, tóm tắt, nội dung điều khoản, bật/tắt trạng thái áp dụng,
+ *   cảnh báo rỗng/trùng tên trực tiếp, chuyển đổi giữa chế độ Soạn thảo và Xem trước (renderFormattedPreview) và xóa chính sách.
+ * - Bước tiếp theo: Các thay đổi đẩy qua onChangeField() về state của OwnerPoliciesPage để bấm Lưu (PUT /api/shops/policies/my-policy);
+ *   bấm Xóa gọi onDeletePolicy() -> DELETE /api/shops/policies/:id.
  */
 function PolicyEditorCard({
   activeId,
@@ -57,8 +44,10 @@ function PolicyEditorCard({
   onChangeField,
   onDeletePolicy,
   isDeleting = false,
+  disabled = false,
 }) {
-  const [contentViewMode, setContentViewMode] = useState('edit'); // 'edit' | 'preview'
+  // Chế độ hiển thị phần nội dung điều khoản: 'edit' (soạn thảo) hoặc 'preview' (xem trước định dạng).
+  const [contentViewMode, setContentViewMode] = useState('edit');
 
   const itemId = policyData?._id || activeId;
   const title = policyData?.title ?? '';
@@ -74,6 +63,7 @@ function PolicyEditorCard({
       ? 'policy-char-counter warning'
       : 'policy-char-counter';
 
+  // Kiểm tra tiêu đề rỗng hoặc bị trùng với một chính sách khác (loại trừ chính bản ghi đang sửa).
   const isTitleEmpty = !title.trim();
   const isDuplicate = Boolean(
     title.trim() &&
@@ -91,6 +81,9 @@ function PolicyEditorCard({
       ? 'policy-char-counter warning'
       : 'policy-char-counter';
 
+  /**
+   * [UC-15] Xác nhận qua hộp thoại trước khi gọi onDeletePolicy(itemId) xóa chính sách khỏi chuỗi.
+   */
   const handleDelete = (e) => {
     if (e) {
       e.preventDefault();
@@ -135,6 +128,7 @@ function PolicyEditorCard({
               id={`toggle-${itemId}`}
               checked={isActive}
               onChange={(e) => onChangeField(itemId, 'isActive', e.target.checked)}
+              disabled={disabled}
               className="m-0"
               aria-label={`Trạng thái kích hoạt của ${displayHeading}`}
             />
@@ -151,7 +145,7 @@ function PolicyEditorCard({
               type="button"
               className="policy-btn-delete"
               onClick={handleDelete}
-              disabled={isDeleting}
+              disabled={isDeleting || disabled}
               title="Xóa chính sách này khỏi hệ thống chuỗi"
             >
               {isDeleting ? (
@@ -184,6 +178,7 @@ function PolicyEditorCard({
             maxLength={200}
             value={title}
             onChange={(e) => onChangeField(itemId, 'title', e.target.value)}
+            disabled={disabled}
             placeholder="Ví dụ: Chính Sách Thuê Trang Phục VESTORA"
             className={`policy-editor-input ${isTitleEmpty || isDuplicate ? 'border-danger' : ''}`}
             aria-required="true"
@@ -199,7 +194,7 @@ function PolicyEditorCard({
           ) : null}
         </div>
 
-        {/* 2. Tóm tắt nổi bật (Summary Highlight) */}
+        {/* 2. Tóm tắt nổi bật (khung tóm lược cho khách hàng) */}
         <div className="policy-editor-field">
           <div className="policy-editor-label-row">
             <label htmlFor={`policy-textarea-summary-${itemId}`} className="policy-editor-label">
@@ -217,6 +212,7 @@ function PolicyEditorCard({
             maxLength={500}
             value={summary}
             onChange={(e) => onChangeField(itemId, 'summary', e.target.value)}
+            disabled={disabled}
             placeholder="Tóm tắt ngắn gọn các điều khoản cốt lõi của chính sách này để hiển thị trên thẻ nổi bật..."
             className="policy-editor-textarea"
           />
@@ -236,7 +232,7 @@ function PolicyEditorCard({
         <div className="policy-editor-field">
           <div className="policy-editor-label-row">
             <label htmlFor={`policy-textarea-content-${itemId}`} className="policy-editor-label">
-              Nội dung các điều khoản chi tiết <span className="text-danger">*</span>
+              Nội dung các điều khoản chi tiết
             </label>
 
             {/* Chuyển đổi giữa chế độ Biên tập và Xem trước định dạng */}
@@ -267,9 +263,9 @@ function PolicyEditorCard({
                 rows={12}
                 value={content}
                 onChange={(e) => onChangeField(itemId, 'content', e.target.value)}
-                placeholder="Nhập chi tiết các điều khoản chính sách (hỗ trợ đánh số 1., 2. để tạo tiêu đề con và gạch đầu dòng - để tạo danh sách)..."
+                disabled={disabled}
+                placeholder="Nhập chi tiết các điều khoản chính sách (hỗ trợ đánh số 1., 2. hoặc I., II. để tạo tiêu đề con và gạch đầu dòng - để tạo danh sách)..."
                 className="policy-editor-textarea content-area"
-                aria-required="true"
               />
               <span className="policy-editor-tip mt-2">
                 <Info size={14} aria-hidden="true" />

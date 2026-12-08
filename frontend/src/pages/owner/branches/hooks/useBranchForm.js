@@ -1,6 +1,16 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { INITIAL_BRANCH_FORM_DATA, PROVINCE_DEFAULT_COORDS, FALLBACK_PROVINCES } from '../utils/branchConstants';
-import { cleanName, getProvinceCoords, validateBranchForm } from '../utils/branchHelpers';
+import {
+  getProvinceCoords,
+  validateBranchForm,
+  findBestAdminMatch,
+  isV3ProvinceId,
+  extractV3ProvinceId,
+  buildGeoLocationState,
+  buildWardSelectionState,
+  buildShopGhnSubmitFields,
+  resolveGhnLocationForShop,
+} from '../utils/branchHelpers';
 import {
   createBranchApi,
   updateBranchInfoApi,
@@ -8,8 +18,14 @@ import {
   reverseGeocodeApi,
 } from '../../../../services/shopApi';
 
-export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showToast, onSuccess }) {
+/**
+ * [UC-13] Hook điều phối state form Khởi tạo / Chỉnh sửa chi nhánh, ảnh media, GPS và mã địa giới GHN v3 trong BranchFormModal.
+ */
+export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, setWards, showToast, onSuccess }) {
+  const [editingBranch, setEditingBranch] = useState(null);
   const [formData, setFormData] = useState(INITIAL_BRANCH_FORM_DATA);
+  const formDataRef = useRef(formData);
+  formDataRef.current = formData;
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -19,42 +35,137 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [isDraggingBanner, setIsDraggingBanner] = useState(false);
+  const resetSeqRef = useRef(0);
+  const userTouchedLocationRef = useRef(false);
+  const pendingBranchRef = useRef(null);
+  const pendingReconcileRef = useRef(false);
+  const blobUrlsRef = useRef({ avatar: null, banner: null });
 
-  const resetForm = useCallback((branchToEdit = null) => {
-    if (branchToEdit) {
-      const fallbackCoords = getProvinceCoords(branchToEdit.city) || PROVINCE_DEFAULT_COORDS['Thành phố Hà Nội'];
-      setFormData({
-        name: branchToEdit.name || '',
-        imageUrl: branchToEdit.imageUrl || '',
-        bannerUrl: branchToEdit.bannerUrl || INITIAL_BRANCH_FORM_DATA.bannerUrl,
-        phone: branchToEdit.phone || '',
-        openingHours: branchToEdit.openingHours || INITIAL_BRANCH_FORM_DATA.openingHours,
-        description: branchToEdit.description || '',
-        address: branchToEdit.address || '',
-        city: branchToEdit.city || 'Thành phố Hà Nội',
-        ward: branchToEdit.ward || '',
-        latitude: branchToEdit.latitude != null ? String(branchToEdit.latitude) : fallbackCoords.lat.toFixed(6),
-        longitude: branchToEdit.longitude != null ? String(branchToEdit.longitude) : fallbackCoords.lng.toFixed(6),
-        managerId: branchToEdit.managerId?._id ? String(branchToEdit.managerId._id) : '',
-        status: branchToEdit.status || 'ACTIVE',
+  const revokeBlobUrl = useCallback((type) => {
+    const activeUrl = blobUrlsRef.current[type];
+    if (activeUrl) {
+      URL.revokeObjectURL(activeUrl);
+      blobUrlsRef.current[type] = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeBlobUrl('avatar');
+      revokeBlobUrl('banner');
+    };
+  }, [revokeBlobUrl]);
+
+  /**
+   * [UC-13] Đối soát ngầm địa chỉ Shop (city/ward) sang bộ mã GHN v3 khi danh mục Tỉnh/Thành tải xong.
+   * - Chức năng: Chống ghi đè khi người dùng đã chọn lại vị trí hoặc đang mở branch khác (kiểm tra pendingReconcileBranchRef),
+   *   tự động nạp danh sách Phường/Xã qua fetchWardsByProvince() nếu chưa có mã wardCode hợp lệ.
+   */
+  const reconcilePendingBranch = useCallback(
+    (branch, seq) => {
+      if (!branch) return;
+      resolveGhnLocationForShop(branch.city || 'Hà Nội', branch.ward || '', provinces, fetchWardsByProvince).then((resolved) => {
+        if (!resolved || !resolved.provinceId || !resolved.wardCode || seq !== resetSeqRef.current || userTouchedLocationRef.current) {
+          return;
+        }
+        setFormData((prev) => {
+          const needsUpgrade = !isV3ProvinceId(prev.provinceId) || !prev.wardCode || !prev.isNewAddress;
+          if (!needsUpgrade) return prev;
+          return {
+            ...prev,
+            city: resolved.city,
+            provinceId: resolved.provinceId,
+            ward: resolved.ward,
+            wardCode: resolved.wardCode,
+            isNewAddress: resolved.isNewAddress,
+          };
+        });
       });
-      if (branchToEdit.city) {
-        fetchWardsByProvince(branchToEdit.city);
+    },
+    [provinces, fetchWardsByProvince]
+  );
+
+  /**
+   * [UC-13] Đặt lại toàn bộ dữ liệu form modal về trạng thái Tạo mới (null) hoặc Chỉnh sửa (branch):
+   * - Khởi tạo tọa độ mặc định (Hà Nội) nếu tạo mới, hoặc gọi resolveGhnLocationForShop()/reconcilePendingBranch()
+   *   để ánh xạ Tỉnh/Phường hiện tại của chi nhánh sang mã GHN v3 nếu đang sửa.
+   */
+  const resetForm = useCallback(
+    (branchToEdit = null) => {
+      revokeBlobUrl('avatar');
+      revokeBlobUrl('banner');
+      setEditingBranch(branchToEdit || null);
+      const seq = ++resetSeqRef.current;
+      userTouchedLocationRef.current = false;
+      pendingBranchRef.current = branchToEdit || null;
+      if (typeof setWards === 'function') setWards([]);
+      if (branchToEdit) {
+        const fallbackCoords = getProvinceCoords(branchToEdit.city) || PROVINCE_DEFAULT_COORDS['Thành phố Hà Nội'];
+        const initCity = branchToEdit.city || 'Hà Nội';
+        const initWard = branchToEdit.ward || '';
+        setFormData({
+          name: branchToEdit.name || '',
+          imageUrl: branchToEdit.imageUrl || '',
+          bannerUrl: branchToEdit.bannerUrl || INITIAL_BRANCH_FORM_DATA.bannerUrl,
+          phone: branchToEdit.phone || '',
+          openingHours: branchToEdit.openingHours || INITIAL_BRANCH_FORM_DATA.openingHours,
+          description: branchToEdit.description || '',
+          address: branchToEdit.address || '',
+          city: initCity,
+          ward: initWard,
+          provinceId: branchToEdit.provinceId ?? null,
+          wardCode: branchToEdit.wardCode || null,
+          isNewAddress: Boolean(branchToEdit.isNewAddress),
+          latitude: branchToEdit.latitude != null ? String(branchToEdit.latitude) : fallbackCoords.lat.toFixed(6),
+          longitude: branchToEdit.longitude != null ? String(branchToEdit.longitude) : fallbackCoords.lng.toFixed(6),
+          managerId: branchToEdit.managerId?._id ? String(branchToEdit.managerId._id) : '',
+          status: branchToEdit.status || 'ACTIVE',
+        });
+
+        reconcilePendingBranch(branchToEdit, seq);
+        pendingReconcileRef.current = !provinces || provinces.length === 0;
+      } else {
+        pendingReconcileRef.current = false;
+        const defaultProv = findBestAdminMatch(provinces, INITIAL_BRANCH_FORM_DATA.city);
+        const defaultProvId = extractV3ProvinceId(defaultProv);
+        // Khởi tạo chi nhánh mới: Gán sẵn tọa độ mặc định chuẩn (Hà Nội) để bản đồ và form đồng bộ tức thì
+        setFormData({
+          ...INITIAL_BRANCH_FORM_DATA,
+          city: defaultProv?.name || INITIAL_BRANCH_FORM_DATA.city,
+          provinceId: defaultProvId,
+          latitude: '21.028511',
+          longitude: '105.854167',
+        });
+        if (fetchWardsByProvince && defaultProvId) {
+          fetchWardsByProvince(defaultProv?.name || INITIAL_BRANCH_FORM_DATA.city, defaultProv);
+        }
       }
-    } else {
-      // Khởi tạo chi nhánh mới: Gán sẵn tọa độ mặc định chuẩn (Hà Nội) để bản đồ và form đồng bộ tức thì
-      setFormData({
-        ...INITIAL_BRANCH_FORM_DATA,
-        latitude: '21.028511',
-        longitude: '105.854167',
-      });
-      if (fetchWardsByProvince) {
-        fetchWardsByProvince('Thành phố Hà Nội');
+      setFormErrors({});
+    },
+    [provinces, fetchWardsByProvince, setWards, reconcilePendingBranch, revokeBlobUrl]
+  );
+
+  // Nạp lại wards/đối soát v3 chỉ một lần khi modal mở trước lúc danh mục tỉnh tải xong
+  useEffect(() => {
+    if (!provinces || provinces.length === 0 || userTouchedLocationRef.current) return;
+    if (pendingBranchRef.current && pendingReconcileRef.current) {
+      pendingReconcileRef.current = false;
+      reconcilePendingBranch(pendingBranchRef.current, resetSeqRef.current);
+      return;
+    }
+    if (!pendingBranchRef.current && !formData.provinceId) {
+      const defaultProv = findBestAdminMatch(provinces, formData.city || INITIAL_BRANCH_FORM_DATA.city);
+      const defaultProvId = extractV3ProvinceId(defaultProv);
+      if (defaultProvId) {
+        setFormData((prev) => (prev.provinceId ? prev : { ...prev, city: defaultProv.name, provinceId: defaultProvId }));
+        if (fetchWardsByProvince) fetchWardsByProvince(defaultProv.name, defaultProv);
       }
     }
-    setFormErrors({});
-  }, [fetchWardsByProvince]);
+  }, [provinces, fetchWardsByProvince, formData.city, formData.provinceId, reconcilePendingBranch]);
 
+  /**
+   * [UC-13] Cập nhật giá trị trường nhập liệu bất kỳ trong formData và tự động xóa thông báo lỗi của trường đó.
+   */
   const handleFieldChange = useCallback((field, value) => {
     setFormData((prev) => ({
       ...prev,
@@ -71,15 +182,26 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
     });
   }, []);
 
+  /**
+   * [UC-13] Xử lý khi chọn Tỉnh/Thành phố mới trong modal chi nhánh:
+   * - Trích xuất provinceId GHN v3, xóa trắng Phường/Xã cũ, đánh dấu locationTouched = true và tự động đồng bộ tọa độ trung tâm tỉnh lên bản đồ.
+   * - Bước tiếp theo: Gọi fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId để tải danh sách Phường/Xã mới.
+   */
   const handleProvinceChange = useCallback(async (provinceName, provinceOption) => {
+    resetSeqRef.current += 1;
+    userTouchedLocationRef.current = true;
     const provName = provinceName || provinceOption?.value || provinceOption?.label || provinceOption?.name || '';
+    const nextProvId = extractV3ProvinceId(provinceOption) ?? extractV3ProvinceId(findBestAdminMatch(provinces, provName));
     const newCoords = getProvinceCoords(provName);
 
     setFormData((prev) => {
       const nextData = {
         ...prev,
         city: provName,
+        provinceId: nextProvId,
         ward: '',
+        wardCode: null,
+        isNewAddress: false,
       };
 
       // Tự động đồng bộ tọa độ trung tâm của Tỉnh/Thành phố mới chọn vào form và di chuyển bản đồ
@@ -94,12 +216,33 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
     setFormErrors((prev) => ({
       ...prev,
       city: '',
+      ward: '',
       ...(newCoords ? { coordinates: '' } : {}),
     }));
 
     await fetchWardsByProvince(provName, provinceOption);
-  }, [fetchWardsByProvince]);
+  }, [provinces, fetchWardsByProvince]);
 
+  /**
+   * [UC-13] Cập nhật Phường/Xã, mã wardCode và cờ isNewAddress GHN v3 khi người dùng chọn (hoặc xóa) trong modal;
+   * tăng resetSeqRef để hủy bất kỳ tác vụ đối soát ngầm nào đang chạy trước đó.
+   */
+  const handleWardChange = useCallback((wardName, wardOption) => {
+    resetSeqRef.current += 1;
+    userTouchedLocationRef.current = true;
+    const cleanWardName = wardName || wardOption?.value || wardOption?.label || '';
+    setFormData((prev) => ({
+      ...prev,
+      ...buildWardSelectionState(cleanWardName, wardOption),
+    }));
+    if (cleanWardName) {
+      setFormErrors((prev) => ({ ...prev, ward: '' }));
+    }
+  }, []);
+
+  /**
+   * [UC-13] Cập nhật tọa độ latitude/longitude khi Owner ghim hoặc kéo điểm đánh dấu trên bản đồ Leaflet.
+   */
   const handleMapLocationChange = useCallback(({ latitude, longitude }) => {
     setFormData((prev) => ({
       ...prev,
@@ -110,7 +253,52 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
     setFormErrors((prev) => ({ ...prev, coordinates: '' }));
   }, []);
 
-  // Tự động đối soát và điền Tỉnh/Thành, Phường/Xã từ vị trí ghim trên bản đồ
+  /**
+   * [UC-13] Đối soát dữ liệu địa chỉ dịch ngược (geoData) với danh mục GHN v3:
+   * - Khớp Tỉnh/Thành qua findBestAdminMatch() (dùng FALLBACK_PROVINCES nếu cần), gọi fetchWardsByProvince()
+   *   tải danh sách Phường/Xã rồi khớp tiếp wardCode.
+   * - Bước tiếp theo: Trả về matchedProvince để thông báo kết quả cho Owner.
+   */
+  const applyGeoMatch = useCallback(
+    async (geoData) => {
+      const { city: geoCity, ward: geoWard, street } = geoData || {};
+      const availableProvinces = provinces && provinces.length > 0 ? provinces : FALLBACK_PROVINCES;
+      const matchedProvince = geoCity ? findBestAdminMatch(availableProvinces, geoCity) : null;
+      if (!matchedProvince) return null;
+
+      resetSeqRef.current += 1;
+      userTouchedLocationRef.current = true;
+      setFormData((prev) => ({
+        ...prev,
+        ...buildGeoLocationState(prev, matchedProvince, street),
+      }));
+      setFormErrors((prev) => ({
+        ...prev,
+        city: '',
+        coordinates: '',
+        ...(street ? { address: '' } : {}),
+      }));
+
+      const wardList = await fetchWardsByProvince(matchedProvince.name, matchedProvince);
+      const matchedWard = geoWard && Array.isArray(wardList) && wardList.length > 0
+        ? findBestAdminMatch(wardList, geoWard)
+        : null;
+      if (matchedWard) {
+        setFormData((prev) => ({
+          ...prev,
+          ...buildWardSelectionState(matchedWard.name, matchedWard),
+        }));
+      }
+      return matchedProvince;
+    },
+    [provinces, fetchWardsByProvince]
+  );
+
+  /**
+   * [UC-13] Đồng bộ Tỉnh/Thành, Phường/Xã và số nhà từ tọa độ ghim hiện tại trên bản đồ.
+   * - Gọi API: GET /api/shops/reverse-geocode?lat=...&lng=... (qua reverseGeocodeApi).
+   * - Bước tiếp theo: Đưa kết quả địa chỉ vào applyGeoMatch() để tự động điền form và ánh xạ mã GHN v3.
+   */
   const handleSyncAddressFromPin = useCallback(async () => {
     const lat = parseFloat(formData.latitude);
     const lng = parseFloat(formData.longitude);
@@ -125,54 +313,11 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
       const response = await reverseGeocodeApi(lat, lng);
 
       if (response?.success && response.data) {
-        const { city: geoCity, ward: geoWard, street } = response.data;
-
-        const availableProvinces = provinces && provinces.length > 0 ? provinces : FALLBACK_PROVINCES;
-        if (geoCity && availableProvinces.length > 0) {
-          const cleanCityTarget = cleanName(geoCity);
-
-          const matchedProvince = availableProvinces.find((p) => {
-            const cleanP = cleanName(p.name);
-            return cleanP === cleanCityTarget || cleanCityTarget.includes(cleanP) || cleanP.includes(cleanCityTarget);
-          });
-
-          if (matchedProvince) {
-            setFormData((prev) => ({
-              ...prev,
-              city: matchedProvince.name,
-              ward: prev.city === matchedProvince.name ? prev.ward : '',
-              ...(street && !prev.address ? { address: street } : {}),
-            }));
-
-            setFormErrors((prev) => ({
-              ...prev,
-              city: '',
-              coordinates: '',
-              ...(street ? { address: '' } : {}),
-            }));
-
-            const wardList = await fetchWardsByProvince(matchedProvince.name, matchedProvince);
-
-            if (geoWard && Array.isArray(wardList) && wardList.length > 0) {
-              const cleanWardTarget = cleanName(geoWard);
-              const matchedWard = wardList.find((w) => {
-                const cleanW = cleanName(w.name);
-                return cleanW === cleanWardTarget || cleanWardTarget.includes(cleanW) || cleanW.includes(cleanWardTarget);
-              });
-
-              if (matchedWard) {
-                setFormData((prev) => ({
-                  ...prev,
-                  ward: matchedWard.name,
-                }));
-              }
-            }
-
-            showToast(`Đã xác định địa chỉ theo vị trí đã chọn: ${matchedProvince.name}!`, 'success');
-            return;
-          }
+        const matchedProvince = await applyGeoMatch(response.data);
+        if (matchedProvince) {
+          showToast(`Đã xác định địa chỉ theo vị trí đã chọn: ${matchedProvince.name}!`, 'success');
+          return;
         }
-
         showToast('Đã tìm thấy địa chỉ theo vị trí đã chọn.', 'success');
       } else {
         showToast('Chưa tìm được tên phường/xã cho vị trí này.', 'info');
@@ -182,9 +327,13 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
     } finally {
       setIsSyncingAddress(false);
     }
-  }, [formData.latitude, formData.longitude, provinces, fetchWardsByProvince, showToast]);
+  }, [formData.latitude, formData.longitude, applyGeoMatch, showToast]);
 
-  // Lấy tọa độ vị trí hiện tại của thiết bị (Đồng bộ theo logic chuẩn của Branch Manager)
+  /**
+   * [UC-13] Lấy tọa độ GPS hiện tại của thiết bị (nếu không phải HTTPS/localhost hoặc bị từ chối quyền thì dùng tâm Tỉnh/Thành;
+   * nếu lỗi không phải code 1 thì thử lại bằng định vị độ chính xác thấp qua WiFi/mạng).
+   * - Gọi API: GET /api/shops/reverse-geocode (reverseGeocodeApi) -> truyền sang applyGeoMatch() để tự điền Tỉnh/Phường/đường.
+   */
   const handleGetDeviceLocation = useCallback(() => {
     if (typeof window !== 'undefined' && !window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
       const fallback = getProvinceCoords(formData.city) || PROVINCE_DEFAULT_COORDS['Thành phố Hà Nội'];
@@ -223,47 +372,10 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
 
         const geoRes = await reverseGeocodeApi(lat, lng);
         if (geoRes?.success && geoRes.data) {
-          const { city: geoCity, ward: geoWard, street } = geoRes.data;
-          const availableProvinces = provinces && provinces.length > 0 ? provinces : FALLBACK_PROVINCES;
-          if (geoCity && availableProvinces.length > 0) {
-            const cleanCityTarget = cleanName(geoCity);
-            const matchedProv = availableProvinces.find((p) => {
-              const pClean = cleanName(p.name);
-              return pClean === cleanCityTarget || cleanCityTarget.includes(pClean) || pClean.includes(cleanCityTarget);
-            });
-
-            if (matchedProv) {
-              setFormData((prev) => ({
-                ...prev,
-                city: matchedProv.name,
-                ward: prev.city === matchedProv.name ? prev.ward : '',
-                ...(street && !prev.address ? { address: street } : {}),
-              }));
-              setFormErrors((prev) => ({
-                ...prev,
-                coordinates: '',
-                city: '',
-                ...(street ? { address: '' } : {}),
-              }));
-
-              const wardList = await fetchWardsByProvince(matchedProv.name, matchedProv);
-
-              if (geoWard && Array.isArray(wardList) && wardList.length > 0) {
-                const cleanWardTarget = cleanName(geoWard);
-                const matchedWard = wardList.find((w) => {
-                  const wClean = cleanName(w.name);
-                  return wClean === cleanWardTarget || cleanWardTarget.includes(wClean) || wClean.includes(cleanWardTarget);
-                });
-                if (matchedWard) {
-                  setFormData((prev) => ({
-                    ...prev,
-                    ward: matchedWard.name,
-                  }));
-                }
-              }
-              showToast(`Đã lấy vị trí GPS & nhận diện: ${matchedProv.name}!`, 'success');
-              return;
-            }
+          const matchedProv = await applyGeoMatch(geoRes.data);
+          if (matchedProv) {
+            showToast(`Đã lấy vị trí GPS & nhận diện: ${matchedProv.name}!`, 'success');
+            return;
           }
         }
         showToast('Đã lấy tọa độ GPS từ thiết bị thành công!', 'success');
@@ -314,9 +426,14 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
       onPositionError,
       { timeout: 10000, enableHighAccuracy: true }
     );
-  }, [formData.city, provinces, fetchWardsByProvince, showToast]);
+  }, [formData.city, applyGeoMatch, showToast]);
 
-  // Xử lý nén và tải ảnh Logo hoặc Ảnh bìa chi nhánh
+  /**
+   * [UC-13] Kiểm tra định dạng/dung lượng tệp ảnh Logo hoặc Ảnh bìa (tối đa 10MB), hiển thị xem trước cục bộ (blob:)
+   * rồi tải lên Cloudinary.
+   * - Gọi API: POST /api/shops/upload-image (uploadShopImageApi).
+   * - Bước tiếp theo: Cập nhật URL ảnh thật vào formData để gửi kèm khi bấm Lưu chi nhánh.
+   */
   const handleProcessUploadFile = useCallback(async (file, imageType) => {
     if (!file) return;
 
@@ -326,25 +443,27 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
       return;
     }
 
+    const updateField = imageType === 'banner' ? 'bannerUrl' : 'imageUrl';
+    const currentFieldVal = formDataRef.current?.[updateField];
+    const previousUrl =
+      currentFieldVal && !currentFieldVal.startsWith('blob:')
+        ? currentFieldVal
+        : editingBranch?.[updateField] || '';
     const setUploading = imageType === 'banner' ? setUploadingBanner : setUploadingAvatar;
     setUploading(true);
 
+    let temporaryUrl = null;
     try {
-      const temporaryUrl = URL.createObjectURL(file);
-      if (imageType === 'banner') {
-        setFormData((prev) => ({ ...prev, bannerUrl: temporaryUrl }));
-      } else {
-        setFormData((prev) => ({ ...prev, imageUrl: temporaryUrl }));
-      }
+      revokeBlobUrl(imageType);
+      temporaryUrl = URL.createObjectURL(file);
+      blobUrlsRef.current[imageType] = temporaryUrl;
+      setFormData((prev) => ({ ...prev, [updateField]: temporaryUrl }));
 
       const uploadResponse = await uploadShopImageApi(file, imageType);
 
       if (uploadResponse?.success && uploadResponse.url) {
-        if (imageType === 'banner') {
-          setFormData((prev) => ({ ...prev, bannerUrl: uploadResponse.url }));
-        } else {
-          setFormData((prev) => ({ ...prev, imageUrl: uploadResponse.url }));
-        }
+        revokeBlobUrl(imageType);
+        setFormData((prev) => ({ ...prev, [updateField]: uploadResponse.url }));
         showToast(
           imageType === 'banner'
             ? 'Tải ảnh bìa cửa hàng thành công!'
@@ -355,14 +474,25 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
         throw new Error(uploadResponse?.message || 'Không nhận được đường dẫn ảnh sau khi tải.');
       }
     } catch (err) {
+      revokeBlobUrl(imageType);
+      setFormData((prev) =>
+        temporaryUrl && prev[updateField] === temporaryUrl
+          ? { ...prev, [updateField]: previousUrl }
+          : prev
+      );
       showToast('Lỗi khi tải ảnh: ' + (err.message || 'Lỗi mạng.'), 'warning');
     } finally {
       setUploading(false);
     }
-  }, [showToast]);
+  }, [editingBranch, revokeBlobUrl, showToast]);
 
-  const handleSubmitForm = useCallback(async (activeBranchId, isEditMode) => {
-    const errors = validateBranchForm(formData);
+  /**
+   * [UC-13] Xác thực dữ liệu form chi nhánh (validateBranchForm), đóng gói payload kèm mã địa giới GHN (buildShopGhnSubmitFields) và gọi POST /api/shops.
+   */
+  const handleSubmitForm = useCallback(async () => {
+    if (submitting) return false;
+    const hasWardsLoaded = Array.isArray(wards) && wards.length > 0;
+    const errors = validateBranchForm(formData, { requireWard: hasWardsLoaded });
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       showToast('Vui lòng kiểm tra lại các trường thông tin bị thiếu hoặc không hợp lệ.', 'warning');
@@ -384,20 +514,21 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
         imageUrl: formData.imageUrl.trim(),
         bannerUrl: formData.bannerUrl.trim(),
         openingHours: formData.openingHours.trim(),
-        status: formData.status,
         managerId: formData.managerId && formData.managerId !== 'none' ? formData.managerId : null,
+        hasWardsLoaded,
+        ...(editingBranch ? { status: formData.status || 'ACTIVE' } : {}),
+        ...buildShopGhnSubmitFields(formData, { locationTouched: userTouchedLocationRef.current }),
       };
 
-      let response;
-      if (isEditMode) {
-        response = await updateBranchInfoApi(activeBranchId, payload);
-      } else {
-        response = await createBranchApi(payload);
-      }
+      const response = editingBranch
+        ? await updateBranchInfoApi(editingBranch._id, payload)
+        : await createBranchApi(payload);
 
       if (response?.success) {
+        pendingBranchRef.current = null;
+        userTouchedLocationRef.current = false;
         showToast(
-          response.message || (isEditMode ? 'Cập nhật chi nhánh thành công!' : 'Tạo mới chi nhánh thành công!'),
+          response.message || (editingBranch ? 'Cập nhật chi nhánh thành công!' : 'Tạo mới chi nhánh thành công!'),
           'success'
         );
         if (onSuccess) {
@@ -414,14 +545,18 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
       if (err.message && err.message.toLowerCase().includes('quản lý')) {
         setFormErrors((prev) => ({ ...prev, managerId: err.message }));
       }
-      showToast(err.message || 'Có lỗi xảy ra khi lưu chi nhánh.', 'warning');
+      if (err.message && err.message.toLowerCase().includes('phường')) {
+        setFormErrors((prev) => ({ ...prev, ward: err.message }));
+      }
+      showToast(err.message || (editingBranch ? 'Có lỗi xảy ra khi cập nhật chi nhánh.' : 'Có lỗi xảy ra khi tạo chi nhánh.'), 'warning');
       return false;
     } finally {
       setSubmitting(false);
     }
-  }, [formData, showToast, onSuccess]);
+  }, [editingBranch, formData, wards, submitting, showToast, onSuccess]);
 
   return {
+    editingBranch,
     formData,
     setFormData,
     formErrors,
@@ -436,6 +571,7 @@ export function useBranchForm({ provinces, fetchWardsByProvince, setWards, showT
     resetForm,
     handleFieldChange,
     handleProvinceChange,
+    handleWardChange,
     handleMapLocationChange,
     handleSyncAddressFromPin,
     handleGetDeviceLocation,

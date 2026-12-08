@@ -34,4 +34,7 @@ const productSchema = new mongoose.Schema({
 
 }, { timestamps: true, strict: false });
 
+// Equality prefix + stable newest sort; negative visibility filters remain residual predicates.
+productSchema.index({ isSetPrice: 1, createdAt: -1, _id: 1 }, { name: 'customer_products_newest' });
+
 export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);

@@ -126,12 +126,13 @@ export const listOrders = async (req, res, next) => {
   try {
     if (!ensureCustomer(req, res)) return;
 
-    const { page, limit, status, rentalStatus } = req.query;
+    const { page, limit, status, rentalStatus, historyStatus } = req.query;
 
     const selectedStatus = rentalStatus || status;
     const result = await service.listRentalOrders({
       customerId: req.user._id,
       rentalStatus: selectedStatus && selectedStatus !== 'ALL' ? selectedStatus : undefined,
+      ...(historyStatus !== undefined ? { historyStatus } : {}),
       page,
       limit,
     });

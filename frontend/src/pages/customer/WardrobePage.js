@@ -116,6 +116,7 @@ export default function WardrobePage() {
     deleteCollection,
     removeItemFromCollection,
     addCollectionToCart,
+    error: wishlistError,
   } = useWishlistStore();
 
   // Local State
@@ -319,6 +320,7 @@ export default function WardrobePage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--vst-bg-light)' }}>
       <Navbar />
+      {wishlistError && <p role="alert">{wishlistError}</p>}
 
       <main className="wardrobe-main-container">
         {/* Header Hero Banner */}

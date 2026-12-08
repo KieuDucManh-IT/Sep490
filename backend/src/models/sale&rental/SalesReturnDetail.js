@@ -10,8 +10,34 @@ const salesReturnDetailSchema = new mongoose.Schema({
   // TASK-016: kết quả kiểm theo món thay cho conditionOnReturn/disposition (phiếu cũ còn field cũ trong DB).
   inspectionResults: [{
     _id: false,
-    itemId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryItem', required: true },
-    result: { type: String, required: true, enum: ['ok', 'needs_service'] },
+
+    itemId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'InventoryItem',
+      required: true,
+    },
+
+    result: {
+      type: String,
+      required: true,
+      enum: ['ok', 'needs_service'],
+    },
+
+    // Tiền hàng thực trả được phân bổ cho hiện vật này.
+    baseAmount: { type: Number, min: 0 },
+
+    damageMode: {
+      type: String,
+      enum: ['fixed', 'percentage'],
+    },
+
+    damageValue: { type: Number, min: 0 },
+
+    // Tiền khấu trừ và tiền hoàn riêng của hiện vật.
+    damageFee: { type: Number, min: 0 },
+    refundAmount: { type: Number, min: 0 },
+
+    note: { type: String, trim: true, maxlength: 500 },
   }],
   note: { type: String, trim: true },
 }, { timestamps: true });

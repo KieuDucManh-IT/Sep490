@@ -2,7 +2,7 @@ export const RENTAL_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   confirmed: { text: 'Chờ giao hàng', chipClass: 'confirmed' },
   renting: { text: 'Đang cho thuê', chipClass: 'renting' },
-  partially_returned: { text: 'Đã trả một phần', chipClass: 'partially_returned' },
+  partially_returned: { text: 'Trả một phần', chipClass: 'partially_returned' },
   returned: { text: 'Đã trả đồ hoàn tất', chipClass: 'returned' },
   overdue: { text: 'Quá hạn hoàn trả', chipClass: 'overdue' },
   cancelled: { text: 'Đã hủy', chipClass: 'cancelled' },
@@ -12,6 +12,7 @@ export const SALES_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   confirmed: { text: 'Chờ đóng gói', chipClass: 'confirmed' },
   processing: { text: 'Đang chuẩn bị hàng', chipClass: 'processing' },
+  shipped: { text: 'Đang giao hàng', chipClass: 'processing' },
   completed: { text: 'Giao hàng thành công', chipClass: 'completed' },
   cancelled: { text: 'Đã hủy', chipClass: 'cancelled' },
 };
@@ -105,6 +106,14 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
 
   const isSale = type === 'sale' || Boolean(order.orderStatus && !order.rentalStatus);
   const currentStatus = isSale ? (order.orderStatus || order.status) : (order.rentalStatus || order.status);
+  const dueRaw = order.dueDate || order.rentalEndDate;
+  const dueMs = dueRaw ? new Date(dueRaw).getTime() : NaN;
+  const isOverdueRental =
+    !isSale &&
+    (currentStatus === 'overdue' ||
+      (['renting', 'partially_returned'].includes(currentStatus) &&
+        Number.isFinite(dueMs) &&
+        dueMs < Date.now()));
   if (isSale) {
     const returnStates = {
       requested: {
@@ -129,9 +138,12 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
       return returnStates[order.returnStatus];
     }
   }
-  // Ưu tiên kết quả nghiệm thu của đơn thuê.
+  // Ưu tiên kết quả nghiệm thu hoặc hủy ở cấp đơn hàng.
   if (!isSale && currentStatus === 'returned') {
     return RENTAL_STATUS_MAP.returned;
+  }
+  if (currentStatus === 'cancelled') {
+    return { text: 'Đã hủy', chipClass: 'cancelled' };
   }
 
   // 1. Vận đơn đang trong hành trình giao nhận thực tế (chỉ xét: preparing, shipped, delivered)
@@ -144,7 +156,12 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     .filter((s) => {
       if (!s || !['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)) return false;
       if (s.shipmentType === 'return' && s.settled) return false;
-      if (!isSale && currentStatus === 'partially_returned' && s.shipmentType !== 'return' && s.shipmentStatus === 'delivered') {
+      if (
+        !isSale &&
+        (currentStatus === 'partially_returned' || isOverdueRental) &&
+        s.shipmentType !== 'return' &&
+        s.shipmentStatus === 'delivered'
+      ) {
         return false;
       }
       return true;
@@ -202,11 +219,8 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     }
   }
 
-  // 2. Nếu đơn bị hủy ở cấp đơn hàng HOẶC toàn bộ vận đơn xuất hàng đã bị hủy và không có vận đơn active -> Hiển thị "Đã hủy"
-  const outboundShipments = allShipments.filter((s) => s && s.shipmentType !== 'return');
-  const allOutboundCancelled = outboundShipments.length > 0 && outboundShipments.every((s) => s.shipmentStatus === 'cancelled');
-
-  if (currentStatus === 'cancelled' || allOutboundCancelled) {
+  // 2. Chỉ hiển thị "Đã hủy" khi chính đơn hàng bị hủy ở cấp đơn hàng
+  if (currentStatus === 'cancelled') {
     return {
       text: 'Đã hủy',
       chipClass: 'cancelled',
@@ -215,6 +229,12 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
 
   // 4. Trạng thái vòng đời của đơn thuê / đơn mua khi không có vận đơn đang active
   if (!isSale) {
+    if (isOverdueRental) {
+      return {
+        text: isBranch ? 'Quá hạn hoàn trả' : 'Quá Hạn Trả',
+        chipClass: 'overdue',
+      };
+    }
     if (currentStatus === 'renting') {
       return {
         text: isBranch ? 'Đang cho thuê' : 'Đang Thuê',
@@ -223,15 +243,8 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     }
     if (currentStatus === 'partially_returned') {
       return {
-        text: isBranch ? 'Đã trả một phần' : 'Đã Trả Một Phần',
+        text: 'Trả một phần',
         chipClass: 'partially_returned',
-      };
-    }
-
-    if (currentStatus === 'overdue') {
-      return {
-        text: isBranch ? 'Quá hạn hoàn trả' : 'Quá Hạn Trả',
-        chipClass: 'overdue',
       };
     }
     // Mặc định cho confirmed hoặc draft
@@ -246,6 +259,12 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     return {
       text: isBranch ? 'Giao hàng thành công' : 'Đã Hoàn Tất',
       chipClass: 'completed',
+    };
+  }
+  if (currentStatus === 'shipped') {
+    return {
+      text: isBranch ? 'Đang giao hàng' : 'Đang Giao Hàng',
+      chipClass: 'processing',
     };
   }
   if (currentStatus === 'processing') {

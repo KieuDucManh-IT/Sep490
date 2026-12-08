@@ -2,10 +2,12 @@ import React from 'react';
 import { Spinner } from 'react-bootstrap';
 import { RotateCcw, Save, Check } from 'lucide-react';
 
-export default function ShopSettingsActionBar({ isDirty, saving, onReset }) {
+/**
+ * [UC-15] Thanh tác vụ nổi cuối trang Chính sách kinh doanh (Shop Owner).
+ */
+export default function PolicyActionBar({ isDirty, saving, disabled = false, onReset }) {
   return (
     <div className="settings-action-bar">
-      {/* Left Side: Change State Indicator */}
       <div className="d-flex align-items-center gap-2">
         {isDirty ? (
           <span className="settings-dirty-badge">
@@ -20,13 +22,12 @@ export default function ShopSettingsActionBar({ isDirty, saving, onReset }) {
         )}
       </div>
 
-      {/* Right Side: Action Buttons */}
       <div className="d-flex align-items-center gap-2">
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 settings-btn-reset"
           onClick={onReset}
-          disabled={!isDirty || saving}
+          disabled={!isDirty || saving || disabled}
         >
           <RotateCcw size={14} />
           <span>Hoàn Tác</span>
@@ -35,7 +36,7 @@ export default function ShopSettingsActionBar({ isDirty, saving, onReset }) {
         <button
           type="submit"
           className="btn btn-sm btn-dark d-inline-flex align-items-center gap-1 settings-btn-save"
-          disabled={saving || !isDirty}
+          disabled={saving || !isDirty || disabled}
         >
           {saving ? (
             <>
@@ -53,3 +54,4 @@ export default function ShopSettingsActionBar({ isDirty, saving, onReset }) {
     </div>
   );
 }
+

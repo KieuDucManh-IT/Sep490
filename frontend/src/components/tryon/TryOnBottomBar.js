@@ -10,6 +10,7 @@ export default function TryOnBottomBar({
   isSavingWardrobe,
   onSaveToWardrobe,
   onDownload,
+  onRentClick,
 }) {
   const navigate = useNavigate();
 
@@ -105,6 +106,10 @@ export default function TryOnBottomBar({
           className="btn-primary-rent"
           style={{ height: '34px', padding: '0 16px', fontSize: '11.5px' }}
           onClick={() => {
+            if (onRentClick) {
+              onRentClick();
+              return;
+            }
             if (product?._id && product._id !== 'sample-001') {
               navigate(`/product/${product._id}`);
             } else {

@@ -18,6 +18,7 @@ import warehouseInsightRoutes from './warehouseInsightRoutes.js';
 import { maintenanceRouter as warehouseMaintenanceRoutes, disposalRouter as warehouseDisposalRoutes } from './warehouseMaintenanceRoutes.js';
 import orderRoutes from './orderRoutes.js';
 import shipmentRoutes from './shipmentRoutes.js';
+import shipperRoutes from './shipperRoutes.js';
 import { authMiddleware } from '../middlewares/errorMiddleware.js';
 import { trackPublicShipmentHandler } from '../controllers/shipping/shipmentController.js';
 
@@ -40,7 +41,6 @@ router.get('/health', (req, res) => {
 
 router.use('/products', productRoutes);
 router.use('/shops', shopRoutes);
-router.use('/admin/shops', shopRoutes);
 router.use('/users', userRoutes);
 router.use('/admin', adminRoutes);
 router.use('/warehouse/masterdata', masterdataRoutes);
@@ -59,6 +59,7 @@ router.use('/warehouse/disposals', warehouseDisposalRoutes);
 router.use('/warehouse', warehouseInsightRoutes);
 router.use('/orders', orderRoutes);
 router.use('/shipping', shipmentRoutes);
+router.use('/shipper', shipperRoutes);
 router.get('/public/shipping/track/:trackingCode', authMiddleware, trackPublicShipmentHandler);
 router.use('/rental-orders', rentalOrderRoutes);
 router.use('/rental-returns', rentalReturnRoutes);

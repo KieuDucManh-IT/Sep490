@@ -105,8 +105,8 @@ const changes = (value) => metricMap(value, percent);
 const baselines = (value) => metricMap(value, flag);
 const metadata = (value) => metricMap(value, META);
 const BREAKDOWN = {
-  rental: Object.fromEntries(['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'].map((key) => [key, amount])),
-  sales: Object.fromEntries(['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
+  rental: Object.fromEntries(['draft', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'].map((key) => [key, amount])),
+  sales: Object.fromEntries(['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
 };
 const DATA = {
   metrics: METRICS, comparisonMetrics: METRICS, changePercent: changes, hasGrowthBaseline: baselines, orderStatusBreakdown: BREAKDOWN,

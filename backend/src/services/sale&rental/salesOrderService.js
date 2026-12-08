@@ -36,7 +36,11 @@ import {
   inTransaction,
 } from '../walletService.js';
 
-import { checkSalesAvailability } from '../warehouse/productInventoryHelper.js';
+import {
+  holdConsolidationSources,
+  notifyConsolidationCreated,
+  planOrderStock,
+} from '../warehouse/orderConsolidationService.js';
 
 import {
   reserveStock,
@@ -620,12 +624,10 @@ export const createSalesOrder = async ({
   shippingAddress,
   note = '',
   expectedTotalAmount,
+  acceptConsolidation = false,
   session: externalSession = null,
   deps = {},
 }) => {
-  const stockChecker =
-    deps.checkSalesAvailability || checkSalesAvailability;
-
   const getWallet = deps.readyWallet || readyWallet;
   const getBalances = deps.readBalances || readBalances;
   const modifyFunds = deps.changeFunds || changeFunds;
@@ -683,28 +685,6 @@ export const createSalesOrder = async ({
 
   const itemsToCheck = [...aggregatedItems.values()];
 
-  for (const item of itemsToCheck) {
-    const stockCheck = await stockChecker(
-      item.variantId,
-      locationId,
-      item.quantity
-    );
-
-    if (!stockCheck.available) {
-      throw new ServiceError(
-        409,
-        stockCheck.code === 'ERR_OUT_OF_STOCK'
-          ? `Sản phẩm ${item.sku || item.variantId} chỉ còn ${stockCheck.availableQty ?? 0}.`
-          : `Chi nhánh không đủ số lượng khả dụng cho sản phẩm [${item.sku || item.variantId}]: ${stockCheck.message}`,
-        stockCheck.code || 'ERR_OUT_OF_STOCK',
-        {
-          requestedQuantity: item.quantity,
-          availableQuantity: stockCheck.availableQty ?? 0,
-        }
-      );
-    }
-  }
-
   const session =
     externalSession || (await mongoose.startSession());
 
@@ -715,15 +695,17 @@ export const createSalesOrder = async ({
   }
 
   try {
-    await reserveStock(
-      {
-        locationId,
-        lines: itemsToCheck,
-      },
+    // Kiểm tồn trong transaction; chi nhánh giao không đủ thì lập kế hoạch gom hàng từ nơi khác
+    const { plan, localLines, locations } = await planOrderStock(
+      { locationId, lines: itemsToCheck, acceptConsolidation },
       session
     );
 
-    let orderStatus = 'confirmed';
+    if (localLines.length) {
+      await reserveStock({ locationId, lines: localLines }, session);
+    }
+
+    let orderStatus = plan.needsConsolidation ? 'awaiting_stock' : 'confirmed';
     let paymentStatus = 'unpaid';
     let paymentRefId = null;
 
@@ -804,7 +786,8 @@ export const createSalesOrder = async ({
             paymentMethod === 'wallet'
               ? priceCalc.totalAmount
               : 0,
-          confirmedAt: new Date(),
+          confirmedAt: plan.needsConsolidation ? null : new Date(),
+          consolidation: { required: plan.needsConsolidation },
           note,
         },
       ],
@@ -825,7 +808,8 @@ export const createSalesOrder = async ({
       { session }
     );
 
-    const reservationDocs = priceCalc.itemsDetail.map(item => ({
+    // Chỉ giữ phần đang có ở chi nhánh giao, phần gom về sẽ được giữ khi chi nhánh nhận hàng
+    const reservationDocs = localLines.map(item => ({
       variantId: item.variantId,
       locationId,
       orderType: 'sale',
@@ -835,16 +819,25 @@ export const createSalesOrder = async ({
       status: 'active',
     }));
 
-    await InventoryReservation.insertMany(
-      reservationDocs,
-      { session }
-    );
+    if (reservationDocs.length) {
+      await InventoryReservation.insertMany(
+        reservationDocs,
+        { session }
+      );
+    }
+
+    const consolidationTransfers = plan.needsConsolidation
+      ? await holdConsolidationSources({ plan, locations, order, orderType: 'SalesOrder', session })
+      : [];
 
     if (isInternalSession) {
       await session.commitTransaction();
     }
 
     notifyNewSalesOrder(order, customerId);
+    if (consolidationTransfers.length) {
+      await notifyConsolidationCreated(order, consolidationTransfers);
+    }
 
     return {
       order,

@@ -7,13 +7,17 @@ import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrder
 import { readyWallet, changeFunds } from '../walletService.js';
 import { closeReservations, releaseReserved } from '../warehouse/orderStockService.js';
 import { releaseSalesInventory } from './salesInventoryService.js';
+import { cancelOrderConsolidation } from '../warehouse/orderConsolidationService.js';
 
 const cancellableStatuses = ['draft', 'confirmed', 'processing'];
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const hasOutbound = (shipments) => shipments.some((shipment) => shipment.shipmentType === 'outbound');
 
+// Khách hủy được cả đơn đang gom hàng; danh sách trên vẫn dùng riêng cho bước tạo vận đơn
+const customerCancellableStatuses = [...cancellableStatuses, 'awaiting_stock'];
+
 export const canCancelSalesOrder = (order, shipments = []) =>
-  cancellableStatuses.includes(order.orderStatus) &&
+  customerCancellableStatuses.includes(order.orderStatus) &&
   !order.outboundCreationPending && !hasOutbound(shipments);
 
 export const OUTBOUND_LOCK_TTL_MS = 45 * 1000;
@@ -116,7 +120,10 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
     }, { $set: fields }, { session });
     if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
 
-    await releaseSalesInventory(order, session);
+    // Đơn đang gom hàng thì hủy các phiếu gom và nhả hàng giữ ở nơi lấy
+    // Đơn này chưa chọn hiện vật được và chỉ giữ một phần ở chi nhánh giao, nên bỏ qua bước nhả hiện vật
+    if (order.orderStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
+    else await releaseSalesInventory(order, session);
     const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
     await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
     if (totalRefunded > 0) {

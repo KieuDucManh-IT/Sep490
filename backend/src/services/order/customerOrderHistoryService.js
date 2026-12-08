@@ -5,22 +5,22 @@ import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 
 const LABELS = {
-  confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
+  awaiting_stock: 'Đang gom hàng', confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
   delivery_failed: 'Giao hàng chưa thành công', renting: 'Đang thuê', overdue: 'Quá hạn trả',
   returning: 'Đang trả hàng', partially_returned: 'Trả một phần', returned: 'Đã hoàn tất',
   completed: 'Đã nhận hàng', cancelled: 'Đã hủy',
 };
 const STATUSES = {
-  rental: ['confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
-  sale: ['confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
+  rental: ['awaiting_stock', 'confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
+  sale: ['awaiting_stock', 'confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
 };
 const RENTAL_HISTORY_GROUPS = {
-  awaiting_receipt: ['confirmed', 'shipped', 'delivery_failed'],
+  awaiting_receipt: ['awaiting_stock', 'confirmed', 'shipped', 'delivery_failed'],
   in_use: ['renting', 'overdue'],
   returns: ['returning', 'partially_returned'],
 };
 const SALE_HISTORY_GROUPS = {
-  awaiting_processing: ['confirmed', 'processing'],
+  awaiting_processing: ['awaiting_stock', 'confirmed', 'processing'],
   awaiting_receipt: ['shipped', 'delivery_failed'],
   returns: ['returning', 'returned'],
 };

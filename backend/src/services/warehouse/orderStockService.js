@@ -135,7 +135,8 @@ export const createOrderStockService = ({
     let activeSaleQty = 0;
     const rentalBookings = [];
     for (const row of reservations || []) {
-      if (row.orderType === 'sale' && row.status === 'active') {
+      // Hàng giữ cho phiếu gom hàng ở chi nhánh lấy tính như phần giữ của đơn bán
+      if (['sale', 'transfer'].includes(row.orderType) && row.status === 'active') {
         activeSaleQty += num(row.quantity);
       } else if (row.orderType === 'rental') {
         if (row.status === 'active') {
@@ -503,6 +504,12 @@ export const createOrderStockService = ({
         { session },
       );
     }
+    await raiseRentalHold({ locationId, variantIds }, session);
+  };
+
+  // Tăng phần giữ trên balance cho đủ lịch thuê đang chờ, dùng khi lịch thuê vừa có thêm đơn
+  const raiseRentalHold = async ({ locationId, variantIds = [] }, session) => {
+    requireSession(session);
     if (!canQuery(InventoryReservation) || !canQuery(InventoryBalance)) return;
     const now = new Date();
     const uniqueVariants = [...new Set((variantIds || []).map(idOf).filter(Boolean))];
@@ -598,6 +605,7 @@ export const createOrderStockService = ({
 
   return {
     reserveStock, reserveRentalStock, closeReservations, releaseReserved, syncRentalHoldAfterReturn,
+    raiseRentalHold,
     reserveItemsForOrder, releaseItemsFromOrder, handoverItems, returnItems, sellItems,
   };
 };
@@ -613,6 +621,11 @@ const defaultService = createOrderStockService({
 
 // Các hàm dùng chung cho phần đơn hàng
 export const {
-  reserveStock, reserveRentalStock, closeReservations, releaseReserved, syncRentalHoldAfterReturn,
+  reserveStock,
+  reserveRentalStock,
+  closeReservations,
+  releaseReserved,
+  syncRentalHoldAfterReturn,
+  raiseRentalHold,
   reserveItemsForOrder, releaseItemsFromOrder, handoverItems, returnItems, sellItems,
 } = defaultService;

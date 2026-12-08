@@ -41,7 +41,12 @@ import {
   changeFunds,
   inTransaction,
 } from '../walletService.js';
-import { checkRentalAvailability } from '../warehouse/productInventoryHelper.js';
+import {
+  cancelOrderConsolidation,
+  holdConsolidationSources,
+  notifyConsolidationCreated,
+  planOrderStock,
+} from '../warehouse/orderConsolidationService.js';
 import {
   createRentalOrderSchema,
   assignPhysicalItemsSchema,
@@ -493,10 +498,10 @@ export const createRentalOrder = async ({
   paymentMethod = 'wallet',
   shippingAddress = null,
   expectedTotalAmount,
+  acceptConsolidation = false,
   session: externalSession = null,
   deps = {},
 }) => {
-  const stockChecker = deps.checkRentalAvailability || checkRentalAvailability;
   const getWallet = deps.readyWallet || readyWallet;
   const getBalances = deps.readBalances || readBalances;
   const modifyFunds = deps.changeFunds || changeFunds;
@@ -546,26 +551,6 @@ export const createRentalOrder = async ({
   }
   const itemsToCheck = [...aggregatedItems.values()];
 
-  for (const it of itemsToCheck) {
-    const stockCheck = await stockChecker(
-      it.variantId,
-      locationId,
-      it.quantity,
-      startDate,
-      dueDate
-    );
-    if (!stockCheck.available) {
-      throw new ServiceError(
-        409,
-        stockCheck.code === 'ERR_OUT_OF_STOCK'
-          ? `Sản phẩm ${it.sku || it.variantId} chỉ còn ${stockCheck.availableQty ?? 0}.`
-          : `Chi nhánh không đủ số lượng khả dụng cho sản phẩm [${it.sku || it.variantId}]: ${stockCheck.message}`,
-        stockCheck.code || 'ERR_OUT_OF_STOCK',
-        { requestedQuantity: it.quantity, availableQuantity: stockCheck.availableQty ?? 0 }
-      );
-    }
-  }
-
   // 4. Mở MongoDB Session Transaction
   const session = externalSession || (await mongoose.startSession());
   const isInternalSession = !externalSession;
@@ -576,7 +561,14 @@ export const createRentalOrder = async ({
   try {
     // TASK-010 + R3-03: giữ chỗ NGUYÊN TỬ theo lịch thuê trên (locationId, storageId: null, variantId), không upsert.
     // Không đủ trong kỳ [startDate, dueDate + turnaround] (kể cả hai request giành món cuối) → 409 ERR_OUT_OF_STOCK, rollback.
-    await reserveStock({ locationId, startDate, dueDate, lines: itemsToCheck }, session);
+    // Kiểm tồn trong transaction; chi nhánh giao không đủ trong kỳ thuê thì lập kế hoạch gom hàng
+    const { plan, localLines, locations } = await planOrderStock(
+      { locationId, lines: itemsToCheck, startDate, dueDate, acceptConsolidation },
+      session
+    );
+    if (localLines.length) {
+      await reserveStock({ locationId, startDate, dueDate, lines: localLines }, session);
+    }
 
     let orderStatus = 'draft';
     let paymentStatus = 'unpaid';
@@ -680,7 +672,10 @@ export const createRentalOrder = async ({
           customerId,
           createdBy: createdBy || customerId,
 
-          rentalStatus: orderStatus,
+          rentalStatus: plan.needsConsolidation && orderStatus === 'confirmed'
+            ? 'awaiting_stock'
+            : orderStatus,
+          consolidation: { required: plan.needsConsolidation },
           paymentStatus,
           depositStatus,
 
@@ -720,7 +715,10 @@ export const createRentalOrder = async ({
         note: it.note,
         compensationValuePerUnit: it.compensationValuePerUnit,
       });
+    }
 
+    // Chỉ giữ phần đang có ở chi nhánh giao, phần gom về sẽ được giữ khi chi nhánh nhận hàng
+    for (const it of localLines) {
       reservationDocs.push({
         variantId: it.variantId,
         locationId: order.locationId,
@@ -736,7 +734,10 @@ export const createRentalOrder = async ({
     }
 
     const createdDetails = await RentalOrderDetail.insertMany(detailDocs, { session });
-    await InventoryReservation.insertMany(reservationDocs, { session });
+    if (reservationDocs.length) await InventoryReservation.insertMany(reservationDocs, { session });
+    const consolidationTransfers = plan.needsConsolidation
+      ? await holdConsolidationSources({ plan, locations, order, orderType: 'RentalOrder', session })
+      : [];
 
     // 8. quantityReserved đã tăng ở bước giữ chỗ nguyên tử đầu transaction (reserveStock).
 
@@ -746,6 +747,9 @@ export const createRentalOrder = async ({
 
     // Phát thông báo real-time tới Khách hàng, Quản lý chi nhánh (Branch Manager) và Chủ shop
     notifyNewRentalOrder(order, customerId);
+    if (consolidationTransfers.length) {
+      await notifyConsolidationCreated(order, consolidationTransfers);
+    }
 
     return {
       order,
@@ -1111,7 +1115,8 @@ export const cancelRentalOrder = async ({
     throw new ServiceError(403, 'Bạn không có quyền hủy đơn thuê này', 'FORBIDDEN');
   }
 
-  if (order.rentalStatus !== 'confirmed') {
+  // Khách hủy được cả đơn đang gom hàng nếu chưa có phiếu gom nào xuất kho
+  if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) {
     throw new ServiceError(
       400,
       `Không thể hủy đơn thuê khi đơn đang ở trạng thái [${order.rentalStatus}]`,
@@ -1184,7 +1189,7 @@ export const cancelRentalOrder = async ({
       {
         _id: order._id,
         customerId: orderCustomerId,
-        rentalStatus: 'confirmed',
+        rentalStatus: order.rentalStatus,
         paymentStatus: 'paid',
         depositStatus: 'held',
       },
@@ -1192,6 +1197,7 @@ export const cancelRentalOrder = async ({
       { session }
     );
     if (claimed.matchedCount !== 1) throw new ServiceError(409, 'Đơn thuê vừa được cập nhật bởi người khác, vui lòng tải lại.');
+    if (order.rentalStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
 
     // 1. Hoàn tiền và giải phóng tiền cọc trong Ví nếu đã thanh toán
     if (totalRefund > 0) {

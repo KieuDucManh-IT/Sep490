@@ -2,13 +2,18 @@ import mongoose from 'mongoose';
 
 const stockTransferSchema = new mongoose.Schema({
   transferCode: { type: String, required: true, unique: true, trim: true },
-  direction: { type: String, default: 'central_to_branch', enum: ['central_to_branch', 'branch_to_central'], index: true },
+  direction: { type: String, default: 'central_to_branch', enum: ['central_to_branch', 'branch_to_central', 'branch_to_branch'], index: true },
   fromLocationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   toLocationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   assignedStaffId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   // Phiếu chuyển tiếp phần thiếu thì trỏ về yêu cầu gốc
   parentTransferId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer', default: null, index: true },
+  // Phiếu gom hàng cho đơn của khách: tự duyệt, chỉ hủy theo đơn
+  sourceOrderType: { type: String, enum: ['SalesOrder', 'RentalOrder', null], default: null },
+  sourceOrderId: { type: mongoose.Schema.Types.ObjectId, refPath: 'sourceOrderType', default: null, index: true },
+  // Nơi lấy không đủ món tốt nên xuất ít hơn số cần
+  shortShipReason: { type: String, trim: true, maxlength: 500, default: '' },
   approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   shippedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   receivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

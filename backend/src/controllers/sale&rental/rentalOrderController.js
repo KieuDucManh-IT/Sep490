@@ -51,6 +51,7 @@ export const createOrder = async (req, res, next) => {
       paymentMethod = 'wallet',
       shippingAddress,
       expectedTotalAmount,
+      acceptConsolidation,
     } = req.body;
 
     const result = await service.createRentalOrder({
@@ -64,6 +65,7 @@ export const createOrder = async (req, res, next) => {
       paymentMethod,
       shippingAddress,
       expectedTotalAmount,
+      acceptConsolidation: acceptConsolidation === true,
     });
 
     return res.status(201).json({

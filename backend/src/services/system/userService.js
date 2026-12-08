@@ -138,7 +138,7 @@ export function buildResetPasswordEmailText(user, newPassword) {
   ].join('\n');
 }
 
-export async function listUsers({ role, status, search }) {
+export async function listUsers({ role, status, search, page, limit } = {}) {
   const filter = {};
 
   if (role && role !== 'ALL') {
@@ -156,14 +156,16 @@ export async function listUsers({ role, status, search }) {
     }
   }
 
-  if (status) {
+  if (status && status !== 'ALL') {
     filter.Status = { $regex: new RegExp(`^${status}$`, 'i') };
   }
 
-  if (search) {
+  const trimmedSearch = typeof search === 'string' ? search.trim() : '';
+  if (trimmedSearch) {
     filter.$or = [
-      { FullName: { $regex: search, $options: 'i' } },
-      { Email: { $regex: search, $options: 'i' } },
+      { FullName: { $regex: trimmedSearch, $options: 'i' } },
+      { Email: { $regex: trimmedSearch, $options: 'i' } },
+      { 'Information.Phone': { $regex: trimmedSearch, $options: 'i' } },
     ];
   }
 
@@ -186,7 +188,7 @@ export async function listUsers({ role, status, search }) {
     if (s.managerId) shopByManagerId.set(String(s.managerId), s);
   });
 
-  return users.map((u) => {
+  const enriched = users.map((u) => {
     const cleanRole = cleanRoleStr(u.Role);
     const isOwner = cleanRole === 'shopowner' || cleanRole === 'owner';
 
@@ -221,6 +223,15 @@ export async function listUsers({ role, status, search }) {
       shopCity: shop?.city || null,
     };
   });
+
+  const effectiveLimit = hasPagination ? safeLimit : Math.max(1, totalCount);
+  return {
+    data: enriched,
+    total: totalCount,
+    page: safePage,
+    limit: effectiveLimit,
+    totalPages: Math.max(1, Math.ceil(totalCount / effectiveLimit)),
+  };
 }
 
 export async function findUserDetailById(id) {
@@ -355,16 +366,18 @@ export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
 }
 
 export async function fetchUserStats() {
-  const [total, customers, shopOwners, admins, active, locked] = await Promise.all([
+  const [total, customers, shopOwners, warehouseManagers, admins, active, locked] = await Promise.all([
     User.countDocuments(),
     User.countDocuments({ Role: { $regex: /^customer$/i } }),
     User.countDocuments({ Role: { $regex: /^(shop_owner|shopOwner|SHOP_OWNER|owner)$/i } }),
+    User.countDocuments({ Role: { $regex: /^(warehouse_manager|warehouseManager)$/i } }),
     User.countDocuments({ Role: { $regex: /^admin$/i } }),
     User.countDocuments({ Status: { $regex: /^active$/i } }),
     User.countDocuments({ Status: { $regex: /^locked$/i } }),
   ]);
 
-  return { total, customers, shopOwners, admins, active, locked };
+  const staff = Math.max(0, total - customers);
+  return { total, customers, staff, shopOwners, warehouseManagers, admins, active, locked };
 }
 
 export async function createStaffUser(body) {
@@ -598,8 +611,8 @@ export async function updateStaffUser(id, body) {
 
   const managedShop = isTargetBranchMgr
     ? await Shop.findOne({ managerId: user._id, isDeleted: { $ne: true } })
-        .select('_id name address city')
-        .lean()
+      .select('_id name address city')
+      .lean()
     : null;
 
   const currentShop = isTargetBranchMgr ? (managedShop || null) : null;

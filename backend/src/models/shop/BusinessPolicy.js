@@ -25,7 +25,7 @@ const businessPolicySchema = new mongoose.Schema(
       trim: true,
     },
     returnPolicy: {
-      returnWindowDays: { type: Number, default: 7 }, // Mặc định cho phép trả trong 7 ngày
+      returnWindowDays: { type: Number }, 
       allowReturn: { type: Boolean, default: true }
     },
     isActive: {

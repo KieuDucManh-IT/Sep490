@@ -58,6 +58,7 @@ function getOrderSmartStatus(order, type = 'rental') {
   const displayed = warning?.status || resolved;
   const colorMap = {
     renting: { color: '#0284C7', bg: '#F0F9FF' },
+    awaiting_stock: { color: '#B45309', bg: '#FFF7ED' },
     confirmed: { color: '#2563EB', bg: '#EFF6FF' },
     processing: { color: '#7C3AED', bg: '#F5F3FF' },
     warning: { color: '#D97706', bg: '#FFFBEB' },

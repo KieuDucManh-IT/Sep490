@@ -53,6 +53,7 @@ import Footer from '../../components/Footer';
 import productService from '../../services/productService';
 import chatApi from '../../services/chatApi';
 import { useAuth } from '../../context/AuthContext';
+import useSystemStock from '../../hooks/useSystemStock';
 import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
 import { ORDER_TYPES } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
@@ -742,7 +743,21 @@ export default function ProductDetailPage() {
 
   // Stock for current branch + variant (only valid when NOT checking availability)
   const rawBranchStock = variantStock(currentSelectedBranch, matchedVariant?._id);
-  const availableStock = isCheckingAvailability ? null : rawBranchStock;
+  const branchStock = isCheckingAvailability ? null : rawBranchStock;
+  // Chi nhánh không đủ thì vẫn đặt được tới mức còn trên toàn hệ thống, cửa hàng sẽ gom hàng về
+  const systemStock = useSystemStock({
+    enabled: Boolean(user) && !isCheckingAvailability && (!isRental || dateRangeStatus.isValid),
+    orderType: isRental ? 'rental' : 'sale',
+    variantId: matchedVariant?._id,
+    locationId: branchLocationId,
+    startDate,
+    dueDate,
+    refreshKey: stockRefreshTick,
+  });
+  const availableStock = branchStock === null && !systemStock
+    ? null
+    : Math.max(branchStock || 0, systemStock?.systemAvailable ?? 0);
+  const needsConsolidation = availableStock !== null && quantity > (branchStock || 0);
   const isOutOfStock = !isCheckingAvailability && (availableStock === null || availableStock <= 0);
   const isQtyExceedingStock =
     !isCheckingAvailability && availableStock !== null && availableStock > 0 && quantity > availableStock;
@@ -1622,7 +1637,9 @@ export default function ProductDetailPage() {
                       : availableStock === null
                         ? 'Chưa xác định tồn kho'
                         : !isOutOfStock
-                          ? `Còn hàng (${availableStock} sản phẩm)`
+                          ? systemStock
+                            ? `Còn ${branchStock || 0} tại ${currentSelectedBranch?.name || 'chi nhánh'} · ${availableStock} trên toàn hệ thống`
+                            : `Còn hàng (${availableStock} sản phẩm)`
                           : 'Hết hàng'}
                   </span>
                 </div>
@@ -1700,6 +1717,16 @@ export default function ProductDetailPage() {
                   </div>
                 </div>
               )}
+
+            {!isCheckingAvailability && !isOutOfStock && !isQtyExceedingStock && needsConsolidation && (
+              <div className="pdetail-availability-warning" role="status">
+                <Truck size={15} />
+                <span>
+                  Chi nhánh chỉ còn {branchStock || 0} sản phẩm, phần còn lại sẽ được gom từ nơi khác nên đơn có thể giao
+                  muộn 1–2 ngày.{isRental ? ' Ngày nhận đồ phải cách hôm nay ít nhất 3 ngày.' : ''}
+                </span>
+              </div>
+            )}
 
             {isQtyExceedingStock && (
               <div className="pdetail-availability-warning" role="alert">

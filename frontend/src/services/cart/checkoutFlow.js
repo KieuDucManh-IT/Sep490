@@ -1,5 +1,6 @@
 import { validateCart } from './cartValidationApi';
 import { validateRentalDates } from './cartCalculations';
+import { previewConsolidationApi } from '../orderApi';
 
 export function groupCheckoutItems(items, includeDates = true) {
   const groups = new Map();
@@ -19,7 +20,8 @@ export function groupCheckoutItems(items, includeDates = true) {
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028 */
-export async function quoteCheckout(items) {
+// allowConsolidation: bỏ qua lỗi thiếu tồn ở chi nhánh, phần đó sẽ kiểm bằng xem trước gom hàng
+export async function quoteCheckout(items, { allowConsolidation = false } = {}) {
   const rows = []; const errors = [];
   // Aggregate every selected date range at the branch, matching current reservation semantics.
   for (const group of groupCheckoutItems(items, false)) {
@@ -33,10 +35,42 @@ export async function quoteCheckout(items) {
     const res = await validateCart(payload);
     if (!res?.success || !Array.isArray(res.data?.items) || res.data.items.length !== group.items.length) throw new Error('Không thể xác minh báo giá. Vui lòng thử lại.');
     rows.push(...res.data.items);
-    errors.push(...(res.data.errors || []).map(e => e.message));
+    const itemErrors = (res.data.errors || []).filter(e => !allowConsolidation || e.code !== 'ERR_INSUFFICIENT_STOCK');
+    errors.push(...itemErrors.map(e => e.message));
     if (!res.data.valid && !res.data.errors?.length) errors.push('Một số sản phẩm không còn khả dụng.');
   }
   return { rows, valid: !errors.length, errors, changed: rows.some(row => row.priceChanged) };
+}
+
+const formatDay = (value) => {
+  const [year, month, day] = String(value || '').slice(0, 10).split('-');
+  return day ? `${day}/${month}/${year}` : String(value || '');
+};
+
+// Hỏi backend từng nhóm đơn có cần gom hàng không
+// Trả needsConsolidation và các lỗi chặn đặt: thiếu trên toàn hệ thống, ngày thuê quá sớm
+export async function previewCheckoutGroups(groups, orderType) {
+  const result = { needsConsolidation: false, errors: [] };
+  for (const group of groups) {
+    const res = await previewConsolidationApi({
+      orderType,
+      locationId: String(group.locationId),
+      items: group.items.map(it => ({ variantId: String(it.variantId), quantity: Number(it.quantity) || 1 })),
+      ...(orderType === 'rental' ? { startDate: String(group.startDate), dueDate: String(group.dueDate) } : {}),
+    });
+    const data = res?.data || {};
+    for (const row of data.shortage || []) {
+      const item = group.items.find(it => String(it.variantId) === String(row.variantId));
+      result.errors.push(`${item?.name || 'Sản phẩm'} chỉ còn tối đa ${row.maxQuantity} trên toàn hệ thống.`);
+    }
+    if (!data.needsConsolidation) continue;
+    result.needsConsolidation = true;
+    const earliest = data.earliestRentalStartDate;
+    if (orderType === 'rental' && earliest && String(group.startDate).slice(0, 10) < earliest) {
+      result.errors.push(`Đơn cần gom hàng từ nơi khác nên ngày nhận sớm nhất là ${formatDay(earliest)}. Vui lòng chọn lại ngày thuê.`);
+    }
+  }
+  return result;
 }
 
 export const checkoutFingerprint = items => JSON.stringify(items.map(it => [it.cartItemId, it.variantId, it.quantity, it.selectedBranch?.locationId, it.startDate, it.dueDate, it.salePrice, it.rentalPricePerDay, it.depositAmount]));

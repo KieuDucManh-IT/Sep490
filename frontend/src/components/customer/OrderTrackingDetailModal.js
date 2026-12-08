@@ -29,6 +29,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductReviewModal from './ProductReviewModal';
+import ConsolidationPanel from '../order/ConsolidationPanel';
 import {
   sanitizeTimelineText,
   normalizeShipmentDisplayItems,
@@ -1309,8 +1310,11 @@ export default function OrderTrackingDetailModal({
     (shipment) => shipment?.shipmentType === 'outbound'
   );
   const canCancelSale = !isRental && !saleCancellationBlocked && order.canCancel === true &&
-    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    ['draft', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) &&
     !saleHasOutbound && !order.outboundCreationPending;
+
+  // Đơn thuê đang gom hàng vẫn hủy được, backend chặn khi đã có phiếu gom xuất kho
+  const canCancelRental = isRental && ['confirmed', 'awaiting_stock'].includes(order.rentalStatus);
 
   const orderItems =
     order.items || order.orderDetails || order.details || [];
@@ -1341,7 +1345,7 @@ export default function OrderTrackingDetailModal({
 
     const reason = cancelReason.trim();
 
-    if ((!isRental && !canCancelSale) || (isRental && order.rentalStatus !== 'confirmed')) {
+    if ((!isRental && !canCancelSale) || (isRental && !canCancelRental)) {
       setActionError('Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại.');
       return;
     }
@@ -1559,6 +1563,8 @@ export default function OrderTrackingDetailModal({
             gap: '20px',
           }}
         >
+          <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
+            status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
           {loading && !trackingData ? (
             <div
               style={{
@@ -2000,7 +2006,7 @@ export default function OrderTrackingDetailModal({
             }}
           >
             <div>
-              {((isRental && order.rentalStatus === 'confirmed') || canCancelSale) && (
+              {(canCancelRental || canCancelSale) && (
                 <button
                   type="button"
                   onClick={() => setViewMode('cancel')}

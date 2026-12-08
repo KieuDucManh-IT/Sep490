@@ -1,5 +1,6 @@
 export const RENTAL_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
+  awaiting_stock: { text: 'Đang gom hàng', chipClass: 'processing' },
   confirmed: { text: 'Chờ giao hàng', chipClass: 'confirmed' },
   renting: { text: 'Đang cho thuê', chipClass: 'renting' },
   partially_returned: { text: 'Trả một phần', chipClass: 'partially_returned' },
@@ -10,6 +11,7 @@ export const RENTAL_STATUS_MAP = {
 
 export const SALES_STATUS_MAP = {
   draft: { text: 'Đơn mới', chipClass: 'draft' },
+  awaiting_stock: { text: 'Đang gom hàng', chipClass: 'processing' },
   confirmed: { text: 'Chờ đóng gói', chipClass: 'confirmed' },
   processing: { text: 'Đang chuẩn bị hàng', chipClass: 'processing' },
   shipped: { text: 'Đang giao hàng', chipClass: 'processing' },

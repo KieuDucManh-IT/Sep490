@@ -32,6 +32,21 @@ export const checkoutCartApi = async (data = {}) => {
   return await api.post('/orders/checkout', data);
 };
 
+// Xem trước đơn có cần gom hàng từ nơi khác không
+export const previewConsolidationApi = async (data = {}) => {
+  return await api.post('/orders/consolidation-preview', data);
+};
+
+// Phiếu gom hàng và phần thiếu của một đơn, orderType là sale hoặc rental
+export const getOrderConsolidationApi = async (orderType, id) => {
+  return await api.get(`/orders/consolidation/${orderType}/${id}`);
+};
+
+// Quản lý chi nhánh giao chọn giao phần đang có (partial) hoặc hủy đơn (cancel)
+export const settleConsolidationApi = async (orderType, id, decision) => {
+  return await api.post(`/orders/consolidation/${orderType}/${id}/settle`, { decision });
+};
+
 const orderApi = {
   getRentalOrdersApi,
   getRentalOrderDetailApi,
@@ -41,6 +56,9 @@ const orderApi = {
   getMyRentalOrdersApi,
   getMySaleOrdersApi,
   checkoutCartApi,
+  previewConsolidationApi,
+  getOrderConsolidationApi,
+  settleConsolidationApi,
 };
 
 export default orderApi;

@@ -29,6 +29,7 @@ import {
 import { cancelShipmentApi } from '../../services/shippingApi';
 import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
+import ConsolidationPanel from '../../components/order/ConsolidationPanel';
 import ShipmentReturnModal, {
   SalesDeliveryVideos,
   SalesReturnWorkflow,
@@ -329,6 +330,9 @@ export default function SaleOrderDetailModal({
           </div>
         ) : (
           <>
+            <ConsolidationPanel orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
+              required={order.consolidation?.required} allowSettle={!isReadOnly}
+              onSettled={() => { refetchOrder(); onAction(); }} />
             {(order.orderStatus === 'cancelled' || order.status === 'cancelled') && (
               <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
                 <AlertCircle size={18} className="flex-shrink-0 mt-1" />

@@ -18,11 +18,6 @@ import '../../styles/WarehouseShared.css';
 
 const services = { categories: categoryService, products: productService, variants: productVariantService, suppliers: supplierService };
 const configs = {
-  categories: {
-    service: 'categories', title: 'Loại sản phẩm', fields: [
-      ['parentCategoryId', 'Loại cha', 'relation', false, 'categories', 'name'], ['name', 'Tên loại', 'text', true], ['description', 'Mô tả', 'text'], ['status', 'Trạng thái', 'select', true, ['active:Hoạt động', 'inactive:Ngừng hoạt động']],
-    ]
-  },
   products: {
     service: 'products', title: 'Sản phẩm', multipleFields: ['categoryId'], listFields: [['productCode', 'Mã sản phẩm'], ['name', 'Tên sản phẩm'], ['categoryId', 'Loại sản phẩm'], ['tag', 'Hình thức'], ['quantity', 'Số lượng tồn'], ['status', 'Trạng thái'], ['isSetPrice', 'Định giá']], fields: [
       ['categoryId', 'Loại sản phẩm', 'relation', true, 'categories', 'name'], ['productCode', 'Mã sản phẩm', 'text', true], ['name', 'Tên sản phẩm', 'text', true], ['description', 'Mô tả', 'text'], ['tag', 'Hình thức', 'select', false, ['sale:Bán', 'rental:Cho thuê', 'both:Bán và cho thuê']], ['brand', 'Thương hiệu', 'text'], ['material', 'Chất liệu', 'text'], ['gender', 'Giới tính', 'text'], ['aiTryOn', 'Thử đồ AI', 'select', false, ['true:Có', 'false:Không']], ['status', 'Trạng thái', 'select', true, ['active:Hoạt động', 'inactive:Ngừng hoạt động', 'discontinued:Ngừng kinh doanh']],
@@ -43,39 +38,6 @@ const PricingStatusBadge = ({ isSetPrice }) => (isSetPrice === true
   : <span className="badge bg-warning text-dark">Chờ Shop Owner định giá</span>);
 
 const display = (value) => value == null || value === '' ? '—' : typeof value === 'object' ? value.FullName || value.name || value.code || value._id : String(value);
-const categoryDepth = (category, categories) => {
-  let depth = 0;
-  let parent = category?.parentCategoryId;
-  const seen = new Set([String(category?._id)]);
-  while (parent) {
-    const id = String(parent?._id || parent);
-    if (seen.has(id)) break;
-    seen.add(id);
-    depth += 1;
-    parent = categories.find((item) => String(item._id) === id)?.parentCategoryId;
-  }
-  return depth;
-};
-const orderCategoryTree = (categories) => {
-  const getId = (value) => String(value?._id || value || '');
-  const children = new Map();
-  for (const category of categories) {
-    const parentId = getId(category.parentCategoryId);
-    children.set(parentId, [...(children.get(parentId) || []), category]);
-  }
-  const ordered = [];
-  const visit = (parentId, visited) => {
-    for (const category of (children.get(parentId) || []).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (visited.has(String(category._id))) continue;
-      ordered.push(category);
-      const nextVisited = new Set(visited).add(String(category._id));
-      visit(String(category._id), nextVisited);
-    }
-  };
-  visit('', new Set());
-  for (const category of categories) if (!ordered.some((item) => String(item._id) === String(category._id))) ordered.push(category);
-  return ordered;
-};
 const optionItems = (options) => options.map((option) => { const [value, label] = option.split(':'); return { value, label }; });
 
 export default function WarehouseResourcePage({ resourceOverride }) {
@@ -105,7 +67,6 @@ function WarehouseResourceList({ config }) {
   const [modal, setModal] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expandedCategories, setExpandedCategories] = useState(new Set());
   const [variantProduct, setVariantProduct] = useState(null);
 
   const load = useCallback(async () => {
@@ -150,38 +111,8 @@ function WarehouseResourceList({ config }) {
       return matchesSearch && matchesFilters;
     };
 
-    if (config.service !== "categories") {
-      return rows.filter(matchesQuery);
-    }
-
-    const ordered = orderCategoryTree(rows);
-
-    if (query) {
-      return ordered.filter(matchesQuery);
-    }
-
-    return ordered.filter((row) => {
-      const ancestors = [];
-      let parent = row.parentCategoryId;
-
-      while (parent) {
-        const parentId = String(parent?._id || parent);
-
-        const parentRow = rows.find(
-          (item) => String(item._id) === parentId
-        );
-
-        if (!parentRow) break;
-
-        ancestors.push(parentId);
-        parent = parentRow.parentCategoryId;
-      }
-
-      return ancestors.every((id) =>
-        expandedCategories.has(id)
-      );
-    });
-  }, [rows, query, config, filters, expandedCategories]);
+    return rows.filter(matchesQuery);
+  }, [rows, query, config, filters]);
   const pages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const pageRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
   const visibleFields = config.listFields || config.fields;
@@ -220,9 +151,8 @@ function WarehouseResourceList({ config }) {
             <tbody>
               {loading ? <tr><td colSpan={visibleFields.length + 1}>Đang tải dữ liệu...</td></tr> : pageRows.length ? pageRows.map((row) => (
                 <tr key={row._id}>
-                  {visibleFields.map(([key]) => <td key={key}>{key === 'isSetPrice' ? <PricingStatusBadge isSetPrice={row.isSetPrice} /> : config.service === 'categories' && key === 'name' ? <span style={{ paddingLeft: `${categoryDepth(row, rows) * 20}px`, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{rows.some((item) => String(item.parentCategoryId?._id || item.parentCategoryId || '') === String(row._id)) ? <button type="button" className="wm-category-toggle" aria-label="Mở hoặc thu gọn loại con" onClick={() => setExpandedCategories((old) => { const next = new Set(old); next.has(String(row._id)) ? next.delete(String(row._id)) : next.add(String(row._id)); return next; })}>{expandedCategories.has(String(row._id)) ? '▾' : '▸'}</button> : <span className="wm-category-toggle-spacer" />}<span>{display(row[key])}</span></span> : Array.isArray(row[key]) ? row[key].map(display).join(', ') : display(row[key])}</td>)}
+                  {visibleFields.map(([key]) => <td key={key}>{key === 'isSetPrice' ? <PricingStatusBadge isSetPrice={row.isSetPrice} /> : Array.isArray(row[key]) ? row[key].map(display).join(', ') : display(row[key])}</td>)}
                   <td className="wm-actions">
-                    {!readOnly && config.service === 'categories' && <button type="button" className="secondary" onClick={() => { setExpandedCategories((old) => new Set(old).add(String(row._id))); setModal({ mode: 'create', record: { parentCategoryId: row._id } }); }}>+ Loại con</button>}
                     {config.service === 'products' && <button type="button" className="secondary" onClick={() => setVariantProduct(row)}>Biến thể ({row.variants?.length || 0})</button>}
                     <button type="button" className="secondary" onClick={() => setModal({ mode: 'view', record: row })}>Xem</button>
                     {!readOnly && <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>Sửa</button>}

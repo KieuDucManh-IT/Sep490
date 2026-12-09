@@ -52,6 +52,7 @@ export default function RentalOrderDetailModal({
   const [isReturnShipmentOpen, setIsReturnShipmentOpen] = useState(false);
   const [retryShipment, setRetryShipment] = useState(null);
   const [returnFlowOpen, setReturnFlowOpen] = useState(false);
+  const [deliveryEvidence, setDeliveryEvidence] = useState(null);
 
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
@@ -87,6 +88,7 @@ export default function RentalOrderDetailModal({
     }
 
     setReturnFlowOpen(false);
+    setDeliveryEvidence(null);
     let isMounted = true;
     setLoading(true);
     setError('');
@@ -539,6 +541,8 @@ export default function RentalOrderDetailModal({
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                          disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
+                          title="Chọn đủ hiện vật và tải video đóng hàng ở mục 5 trước khi tạo vận đơn"
                           onClick={() => {
                             setRetryShipment(null);
                             setIsCreateShipmentOpen(true);
@@ -601,7 +605,7 @@ export default function RentalOrderDetailModal({
                         const canRetryThis = !isFinished && (
                           s.shipmentType === 'return'
                             ? (!hasActiveReturn && ['renting', 'partially_returned', 'overdue'].includes(rentalStatus))
-                            : (!hasActiveOutbound && rentalStatus === 'confirmed')
+                            : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && rentalStatus === 'confirmed')
                         );
                         return (
                           <ShipmentTrackingTimeline
@@ -641,6 +645,7 @@ export default function RentalOrderDetailModal({
             <RentalDeliveryVideos
               orderId={orderId}
               readOnly={isReadOnly}
+              onChange={setDeliveryEvidence}
             />
           </>
         )}

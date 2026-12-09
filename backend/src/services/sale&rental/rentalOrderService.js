@@ -18,6 +18,7 @@ import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.
 
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
@@ -1335,10 +1336,9 @@ export const listRentalOrders = async ({
   page = 1,
   limit = 20,
 }) => {
-  const filter = {};
+  const filter = { rentalStatus: operationalRentalFilter(rentalStatus) };
   if (customerId) filter.customerId = customerId;
   if (locationId) filter.locationId = locationId;
-  if (rentalStatus) filter.rentalStatus = rentalStatus;
 
   const pagination = normalizeHistoryPagination(page, limit);
   page = pagination.page;

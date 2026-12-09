@@ -12,6 +12,8 @@ import Footer from '../../components/Footer';
 import OrderTrackingDetailModal from '../../components/customer/OrderTrackingDetailModal';
 import { resolveOrderDisplayStatus } from '../orders/orderUtils';
 import { getRentalOrders, submitRentalDispute } from '../../services/rentalOrderApi';
+import { getMyRentalRequestsApi, getRentalRequestByIdApi } from '../../services/rentalRequestApi';
+import RentalRequestCard from '../../components/customer/RentalRequestCard';
 import { getMySalesOrders } from '../../services/salesOrderApi';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import {
@@ -31,6 +33,7 @@ import '../../styles/RentalOrdersHistory.css';
 
 const RENTAL_TABS = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'pending_requests', label: 'Đang chờ cửa hàng xác nhận' },
   { id: 'awaiting_receipt', label: 'Chờ nhận đồ' },
   { id: 'in_use', label: 'Đang thuê' },
   { id: 'returns', label: 'Trả đồ' },
@@ -98,7 +101,7 @@ export default function RentalOrdersHistoryPage() {
     searchParams.get('tab') === 'sale' ? 'sales' : 'rentals';
 
   const [category, setCategory] = useState(initialCategory);
-  const [activeRentalTab, setActiveRentalTab] = useState('all');
+  const [activeRentalTab, setActiveRentalTab] = useState(() => searchParams.get('status') === 'pending' ? 'pending_requests' : 'all');
   const [activeSaleTab, setActiveSaleTab] = useState('all');
   const [rentalPage, setRentalPage] = useState(1);
   const [salePage, setSalePage] = useState(1);
@@ -156,7 +159,9 @@ export default function RentalOrdersHistoryPage() {
     setRentalError('');
 
     try {
-      const res = await getRentalOrders({ historyStatus: activeRentalTab, page: rentalPage, limit: 5 });
+      const res = activeRentalTab === 'pending_requests'
+        ? await getMyRentalRequestsApi({ page: rentalPage, limit: 5 })
+        : await getRentalOrders({ historyStatus: activeRentalTab, page: rentalPage, limit: 5 });
       if (requestId !== rentalRequestId.current) return;
       const orders = res.data || [];
       setRentalOrders(orders);
@@ -248,9 +253,9 @@ export default function RentalOrdersHistoryPage() {
     }
   }, [targetCode, category, rentalOrders, saleOrders]);
 
-  const displayedRentalOrders = rentalOrders.filter(
-    (o) => o.rentalStatus !== 'draft'
-  );
+  const displayedRentalOrders = activeRentalTab === 'pending_requests'
+    ? rentalOrders
+    : rentalOrders.filter((o) => o.rentalStatus !== 'draft');
 
   const displayedSaleOrders = saleOrders.filter(
     (o) => o.orderStatus !== 'draft'
@@ -402,6 +407,7 @@ export default function RentalOrdersHistoryPage() {
             ) : (
               <div className="rental-history-list">
                 {displayedRentalOrders.map((o) => {
+                  if (activeRentalTab === 'pending_requests') return <RentalRequestCard key={o._id} request={o} />;
                   const statusInfo = getOrderSmartStatus(o, 'rental');
 
                   const items = o.items || o.orderDetails || [];

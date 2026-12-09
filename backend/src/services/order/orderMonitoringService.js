@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
@@ -322,23 +323,24 @@ export const getRentalOrders = async (user, query = {}) => {
   const skip = (page - 1) * limit;
 
   const scope = await resolveLocationScope(user, branchId);
-  const filter = {};
+  const filter = { rentalStatus: operationalRentalFilter() };
 
   if (scope.locationFilter) {
     filter.locationId = scope.locationFilter;
   }
 
-  const activeStatus = (status || rentalStatus || '').trim();
-  if (activeStatus && activeStatus !== 'all') {
+  const selected = status || rentalStatus || '';
+  const selectedList = operationalRentalFilter(selected).$in;
+  const activeStatus = String(selected).trim();
+  if (activeStatus && activeStatus.toLowerCase() !== 'all') {
     if (activeStatus === 'overdue') {
-      filter.$or = [
-        { rentalStatus: 'overdue' },
-        { rentalStatus: 'renting', dueDate: { $lt: new Date() } },
-      ];
+      filter.$or = [{ rentalStatus: 'overdue' }, { rentalStatus: 'renting', dueDate: { $lt: new Date() } }];
+    } else if (activeStatus.includes(',')) {
+      filter.rentalStatus = { $in: selectedList };
     } else if (activeStatus === 'confirmed') {
       filter.rentalStatus = { $in: ['confirmed', 'draft'] };
     } else {
-      filter.rentalStatus = activeStatus;
+      filter.rentalStatus = selectedList.includes(activeStatus) ? activeStatus : { $in: [] };
     }
   }
 
@@ -851,7 +853,7 @@ export const getSalesOrderById = async (user, id) => {
  */
 export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
   const scope = await resolveLocationScope(user, branchId);
-  const matchRental = scope.locationFilter ? { locationId: scope.locationFilter } : {};
+  const matchRental = { ...(scope.locationFilter ? { locationId: scope.locationFilter } : {}), rentalStatus: operationalRentalFilter() };
   const matchSales = scope.locationFilter ? { locationId: scope.locationFilter } : {};
 
   const [rentalAgg, salesAgg] = await Promise.all([
@@ -985,7 +987,7 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
 export const getCustomerRentalOrders = async (user, query = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để xem đơn thuê.', 401);
 
-  const filter = { customerId: user._id };
+  const filter = { customerId: user._id, rentalStatus: operationalRentalFilter() };
   if (query.status && query.status !== 'all') {
     if (query.status === 'overdue') {
       filter.$or = [
@@ -997,7 +999,7 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
     } else if (query.status === 'returned') {
       filter.rentalStatus = { $in: ['returned', 'partially_returned'] };
     } else {
-      filter.rentalStatus = query.status;
+      filter.rentalStatus = operationalRentalFilter(query.status);
     }
   }
   if (query.search && String(query.search).trim()) {

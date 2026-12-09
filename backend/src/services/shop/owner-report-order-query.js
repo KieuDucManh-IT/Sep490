@@ -1,9 +1,10 @@
+import { OPERATIONAL_STATUSES, REVENUE_STATUSES, REQUEST_STATUS } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { buildOwnerReportBuckets } from './owner-report-time-window.js';
 import { createReportMetric, sumIntegerVnd } from './owner-report-presenter.js';
 
-const STATES = { rental: ['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'], sales: ['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] };
+const STATES = { rental: [...OPERATIONAL_STATUSES, REQUEST_STATUS], sales: ['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] };
 const sourceError = () => Object.assign(new Error('Nguồn báo cáo đơn không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
 const safe = (value) => Number.isSafeInteger(value) && value >= 0;
 const emptyCell = () => ({ count: 0n, value: 0n, known: 0n, bad: 0n, dates: 0n, unknown: 0n });
@@ -37,7 +38,7 @@ function addRow(summary, row, channel) {
   const cell = summary[channel];
   if (!STATES[channel].includes(row._id.status)) { cell.unknown += count; return; }
   summary.statuses[channel][row._id.status] += count;
-  if (['draft', 'cancelled'].includes(row._id.status)) return;
+  if (channel === 'rental' ? !REVENUE_STATUSES.includes(row._id.status) : ['draft', 'cancelled'].includes(row._id.status)) return;
   cell.count += count;
   if (!safe(row.value) || !safe(row.invalidAmounts) || row.invalidAmounts > row.count) { cell.bad += count; return; }
   cell.value += BigInt(row.value);

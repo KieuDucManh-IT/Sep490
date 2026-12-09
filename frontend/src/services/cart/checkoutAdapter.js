@@ -2,13 +2,16 @@
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-016
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-017
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-018
+ * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028
+ * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032
  * @ears .sdd/features/shopping-cart/SPEC.md#NFR-SEC-01
- * Frozen Contract: checkoutPayloadAdapter v1.0.0
- * Adapter to package client cart state into standardized CheckoutPayload contract
+ * Adapter to package client cart state into standardized CheckoutPayload and frozen rental-request payloads
  */
 
 import { ORDER_TYPES } from './cartTypes';
 import { calculateCartSubtotals } from './cartCalculations';
+
+const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 /**
  * Tạo CheckoutPayload chuẩn hóa từ trạng thái giỏ hàng
@@ -22,8 +25,6 @@ export function createCheckoutPayload(cartState = {}) {
     .filter((item) => item.orderType === ORDER_TYPES.RENTAL)
     .map((item) => ({
       cartItemId: item.cartItemId,
-      selectedBranch: item.selectedBranch || null,
-      locationId: item.selectedBranch?.locationId || null,
       productId: String(item.productId || ''),
       variantId: String(item.variantId || ''),
       sku: String(item.sku || ''),
@@ -31,12 +32,12 @@ export function createCheckoutPayload(cartState = {}) {
       size: String(item.size || ''),
       color: String(item.color || ''),
       thumbnailImage: String(item.thumbnailImage || ''),
-      quantity: Math.max(1, Number(item.quantity) || 1),
+      quantity: item.quantity,
       startDate: String(item.startDate || ''),
       dueDate: String(item.dueDate || ''),
-      rentalDays: Math.max(1, Number(item.rentalDays) || 1),
-      rentalPricePerDay: Math.max(0, Number(item.rentalPricePerDay) || 0),
-      depositPerUnit: Math.max(0, Number(item.depositAmount) || 0),
+      rentalDays: item.rentalDays,
+      rentalPricePerDay: item.rentalPricePerDay,
+      depositPerUnit: item.depositAmount,
     }));
 
   const saleItems = items
@@ -52,24 +53,36 @@ export function createCheckoutPayload(cartState = {}) {
       size: String(item.size || ''),
       color: String(item.color || ''),
       thumbnailImage: String(item.thumbnailImage || ''),
-      quantity: Math.max(1, Number(item.quantity) || 1),
-      salePrice: Math.max(0, Number(item.salePrice) || 0),
+      quantity: item.quantity,
+      salePrice: item.salePrice,
     }));
 
   const calculatedSubtotals = calculateCartSubtotals(items);
 
   return {
+    ok: calculatedSubtotals.ok,
+    errorCode: calculatedSubtotals.errorCode,
+    errorMessage: calculatedSubtotals.errorMessage,
     contractVersion: '1.0.0',
     createdAt: new Date().toISOString(),
+    locationId: cartState.locationId || cartState.selectedBranch?.locationId || null,
     rentalItems,
     saleItems,
-    summary: {
-      rentalFeeSubtotal: calculatedSubtotals.rentalFeeSubtotal,
-      depositSubtotal: calculatedSubtotals.depositSubtotal,
-      saleSubtotal: calculatedSubtotals.saleSubtotal,
-      grandTotal: calculatedSubtotals.grandTotal,
-      totalItemCount: calculatedSubtotals.totalItemCount,
-    },
+    summary: calculatedSubtotals.ok
+      ? {
+          rentalFeeSubtotal: calculatedSubtotals.rentalFeeSubtotal,
+          depositSubtotal: calculatedSubtotals.depositSubtotal,
+          saleSubtotal: calculatedSubtotals.saleSubtotal,
+          grandTotal: calculatedSubtotals.grandTotal,
+          totalItemCount: calculatedSubtotals.totalItemCount,
+        }
+      : {
+          rentalFeeSubtotal: null,
+          depositSubtotal: null,
+          saleSubtotal: null,
+          grandTotal: null,
+          totalItemCount: null,
+        },
   };
 }
 
@@ -85,6 +98,10 @@ export function validateCheckoutPayload(payload) {
     return { isValid: false, errors: ['Payload rỗng hoặc không đúng định dạng.'] };
   }
 
+  if (payload.ok === false) {
+    errors.push(payload.errorMessage || 'Dữ liệu tính toán không hợp lệ hoặc vượt giới hạn an toàn.');
+  }
+
   const rentalItems = Array.isArray(payload.rentalItems) ? payload.rentalItems : [];
   const saleItems = Array.isArray(payload.saleItems) ? payload.saleItems : [];
 
@@ -92,35 +109,19 @@ export function validateCheckoutPayload(payload) {
     errors.push('Giỏ hàng trống. Vui lòng chọn ít nhất một sản phẩm để thanh toán.');
   }
 
-  // Validate rental items
   for (let i = 0; i < rentalItems.length; i++) {
     const it = rentalItems[i];
-    if (!it.variantId) {
-      errors.push(`Mục thuê thứ ${i + 1} thiếu thông tin biến thể sản phẩm (variantId).`);
-    }
-    if (!it.startDate || !it.dueDate) {
-      errors.push(`Mục thuê thứ ${i + 1} chưa chọn đủ ngày nhận hoặc ngày trả.`);
-    }
-    if (it.rentalDays < 1) {
-      errors.push(`Mục thuê thứ ${i + 1} có số ngày thuê không hợp lệ.`);
-    }
-    if (it.quantity < 1) {
-      errors.push(`Mục thuê thứ ${i + 1} có số lượng nhỏ hơn 1.`);
-    }
+    if (!it.variantId) errors.push(`Mục thuê thứ ${i + 1} thiếu thông tin biến thể sản phẩm (variantId).`);
+    if (!it.startDate || !it.dueDate) errors.push(`Mục thuê thứ ${i + 1} chưa chọn đủ ngày nhận hoặc ngày trả.`);
+    if (!isSafeNonNegativeInt(it.rentalDays) || it.rentalDays < 1) errors.push(`Mục thuê thứ ${i + 1} có số ngày thuê không hợp lệ.`);
+    if (!isSafeNonNegativeInt(it.quantity) || it.quantity < 1) errors.push(`Mục thuê thứ ${i + 1} có số lượng nhỏ hơn 1.`);
   }
 
-  // Validate sale items
   for (let i = 0; i < saleItems.length; i++) {
     const it = saleItems[i];
-    if (!it.variantId) {
-      errors.push(`Mục mua thứ ${i + 1} thiếu thông tin biến thể sản phẩm (variantId).`);
-    }
-    if (it.quantity < 1) {
-      errors.push(`Mục mua thứ ${i + 1} có số lượng nhỏ hơn 1.`);
-    }
-    if (it.salePrice < 0) {
-      errors.push(`Mục mua thứ ${i + 1} có đơn giá không hợp lệ.`);
-    }
+    if (!it.variantId) errors.push(`Mục mua thứ ${i + 1} thiếu thông tin biến thể sản phẩm (variantId).`);
+    if (!isSafeNonNegativeInt(it.quantity) || it.quantity < 1 || it.quantity > 99) errors.push(`Mục mua thứ ${i + 1} có số lượng không hợp lệ.`);
+    if (!isSafeNonNegativeInt(it.salePrice)) errors.push(`Mục mua thứ ${i + 1} có đơn giá không hợp lệ.`);
   }
 
   return {
@@ -130,42 +131,130 @@ export function validateCheckoutPayload(payload) {
 }
 
 /**
- * Tạo Payload chuẩn hóa cho đơn mua hàng (SalesOrder)
+ * Tạo Payload chuẩn hóa cho đơn mua hàng (SalesOrder) — giữ nguyên behavior mua
  * @param {Object} cartState - Trạng thái từ useCartStore hoặc { items, ... }
  * @returns {Object} SaleCheckoutPayload
  */
 export function createSaleCheckoutPayload(cartState = {}) {
-  const items = Array.isArray(cartState.items) ? cartState.items : [];
-  const saleItems = items
-    .filter((item) => item.orderType === ORDER_TYPES.SALE)
-    .map((item) => ({
-      cartItemId: item.cartItemId,
-      productId: String(item.productId || ''),
-      variantId: String(item.variantId || ''),
-      sku: String(item.sku || ''),
-      name: String(item.name || ''),
-      size: String(item.size || ''),
-      color: String(item.color || ''),
-      thumbnailImage: String(item.thumbnailImage || ''),
-      quantity: Math.max(1, Number(item.quantity) || 1),
-      salePrice: Math.max(0, Number(item.salePrice) || 0),
-      selectedBranch: item.selectedBranch || null,
-      locationId: item.selectedBranch?.locationId ? String(item.selectedBranch.locationId) : null,
-      note: item.note || '',
-    }));
+  const rawItems = Array.isArray(cartState.items) ? cartState.items : [];
+  const saleSourceItems = rawItems.filter((item) => item.orderType === ORDER_TYPES.SALE);
+  const saleItems = saleSourceItems.map((item) => ({
+    cartItemId: item.cartItemId,
+    productId: String(item.productId || ''),
+    variantId: String(item.variantId || ''),
+    sku: String(item.sku || ''),
+    name: String(item.name || ''),
+    size: String(item.size || ''),
+    color: String(item.color || ''),
+    thumbnailImage: String(item.thumbnailImage || ''),
+    quantity: item.quantity,
+    salePrice: item.salePrice,
+    selectedBranch: item.selectedBranch || null,
+    locationId: item.selectedBranch?.locationId ? String(item.selectedBranch.locationId) : null,
+    note: item.note || '',
+  }));
 
-  const calculatedSubtotals = calculateCartSubtotals(items);
+  const calculatedSubtotals = calculateCartSubtotals(saleSourceItems);
 
   return {
+    ok: calculatedSubtotals.ok,
+    errorCode: calculatedSubtotals.errorCode,
+    errorMessage: calculatedSubtotals.errorMessage,
     contractVersion: '1.0.0',
     createdAt: new Date().toISOString(),
     saleItems,
-    summary: {
-      subtotal: calculatedSubtotals.saleSubtotal,
-      shippingFee: 0,
-      totalAmount: calculatedSubtotals.saleSubtotal,
-      totalItemCount: saleItems.reduce((acc, it) => acc + it.quantity, 0),
-    },
+    summary: calculatedSubtotals.ok
+      ? {
+          subtotal: calculatedSubtotals.saleSubtotal,
+          shippingFee: 0,
+          totalAmount: calculatedSubtotals.saleSubtotal,
+          totalItemCount: calculatedSubtotals.totalItemCount,
+        }
+      : {
+          subtotal: null,
+          shippingFee: null,
+          totalAmount: null,
+          totalItemCount: null,
+        },
   };
 }
 
+/**
+ * Đóng gói payload gửi POST /api/rental-requests theo contract 4.0.0.
+ * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-023
+ * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028
+ * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032
+ */
+export function buildRentalRequestPayload({
+  requestKey,
+  expectedTotalAmount,
+  paymentConfirmed,
+  deliveryRiskAccepted = false,
+  locationId,
+  startDate,
+  dueDate,
+  items = [],
+  shippingAddress = {},
+  note = '',
+} = {}) {
+  if (paymentConfirmed !== true || typeof deliveryRiskAccepted !== 'boolean') {
+    return { ok: false, errorCode: 'ERR_PAYMENT_NOT_CONFIRMED', errorMessage: 'Vui lòng xác nhận số tiền thanh toán.' };
+  }
+  if (!requestKey || typeof requestKey !== 'string' || !requestKey.trim()) {
+    return { ok: false, errorCode: 'ERR_MISSING_REQUEST_KEY', errorMessage: 'Thiếu mã định danh yêu cầu thuê.' };
+  }
+  if (!isSafeNonNegativeInt(expectedTotalAmount)) {
+    return { ok: false, errorCode: 'ERR_UNSAFE_TOTAL', errorMessage: 'Tổng tiền dự kiến không hợp lệ hoặc vượt giới hạn an toàn.' };
+  }
+  if (!locationId || !/^[0-9a-fA-F]{24}$/.test(String(locationId).trim())) {
+    return { ok: false, errorCode: 'ERR_INVALID_LOCATION', errorMessage: 'Vui lòng chọn chi nhánh tiếp nhận hợp lệ.' };
+  }
+  const phone = String(shippingAddress?.phone || '').trim();
+  if (!/^[0-9]{10}$/.test(phone)) {
+    return { ok: false, errorCode: 'ERR_INVALID_PHONE', errorMessage: 'Số điện thoại người nhận phải gồm đúng 10 chữ số.' };
+  }
+  const receiverName = String(shippingAddress?.receiverName || '').trim();
+  if (!receiverName) {
+    return { ok: false, errorCode: 'ERR_INVALID_RECEIVER', errorMessage: 'Vui lòng nhập họ và tên người nhận trang phục.' };
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: false, errorCode: 'ERR_EMPTY_ITEMS', errorMessage: 'Nhóm yêu cầu thuê không có sản phẩm.' };
+  }
+  const normalizedItems = [];
+  for (const it of items) {
+    if (!it?.variantId || !isSafeNonNegativeInt(it.quantity) || it.quantity < 1) {
+      return { ok: false, errorCode: 'ERR_INVALID_QUANTITY', errorMessage: 'Số lượng hoặc biến thể thuê không hợp lệ.' };
+    }
+    normalizedItems.push({ variantId: String(it.variantId), quantity: it.quantity });
+  }
+  const trimmedNote = typeof note === 'string' ? note.trim() : '';
+
+  return {
+    ok: true,
+    errorCode: null,
+    errorMessage: null,
+    payload: {
+      requestKey: requestKey.trim(),
+      expectedTotalAmount,
+      paymentConfirmed,
+      deliveryRiskAccepted,
+      locationId: String(locationId).trim(),
+      startDate: String(startDate),
+      dueDate: String(dueDate),
+      items: normalizedItems,
+      shippingAddress: {
+        receiverName,
+        phone,
+        street: String(shippingAddress?.street || '').trim(),
+        ward: String(shippingAddress?.ward || '').trim(),
+        district: String(shippingAddress?.district || '').trim(),
+        city: String(shippingAddress?.city || '').trim(),
+        provinceId: shippingAddress?.provinceId ? Number(shippingAddress.provinceId) : null,
+        districtId: shippingAddress?.districtId ? Number(shippingAddress.districtId) : null,
+        wardCode: shippingAddress?.wardCode ? String(shippingAddress.wardCode).trim() : null,
+        isNewAddress: shippingAddress?.isNewAddress !== false,
+      },
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+    },
+  };
+}

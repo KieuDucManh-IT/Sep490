@@ -1,4 +1,5 @@
-import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint } from '../../services/cart/checkoutFlow';
+import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint, buildRequestPayload, pendingCheckout, retryPendingGroup, recoverPendingCheckout } from '../../services/cart/checkoutFlow';
+import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
 /**
  * Checkout Page — Rental-only checkout flow
  * Haute Couture design tokens, zero native dialogs, zero emoji, zero axios.
@@ -10,7 +11,6 @@ import {
   ArrowLeft,
   MapPin,
   FileText,
-  Wallet,
   ShieldCheck,
   AlertTriangle,
   CheckCircle2,
@@ -22,10 +22,11 @@ import {
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { useAuth } from '../../context/AuthContext';
 import { useCartStore } from '../../stores/useCartStore';
 import { ORDER_TYPES } from '../../services/cart/cartTypes';
-import { formatCurrencyVND, validateRentalDates } from '../../services/cart/cartCalculations';
-import { createRentalOrder } from '../../services/rentalOrderApi';
+import { calculateCartSubtotals, calculateRentalLineTotals, formatCurrencyVND, validateRentalDates } from '../../services/cart/cartCalculations';
+import { createRentalRequestApi, checkRentalRequestApi, getRentalRequestByKeyApi } from '../../services/rentalRequestApi';
 import GhnAddressSelector from '../../components/common/GhnAddressSelector';
 import '../../styles/Cart.css';
 
@@ -33,9 +34,24 @@ const formatSuccessAmount = (amount) => new Intl.NumberFormat('vi-VN').format(Nu
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const { user = null, loading: authLoading = false, authError = '' } = useAuth() || {};
   const submissionLock = useRef(false);
+  const profileOwnerId = user?._id || user?.id || null;
+  const activeOwnerIdRef = useRef(profileOwnerId);
+  activeOwnerIdRef.current = profileOwnerId;
+  const lastOwnerIdRef = useRef(profileOwnerId);
+  const touchedFieldsRef = useRef({ receiverName: false, phone: false });
+  const seededFieldsRef = useRef({ receiverName: false, phone: false });
   const [createdOrders, setCreatedOrders] = useState([]);
-  const { items, removeItems } = useCartStore();
+  const {
+    items,
+    hasInvalidCalculation,
+    hasCorruptStorage,
+    cartError,
+  } = useCartStore();
+  const [selectedBranch, setSelectedBranch] = useState(null);
+  const selectedBranchRef = useRef(null);
+  const quoteRequestSequence = useRef(0);
 
   // All rental items from cart (memoized)
   const rentalItems = useMemo(
@@ -94,26 +110,76 @@ export default function CheckoutPage() {
 
   const resolvingBranches = false;
 
-  // ── Summary totals for selected items only ─────────────────────────────────
-  const { rentalFeeSubtotal, depositSubtotal } = useMemo(() => {
-    let rental = 0;
-    let deposit = 0;
-    for (const it of selectedItems) {
-      rental += it.lineRentalFee || 0;
-      deposit += it.lineDeposit || it.depositAmount || 0;
-    }
-    return { rentalFeeSubtotal: rental, depositSubtotal: deposit };
-  }, [selectedItems]);
-
-  const rentalTotal = rentalFeeSubtotal + depositSubtotal;
+  // ── Summary totals for selected items only (explicit safe-integer result gate) ──
+  const subtotalCheck = useMemo(() => calculateCartSubtotals(selectedItems), [selectedItems]);
+  const hasTotalsError = Boolean(hasInvalidCalculation || hasCorruptStorage || !subtotalCheck.ok);
+  const rentalFeeSubtotal = hasTotalsError ? null : subtotalCheck.rentalFeeSubtotal;
+  const depositSubtotal = hasTotalsError ? null : subtotalCheck.depositSubtotal;
+  const rentalTotal = hasTotalsError
+    ? null
+    : subtotalCheck.rentalFeeSubtotal + subtotalCheck.depositSubtotal;
+  const totalsErrorMessage = hasCorruptStorage
+    ? (cartError || 'Dữ liệu giỏ hàng bị lỗi. Vui lòng quay lại giỏ hàng để xử lý.')
+    : !subtotalCheck.ok
+      ? (subtotalCheck.errorMessage || 'Tổng tiền không hợp lệ hoặc vượt giới hạn an toàn.')
+      : (hasInvalidCalculation ? (cartError || 'Tổng tiền không hợp lệ.') : '');
 
   // Form state
   const [note, setNote] = useState('');
+  const [quoting, setQuoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const activeSubmitSeqRef = useRef(0);
   const [submitError, setSubmitError] = useState('');
   const [validationError, setValidationError] = useState('');
   const [successModal, setSuccessModal] = useState(false);
   const [confirmedOrderId, setConfirmedOrderId] = useState(null);
+  const [recoveryVersion, setRecoveryVersion] = useState(0);
+  const [review, setReview] = useState(null);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [deliveryRiskAccepted, setDeliveryRiskAccepted] = useState(false);
+  const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems, recoveryVersion]);
+  const sendRequestGroup = group => {
+    if (!profileOwnerId || activeOwnerIdRef.current !== profileOwnerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
+    return createRentalRequestApi(buildRequestPayload(group, group.requestKey));
+  };
+  const acceptRequest = (group, request) => {
+    const applied = useCartStore.getState().decrementSubmittedItems(group.items, group.requestKey);
+    if (!applied.success) throw new Error(applied.errorMessage || 'Chưa thể cập nhật giỏ. Vui lòng tra lại kết quả.');
+    setCreatedOrders(previous => [...previous, request]);
+    setRecoveryVersion(value => value + 1);
+  };
+  const retryRequest = async () => {
+    if (submissionLock.current || authLoading || authError) return;
+    submissionLock.current = true;
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const requests = await retryPendingGroup(rentalItems, sendRequestGroup, acceptRequest, { ownerId: profileOwnerId });
+      setConfirmedOrderId(requests[requests.length - 1]?._id);
+      setSubmitError('Đã xác định kết quả nhóm yêu cầu trước. Kiểm tra các sản phẩm còn lại trước khi gửi tiếp.');
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      submissionLock.current = false;
+      setSubmitting(false);
+      setRecoveryVersion(value => value + 1);
+    }
+  };
+  const recoverRequest = async () => {
+    if (submissionLock.current || authLoading || authError) return;
+    submissionLock.current = true;
+    setSubmitting(true);
+    try {
+      await recoverPendingCheckout(rentalItems, getRentalRequestByKeyApi, acceptRequest);
+      setSubmitError('Đã khôi phục kết quả yêu cầu. Các sản phẩm chưa gửi vẫn được giữ trong giỏ.');
+    } catch (error) {
+      setSubmitError(error.status === 404 ? 'Chưa tìm thấy yêu cầu đã hoàn tất. Giữ nguyên mã và thử lại yêu cầu cũ; chưa gửi nhu cầu mới.' : error.message);
+    } finally {
+      submissionLock.current = false;
+      setSubmitting(false);
+      setRecoveryVersion(value => value + 1);
+    }
+  };
 
   // Shipping Address state
   const [shippingAddress, setShippingAddress] = useState({
@@ -130,8 +196,55 @@ export default function CheckoutPage() {
   });
 
   const handleAddressChange = (field, value) => {
+    if (field === 'receiverName' || field === 'phone') {
+      touchedFieldsRef.current[field] = true;
+    }
     setShippingAddress((prev) => ({ ...prev, [field]: value }));
   };
+
+  /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032 */
+  useEffect(() => {
+    if (submissionLock.current || submitting) return;
+
+    if (lastOwnerIdRef.current !== profileOwnerId) {
+      lastOwnerIdRef.current = profileOwnerId;
+      touchedFieldsRef.current = { receiverName: false, phone: false };
+      seededFieldsRef.current = { receiverName: false, phone: false };
+      setShippingAddress((prev) => ({
+        ...prev,
+        receiverName: '',
+        phone: '',
+      }));
+    }
+
+    if (authLoading || authError || !user) return;
+
+    const rawName = typeof user.fullName === 'string' && user.fullName.trim() !== ''
+      ? user.fullName.trim()
+      : '';
+    const rawPhoneValue = user?.information?.[0]?.Phone;
+    const rawPhone = typeof rawPhoneValue === 'string' && rawPhoneValue.trim() !== ''
+      ? rawPhoneValue
+      : '';
+
+    const shouldSeedName = Boolean(
+      rawName && !touchedFieldsRef.current.receiverName && !seededFieldsRef.current.receiverName
+    );
+    const shouldSeedPhone = Boolean(
+      rawPhone && !touchedFieldsRef.current.phone && !seededFieldsRef.current.phone
+    );
+
+    if (!shouldSeedName && !shouldSeedPhone) return;
+
+    if (shouldSeedName) seededFieldsRef.current.receiverName = true;
+    if (shouldSeedPhone) seededFieldsRef.current.phone = true;
+
+    setShippingAddress((prev) => ({
+      ...prev,
+      ...(shouldSeedName ? { receiverName: rawName } : {}),
+      ...(shouldSeedPhone ? { phone: rawPhone } : {}),
+    }));
+  }, [user, authLoading, authError, profileOwnerId, submitting]);
 
   const handleDivisionsChange = useCallback((divisionData) => {
     setShippingAddress((prev) => ({
@@ -146,17 +259,37 @@ export default function CheckoutPage() {
     }));
   }, []);
 
-  // Lấy chi nhánh từ các selected items
-  const branchesInCart = useMemo(() => {
-    const seen = new Map();
-    for (const it of selectedItems) {
-      const locId = it.selectedBranch?.locationId;
-      if (locId && !seen.has(String(locId))) {
-        seen.set(String(locId), it.selectedBranch);
-      }
+  const handleBranchChange = useCallback((branch) => {
+    selectedBranchRef.current = branch;
+    setSelectedBranch(branch);
+    quoteRequestSequence.current += 1;
+    if (!submitting) {
+      submissionLock.current = false;
+      setQuoting(false);
     }
-    return Array.from(seen.values());
-  }, [selectedItems]);
+    setValidationError('');
+    setSubmitError('');
+  }, [submitting]);
+
+  const itemsQuoteKey = useMemo(
+    () => checkoutFingerprint(selectedItems, { locationId: selectedBranch?.locationId || '' }),
+    [selectedItems, selectedBranch?.locationId]
+  );
+  const reviewKey = JSON.stringify([
+    selectedItems.map(item => [item.cartItemId, item.variantId, item.quantity, item.orderType, item.startDate, item.dueDate]),
+    selectedBranch?.locationId || null, shippingAddress, note, profileOwnerId,
+  ]);
+
+  useEffect(() => {
+    setReview(null);
+    setPaymentConfirmed(false);
+    setDeliveryRiskAccepted(false);
+    quoteRequestSequence.current += 1;
+  }, [reviewKey]);
+
+  useEffect(() => {
+    quoteRequestSequence.current += 1;
+  }, [itemsQuoteKey, shippingAddress.phone]);
 
   // Validate dates
   const validateDates = useCallback(() => {
@@ -170,27 +303,41 @@ export default function CheckoutPage() {
     return '';
   }, [selectedItems]);
 
-  // Validate locations and variants
+  // Validate common rental branch and item variants
   const validateItems = useCallback(() => {
+    const commonLocId = selectedBranch?.locationId;
+    if (!commonLocId || !/^[0-9a-fA-F]{24}$/.test(String(commonLocId))) {
+      return 'Vui lòng chọn chi nhánh tiếp nhận cho đơn thuê.';
+    }
     for (const item of selectedItems) {
-      const locId = item.selectedBranch?.locationId;
-      if (!locId || !/^[0-9a-fA-F]{24}$/.test(String(locId))) {
-        return `Sản phẩm "${item.name}" chưa xác định được chi nhánh khả dụng. Vui lòng thử lại sau giây lát.`;
-      }
       if (!item.variantId || !/^[0-9a-fA-F]{24}$/.test(String(item.variantId))) {
         return `Biến thể của sản phẩm "${item.name}" chưa hợp lệ. Vui lòng thêm lại sản phẩm vào giỏ hàng.`;
       }
     }
     return '';
-  }, [selectedItems]);
+  }, [selectedItems, selectedBranch]);
 
   // Submit handler
-  const handleSubmit = async () => {
+  const handleSubmit = async (stage = 'check') => {
     if (submissionLock.current) return;
     setSubmitError('');
     setValidationError('');
 
     if (!hasSelectedItems) return;
+
+    if (authLoading) {
+      setValidationError('Đang tải thông tin tài khoản, vui lòng thử lại sau giây lát.');
+      return;
+    }
+    if (authError) {
+      setValidationError(authError);
+      return;
+    }
+
+    if (hasTotalsError) {
+      setValidationError(totalsErrorMessage || 'Tổng tiền giỏ hàng không hợp lệ.');
+      return;
+    }
 
     const dateError = validateDates();
     if (dateError) {
@@ -208,6 +355,7 @@ export default function CheckoutPage() {
       setValidationError('Vui lòng nhập họ và tên người nhận trang phục.');
       return;
     }
+    // /bắt đầu regex js/ ^start (03|05|07|09)[0-9]{8}$
     if (!/^[0-9]{10}$/.test(shippingAddress.phone.trim())) {
       setValidationError('Số điện thoại người nhận phải gồm đúng 10 chữ số.');
       return;
@@ -225,72 +373,94 @@ export default function CheckoutPage() {
       return;
     }
 
+    const seq = ++quoteRequestSequence.current;
+    activeSubmitSeqRef.current = seq;
     submissionLock.current = true;
-    setSubmitting(true);
+    setQuoting(true);
+    let paymentStarted = false;
 
     try {
+      const branchId = String(selectedBranch.locationId);
       const snapshot = selectedItems;
-      const fingerprint = checkoutFingerprint(snapshot);
-      const quote = await quoteCheckout(snapshot);
+      const fingerprint = checkoutFingerprint(snapshot, { locationId: branchId });
+      const quote = await quoteCheckout(snapshot, { locationId: branchId });
+      if (seq !== quoteRequestSequence.current) return;
       const ids = new Set(snapshot.map(it => it.cartItemId));
       const current = useCartStore.getState().items.filter(it => ids.has(it.cartItemId));
-      if (checkoutFingerprint(current) !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
-      useCartStore.getState().applyQuote(quote.rows);
+      const latestBranchId = String(selectedBranchRef.current?.locationId || '');
+      if (latestBranchId !== branchId || checkoutFingerprint(current, { locationId: latestBranchId }) !== fingerprint) {
+        throw new Error('Giỏ hàng hoặc chi nhánh đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
+      }
+      const applied = useCartStore.getState().applyQuote(quote.rows);
+      if (applied && !applied.success) {
+        setValidationError(applied.errorMessage || 'Giá báo không hợp lệ.');
+        return;
+      }
       if (!quote.valid) { setValidationError(quote.errors.join(' ')); return; }
+      if (quote.summary && (!Number.isSafeInteger(quote.summary.grandTotal) || quote.summary.grandTotal < 0)) {
+        setValidationError('Tổng tiền báo giá không hợp lệ hoặc vượt giới hạn an toàn.');
+        return;
+      }
       if (quote.changed) { setValidationError('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới và bấm đặt hàng lần nữa để xác nhận.'); return; }
-      const orders = await submitCheckoutGroups(groupCheckoutItems(snapshot), async (group) => {
-        const payload = {
-          locationId: String(group.locationId),
-          expectedTotalAmount: group.items.reduce((sum, it) => { const price = quote.rows.find(row => row.cartItemId === it.cartItemId).authoritative; return sum + price.lineTotal + price.lineDeposit; }, 0),
-          startDate: String(group.startDate),
-          dueDate: String(group.dueDate),
-          items: group.items.map((it) => ({
-            variantId: String(it.variantId),
-            quantity: Number(it.quantity) || 1,
-            ...(it.note ? { note: it.note } : {}),
-          })),
-          paymentMethod: 'wallet',
-          shippingAddress: {
-            receiverName: shippingAddress.receiverName.trim(),
-            phone: shippingAddress.phone.trim(),
-            street: shippingAddress.street.trim(),
-            ward: shippingAddress.ward.trim(),
-            district: shippingAddress.district.trim(),
-            city: shippingAddress.city.trim(),
-            provinceId: shippingAddress.provinceId ? Number(shippingAddress.provinceId) : null,
-            districtId: shippingAddress.districtId ? Number(shippingAddress.districtId) : null,
-            wardCode: shippingAddress.wardCode ? String(shippingAddress.wardCode).trim() : null,
-            isNewAddress: true,
-          },
-          ...(note.trim() ? { note: note.trim() } : {}),
-        };
-        return createRentalOrder(payload);
-      }, (group, order) => {
-        removeItems(group.items.map(it => it.cartItemId));
-        setCreatedOrders(previous => [...previous, order]);
+      const groupedItems = groupCheckoutItems(snapshot, true, { locationId: branchId });
+      const assessment = await checkRentalRequestApi({ locationId: branchId, groups: groupedItems.map(group => ({
+        startDate: group.startDate, dueDate: group.dueDate,
+        items: group.items.map(({ variantId, quantity }) => ({ variantId, quantity })),
+      })) });
+      if (seq !== quoteRequestSequence.current) return;
+      if (!assessment?.success || !Array.isArray(assessment.data?.groups) || assessment.data.groups.length !== groupedItems.length ||
+          assessment.data.groups.some(group => typeof group.branchEnough !== 'boolean' || typeof group.systemEnough !== 'boolean' || typeof group.deliveryRisk !== 'boolean')) {
+        throw new Error('Chưa thể kiểm tra khả năng đáp ứng. Vui lòng thử lại.');
+      }
+      const deliveryRisk = assessment.data.groups.some(group => group.deliveryRisk);
+      if (stage !== 'pay' || !review || review.key !== reviewKey || review.deliveryRisk !== deliveryRisk) {
+        setReview({ key: reviewKey, ...assessment.data, deliveryRisk });
+        setPaymentConfirmed(false);
+        setDeliveryRiskAccepted(false);
+        return;
+      }
+      if (!paymentConfirmed || (deliveryRisk && !deliveryRiskAccepted)) {
+        setValidationError('Vui lòng xác nhận số tiền và cảnh báo giao trễ trước khi gửi.');
+        return;
+      }
+      setQuoting(false);
+      setSubmitting(true);
+      paymentStarted = true;
+      const groups = groupCheckoutItems(snapshot, true, { locationId: branchId }).map(group => {
+        const expectedTotalAmount = group.items.reduce((sum, item) => {
+          const price = quote.rows.find(row => row.cartItemId === item.cartItemId)?.authoritative;
+          if (!price || !Number.isSafeInteger(price.lineTotal) || !Number.isSafeInteger(price.lineDeposit)) return NaN;
+          const next = sum + price.lineTotal + price.lineDeposit;
+          return Number.isSafeInteger(next) ? next : NaN;
+        }, 0);
+        if (!Number.isSafeInteger(expectedTotalAmount) || expectedTotalAmount < 0) {
+          throw new Error('Tổng tiền báo giá vượt giới hạn an toàn.');
+        }
+        return { ...group, expectedTotalAmount, paymentConfirmed: true, deliveryRiskAccepted,
+          shippingAddress: { ...shippingAddress }, note: note.trim() };
       });
+      const orders = await submitCheckoutGroups(groups, sendRequestGroup, acceptRequest, { ownerId: profileOwnerId });
       setConfirmedOrderId(orders[orders.length - 1]?._id);
       setSuccessModal(true);
     } catch (err) {
-      console.error('Lỗi đặt thuê:', err);
-      // TASK-010: hết hàng khi giữ chỗ (409 ERR_OUT_OF_STOCK) — message dạng "Sản phẩm … chỉ còn N."
-      setSubmitError((err.code || err.data?.code) === 'ERR_OUT_OF_STOCK'
-        ? `${err.message} Vui lòng giảm số lượng hoặc chọn chi nhánh khác.`
-        : (err.message || 'Không thể tạo đơn thuê. Vui lòng thử lại sau.'));
+      if (!paymentStarted && seq !== quoteRequestSequence.current) return;
+      const partial = err.orders?.length ? `Đã gửi và xử lý tiền cho ${err.orders.map(order => order.requestCode || order._id).join(', ')}. Nhóm còn lại chưa hoàn tất. ` : '';
+      setSubmitError(partial + (err.message || 'Không thể gửi yêu cầu thuê. Vui lòng thử lại sau.'));
+      setReview(null);
+      setRecoveryVersion(value => value + 1);
     } finally {
-      submissionLock.current = false;
-      setSubmitting(false);
+      if (activeSubmitSeqRef.current === seq) {
+        submissionLock.current = false;
+        setQuoting(false);
+        setSubmitting(false);
+      }
     }
   };
 
-  const isSubmitDisabled = !hasSelectedItems || submitting || resolvingBranches;
-  const successOrderCodes = createdOrders.map(order => order.orderCode || order._id).filter(Boolean).join(', ');
+  const isSubmitDisabled = Boolean(pendingAttempt) || !hasSelectedItems || submitting || quoting || resolvingBranches || authLoading || Boolean(authError) || hasTotalsError;
+  const successOrderCodes = createdOrders.map(order => order.requestCode || order._id).filter(Boolean).join(', ');
   const successTotalAmount = createdOrders.reduce(
     (total, order) => total + (Number(order.rentalFee) || 0) + (Number(order.depositAmount) || 0),
-    0
-  );
-  const successHeldDeposit = createdOrders.reduce(
-    (total, order) => total + (order.depositStatus === 'held' ? Number(order.depositAmount) || 0 : 0),
     0
   );
 
@@ -571,7 +741,7 @@ export default function CheckoutPage() {
   return (
     <div style={styles.pageContainer}>
       <Navbar />
-      {createdOrders.length > 0 && <p className="cart-checkout-progress" role="status">Đã tạo thành công: {createdOrders.map(order => order.orderCode || order._id).join(', ')}. Các sản phẩm tương ứng đã được bỏ khỏi giỏ.</p>}
+      {createdOrders.length > 0 && <p className="cart-checkout-progress" role="status">Đã tạo thành công: {createdOrders.map(order => order.requestCode || order._id).join(', ')}. Các sản phẩm tương ứng đã được bỏ khỏi giỏ.</p>}
 
       {/* Page Header */}
       <div style={styles.headerHero}>
@@ -741,17 +911,31 @@ export default function CheckoutPage() {
 
                       {/* Price */}
                       <div style={styles.itemPrice}>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: '#18181b' }}>
-                          {formatCurrencyVND(item.lineRentalFee || 0)}
-                        </div>
-                        <div style={{ fontSize: 11, color: '#71717A' }}>
-                          {formatCurrencyVND(item.rentalPricePerDay || 0)}/ngày
-                        </div>
-                        {(item.lineDeposit || item.depositAmount) ? (
-                          <div style={{ fontSize: 11, color: '#96723D', fontWeight: 600, marginTop: 2 }}>
-                            Cọc: {formatCurrencyVND(item.lineDeposit || item.depositAmount || 0)}
-                          </div>
-                        ) : null}
+                        {(() => {
+                          const rowCalc = calculateRentalLineTotals(
+                            item.rentalPricePerDay ?? 0,
+                            item.depositAmount ?? 0,
+                            item.rentalDays || 1,
+                            item.quantity
+                          );
+                          const displayFee = rowCalc.ok ? (item.lineRentalFee ?? rowCalc.lineRentalFee) : null;
+                          const displayDeposit = rowCalc.ok ? (item.lineDeposit ?? item.depositAmount ?? rowCalc.lineDeposit) : null;
+                          return (
+                            <>
+                              <div style={{ fontSize: 14, fontWeight: 700, color: '#18181b' }}>
+                                {formatCurrencyVND(displayFee)}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#71717A' }}>
+                                {formatCurrencyVND(item.rentalPricePerDay ?? 0)}/ngày
+                              </div>
+                              {(!rowCalc.ok || (displayDeposit !== null && displayDeposit > 0)) ? (
+                                <div style={{ fontSize: 11, color: '#96723D', fontWeight: 600, marginTop: 2 }}>
+                                  Cọc: {formatCurrencyVND(displayDeposit)}
+                                </div>
+                              ) : null}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -777,6 +961,19 @@ export default function CheckoutPage() {
             <p style={{ fontSize: 13, color: '#71717A', margin: '-8px 0 16px 0' }}>
               Vestora sẽ giao trang phục đến tận nơi theo địa chỉ này trước ngày bắt đầu thuê.
             </p>
+
+            {authLoading && (
+              <div role="status" style={{ fontSize: 13, color: '#71717A', marginBottom: 12 }}>
+                Đang tải thông tin người nhận từ hồ sơ...
+              </div>
+            )}
+
+            {authError && (
+              <div role="alert" style={styles.errorBox}>
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
+                <span>{authError}</span>
+              </div>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
@@ -838,7 +1035,7 @@ export default function CheckoutPage() {
             <div style={{ marginBottom: 18 }}>
               <label style={styles.label}>
                 <MapPin size={14} style={{ color: '#C5A880' }} />
-                Chi nhánh nhận đồ
+                Chi nhánh tiếp nhận đơn thuê
               </label>
               {resolvingBranches ? (
                 <div
@@ -858,15 +1055,16 @@ export default function CheckoutPage() {
                 <div style={{ fontSize: 13, color: '#A1A1AA', padding: '6px 0' }}>
                   Chưa chọn sản phẩm
                 </div>
-              ) : branchesInCart.length === 0 ? (
-                <div style={{ fontSize: 13, color: '#DC2626', padding: '6px 0' }}>
-                  Không xác định được chi nhánh. Vui lòng thử lại sau giây lát.
-                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {branchesInCart.map((branch, idx) => (
+                  <CheckoutBranchPicker
+                    items={selectedItems}
+                    selectedBranch={selectedBranch}
+                    onBranchChange={handleBranchChange}
+                    disabled={submitting}
+                  />
+                  {selectedBranch && (
                     <div
-                      key={idx}
                       style={{
                         background: '#F8F7F4',
                         border: '1px solid #E5E0D8',
@@ -881,16 +1079,16 @@ export default function CheckoutPage() {
                       <MapPin size={15} style={{ color: '#C5A880', flexShrink: 0, marginTop: 1 }} />
                       <div>
                         <div style={{ fontWeight: 600, color: '#171717' }}>
-                          {branch.name || 'Chi nhánh Vestora'}
+                          {selectedBranch.name || 'Chi nhánh Vestora'}
                         </div>
-                        {branch.address && (
+                        {selectedBranch.address && (
                           <div style={{ fontSize: 12, color: '#71717A', marginTop: 2 }}>
-                            {branch.address}
+                            {selectedBranch.address}
                           </div>
                         )}
                       </div>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
@@ -910,17 +1108,7 @@ export default function CheckoutPage() {
               />
             </div>
 
-            {/* Payment Method */}
-            <div style={{ marginBottom: 20 }}>
-              <label style={styles.label}>
-                <Wallet size={14} style={{ color: '#C5A880' }} />
-                Phương thức thanh toán
-              </label>
-              <div style={styles.paymentBadge}>
-                <Wallet size={16} />
-                Ví Vestora
-              </div>
-            </div>
+            <p className="cart-checkout-progress">Kiểm tra yêu cầu, sau đó xác nhận thanh toán tiền thuê và giữ cọc qua ví. Cửa hàng xác nhận mới giữ hàng; nếu không đáp ứng, hoàn 100% về ví.</p>
 
             {/* Divider */}
             <div style={{ borderTop: '1px solid #E5E0D8', margin: '0 0 16px 0' }} />
@@ -942,9 +1130,16 @@ export default function CheckoutPage() {
               <strong style={{ color: '#96723D' }}>{formatCurrencyVND(depositSubtotal)}</strong>
             </div>
             <div style={styles.summaryTotal}>
-              <span style={styles.totalLabel}>Tổng thanh toán</span>
+              <span style={styles.totalLabel}>Tổng dự tính</span>
               <span style={styles.totalAmount}>{formatCurrencyVND(rentalTotal)}</span>
             </div>
+
+            {hasTotalsError && totalsErrorMessage && (
+              <div role="alert" style={styles.errorBox}>
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
+                <span>{totalsErrorMessage}</span>
+              </div>
+            )}
 
             {/* Validation Error */}
             {validationError && (
@@ -962,6 +1157,25 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            {pendingAttempt && <div className="cart-checkout-progress" role="status">
+              <p>Chưa xác định được kết quả lần gửi trước. Không gửi yêu cầu mới cho các sản phẩm này.</p>
+              <button type="button" onClick={retryRequest} disabled={submitting || authLoading || Boolean(authError)}>Thử lại yêu cầu cũ</button>
+              <button type="button" onClick={recoverRequest} disabled={submitting || authLoading || Boolean(authError)}>Tra kết quả theo mã yêu cầu</button>
+              <Link to="/rental-orders?status=pending">Kiểm tra lịch sử yêu cầu</Link>
+              <p>Sau khi tải lại trang, dùng tra kết quả để khôi phục. Địa chỉ không được lưu trong trình duyệt.</p>
+            </div>}
+            {review && <section className="cart-checkout-review" aria-label="Kết quả kiểm tra yêu cầu">
+              <p>{review.groups.every(group => group.branchEnough) ? 'Chi nhánh có khả năng đáp ứng tại thời điểm kiểm tra.' :
+                review.groups.every(group => group.systemEnough) ? 'Chi nhánh cần gom hàng từ nơi khác.' : 'Toàn hệ thống chưa đủ hàng. Bạn vẫn có thể gửi yêu cầu chờ.'} Chưa giữ hàng.</p>
+              {review.suggestions?.length > 0 && <p>Chi nhánh có thể đáp ứng toàn bộ kỳ thuê: {review.suggestions.map(branch => branch.name).join(', ')}. Dùng Chọn / đổi chi nhánh để kiểm tra lại.</p>}
+              {review.deliveryRisk && <div>
+                <p>Đơn cần gom và có thể giao trễ 1–2 ngày.</p>
+                <label><input type="checkbox" checked={deliveryRiskAccepted} onChange={event => setDeliveryRiskAccepted(event.target.checked)} />Tôi chấp nhận rủi ro giao trễ 1–2 ngày</label>
+                <button type="button" onClick={() => { setReview(null); setPaymentConfirmed(false); setDeliveryRiskAccepted(false); }}>Từ chối cảnh báo, chưa gửi yêu cầu</button>
+              </div>}
+              <label><input type="checkbox" checked={paymentConfirmed} onChange={event => setPaymentConfirmed(event.target.checked)} />Tôi xác nhận thanh toán {formatCurrencyVND(subtotalCheck.grandTotal)} gồm tiền thuê và cọc qua ví</label>
+              <button type="button" className="cart-checkout-review__pay" disabled={isSubmitDisabled || !paymentConfirmed || (review.deliveryRisk && !deliveryRiskAccepted)} onClick={() => handleSubmit('pay')}>Xác nhận thanh toán và gửi yêu cầu</button>
+            </section>}
             {/* Submit Button */}
             <button
               type="button"
@@ -970,8 +1184,8 @@ export default function CheckoutPage() {
                 ...(isSubmitDisabled ? styles.submitButtonDisabled : {}),
               }}
               disabled={isSubmitDisabled}
-              onClick={handleSubmit}
-              aria-label="Xác nhận đặt thuê"
+              onClick={() => handleSubmit('check')}
+              aria-label="Kiểm tra yêu cầu"
             >
               {submitting ? (
                 <>
@@ -982,7 +1196,7 @@ export default function CheckoutPage() {
                 <>
                   <CheckCircle2 size={18} />
                   <span>
-                    Xác nhận đặt thuê
+                    Kiểm tra yêu cầu
                     {hasSelectedItems && selectedCount < rentalItems.length
                       ? ` (${selectedCount})`
                       : ''}
@@ -994,7 +1208,7 @@ export default function CheckoutPage() {
             {/* Trust line */}
             <div style={styles.trustLine}>
               <ShieldCheck size={14} color="#C5A880" />
-              <span>Giao dịch bảo mật qua Ví Vestora</span>
+              <span>Chỉ thu tiền sau xác nhận — giữ hàng sau khi cửa hàng duyệt</span>
             </div>
           </div>
         </div>
@@ -1051,7 +1265,7 @@ export default function CheckoutPage() {
                 margin: '0 0 10px 0',
               }}
             >
-              Đặt Thuê Thành Công
+              Gửi Yêu Cầu Thành Công
             </h3>
 
             <p
@@ -1062,13 +1276,13 @@ export default function CheckoutPage() {
                 margin: '0 0 24px 0',
               }}
             >
-              Đặt thuê thành công. Mã đơn: {successOrderCodes || confirmedOrderId || '—'}. Tổng thanh toán: {formatSuccessAmount(successTotalAmount)} đồng. Tiền cọc đang được giữ: {formatSuccessAmount(successHeldDeposit)} đồng.
+              Yêu cầu thuê đã được gửi thành công. Chúng tôi sẽ liên hệ lại để xác nhận khả năng đáp ứng trong tối đa 3 giờ làm việc. Mã yêu cầu: {successOrderCodes || confirmedOrderId || '—'}. Tổng tiền thuê và cọc: {formatSuccessAmount(successTotalAmount)} đồng. Chưa giữ hàng.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 type="button"
-                onClick={() => navigate('/rental-orders', { state: { newOrderId: confirmedOrderId } })}
+                onClick={() => navigate('/rental-orders?status=pending')}
                 style={{
                   width: '100%',
                   padding: '12px 20px',

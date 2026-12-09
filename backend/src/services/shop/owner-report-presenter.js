@@ -1,3 +1,4 @@
+import { OPERATIONAL_STATUSES, REQUEST_STATUS } from '../../utils/rentalStatus.js';
 const MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const AVAILABILITY = ['AVAILABLE', 'PARTIAL', 'UNAVAILABLE'];
 const REASONS = ['EVENT_TIME_MISSING', 'EVENT_LINK_MISSING', 'SOURCE_COVERAGE_INCOMPLETE', 'INVALID_AMOUNT', 'INVENTORY_SOURCE_CONFLICT'];
@@ -106,7 +107,7 @@ const changes = (value) => metricMap(value, percent);
 const baselines = (value) => metricMap(value, flag);
 const metadata = (value) => metricMap(value, META);
 const BREAKDOWN = {
-  rental: Object.fromEntries(['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'].map((key) => [key, amount])),
+  rental: Object.fromEntries([...OPERATIONAL_STATUSES, REQUEST_STATUS].map((key) => [key, amount])),
   sales: Object.fromEntries(['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
 };
 const DATA = {

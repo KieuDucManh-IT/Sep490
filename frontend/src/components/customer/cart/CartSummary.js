@@ -23,6 +23,10 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
     depositSubtotal,
     saleSubtotal,
     grandTotal,
+    hasInvalidCalculation,
+    hasCorruptStorage,
+    cartError,
+    storageError,
     closeCart,
   } = useCartStore();
 
@@ -31,12 +35,14 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
   const isAuthenticated = Boolean(authState?.user);
 
   const isCartEmpty = !items || items.length === 0;
+  const checkoutBlocked = isCartEmpty || hasInvalidCalculation || hasCorruptStorage
+    || !Number.isSafeInteger(grandTotal) || grandTotal < 0;
 
   const hasRentalItems = (items || []).some((it) => it.orderType === ORDER_TYPES.RENTAL);
   const hasSaleItems = (items || []).some((it) => it.orderType === ORDER_TYPES.SALE);
 
   const navigateToCheckout = (targetUrl) => {
-    if (isCartEmpty) return;
+    if (checkoutBlocked) return;
 
     if (onAfterCheckoutClick) {
       onAfterCheckoutClick();
@@ -60,6 +66,8 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
 
   return (
     <div className="vestora-cart-summary">
+      {(cartError || storageError) && <p role="alert">{cartError || storageError}</p>}
+      {hasRentalItems && <p>Phí thuê và cọc là dự tính. Kiểm tra đơn rồi xác nhận thanh toán qua ví; cửa hàng duyệt mới giữ hàng.</p>}
       {/* 4 financial lines */}
       <div className="vestora-cart-summary-line">
         <span>Phí thuê trang phục</span>
@@ -93,6 +101,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
               type="button"
               className="vestora-cart-btn-checkout"
               onClick={handleRentalCheckout}
+              disabled={checkoutBlocked}
               aria-label="Thanh toán đơn thuê"
             >
               <span>Thanh toán đơn thuê</span>
@@ -107,6 +116,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
                 border: '1px solid #C5A880',
               }}
               onClick={handleSaleCheckout}
+              disabled={checkoutBlocked}
               aria-label="Thanh toán đơn mua"
             >
               <span>Thanh toán đơn mua</span>
@@ -118,7 +128,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
             type="button"
             className="vestora-cart-btn-checkout"
             onClick={handleSaleCheckout}
-            disabled={isCartEmpty}
+            disabled={checkoutBlocked}
             aria-label="Tiến hành đặt mua"
           >
             <span>Tiến hành đặt mua</span>
@@ -129,7 +139,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
             type="button"
             className="vestora-cart-btn-checkout"
             onClick={handleRentalCheckout}
-            disabled={isCartEmpty}
+            disabled={checkoutBlocked}
             aria-label="Tiến hành đặt thuê"
           >
             <span>Tiến hành đặt thuê</span>

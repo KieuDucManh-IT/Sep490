@@ -7,10 +7,10 @@
  * Haute Couture Cart Item Card Component (Zero-Emoji, Zero-Native Dialogs)
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Clock, ShoppingBag, Calendar, Plus, Minus, Trash2 } from 'lucide-react';
 import { useCartStore } from '../../../stores/useCartStore';
-import { formatCurrencyVND } from '../../../services/cart/cartCalculations';
+import { calculateCartSubtotals, formatCurrencyVND } from '../../../services/cart/cartCalculations';
 import ConfirmRemoveModal from './ConfirmRemoveModal';
 import RentalDatePickerModal from './RentalDatePickerModal';
 import './CartComponents.css';
@@ -26,37 +26,68 @@ function formatDateDisplay(dateStr) {
 }
 
 export default function CartItemCard({ item }) {
-  const { updateQuantity, updateRentalDates, removeItem } = useCartStore();
+  const { updateQuantity, updateRentalDates, removeItem, hasCorruptStorage } = useCartStore();
 
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
   const [isDatePickerModalOpen, setIsDatePickerModalOpen] = useState(false);
+  const [quantityDraft, setQuantityDraft] = useState(String(item?.quantity ?? ''));
+  const [actionError, setActionError] = useState('');
+  useEffect(() => { setQuantityDraft(String(item?.quantity ?? '')); }, [item?.quantity]);
 
   if (!item) return null;
 
   const isRental = item.orderType === 'rental';
+  const totals = calculateCartSubtotals([item]);
+  const applyQuantity = (quantity) => {
+    const result = updateQuantity(item.cartItemId, quantity);
+    setActionError(result?.success === false ? result.errorMessage : '');
+    return result;
+  };
+  const saveQuantityDraft = () => {
+    const quantity = Number(quantityDraft);
+    if (quantityDraft.trim() !== '' && quantity === 0) {
+      setIsRemoveModalOpen(true);
+      return;
+    }
+    if (quantityDraft.trim() === '' || !Number.isSafeInteger(quantity) || quantity < 1) {
+      setActionError('Số lượng phải là số nguyên dương trong giới hạn an toàn.');
+      return;
+    }
+    applyQuantity(quantity);
+  };
 
   const handleDecrement = () => {
     if (item.quantity <= 1) {
       // REQ-CART-008: Chặn giảm về 0, mở modal xác nhận xóa
       setIsRemoveModalOpen(true);
     } else {
-      updateQuantity(item.cartItemId, item.quantity - 1);
+      applyQuantity(item.quantity - 1);
     }
   };
 
   const handleIncrement = () => {
-    if (item.quantity < 99) {
-      updateQuantity(item.cartItemId, item.quantity + 1);
+    if (isRental || item.quantity < 99) {
+      applyQuantity(item.quantity + 1);
     }
   };
 
   const handleConfirmRemove = () => {
-    removeItem(item.cartItemId);
+    const result = removeItem(item.cartItemId);
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể xóa sản phẩm khỏi giỏ.');
+      return;
+    }
+    setActionError('');
     setIsRemoveModalOpen(false);
   };
 
   const handleSaveDates = (startDate, dueDate) => {
-    updateRentalDates(item.cartItemId, startDate, dueDate);
+    const result = updateRentalDates(item.cartItemId, startDate, dueDate);
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể cập nhật ngày thuê.');
+      return;
+    }
+    setActionError('');
     setIsDatePickerModalOpen(false);
   };
 
@@ -95,6 +126,7 @@ export default function CartItemCard({ item }) {
                 title="Xóa sản phẩm"
                 aria-label={`Xóa ${item.name} khỏi giỏ`}
                 onClick={() => setIsRemoveModalOpen(true)}
+                disabled={hasCorruptStorage}
               >
                 <Trash2 size={16} />
               </button>
@@ -123,6 +155,7 @@ export default function CartItemCard({ item }) {
                   type="button"
                   className="vestora-cart-btn-edit-date"
                   onClick={() => setIsDatePickerModalOpen(true)}
+                  disabled={hasCorruptStorage}
                 >
                   Đổi ngày
                 </button>
@@ -133,13 +166,15 @@ export default function CartItemCard({ item }) {
           <div className="vestora-cart-item-bottom">
             <div className="vestora-cart-item-pricing">
               <div className="vestora-cart-item-line-total">
-                {formatCurrencyVND(item.lineTotal || 0)}
+                {totals.ok ? formatCurrencyVND(isRental ? totals.rentalFeeSubtotal : totals.saleSubtotal) : 'Không hợp lệ'}
               </div>
-              {isRental && item.lineDeposit > 0 && (
+              {isRental && (!totals.ok || totals.depositSubtotal > 0) && (
                 <div className="vestora-cart-item-deposit-note">
-                  + Cọc: {formatCurrencyVND(item.lineDeposit)} (Hoàn lại)
+                  + Cọc: {totals.ok ? formatCurrencyVND(totals.depositSubtotal) : 'Không hợp lệ'} (Hoàn lại)
                 </div>
               )}
+              {actionError && <p className="vestora-cart-action-error" role="alert">{actionError}</p>}
+              {hasCorruptStorage && <p role="alert">Dữ liệu giỏ bị lỗi; các thay đổi đang tạm khóa.</p>}
             </div>
 
             <div className="vestora-cart-item-controls">
@@ -148,17 +183,32 @@ export default function CartItemCard({ item }) {
                   type="button"
                   className="vestora-cart-stepper-btn"
                   onClick={handleDecrement}
+                  disabled={hasCorruptStorage}
                   aria-label="Giảm số lượng"
                 >
                   <Minus size={13} />
                 </button>
-                <span className="vestora-cart-stepper-value" data-testid="item-quantity">
-                  {item.quantity}
-                </span>
+                {isRental ? (
+                  <input
+                    className="vestora-cart-stepper-value"
+                    data-testid="item-quantity"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Số lượng thuê"
+                    value={quantityDraft}
+                    disabled={hasCorruptStorage}
+                    onChange={(event) => setQuantityDraft(event.target.value)}
+                    onBlur={saveQuantityDraft}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') { event.preventDefault(); saveQuantityDraft(); }
+                    }}
+                  />
+                ) : <span className="vestora-cart-stepper-value" data-testid="item-quantity">{item.quantity}</span>}
                 <button
                   type="button"
                   className="vestora-cart-stepper-btn"
                   onClick={handleIncrement}
+                  disabled={hasCorruptStorage || (!isRental && item.quantity >= 99)}
                   aria-label="Tăng số lượng"
                 >
                   <Plus size={13} />

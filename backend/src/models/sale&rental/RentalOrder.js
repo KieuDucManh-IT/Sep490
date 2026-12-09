@@ -18,7 +18,14 @@ const rentalOrderSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'requested', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  requestKey: { type: String, default: null },
+  requestFingerprint: { type: String, default: null },
+  requestConfirmation: {
+    paymentConfirmed: { type: Boolean },
+    deliveryRiskAccepted: { type: Boolean },
+    confirmedAt: { type: Date },
+  },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   startDate: { type: Date, required: true },
   dueDate: { type: Date, required: true },
@@ -81,5 +88,11 @@ const rentalOrderSchema = new mongoose.Schema({
     default: 0,
   },
 }, { timestamps: true });
+
+rentalOrderSchema.index(
+  { customerId: 1, requestKey: 1 },
+  { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } }
+);
+rentalOrderSchema.index({ customerId: 1, rentalStatus: 1, createdAt: -1 });
 
 export const RentalOrder = mongoose.models.RentalOrder || mongoose.model('RentalOrder', rentalOrderSchema);

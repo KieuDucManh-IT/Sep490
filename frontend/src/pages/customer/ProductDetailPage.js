@@ -102,7 +102,9 @@ export default function ProductDetailPage() {
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [selectedMode, setSelectedMode] = useState('rental');
   const [quantity, setQuantity] = useState(1);
-
+  const [quantityDraft, setQuantityDraft] = useState('1');
+  const [quantityError, setQuantityError] = useState('');
+  useEffect(() => { if (Number.isSafeInteger(quantity)) setQuantityDraft(String(quantity)); }, [quantity]);
   const [rentalDuration, setRentalDuration] = useState(1);
   const [startDate, setStartDate] = useState(() => {
     const tomorrow = new Date();
@@ -334,7 +336,7 @@ export default function ProductDetailPage() {
 
   // Format currency
   const formatVND = (amount) => {
-    if (!Number.isFinite(Number(amount)) || Number(amount) === 0) return '0đ';
+    if (amount === null || !Number.isSafeInteger(Number(amount)) || Number(amount) < 0) return 'Không hợp lệ';
     return new Intl.NumberFormat('vi-VN').format(Number(amount)) + 'đ';
   };
 
@@ -382,13 +384,13 @@ export default function ProductDetailPage() {
   const canBuy = productTag === 'sale' || productTag === 'both';
 
   useEffect(() => {
-    if (!product) return;
+    if (!product?._id) return;
     if (productTag === 'sale' || (!canRent && canBuy)) {
       setSelectedMode('sale');
     } else {
       setSelectedMode('rental');
     }
-  }, [product, productTag, canRent, canBuy]);
+  }, [product?._id, productTag, canRent, canBuy]);
 
   const isRental = selectedMode === 'rental';
 
@@ -651,10 +653,11 @@ export default function ProductDetailPage() {
       available: variants.some(
         (v) =>
           String(v.color || '').trim().toLowerCase() === String(name).trim().toLowerCase() &&
-          variantSelectable(product, v, branchLocationId)
+          (isRental || variantSelectable(product, v, branchLocationId))
       ),
     }));
-  }, [product, branchLocationId]);
+  }, [product, branchLocationId, isRental]);
+
 
   const sizeOptions = useMemo(() => {
     const variants = activeVariants(product);
@@ -663,9 +666,9 @@ export default function ProductDetailPage() {
     );
     return [...new Set(matchingColor.map((v) => v.size || ''))].map((name) => ({
       name,
-      available: variantSelectable(product, matchVariant(product, name, selectedColor), branchLocationId),
+      available: isRental || variantSelectable(product, matchVariant(product, name, selectedColor), branchLocationId),
     }));
-  }, [product, selectedColor, branchLocationId]);
+  }, [product, selectedColor, branchLocationId, isRental]);
 
   // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
   const handleSelectColor = (color) => {
@@ -678,16 +681,15 @@ export default function ProductDetailPage() {
     setSelectedImgIndex(0);
   };
 
-  // Stock for current branch + variant (only valid when NOT checking availability)
+  // Rental availability never gates variant selection, quantity or CTA. Sale keeps stock checks.
   const rawBranchStock = variantStock(currentSelectedBranch, matchedVariant?._id);
   const availableStock = isCheckingAvailability ? null : rawBranchStock;
-  const isOutOfStock = !isCheckingAvailability && (availableStock === null || availableStock <= 0);
-  const isQtyExceedingStock =
-    !isCheckingAvailability && availableStock !== null && availableStock > 0 && quantity > availableStock;
+  const isOutOfStock = !isRental && !isCheckingAvailability && (availableStock === null || availableStock <= 0);
+  const isQtyExceedingStock = !isRental && !isCheckingAvailability
+    && availableStock !== null && availableStock > 0 && quantity > availableStock;
 
-  // Alternative branches with stock for the same variant & dates (Rule 1: suggest, never auto-switch)
   const alternativeBranches = useMemo(() => {
-    if (isCheckingAvailability || !matchedVariant?._id || !sortedBranches.length) return [];
+    if (isRental || isCheckingAvailability || !matchedVariant?._id || !sortedBranches.length) return [];
     const currentKey = String(currentSelectedBranch?.locationId || currentSelectedBranch?.name || '');
     return sortedBranches.filter((b) => {
       const bKey = String(b.locationId || b.name);
@@ -695,40 +697,37 @@ export default function ProductDetailPage() {
       const qty = variantStock(b, matchedVariant._id);
       return qty !== null && qty > 0;
     });
-  }, [isCheckingAvailability, matchedVariant?._id, sortedBranches, currentSelectedBranch]);
+  }, [isRental, isCheckingAvailability, matchedVariant?._id, sortedBranches, currentSelectedBranch]);
 
   // Rule 5: Authoritative line totals multiplied by quantity using matched variant pricing
   const rentalTotals = useMemo(() => {
-    if (!isRental || !matchedVariant || !hasValidPrice) {
-      return { lineRentalFee: 0, lineDeposit: 0, lineTotal: 0 };
+    if (!matchedVariant || !hasValidPrice) {
+      return { lineRentalFee: null, lineDeposit: null, lineTotal: null, ok: false, errorMessage: 'Vui lòng chọn biến thể có giá hợp lệ.' };
     }
+    if (!isRental) return { lineRentalFee: 0, lineDeposit: 0, lineTotal: 0, ok: true };
     return calculateRentalLineTotals(rentalPricePerDay, depositAmount, rentalDuration, quantity);
   }, [isRental, matchedVariant, hasValidPrice, rentalPricePerDay, depositAmount, rentalDuration, quantity]);
 
   const saleTotals = useMemo(() => {
     if (isRental || !matchedVariant || !hasValidPrice) {
-      return { lineTotal: 0, lineRentalFee: 0, lineDeposit: 0 };
+      return { lineTotal: 0, lineRentalFee: 0, lineDeposit: 0, ok: true, errorCode: null, errorMessage: null };
     }
     return calculateSaleLineTotals(currentPrice, quantity);
   }, [isRental, matchedVariant, hasValidPrice, currentPrice, quantity]);
 
-  const subtotalAmount = isRental
+  const selectedTotals = isRental ? rentalTotals : saleTotals;
+  const calculationError = selectedTotals.ok === false ? selectedTotals.errorMessage : '';
+  const subtotalAmount = selectedTotals.ok !== true ? null : isRental
     ? rentalTotals.lineRentalFee + rentalTotals.lineDeposit
     : saleTotals.lineTotal;
 
-  // Rule 2: CTA stays locked while checking availability, on availability error, or invalid dates
+  /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-025 */
   const canAdd = Boolean(
-    !isCheckingAvailability &&
-      !availabilityError &&
-      (!isRental || dateRangeStatus.isValid) &&
-      matchedVariant &&
-      currentSelectedBranch?.locationId &&
-      !isOutOfStock &&
-      !isQtyExceedingStock &&
-      quantity >= 1 &&
-      hasValidPrice
+    matchedVariant && hasValidPrice && selectedTotals.ok === true &&
+    Number.isSafeInteger(quantity) && quantity >= 1 &&
+    (isRental ? dateRangeStatus.isValid :
+      (!availabilityError && currentSelectedBranch?.locationId && !isOutOfStock && !isQtyExceedingStock))
   );
-
   // Retry handler if availability fetch failed
   const handleRetryAvailability = () => {
     setAvailabilityError(null);
@@ -739,7 +738,7 @@ export default function ProductDetailPage() {
   const handleAddToCart = () => {
     if (!product) return false;
     try {
-      if (isCheckingAvailability) {
+      if (!isRental && isCheckingAvailability) {
         showToast('Đang kiểm tra lịch trống, vui lòng đợi trong giây lát.');
         return false;
       }
@@ -754,8 +753,8 @@ export default function ProductDetailPage() {
         return false;
       }
 
-      const qtyToAdd = Math.max(1, Number(quantity) || 1);
-      if (qtyToAdd > availableStock) {
+      const qtyToAdd = quantity;
+      if (!isRental && qtyToAdd > availableStock) {
         showToast(`Số lượng chọn vượt quá số lượng còn lại (${availableStock} sản phẩm).`);
         return false;
       }
@@ -790,14 +789,14 @@ export default function ProductDetailPage() {
         thumbnailImage: images[0] || product.image || '',
         orderType: isRentalItem ? ORDER_TYPES.RENTAL : ORDER_TYPES.SALE,
         quantity: qtyToAdd,
-        availableStock,
+        availableStock: isRentalItem ? null : availableStock,
         rentalPricePerDay: isRentalItem ? rentalPricePerDay : 0,
         depositAmount: isRentalItem ? depositAmount : 0,
         startDate: isRentalItem ? startDate : '',
         dueDate: isRentalItem ? dueDate || calculatedDueDate : '',
         rentalDays: isRentalItem ? rentalDuration || 1 : 0,
         salePrice: !isRentalItem ? currentPrice : 0,
-        selectedBranch: validBranchLocationId
+        selectedBranch: !isRentalItem && validBranchLocationId
           ? {
               locationId: validBranchLocationId,
               name: currentSelectedBranch?.name || 'Chi nhánh',
@@ -909,7 +908,7 @@ export default function ProductDetailPage() {
   const hasRealRating = reviewsCount > 0 && displayRating > 0;
 
   // Primary CTA label
-  const primaryCtaLabel = isCheckingAvailability
+  const primaryCtaLabel = !isRental && isCheckingAvailability
     ? 'Đang kiểm tra...'
     : isOutOfStock
       ? 'Hết hàng'
@@ -1183,7 +1182,7 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {isRental && depositAmount > 0 && (
+              {isRental && (!hasValidPrice || depositAmount > 0) && (
                 <div className="pdetail-deposit-right">
                   <ShieldCheck size={14} color="#C5A880" />
                   <span>Cọc hoàn trả:</span>
@@ -1270,7 +1269,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Step 3: Compact Branch (expandable) */}
-          {sortedBranches.length > 0 && (
+          {!isRental && sortedBranches.length > 0 && (
             <div className="pdetail-section-group">
               <div className="pdetail-branch-compact">
                 <MapPin size={15} color="#C5A880" />
@@ -1479,7 +1478,7 @@ export default function ProductDetailPage() {
                 <div className="pdetail-buffer-help-summary">
                   <Info size={14} color="#a1a1aa" />
                   <span>
-                    Số lượng đã tính thời gian chuẩn bị giữa các lượt thuê. Bạn chỉ trả tiền cho thời gian thuê.{' '}
+                    Bạn kiểm tra yêu cầu và xác nhận thanh toán tiền thuê, giữ cọc qua ví. Chi nhánh xác nhận mới giữ hàng; nếu không đáp ứng, hoàn 100% về ví.
                     <button
                       type="button"
                       className="pdetail-buffer-help-toggle"
@@ -1493,7 +1492,7 @@ export default function ProductDetailPage() {
 
                 {showBufferHelp && (
                   <div className="pdetail-buffer-help-detail">
-                    Để đảm bảo mỗi bộ trang phục luôn sạch thơm và đạt chuẩn trước khi giao, hệ thống tự động giữ tối đa 5 ngày đệm sau mỗi lượt trả để giặt hấp, khử khuẩn UV và kiểm tra đường may. Bạn chỉ chọn ngày sử dụng thực tế và không phải trả thêm phí cho khoảng thời gian chuẩn bị này.
+                    Chi nhánh tiếp nhận sẽ xác nhận khả năng đáp ứng và hướng dẫn các bước tiếp theo; số lượng yêu cầu không bị giới hạn bởi tồn kho hiện tại.
                   </div>
                 )}
               </div>
@@ -1509,22 +1508,52 @@ export default function ProductDetailPage() {
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={quantity <= 1 || isCheckingAvailability}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={!Number.isSafeInteger(quantity) || quantity <= 1 || (!isRental && isCheckingAvailability)}
+                    onClick={() => {
+                      const next = Math.max(1, quantity - 1);
+                      setQuantity(next);
+                      setQuantityDraft(String(next));
+                      setQuantityError('');
+                    }}
                     aria-label="Giảm số lượng"
                   >
                     -
                   </button>
-                  <span className="pdetail-stepper-value">{quantity}</span>
+                  {isRental ? (
+                    <input
+                      className="pdetail-stepper-value pdetail-stepper-value--input"
+                      aria-label="Số lượng thuê"
+                      type="text"
+                      inputMode="numeric"
+                      value={quantityDraft}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setQuantityDraft(value);
+                        const parsed = /^\d+$/.test(value) ? Number(value) : NaN;
+                        const valid = Number.isSafeInteger(parsed) && parsed >= 1;
+                        setQuantityError(valid ? '' : 'Số lượng phải là số nguyên dương trong giới hạn an toàn.');
+                        setQuantity(valid ? parsed : NaN);
+                      }}
+                    />
+                  ) : <span className="pdetail-stepper-value">{quantity}</span>}
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={
-                      isCheckingAvailability ||
-                      isOutOfStock ||
-                      quantity >= Math.min(99, availableStock ?? 0)
-                    }
-                    onClick={() => setQuantity((q) => Math.min(99, availableStock ?? 1, q + 1))}
+                    disabled={isRental ? (!Number.isSafeInteger(quantity) || quantity >= Number.MAX_SAFE_INTEGER) : (
+                      isCheckingAvailability || isOutOfStock || quantity >= Math.min(99, availableStock ?? 0)
+                    )}
+                    onClick={() => {
+                      if (isRental) {
+                        if (Number.isSafeInteger(quantity) && quantity < Number.MAX_SAFE_INTEGER) {
+                          const next = quantity + 1;
+                          setQuantityDraft(String(next));
+                          setQuantity(next);
+                          setQuantityError('');
+                        }
+                      } else {
+                        setQuantity((current) => Math.min(99, availableStock ?? 1, current + 1));
+                      }
+                    }}
                     aria-label="Tăng số lượng"
                   >
                     +
@@ -1532,7 +1561,14 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {isCheckingAvailability ? (
+              {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
+              {quantityError && <p className="pdetail-calculation-error" role="alert">{quantityError}</p>}
+              {isRental ? (
+                <div className="pdetail-stock-indicator">
+                  <span className="pdetail-stock-dot" />
+                  <span>Chi nhánh tiếp nhận sẽ chọn tại bước gửi yêu cầu.</span>
+                </div>
+              ) : isCheckingAvailability ? (
                 <div className="pdetail-checking-overlay" role="status" aria-live="polite">
                   <Loader2 size={14} />
                   <span>Đang kiểm tra lịch trống...</span>
@@ -1568,7 +1604,7 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {availabilityError && (
+            {!isRental && availabilityError && (
               <div className="pdetail-availability-warning" role="alert">
                 <AlertTriangle size={15} />
                 <div className="pdetail-availability-warning-body">
@@ -1658,31 +1694,35 @@ export default function ProductDetailPage() {
                     Phí thuê ({rentalDuration} ngày × {quantity} bộ):
                   </span>
                   <span className="pdetail-order-summary-value">
-                    {formatVND(rentalTotals.lineRentalFee)}
+                    {formatVND(rentalTotals.ok ? rentalTotals.lineRentalFee : null)}
                   </span>
                 </div>
-                {depositAmount > 0 && (
+                {(depositAmount > 0 || !rentalTotals.ok) && (
                   <div className="pdetail-order-summary-row">
                     <span className="pdetail-order-summary-label">
                       Cọc hoàn trả ({quantity} bộ):
                     </span>
                     <span className="pdetail-order-summary-value deposit">
-                      {formatVND(rentalTotals.lineDeposit)}
+                      {formatVND(rentalTotals.ok ? rentalTotals.lineDeposit : null)}
                     </span>
                   </div>
                 )}
+                {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
                 <div className="pdetail-order-summary-row total">
-                  <span className="pdetail-order-summary-label">Tổng thanh toán:</span>
+                  <span className="pdetail-order-summary-label">Tổng dự tính:</span>
                   <span className="pdetail-order-summary-value">{formatVND(subtotalAmount)}</span>
                 </div>
               </>
             ) : (
-              <div className="pdetail-order-summary-row total">
-                <span className="pdetail-order-summary-label">
-                  Tổng tiền hàng ({quantity} bộ):
-                </span>
-                <span className="pdetail-order-summary-value">{formatVND(subtotalAmount)}</span>
-              </div>
+              <>
+                {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
+                <div className="pdetail-order-summary-row total">
+                  <span className="pdetail-order-summary-label">
+                    Tổng tiền hàng ({quantity} bộ):
+                  </span>
+                  <span className="pdetail-order-summary-value">{formatVND(subtotalAmount)}</span>
+                </div>
+              </>
             )}
           </div>
 
@@ -1694,7 +1734,7 @@ export default function ProductDetailPage() {
               onClick={handleRentNow}
               disabled={!canAdd}
               title={
-                isCheckingAvailability
+                !isRental && isCheckingAvailability
                   ? 'Đang kiểm tra lịch trống'
                   : isOutOfStock
                     ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
@@ -1703,7 +1743,7 @@ export default function ProductDetailPage() {
                       : ''
               }
             >
-              {isCheckingAvailability ? (
+              {!isRental && isCheckingAvailability ? (
                 <Loader2 size={16} className="pdetail-loading-spinner" style={{ margin: 0, color: '#fff' }} />
               ) : isRental ? (
                 <Sparkles size={16} />
@@ -1720,7 +1760,7 @@ export default function ProductDetailPage() {
               onClick={handleAddToCart}
               disabled={!canAdd}
               title={
-                isCheckingAvailability
+                !isRental && isCheckingAvailability
                   ? 'Đang kiểm tra lịch trống'
                   : isOutOfStock
                     ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
@@ -2268,7 +2308,7 @@ export default function ProductDetailPage() {
       >
         <div className="pdetail-mobile-bottom-price">
           <span className="pdetail-mobile-bottom-price-main">
-            {isCheckingAvailability
+            {!isRental && isCheckingAvailability
               ? 'Đang kiểm tra...'
               : matchedVariant
                 ? formatVND(subtotalAmount)

@@ -4,7 +4,10 @@ import { RentalReturnDetail } from '../../models/sale&rental/RentalReturnDetail.
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 
+import { REQUEST_STATUS } from '../../utils/rentalStatus.js';
+
 const LABELS = {
+  [REQUEST_STATUS]: 'Chờ xác nhận',
   confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
   delivery_failed: 'Giao hàng chưa thành công', renting: 'Đang thuê', overdue: 'Quá hạn trả',
   returning: 'Đang trả hàng', partially_returned: 'Trả một phần', returned: 'Đã hoàn tất',

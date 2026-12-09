@@ -1564,12 +1564,7 @@ function EvidenceVideos({
         kind: 'packing',
         field: 'packingVideo',
         label:
-          'Shop: video sản phẩm trước khi giao hàng' +
-          (
-            orderType === 'sale'
-              ? ' (bắt buộc)'
-              : ''
-          ),
+          'Shop: video sản phẩm trước khi giao hàng (bắt buộc)',
       },
       {
         kind: 'receiving',
@@ -2055,6 +2050,23 @@ function RentalInventoryFields({
       .map(item => item.itemCode)
       .join(', ');
 
+  const canEditSelection =
+    ['renting', 'overdue', 'partially_returned'].includes(data.rentalStatus) ||
+    data.canSelectInventory !== false;
+  const showSelectionForm = canEditSelection && (needsLink || needsHandover);
+
+  const assignments = details.map(detail => ({
+    detailId: detail.detailId,
+    itemCodes: codesFor(detail)
+      .split(',')
+      .map(code => code.trim())
+      .filter(Boolean),
+  }));
+  const allCodes = assignments.flatMap(row => row.itemCodes);
+  const duplicate = new Set(allCodes).size !== allCodes.length;
+  const complete = details.length > 0 && assignments.every((row, index) =>
+    row.itemCodes.length === details[index].quantity);
+
   const labels = {
     assigned: 'Đã gán',
     handed_over: 'Đã giao',
@@ -2075,7 +2087,7 @@ function RentalInventoryFields({
         <h6>Hiện vật của đơn thuê</h6>
       )}
 
-      {needsLink || needsHandover ? (
+      {showSelectionForm ? (
         <>
           <p>
             Nhập mã từng hiện vật thực tế đã đóng/giao cho
@@ -2088,11 +2100,12 @@ function RentalInventoryFields({
               key={detail.detailId}
               className="d-block mb-2"
             >
-              {detail.sku} — {detail.quantity} hiện vật
+              {detail.name ? `${detail.name} · ` : ''}{detail.sku} — {detail.quantity} hiện vật
 
               <input
                 className="form-control"
                 value={codesFor(detail)}
+                placeholder="Nhập itemCode"
                 disabled={busy}
                 onChange={event =>
                   setCodes(previous => ({
@@ -2104,21 +2117,18 @@ function RentalInventoryFields({
             </label>
           ))}
 
+          {duplicate && <p role="alert" className="text-danger">Mã hiện vật bị trùng trong đơn.</p>}
+          {!complete && <p className="small text-muted">Nhập đủ số lượng hiện vật cho từng dòng sản phẩm.</p>}
+
           <button
             type="button"
             className="btn btn-outline-primary"
-            disabled={busy || !details.length}
+            disabled={busy || duplicate || !complete}
             onClick={() =>
               run(() =>
                 linkRentalInventory(
                   orderId,
-                  details.map(detail => ({
-                    detailId: detail.detailId,
-                    itemCodes: codesFor(detail)
-                      .split(',')
-                      .map(code => code.trim())
-                      .filter(Boolean),
-                  }))
+                  assignments
                 )
               )
             }
@@ -2135,57 +2145,63 @@ function RentalInventoryFields({
             </p>
           )}
 
-          {items.map(item => (
-            <div
-              key={item.itemId || item.itemCode}
-              className="mb-2"
-            >
-              <strong>{item.itemCode}</strong>{' '}
+          {items.length ? (
+            items.map(item => (
+              <div
+                key={item.itemId || item.itemCode}
+                className="mb-2"
+              >
+                <strong>{item.itemCode}</strong>{' '}
 
-              {setInspections &&
-                item.status === 'handed_over' &&
-                batchDetails.some(
-                  detail =>
-                    String(detail.detailId) ===
-                    String(item.detailId)
-                ) ? (
-                <select
-                  className="form-select"
-                  aria-label={`Kết quả nghiệm thu ${item.itemCode}`}
-                  disabled={busy}
-                  value={inspections[item.itemId] || ''}
-                  onChange={event =>
-                    setInspections(previous => ({
-                      ...previous,
-                      [item.itemId]: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">
-                    Chưa chọn / chưa trả đợt này
-                  </option>
+                {setInspections &&
+                  item.status === 'handed_over' &&
+                  batchDetails.some(
+                    detail =>
+                      String(detail.detailId) ===
+                      String(item.detailId)
+                  ) ? (
+                  <select
+                    className="form-select"
+                    aria-label={`Kết quả nghiệm thu ${item.itemCode}`}
+                    disabled={busy}
+                    value={inspections[item.itemId] || ''}
+                    onChange={event =>
+                      setInspections(previous => ({
+                        ...previous,
+                        [item.itemId]: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">
+                      Chưa chọn / chưa trả đợt này
+                    </option>
 
-                  <option value="ok">
-                    Nguyên vẹn
-                  </option>
+                    <option value="ok">
+                      Nguyên vẹn
+                    </option>
 
-                  <option value="needs_service">
-                    Hư hỏng — cần xử lý
-                  </option>
+                    <option value="needs_service">
+                      Hư hỏng — cần xử lý
+                    </option>
 
-                  <option value="missing">
-                    Mất đồ
-                  </option>
-                </select>
-              ) : (
-                <span>
-                  ({labels[item.status] || item.status})
-                </span>
-              )}
-            </div>
-          ))}
+                    <option value="missing">
+                      Mất đồ
+                    </option>
+                  </select>
+                ) : (
+                  <span>
+                    ({labels[item.status] || item.status})
+                  </span>
+                )}
+              </div>
+            ))
+          ) : (
+            <p>Chưa xác nhận hiện vật cho đơn thuê.</p>
+          )}
         </>
       )}
+      {data.inventoryReady && <p role="status" className="text-success mb-0 mt-2">Đã xác nhận đủ hiện vật.</p>}
+      {!showSelectionForm && data.inventoryError && <p role="alert" className="text-danger mb-0 mt-2">{data.inventoryError}</p>}
     </section>
   );
 }
@@ -2258,7 +2274,7 @@ function RentalDeliveryVideosBody({
         <p>Đang tải video…</p>
       )}
 
-      {orderType === 'sale' &&
+      {(orderType === 'sale' || orderType === 'rental') &&
         data?.videoPermissions?.packing &&
         !data.packingVideo && (
           <p className="small text-muted mt-2">

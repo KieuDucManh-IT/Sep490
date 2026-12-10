@@ -9,8 +9,6 @@ export default function RentalFulfillmentPanel({ order, items = [], readOnly = f
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
-  const [priorityReason, setPriorityReason] = useState('');
-  const [priorityNote, setPriorityNote] = useState('');
   const [riskAccepted, setRiskAccepted] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelChoice, setCancelChoice] = useState('');
@@ -36,7 +34,7 @@ export default function RentalFulfillmentPanel({ order, items = [], readOnly = f
     setError('');
     try {
       if (confirmAction === 'approve') await approveFulfillmentApi(order._id, {
-        ...(priorityReason ? { priorityReason, priorityNote } : {}), riskAccepted,
+        riskAccepted,
       });
       else if (confirmAction === 'send') await sendConsolidationRequestApi(order._id);
       else await rejectFulfillmentApi(order._id, cancelReason);
@@ -53,9 +51,8 @@ export default function RentalFulfillmentPanel({ order, items = [], readOnly = f
   const availabilityState = !assessment?.systemEnough ? 'shortage' : assessment.branchEnough ? 'ready' : 'collect';
   const fulfillment = data?.fulfillment || order.fulfillment;
   const awaitingSend = order.rentalStatus === 'awaiting_stock' && fulfillment?.approvedAt &&
-    fulfillment?.sources?.length > 0 && !fulfillment?.requestStatus;
-  const mayApprove = assessment?.systemEnough && (!data.olderOrders?.length || (priorityReason && (priorityReason !== 'other' || priorityNote.trim())))
-    && (!data.dependencies?.length || riskAccepted);
+    !fulfillment?.requestStatus;
+  const mayApprove = !!assessment && (!data.dependencies?.length || riskAccepted);
   const label = variantId => {
     const item = items.find(item => String(item.variantId?._id || item.variantId) === String(variantId));
     return item?.variantId?.sku || item?.sku || variantId;
@@ -95,18 +92,13 @@ export default function RentalFulfillmentPanel({ order, items = [], readOnly = f
         <ul>{data.dependencies.map((row, index) => <li key={`${row.orderId}-${index}`}>{row.orderCode || row.orderId}: {row.quantity} món, trả dự kiến {new Date(row.dueDate).toLocaleDateString('vi-VN')}.</li>)}</ul>
         {!readOnly && order.rentalStatus === 'requested' && <label><input type="checkbox" checked={riskAccepted} onChange={event => setRiskAccepted(event.target.checked)} /> Tôi đã đọc và chấp nhận rủi ro phụ thuộc.</label>}</div>}
       {awaitingSend && <div className="rf-panel__warning"><strong>Chờ gửi yêu cầu gom</strong>
-        <p>Đã duyệt và giữ nguồn hàng. Gửi yêu cầu để Kho tiếp nhận điều phối.</p>
+        <p>Đã duyệt; chỉ giữ số hàng hiện có. Gửi yêu cầu để Kho tiếp nhận và bổ sung nguồn còn thiếu.</p>
         {!readOnly && <button type="button" disabled={busy} onClick={() => setConfirmAction('send')}>Gửi yêu cầu gom</button>}
       </div>}
       {fulfillment?.requestStatus === 'requested' && <p>Đã gửi một yêu cầu gom; đang chờ Kho duyệt điều phối.</p>}
       {!readOnly && order.rentalStatus === 'requested' && <>
-        {data.olderOrders?.length > 0 && <div className="rf-panel__fields"><p>Đơn chờ trước: {data.olderOrders.map(row => row.orderCode).join(', ')}.</p>
-          <label>Lý do duyệt ngoài thứ tự<select value={priorityReason} onChange={event => setPriorityReason(event.target.value)}>
-            <option value="">Chọn lý do</option><option value="vip">Khách VIP / thân thiết</option><option value="high_value">Đơn giá trị lớn</option>
-            <option value="owner_commitment">Cam kết từ Shop Owner</option><option value="other">Lý do khác</option></select></label>
-          {priorityReason === 'other' && <label>Nội dung lý do<textarea value={priorityNote} maxLength={500} onChange={event => setPriorityNote(event.target.value)} /></label>}</div>}
         <div className={`rf-panel__decision${!assessment.systemEnough ? ' rf-panel__decision--shortage' : ''}`}>
-          {!assessment.systemEnough && <strong>Xử lý đơn không đủ hàng</strong>}
+          {!assessment.systemEnough && <p><strong>Toàn hệ thống còn thiếu hàng.</strong> Bạn vẫn có thể duyệt để chờ gom; chỉ giữ lượng hiện có, chưa được bàn giao.</p>}
           <label>Lý do từ chối<select value={cancelChoice} disabled={busy} onChange={event => {
             setCancelChoice(event.target.value);
             setCancelReason(event.target.value === 'other' ? '' : event.target.value);
@@ -124,8 +116,8 @@ export default function RentalFulfillmentPanel({ order, items = [], readOnly = f
       </>}
     </>}
     {confirmAction && <div ref={confirmationRef} className="rf-panel__confirmation" role="group" aria-label="Xác nhận thao tác">
-      <p>{confirmAction === 'approve' ? 'Xác nhận duyệt và giữ hàng? Nếu cần gom, bạn sẽ gửi yêu cầu cho Kho ở bước tiếp theo.'
-        : confirmAction === 'send' ? 'Gửi yêu cầu gom các nguồn đã giữ đến Kho để duyệt điều phối?'
+      <p>{confirmAction === 'approve' ? 'Xác nhận duyệt và giữ lượng hàng hiện có? Nếu còn thiếu, đơn sẽ chờ gom; bạn gửi yêu cầu cho Kho ở bước tiếp theo.'
+        : confirmAction === 'send' ? 'Gửi yêu cầu gom đến Kho để bổ sung nguồn còn thiếu và duyệt điều phối?'
           : 'Xác nhận hủy và hoàn toàn bộ tiền thực thu / giữ về ví khách?'}</p>
       <button type="button" disabled={busy} onClick={act}>{busy ? 'Đang xử lý…' : 'Xác nhận'}</button>
       <button type="button" disabled={busy} onClick={() => setConfirmAction('')}>Quay lại</button>

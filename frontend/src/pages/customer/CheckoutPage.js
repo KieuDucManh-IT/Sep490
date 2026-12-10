@@ -1247,7 +1247,7 @@ export default function CheckoutPage() {
                 margin: '0 0 24px 0',
               }}
             >
-              Yêu cầu thuê đã được gửi thành công. Chúng tôi sẽ liên hệ lại để xác nhận khả năng đáp ứng trong tối đa 3 giờ làm việc. Mã yêu cầu: {successOrderCodes || confirmedOrderId || '—'}. Tổng tiền thuê và cọc: {formatSuccessAmount(successTotalAmount)} đồng. Chưa giữ hàng.
+              Yêu cầu thuê đã được gửi thành công. Chúng tôi sẽ liên hệ lại để xác nhận khả năng đáp ứng trong tối đa 24 giờ. Mã yêu cầu: {successOrderCodes || confirmedOrderId || '—'}. Tổng tiền thuê và cọc: {formatSuccessAmount(successTotalAmount)} đồng. Chưa giữ hàng.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

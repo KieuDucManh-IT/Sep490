@@ -4,7 +4,7 @@ import { processFulfillmentSla, refreshFulfillmentAvailability } from '../servic
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015 */
 export async function runRentalFulfillmentJob(now = new Date()) {
   const cursor = RentalOrder.find({ 'requestConfirmation.paymentConfirmed': true,
-    rentalStatus: { $in: ['requested', 'confirmed'] } }).select('_id rentalStatus')
+    rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] } }).select('_id rentalStatus')
     .sort({ createdAt: 1, _id: 1 }).lean().cursor({ batchSize: 50 });
   for await (const order of cursor) {
     try {

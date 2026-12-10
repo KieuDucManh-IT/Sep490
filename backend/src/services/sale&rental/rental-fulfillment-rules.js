@@ -42,11 +42,7 @@ export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
-export function validateApproval({ olderOrders, priorityReason, priorityNote, dependencies, riskAccepted }) {
-  if (olderOrders.length && (!['vip', 'high_value', 'owner_commitment', 'other'].includes(priorityReason) ||
-      (priorityReason === 'other' && !String(priorityNote || '').trim()))) {
-    throw Object.assign(new Error('Cần chọn lý do duyệt ngoài thứ tự; lý do khác phải có nội dung.'), { status: 422, code: 'ERR_FIFO_REASON_REQUIRED' });
-  }
+export function validateApproval({ dependencies, riskAccepted }) {
   if (dependencies.length && riskAccepted !== true) {
     throw Object.assign(new Error('Cần xác nhận đã đọc cảnh báo phụ thuộc lịch thuê.'), { status: 422, code: 'ERR_BUFFER_RISK_REQUIRED' });
   }

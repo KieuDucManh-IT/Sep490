@@ -66,15 +66,62 @@ export async function getFulfillment(orderId, user) {
   const order = await loadOrder(orderId);
   await branchScope(order, user, { owner: true });
   const assessment = await assessPendingOrder(order);
-  const olderOrders = await RentalOrder.find({ ...pending, locationId: order.locationId,
-    $or: [{ createdAt: { $lt: order.createdAt } }, { createdAt: order.createdAt, _id: { $lt: order._id } }] })
-    .select('_id orderCode createdAt').sort({ createdAt: 1, _id: 1 }).lean();
   const dependencies = assessment.lines.flatMap(line => line.dependencies.map(row => ({ ...row, variantId: line.variantId })));
   const dependencyOrders = await RentalOrder.find({ _id: { $in: dependencies.map(row => row.orderId).filter(Boolean) } })
     .select('_id orderCode').lean();
-  return { orderId: order._id, status: order.rentalStatus, assessment, olderOrders,
+  return { orderId: order._id, status: order.rentalStatus, assessment, olderOrders: [],
     dependencies: dependencies.map(row => ({ ...row, orderCode: dependencyOrders.find(order => idOf(order) === idOf(row.orderId))?.orderCode })),
     workingMinutes: workingMinutesBetween(order.createdAt), fulfillment: order.fulfillment };
+}
+
+/** Preserve existing holds and reserve only additional quantities when stock arrives.
+ * @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012
+ */
+async function holdAvailableStock(order, assessment, shop, session) {
+  const held = await InventoryReservation.find({ orderId: order._id, status: 'active',
+    orderType: { $in: ['rental', 'transfer'] } }).session(session).lean();
+  const heldAt = (variantId, locationId) => held.filter(row => idOf(row.variantId) === idOf(variantId)
+    && idOf(row.locationId) === idOf(locationId)).reduce((sum, row) => sum + row.quantity, 0);
+  const remaining = line => Math.max(0, line.quantity - held.filter(row => idOf(row.variantId) === idOf(line.variantId))
+    .reduce((sum, row) => sum + row.quantity, 0));
+  const localLines = assessment.lines.map(line => ({ variantId: line.variantId,
+    quantity: Math.min(remaining(line), Math.max(0, line.branchAvailable - heldAt(line.variantId, order.locationId))) }))
+    .filter(line => line.quantity > 0);
+  if (localLines.length) await reserveStock({ locationId: order.locationId, lines: localLines, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 }, session);
+  if (localLines.length) await InventoryReservation.insertMany(localLines.map(line => ({ ...line, locationId: order.locationId,
+    orderType: 'rental', orderId: order._id, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 })), { session });
+  const sources = [];
+  for (const line of assessment.lines) {
+    let missing = remaining(line) - (localLines.find(row => row.variantId === line.variantId)?.quantity || 0);
+    const candidates = line.sources.filter(source => source.locationId !== idOf(order.locationId) && source.quantity > 0);
+    const distance = source => calculateDistanceKm(shop.latitude, shop.longitude, source.latitude, source.longitude) ?? Infinity;
+    candidates.sort((a, b) => Number(b.type === 'warehouse') - Number(a.type === 'warehouse') || distance(a) - distance(b) || a.locationId.localeCompare(b.locationId));
+    for (const source of candidates) {
+      const quantity = Math.min(Math.max(0, source.quantity - heldAt(line.variantId, source.locationId)), missing);
+      if (!quantity) continue;
+      if (source.type === 'store') {
+        const held = await adjustOrderReservation({ locationId: source.locationId, variantId: line.variantId, quantity }, session);
+        if (!held) fail(409, 'ERR_OUT_OF_STOCK', 'Tồn nguồn vừa thay đổi, hãy kiểm tra lại.');
+      }
+      sources.push({ locationId: source.locationId, variantId: line.variantId, quantity });
+      missing -= quantity;
+    }
+  }
+  for (const source of sources) {
+    const existingHold = held.find(row => row.orderType === 'transfer'
+      && idOf(row.variantId) === idOf(source.variantId) && idOf(row.locationId) === idOf(source.locationId));
+    if (existingHold) await InventoryReservation.updateOne({ _id: existingHold._id },
+      { $inc: { quantity: source.quantity } }, { session });
+    else await InventoryReservation.create([{ ...source, orderType: 'transfer', orderId: order._id }], { session });
+  }
+  const combined = (order.fulfillment?.sources || []).map(row => ({ locationId: row.locationId,
+    variantId: row.variantId, quantity: row.quantity }));
+  for (const source of sources) {
+    const existing = combined.find(row => idOf(row.locationId) === idOf(source.locationId) && idOf(row.variantId) === idOf(source.variantId));
+    if (existing) existing.quantity += source.quantity;
+    else combined.push(source);
+  }
+  return combined;
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
@@ -86,52 +133,23 @@ export async function approveFulfillment(orderId, input, user) {
     if (order.rentalStatus !== 'requested' || order.paymentStatus !== 'paid' || !order.requestConfirmation?.paymentConfirmed) {
       fail(409, 'ERR_REQUEST_STATE', 'Chỉ duyệt đơn chờ đã thanh toán.');
     }
-    // Every approval in the branch writes the same document before reading FIFO.
+    // Serialize concurrent approvals within the branch.
     await InventoryLocation.updateOne({ _id: location._id }, { $inc: { rentalQueueVersion: 1 } }, { session });
-    const olderOrders = await RentalOrder.find({ ...pending, locationId: order.locationId,
-      $or: [{ createdAt: { $lt: order.createdAt } }, { createdAt: order.createdAt, _id: { $lt: order._id } }] })
-      .select('_id orderCode').session(session).lean();
     const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).session(session).lean();
     // Use the inventory's existing version field to serialize multi-source holds.
     await InventoryBalance.updateMany({ variantId: { $in: details.map(row => row.variantId) } },
       { $inc: { scheduleVersion: 1 } }, { session });
     const assessment = await assessPendingOrder(order, session);
-    if (!assessment.systemEnough) throw orderError(409, 'Toàn hệ thống chưa đủ hàng.', 'ERR_OUT_OF_STOCK', assessment);
     const dependencies = assessment.lines.flatMap(line => line.dependencies.map(row => ({ ...row, variantId: line.variantId })));
-    validateApproval({ ...input, olderOrders, dependencies });
-    const localLines = assessment.lines.map(line => ({ variantId: line.variantId, quantity: Math.min(line.quantity, line.branchAvailable) }))
-      .filter(line => line.quantity > 0);
-    await reserveStock({ locationId: order.locationId, lines: localLines, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 }, session);
-    if (localLines.length) await InventoryReservation.insertMany(localLines.map(line => ({ ...line, locationId: order.locationId,
-      orderType: 'rental', orderId: order._id, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 })), { session });
-    const sources = [];
-    for (const line of assessment.lines) {
-      let missing = line.branchMissing;
-      const candidates = line.sources.filter(source => source.locationId !== idOf(order.locationId) && source.quantity > 0);
-      const distance = source => calculateDistanceKm(shop.latitude, shop.longitude, source.latitude, source.longitude) ?? Infinity;
-      candidates.sort((a, b) => Number(b.type === 'warehouse') - Number(a.type === 'warehouse') || distance(a) - distance(b) || a.locationId.localeCompare(b.locationId));
-      for (const source of candidates) {
-        const quantity = Math.min(source.quantity, missing);
-        if (!quantity) continue;
-        if (source.type === 'store') {
-          const held = await adjustOrderReservation({ locationId: source.locationId, variantId: line.variantId, quantity }, session);
-          if (!held) fail(409, 'ERR_OUT_OF_STOCK', 'Tồn nguồn vừa thay đổi, hãy kiểm tra lại.');
-        }
-        sources.push({ locationId: source.locationId, variantId: line.variantId, quantity });
-        missing -= quantity;
-      }
-    }
-    if (sources.length) await InventoryReservation.insertMany(sources.map(source => ({ ...source,
-      orderType: 'transfer', orderId: order._id })), { session });
+    validateApproval({ ...input, dependencies });
+    const sources = await holdAvailableStock(order, assessment, shop, session);
     const now = new Date();
     order.fulfillment = { ...order.fulfillment?.toObject?.(), approvedBy: user._id, approvedAt: now,
-      ...(olderOrders.length ? { priorityReason: input.priorityReason, priorityNote: input.priorityNote, skippedOrderIds: olderOrders.map(row => row._id) } : {}),
       dependencies, ...(dependencies.length ? { riskAcceptedAt: now } : {}), sources };
-    order.rentalStatus = sources.length ? 'awaiting_stock' : 'confirmed';
-    order.consolidation.required = sources.length > 0;
+    order.rentalStatus = !assessment.branchEnough ? 'awaiting_stock' : 'confirmed';
+    order.consolidation.required = !assessment.branchEnough;
     await order.save({ session });
-    if (olderOrders.length) await notify(order, [shop.ownerId], 'Đơn được duyệt ngoài thứ tự. Xem lịch sử duyệt và lý do.', session, notifications, '/owner/rental-orders');
-    await notify(order, [order.customerId], sources.length ? 'Cửa hàng đã xác nhận, đang chờ gom hàng.' : 'Cửa hàng đã xác nhận đơn thuê.',
+    await notify(order, [order.customerId], !assessment.branchEnough ? 'Cửa hàng đã xác nhận, đang chờ gom hàng.' : 'Cửa hàng đã xác nhận đơn thuê.',
       session, notifications, '/rental-orders');
     return order;
   });
@@ -144,8 +162,8 @@ export async function sendConsolidationRequest(orderId, user) {
     await branchScope(order, user, { session });
     if (['requested', 'dispatched'].includes(order.fulfillment?.requestStatus)) return order;
     if (order.rentalStatus !== 'awaiting_stock' || !order.fulfillment?.approvedAt ||
-        !order.fulfillment?.sources?.length || order.fulfillment?.requestStatus) {
-      fail(409, 'ERR_REQUEST_STATE', 'Chỉ gửi yêu cầu gom cho đơn đã duyệt và giữ nguồn hàng.');
+        order.fulfillment?.requestStatus) {
+      fail(409, 'ERR_REQUEST_STATE', 'Chỉ gửi yêu cầu gom cho đơn đã duyệt đang chờ hàng.');
     }
     order.fulfillment.requestStatus = 'requested';
     order.fulfillment.requestedAt = new Date();
@@ -198,6 +216,26 @@ export async function rejectFulfillment(orderId, reason, user) {
   });
 }
 
+/** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-033 */
+export async function cancelRequestedRental(orderId, reason, customerId) {
+  if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) {
+    fail(422, 'ERR_CANCEL_REASON', 'Lý do hủy cần từ 3 đến 500 ký tự.');
+  }
+  return inTransaction(async (session, notifications) => {
+    const order = await loadOrder(orderId, session);
+    if (!customerId || idOf(order.customerId) !== idOf(customerId)) fail(403, 'ERR_FORBIDDEN', 'Bạn không có quyền hủy đơn này.');
+    if (order.rentalStatus === 'cancelled' && !order.fulfillment?.cancellationSource
+        && idOf(order.fulfillment?.cancelledBy) === idOf(customerId)) return order;
+    if (order.rentalStatus !== 'requested' || order.paymentStatus !== 'paid' || !order.requestConfirmation?.paymentConfirmed) {
+      fail(409, 'ERR_REQUEST_STATE', 'Đơn không còn chờ cửa hàng xác nhận. Vui lòng tải lại.');
+    }
+    const cancelled = await refundRequested(order, reason.trim(), undefined, customerId, session, notifications);
+    const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
+    await notify(order, [location?.shopId?.managerId], 'Khách đã hủy yêu cầu thuê; đã hoàn toàn bộ tiền về ví.', session, notifications);
+    return cancelled;
+  });
+}
+
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
 export async function listConsolidationRequests(user) {
   const role = normalizeRole(user);
@@ -227,15 +265,32 @@ export async function dispatchConsolidationRequest(orderId, user) {
     const order = await loadOrder(orderId, session);
     if (order.fulfillment?.requestStatus === 'dispatched') return order;
     if (order.rentalStatus !== 'awaiting_stock' || order.fulfillment?.requestStatus !== 'requested') fail(409, 'ERR_REQUEST_STATE', 'Yêu cầu không còn chờ Kho duyệt.');
-    const sources = order.fulfillment.sources;
+    const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).session(session).lean();
+    await InventoryBalance.updateMany({ variantId: { $in: details.map(row => row.variantId) } },
+      { $inc: { scheduleVersion: 1 } }, { session });
+    const assessment = await assessPendingOrder(order, session);
+    if (!assessment.systemEnough) throw orderError(409, 'Toàn hệ thống chưa đủ hàng để điều phối. Yêu cầu vẫn đang chờ.', 'ERR_OUT_OF_STOCK', assessment);
+    const destination = await InventoryLocation.findById(order.locationId).populate('shopId', 'latitude longitude').session(session).lean();
+    const sources = await holdAvailableStock(order, assessment, destination.shopId, session);
+    const held = await InventoryReservation.find({ orderId: order._id, status: 'active',
+      orderType: { $in: ['rental', 'transfer'] } }).session(session).lean();
+    if (assessment.lines.some(line => held.filter(row => idOf(row.variantId) === idOf(line.variantId))
+      .reduce((sum, row) => sum + row.quantity, 0) < line.quantity)) {
+      fail(409, 'ERR_OUT_OF_STOCK', 'Chưa giữ đủ hàng cho tất cả biến thể. Yêu cầu vẫn đang chờ.');
+    }
+    order.fulfillment.sources = sources;
     const locations = (await InventoryLocation.find({ _id: { $in: sources.map(row => row.locationId) }, status: 'active' })
       .populate('shopId', 'status isDeleted managerId').session(session).lean())
       .filter(location => location.type === 'warehouse' || (location.shopId?.status === 'ACTIVE' && !location.shopId.isDeleted));
     if (sources.some(source => !locations.some(location => idOf(location) === idOf(source.locationId)))) fail(409, 'ERR_SOURCE_INACTIVE', 'Nguồn gom không còn hoạt động.');
     const transfers = [...new Set(sources.map(row => idOf(row.locationId)))].map(fromLocationId => ({ fromLocationId,
       items: sources.filter(row => idOf(row.locationId) === fromLocationId).map(row => ({ variantId: row.variantId, quantity: row.quantity })) }));
-    await holdConsolidationSources({ plan: { transfers }, locations: locations.map(row => ({ locationId: idOf(row), type: row.type })),
+    if (transfers.length) await holdConsolidationSources({ plan: { transfers }, locations: locations.map(row => ({ locationId: idOf(row), type: row.type })),
       order, orderType: 'RentalOrder', session, preheldOrderId: order._id, approvedBy: user._id });
+    if (!sources.length) {
+      order.rentalStatus = 'confirmed';
+      order.consolidation.required = false;
+    }
     order.fulfillment.requestStatus = 'dispatched';
     order.fulfillment.dispatchedBy = user._id;
     order.fulfillment.dispatchedAt = new Date();
@@ -243,7 +298,10 @@ export async function dispatchConsolidationRequest(orderId, user) {
     const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
     await notify(order, locations.filter(row => row.type === 'store').map(row => row.shopId?.managerId),
       'Kho đã tạo phiếu gom hàng từ chi nhánh của bạn. Mở mục gửi hàng để soạn và xuất.', session, notifications, '/branch/stock-requests?tab=outgoing');
-    await notify(order, [location?.shopId?.managerId], 'Kho đã duyệt điều phối. Theo dõi nhận hàng trên các phiếu chuyển liên kết.', session, notifications);
+    await notify(order, [location?.shopId?.managerId], sources.length
+      ? 'Kho đã duyệt điều phối. Theo dõi nhận hàng trên các phiếu chuyển liên kết.'
+      : 'Đã bổ sung đủ hàng tại chi nhánh và xác nhận đơn thuê.', session, notifications);
+    if (!sources.length) await notify(order, [order.customerId], 'Đơn thuê đã đủ hàng tại chi nhánh.', session, notifications, '/rental-orders');
     return order;
   });
 }
@@ -290,7 +348,7 @@ export async function listPriorityAudit(user, { from, to } = {}) {
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
 export async function refreshFulfillmentAvailability(orderId) {
   return inTransaction(async (session, notifications) => {
-    const order = await RentalOrder.findOne({ _id: orderId, rentalStatus: { $in: ['requested', 'confirmed'] },
+    const order = await RentalOrder.findOne({ _id: orderId, rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] },
       'requestConfirmation.paymentConfirmed': true }).session(session);
     if (!order) return null;
     const assessment = await assessPendingOrder(order, session);

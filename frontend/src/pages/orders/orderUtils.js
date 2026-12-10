@@ -156,7 +156,7 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
       : { ...RENTAL_STATUS_MAP.requested, text: 'Đang chờ cửa hàng xác nhận' };
   }
   if (!isSale && currentStatus === 'awaiting_stock') {
-    if (isBranch && order.fulfillment?.approvedAt && order.fulfillment?.sources?.length && !order.fulfillment?.requestStatus) {
+    if (isBranch && order.fulfillment?.approvedAt && !order.fulfillment?.requestStatus) {
       return { ...RENTAL_STATUS_MAP.awaiting_stock, text: 'Chờ gửi yêu cầu gom' };
     }
     return RENTAL_STATUS_MAP.awaiting_stock;

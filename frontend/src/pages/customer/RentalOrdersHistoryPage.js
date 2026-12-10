@@ -409,7 +409,15 @@ export default function RentalOrdersHistoryPage() {
             ) : (
               <div className="rental-history-list">
                 {displayedRentalOrders.map((o) => {
-                  if (activeRentalTab === 'pending_requests' || o.rentalStatus === 'requested') return <RentalRequestCard key={o._id} request={o} />;
+                  if (activeRentalTab === 'pending_requests' || o.rentalStatus === 'requested') {
+                    return (
+                      <RentalRequestCard
+                        key={o._id}
+                        request={o}
+                        onOpenDetail={() => setSelectedRentalOrder({ ...o, orderCode: o.orderCode || o.requestCode })}
+                      />
+                    );
+                  }
                   const statusInfo = getOrderSmartStatus(o, 'rental');
 
                   const items = o.items || o.orderDetails || [];

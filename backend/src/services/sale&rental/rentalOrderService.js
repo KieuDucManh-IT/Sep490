@@ -60,6 +60,7 @@ import { createNotification, notifyRoles } from '../system/notificationService.j
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
+import { cancelRequestedRental } from './rental-fulfillment-service.js';
 
 /**
  * Phát thông báo bất đồng bộ khi đơn thuê mới được tạo thành công
@@ -1117,6 +1118,14 @@ export const cancelRentalOrder = async ({
   }
 
   // Khách hủy được cả đơn đang gom hàng nếu chưa có phiếu gom nào xuất kho
+  if (order.rentalStatus === 'requested' || (order.rentalStatus === 'cancelled'
+      && order.requestConfirmation?.paymentConfirmed && !order.fulfillment?.cancellationSource
+      && String(order.fulfillment?.cancelledBy) === String(userId))) {
+    const cancelled = await cancelRequestedRental(rentalOrderId, validation.data.cancelReason, userId);
+    return { success: true, message: 'Hủy đơn thuê thành công', order: cancelled,
+      refundSummary: { totalDepositRefunded: cancelled.refundedDepositAmount,
+        rentalFeeRefunded: cancelled.paidAmount - cancelled.refundedDepositAmount, cancellationFee: 0 } };
+  }
   if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) {
     throw new ServiceError(
       400,

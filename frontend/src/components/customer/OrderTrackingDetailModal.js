@@ -816,6 +816,7 @@ function OrderFinancialSummary({ order, isRental }) {
 /** 9. Form hủy đơn */
 function CancelOrderForm({
   isRental = true,
+  isRequested = false,
   cancelReason,
   setCancelReason,
   isSubmitting,
@@ -838,7 +839,7 @@ function CancelOrderForm({
           lineHeight: 1.6,
         }}
       >
-        {isRental ? <>Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
+        {isRental && isRequested ? <>Cửa hàng chưa xác nhận đơn. Khi hủy, bạn được hoàn 100% tiền thuê và tiền cọc đã thanh toán về ví Vestora, không thu phí hủy.</> : isRental ? <>Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
         thời điểm bắt đầu thuê từ 24 giờ trở lên: hoàn toàn bộ tiền
         thuê và tiền cọc vào ví Vestora. Hủy khi còn dưới 24 giờ: giữ
         phí một ngày thuê, hoàn phần tiền thuê còn lại và toàn bộ
@@ -1315,7 +1316,7 @@ export default function OrderTrackingDetailModal({
     !saleHasOutbound && !order.outboundCreationPending;
 
   // Đơn thuê đang gom hàng vẫn hủy được, backend chặn khi đã có phiếu gom xuất kho
-  const canCancelRental = isRental && ['confirmed', 'awaiting_stock'].includes(order.rentalStatus);
+  const canCancelRental = isRental && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus);
 
   const orderItems =
     order.items || order.orderDetails || order.details || [];
@@ -1532,6 +1533,7 @@ export default function OrderTrackingDetailModal({
       {viewMode === 'cancel' && !actionSuccess && (
         <CancelOrderForm
           isRental={isRental}
+          isRequested={order.rentalStatus === 'requested'}
           cancelReason={cancelReason}
           setCancelReason={setCancelReason}
           isSubmitting={isSubmitting}

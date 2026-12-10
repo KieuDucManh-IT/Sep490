@@ -22,7 +22,6 @@ import {
   autoMatchProvince,
   extractOrderAddressInfo,
   formatShippingError,
-  sanitizeTimelineText,
   validateVnShippingPhone,
   validateShippingPackageMeasures,
 } from './shippingUtils';
@@ -2362,22 +2361,29 @@ function SalesInspectionFields({
   onChange,
 }) {
   const selected = new Set(slots.map(slot => slot.itemId).filter(Boolean));
+  const money = value => Number(value || 0).toLocaleString('vi-VN') + 'đ';
 
   return slots.map(slot => {
     const fee = salePreviewFee(slot);
     const base = slot.candidate?.baseAmount;
+    const isDamaged = slot.inspectionResult === 'needs_service';
 
     return (
       <section
-        className="border rounded p-3 mb-3"
+        className="border rounded p-3 mb-3 rr-inspection-item"
         key={slot.key}
         aria-label={`${slot.line.name} — món ${slot.index + 1}`}
       >
-        <strong>
-          {slot.line.name} — món {slot.index + 1}
-        </strong>
+        <h6>
+          {slot.line.name} — món {slot.index + 1}/{slot.line.quantity}
+        </h6>
 
-        <label className="d-block mt-2">
+        <div className="small text-muted mb-2">
+          {slot.candidate?.itemCode || 'Chưa chọn hiện vật hợp lệ'}
+          {base != null && ` · Tiền hàng: ${money(base)}`}
+        </div>
+
+        <label className="d-block mb-3">
           Mã hiện vật đã bán trong đơn
 
           <select
@@ -2407,101 +2413,138 @@ function SalesInspectionFields({
           </select>
         </label>
 
-        <div className="small mt-1">
-          {slot.candidate?.itemCode ||
-            'Chưa chọn hiện vật hợp lệ'}
+        <label className="d-block mb-3">
+          Tình trạng hiện vật
 
-          {base != null &&
-            ` · Tiền hàng: ${base.toLocaleString('vi-VN')}đ`}
-        </div>
+          <select
+            className="form-select"
+            aria-label="Tình trạng hiện vật"
+            value={slot.inspectionResult}
+            disabled={busy || !slot.candidate}
+            onChange={event =>
+              onChange(slot.key, {
+                inspectionResult: event.target.value,
+                damageValue:
+                  event.target.value === 'ok' ? '0' : '',
+              })
+            }
+          >
+            <option value="">Chọn kết quả kiểm tra</option>
+            <option value="ok">Nguyên vẹn</option>
+            <option value="needs_service">
+              Hư hỏng / cần xử lý
+            </option>
+          </select>
+        </label>
 
-        <select
-          className="form-select mt-2"
-          aria-label="Tình trạng hiện vật"
-          value={slot.inspectionResult}
-          disabled={busy || !slot.candidate}
-          onChange={event =>
-            onChange(slot.key, {
-              inspectionResult: event.target.value,
-              damageValue:
-                event.target.value === 'ok' ? '0' : '',
-            })
-          }
-        >
-          <option value="">Chọn tình trạng</option>
-          <option value="ok">Nguyên vẹn</option>
-          <option value="needs_service">
-            Hư hỏng / cần xử lý
-          </option>
-        </select>
-
-        {slot.inspectionResult === 'needs_service' && (
+        {isDamaged && (
           <>
-            <select
-              className="form-select mt-2"
-              aria-label="Cách tính khấu trừ"
-              value={slot.damageMode}
-              disabled={busy}
-              onChange={event =>
-                onChange(slot.key, {
-                  damageMode: event.target.value,
-                  damageValue: '',
-                })
-              }
-            >
-              <option value="percentage">
-                Phần trăm tiền hàng (0–100%)
-              </option>
+            <div className="row g-3">
+              <label className="col-md-6">
+                Cách tính khấu trừ cho món này
 
-              <option value="fixed">
-                Số tiền bồi thường (VND)
-              </option>
-            </select>
+                <select
+                  className="form-select"
+                  aria-label="Cách tính khấu trừ"
+                  value={slot.damageMode}
+                  disabled={busy}
+                  onChange={event =>
+                    onChange(slot.key, {
+                      damageMode: event.target.value,
+                      damageValue: '',
+                    })
+                  }
+                >
+                  <option value="percentage">
+                    Phần trăm giá trị sản phẩm
+                  </option>
 
-            <input
-              className="form-control mt-2"
-              aria-label={slot.damageMode === 'percentage' ? 'Mức khấu trừ (%)' : 'Mức khấu trừ (VND)'}
-              type="number"
-              min="0"
-              max={
-                slot.damageMode === 'percentage'
-                  ? 100
-                  : base ?? 0
-              }
-              step={
-                slot.damageMode === 'percentage'
-                  ? '0.01'
-                  : '1'
-              }
-              disabled={busy || base == null}
-              value={slot.damageValue}
-              onChange={event =>
-                onChange(slot.key, {
-                  damageValue: event.target.value,
-                })
-              }
-            />
+                  <option value="fixed">
+                    Số tiền cố định
+                  </option>
+                </select>
+              </label>
+
+              <label className="col-md-6">
+                {slot.damageMode === 'percentage'
+                  ? 'Mức hư hỏng (%)'
+                  : 'Bồi thường đánh giá (VND)'}
+
+                <div className="rr-amount-input">
+                  <input
+                    className="form-control"
+                    aria-label={slot.damageMode === 'percentage' ? 'Mức khấu trừ (%)' : 'Mức khấu trừ (VND)'}
+                    type="number"
+                    min="0"
+                    max={
+                      slot.damageMode === 'percentage'
+                        ? 100
+                        : base ?? 0
+                    }
+                    step={
+                      slot.damageMode === 'percentage'
+                        ? '0.01'
+                        : '1'
+                    }
+                    inputMode={
+                      slot.damageMode === 'percentage' ? 'decimal' : 'numeric'
+                    }
+                    disabled={busy || base == null}
+                    value={slot.damageValue}
+                    onKeyDown={event => {
+                      if (['e', 'E', '+', '-'].includes(event.key)) {
+                        event.preventDefault();
+                      }
+                    }}
+                    onChange={event =>
+                      onChange(slot.key, {
+                        damageValue: event.target.value,
+                      })
+                    }
+                  />
+
+                  <span aria-hidden="true">
+                    {slot.damageMode === 'percentage' ? '%' : 'đ'}
+                  </span>
+                </div>
+
+                <small className="rr-field-hint">
+                  {slot.damageMode === 'percentage'
+                    ? 'Từ 0 đến 100% giá trị tiền hàng của món này.'
+                    : base == null
+                      ? 'Chọn mã hiện vật để xác định mức khấu trừ tối đa.'
+                      : `Từ 0 đến ${money(base)} — tiền hàng của một hiện vật.`}
+                </small>
+              </label>
+            </div>
+
+            <label className="d-block mt-3">
+              Ghi chú cho hiện vật này
+
+              <textarea
+                className="form-control"
+                rows={2}
+                maxLength={500}
+                placeholder="Ghi chú kiểm định"
+                disabled={busy}
+                value={slot.note}
+                onChange={event =>
+                  onChange(slot.key, {
+                    note: event.target.value,
+                  })
+                }
+              />
+            </label>
           </>
         )}
 
-        <textarea
-          className="form-control mt-2"
-          maxLength={500}
-          placeholder="Ghi chú kiểm định"
-          disabled={busy}
-          value={slot.note}
-          onChange={event =>
-            onChange(slot.key, {
-              note: event.target.value,
-            })
-          }
-        />
-
-        <div className="mt-2">
-          {fee == null
-            ? 'Chọn mã, tình trạng và mức bồi thường hợp lệ.'
-            : `Khấu trừ: ${fee.toLocaleString('vi-VN')}đ · Hoàn: ${(base - fee).toLocaleString('vi-VN')}đ`}
-        </div>
+        {slot.inspectionResult && (
+          <div className={fee == null ? 'text-danger mt-2' : 'mt-2'}>
+            {fee == null
+              ? 'Chọn mã, tình trạng và mức bồi thường hợp lệ.'
+              : `Khấu trừ: ${money(fee)} · Hoàn: ${money((base || 0) - fee)}`}
+          </div>
+        )}
       </section>
     );
   });
@@ -2741,12 +2784,6 @@ function RentalReturnWorkflowBody({
   const shipment = data?.shipment;
   const status = shipment?.shipmentStatus;
 
-  const statusText = {
-    preparing: 'Chờ lấy đồ',
-    shipped: 'Đang chuyển về shop',
-    delivered: 'Đã về shop, chờ nghiệm thu',
-  };
-
   const date = value =>
     value
       ? new Date(value).toLocaleString('vi-VN')
@@ -2754,7 +2791,7 @@ function RentalReturnWorkflowBody({
 
   return (
     <ReturnFlowModal
-      className={isSale ? undefined : 'rental-return-modal'}
+      className="rental-return-modal"
       show
       onHide={() => !busy && onClose()}
       size="lg"
@@ -2911,48 +2948,6 @@ function RentalReturnWorkflowBody({
                 stage="return"
               />
             </section>
-
-            {shipment && (
-              <section className="border rounded p-3 mb-3">
-                <h6>{shipment.carrierName}</h6>
-
-                <div style={{ overflowWrap: 'anywhere' }}>
-                  Mã vận đơn: {shipment.trackingCode}
-                </div>
-
-                <strong>
-                  {data.completed
-                    ? (
-                      isSale
-                        ? 'Đã trả hàng hoàn tất'
-                        : 'Hoàn tất trả đồ'
-                    )
-                    : statusText[status] || status}
-                </strong>
-
-                <p>
-                  Từ {shipment.senderInfo?.name}
-                  {' → '}
-                  {shipment.receiverInfo?.name}
-                </p>
-
-                <h6>Hành trình trả đồ</h6>
-
-                <ol>
-                  {[...(shipment.statusHistory || [])]
-                    .reverse()
-                    .map((event, i) => (
-                      <li key={i} className="mb-2">
-                        {sanitizeTimelineText(event.description)}
-
-                        <div className="small text-muted">
-                          {date(event.timestamp)}
-                        </div>
-                      </li>
-                    ))}
-                </ol>
-              </section>
-            )}
 
             {!isSale &&
               data.isPartialOrder &&

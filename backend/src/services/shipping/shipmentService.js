@@ -2,8 +2,6 @@ import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
-import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
-import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { SalesReturn } from '../../models/sale&rental/SalesReturn.js';
 import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js';
@@ -16,6 +14,7 @@ import { getWebhookSecret, getApiUrl, getToken } from './ghnConfig.js';
 import { inTransaction } from '../walletService.js';
 import { recordSalesDelivery, prepareSalesReturnRequest } from '../sale&rental/salesOrderService.js';
 import { prepareRentalReturnRequest } from '../sale&rental/rentalReturnService.js';
+import { assertRentalInventoryReady } from '../sale&rental/rentalOrderService.js';
 import { withSalesShipmentCreation } from '../sale&rental/salesCancellationService.js';
 import { assertSalesInventoryReady } from '../sale&rental/salesInventoryService.js';
 import {
@@ -122,30 +121,6 @@ const rollbackSavedShipmentAndGhn = async ({ savedShipmentId, orderCode, shopId,
     });
   } else if (OrderModel && orderId) {
     await OrderModel.updateOne({ _id: orderId }, { $inc: { ghnCreateAttempts: 1 } }).catch(() => {});
-  }
-};
-
-/**
- * [UC-53] Kiểm tra điều kiện gán hiện vật kho của đơn thuê trước khi tạo vận đơn GHN chiều đi.
- * Chú ý: chỉ chặn khi đơn đã bắt đầu gán dở dang (0 < assignedCount < totalRequired); đơn chưa gán mã vạch (0/N) vẫn cho phép tạo vận đơn.
- */
-const assertRentalItemsAssignedIfPresent = async (orderId) => {
-  const rawQuery = RentalOrderDetail.find({ rentalOrderId: orderId });
-  const details = typeof rawQuery?.lean === 'function'
-    ? await rawQuery.lean()
-    : typeof rawQuery?.populate === 'function'
-      ? await rawQuery.populate({ path: 'variantId', select: '_id' }).lean()
-      : [];
-  if (!Array.isArray(details) || details.length === 0) return;
-
-  const detailIds = details.map((d) => d._id).filter(Boolean);
-  const totalRequired = details.reduce((sum, d) => sum + Math.max(1, Number(d.quantity) || 1), 0);
-  const assignedCount = detailIds.length
-    ? await RentalOrderItem.countDocuments({ rentalOrderDetailId: { $in: detailIds }, status: 'assigned' })
-    : 0;
-  // Chỉ chặn khi đơn đã bắt đầu gán dở dang; đơn thuê online chưa gán mã vạch (0/N) vẫn cho tạo vận đơn GHN trực tiếp.
-  if (assignedCount > 0 && assignedCount < totalRequired) {
-    throw fail(`Đơn thuê chưa gán đủ hiện vật kho (${assignedCount}/${totalRequired}) để tạo vận đơn GHN.`, 400);
   }
 };
 
@@ -480,7 +455,10 @@ export const createOutboundShipment = async (user, payload = {}) => {
       if (order.rentalStatus !== 'confirmed') {
         throw fail(`Không thể tạo vận đơn giao cho đơn thuê đang ở trạng thái "${order.rentalStatus}".`, 400);
       }
-      await assertRentalItemsAssignedIfPresent(order._id);
+      await assertRentalInventoryReady(order);
+      if (!await RentalOrder.exists({ _id: order._id, 'packingVideo.publicId': { $type: 'string' } })) {
+        throw fail('Tải video đóng hàng ở mục 5 trước khi tạo vận đơn.', 422);
+      }
     } else if (['cancelled', 'shipped', 'completed'].includes(order.orderStatus)) {
       throw fail(`Không thể tạo vận đơn giao cho đơn bán đang ở trạng thái "${order.orderStatus}".`, 400);
     }

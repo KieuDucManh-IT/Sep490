@@ -1497,6 +1497,22 @@ export async function ensureRentalInventory(
         order.rentalStatus
       );
 
+    if (
+      options.assignments &&
+      ['draft', 'confirmed'].includes(order.rentalStatus) &&
+      await OrderShipment.exists({
+        orderId: order._id,
+        orderType: 'rental',
+        shipmentType: 'outbound',
+        shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
+      }).session(session)
+    ) {
+      throw new ServiceError(
+        409,
+        'Đơn đã có vận đơn đang xử lý, không thể thay đổi hiện vật.'
+      );
+    }
+
     if (options.assignments) {
       const assignments = options.assignments;
 
@@ -1797,4 +1813,81 @@ export async function ensureRentalInventory(
   } catch (error) {
     throw withStatus(error);
   }
+}
+
+/**
+ * Kiểm tra đơn thuê đã được gán đủ hiện vật kho hợp lệ ở trạng thái giữ chỗ trước khi tạo vận đơn GHN.
+ */
+export async function assertRentalInventoryReady(order, session = null) {
+  const withSession = (query) => (session && typeof query?.session === 'function' ? query.session(session) : query);
+  const runLean = (query) => (typeof query?.lean === 'function' ? query.lean() : query);
+
+  const details = await runLean(
+    withSession(RentalOrderDetail.find({ rentalOrderId: order._id }))
+  );
+
+  if (
+    !Array.isArray(details) ||
+    !details.length ||
+    details.some((row) => !Number.isSafeInteger(row.quantity) || row.quantity < 1)
+  ) {
+    throw new ServiceError(409, 'Chi tiết hiện vật của đơn thuê không hợp lệ.');
+  }
+
+  const detailIds = details.map((d) => d._id);
+  const rows = await runLean(
+    withSession(
+      RentalOrderItem.find({
+        rentalOrderDetailId: { $in: detailIds },
+        status: 'assigned',
+      })
+    )
+  );
+
+  const itemIds = (rows || []).map((row) => String(row.itemId)).filter(Boolean);
+  if (
+    new Set(itemIds).size !== itemIds.length ||
+    details.some(
+      (detail) =>
+        (rows || []).filter(
+          (row) => String(row.rentalOrderDetailId) === String(detail._id)
+        ).length !== detail.quantity
+    )
+  ) {
+    throw new ServiceError(
+      409,
+      'Chưa chọn đủ hiện vật hoặc mã bị trùng; xác nhận đúng hiện vật ở mục 5.'
+    );
+  }
+
+  const items = itemIds.length
+    ? await runLean(withSession(InventoryItem.find({ _id: { $in: itemIds } })))
+    : [];
+  const byId = new Map((items || []).map((item) => [String(item._id), item]));
+  const detailById = new Map(details.map((detail) => [String(detail._id), detail]));
+
+  const orderLocationId = String(order.locationId?._id || order.locationId || '');
+
+  for (const row of rows) {
+    const detail = detailById.get(String(row.rentalOrderDetailId));
+    const item = byId.get(String(row.itemId));
+    const detailVariantId = String(detail?.variantId?._id || detail?.variantId || '');
+    const itemLocationId = String(item?.locationId?._id || item?.locationId || '');
+    const itemVariantId = String(item?.variantId?._id || item?.variantId || '');
+    if (
+      !item ||
+      !detail ||
+      itemLocationId !== orderLocationId ||
+      item.storageId ||
+      itemVariantId !== detailVariantId ||
+      item.status !== 'reserved'
+    ) {
+      throw new ServiceError(
+        409,
+        'Hiện vật đã chọn không còn đúng chi nhánh, biến thể hoặc trạng thái giữ chỗ.'
+      );
+    }
+  }
+
+  return { details, rows, items };
 }

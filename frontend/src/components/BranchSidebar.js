@@ -228,9 +228,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
           },
           {
             path: '/branch/stock-requests',
-            label: 'Yêu Cầu Bổ Sung Hàng',
+            label: 'Điều Chuyển Hàng',
             icon: PackageCheck,
-            desc: 'Tạo và theo dõi yêu cầu chuyển hàng từ kho tổng',
+            desc: 'Hàng về chi nhánh và hàng gửi cho chi nhánh khác',
           },
           {
             path: '/branch/stock-returns',

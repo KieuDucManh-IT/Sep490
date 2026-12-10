@@ -41,7 +41,7 @@ const MANAGER_NAV_GROUPS = [
     items: [
       { path: '/warehousemanager/inventory-locations', label: 'Thiết lập kho tổng', icon: Warehouse, desc: 'Tên, địa chỉ, sức chứa của kho tổng' },
       { path: '/warehousemanager/storage-locations', label: 'Vị trí lưu trữ', icon: MapPin, desc: 'Khu, dãy, kệ trong kho' },
-      { path: '/warehousemanager/categories', label: 'Loại sản phẩm', icon: Tags, desc: 'Loại sản phẩm tối đa 2 cấp' },
+      { path: '/warehousemanager/categories', label: 'Loại sản phẩm', icon: Tags, desc: 'Danh sách loại để gắn cho sản phẩm' },
       { path: '/warehousemanager/products', label: 'Sản phẩm', icon: Package, desc: 'Sản phẩm và biến thể' },
       { path: '/warehousemanager/suppliers', label: 'Nhà cung cấp', icon: Truck, desc: 'Danh sách nhà cung cấp' },
     ],

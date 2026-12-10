@@ -17,8 +17,13 @@ import './transfers.css';
 const PAGE_TEXT = {
   warehouse: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Duyệt yêu cầu xuất kho', tab: 'Duyệt yêu cầu', path: '/warehousemanager/outbound' },
   staff: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Soạn và xuất hàng được giao', tab: 'Việc xuất kho được giao', path: '/warehousestaff/outbound' },
-  branch: { eyebrow: 'CHI NHÁNH / BỔ SUNG HÀNG', title: 'Yêu cầu bổ sung hàng', tab: 'Yêu cầu bổ sung hàng', path: '/branch/stock-requests' },
+  branch: { eyebrow: 'CHI NHÁNH / ĐIỀU CHUYỂN HÀNG', title: 'Điều chuyển hàng', path: '/branch/stock-requests' },
 };
+
+const BRANCH_TABS = [
+  { scope: 'incoming', label: 'Hàng về chi nhánh' },
+  { scope: 'outgoing', label: 'Gửi cho chi nhánh khác' },
+];
 
 /**
  * Điều chuyển kho tổng → chi nhánh, dùng chung cho 3 vai trò:
@@ -28,7 +33,7 @@ const PAGE_TEXT = {
  */
 export default function WarehouseTransfersPage({ mode = 'branch' }) {
   const transfers = useTransfers(mode);
-  const { isWarehouse, isStaff, selected, context, busy, error, notice, list, query } = transfers;
+  const { isWarehouse, isStaff, scope, selected, context, busy, error, notice, list, query } = transfers;
   const isBranch = !isWarehouse && !isStaff;
   const text = PAGE_TEXT[mode] || PAGE_TEXT.branch;
   const [showCreate, setShowCreate] = useState(false);
@@ -46,14 +51,17 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
     setShowCancel(false);
   };
 
-  const createButton = isBranch && <button className="wm-primary-button" type="button" onClick={openCreate}>+ Tạo yêu cầu</button>;
+  const createButton = isBranch && scope === 'incoming' && <button className="wm-primary-button" type="button" onClick={openCreate}>+ Tạo yêu cầu</button>;
 
   return <div className="shop-dashboard-layout">
     {isBranch ? <BranchSidebar /> : <WarehouseSidebar mode={isStaff ? 'staff' : 'manager'} />}
     <main className={`shop-main-content ${isBranch ? 'wm-branch-transfer-page' : 'wm-stock-control-page'}`}>
       <PageHeader eyebrow={text.eyebrow} title={text.title} actions={createButton} />
       <div className="wm-stock-tabs">
-        <Link className="active" to={text.path}><ArrowLeftRight size={16} />{text.tab}</Link>
+        {isBranch
+          ? BRANCH_TABS.map((tab) => <Link key={tab.scope} className={scope === tab.scope ? 'active' : ''}
+            to={`${text.path}?tab=${tab.scope}`}><ArrowLeftRight size={16} />{tab.label}</Link>)
+          : <Link className="active" to={text.path}><ArrowLeftRight size={16} />{text.tab}</Link>}
       </div>
       {!selected && !showCreate && error && <div className="wm-error">{error}</div>}
       {!selected && notice && <div className="wm-success">{notice}</div>}
@@ -75,7 +83,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
         searchInput={transfers.searchInput}
         loading={transfers.loading}
         isCentral={!isBranch}
-        branchId={context.branchId}
+        scope={scope}
         onSearch={transfers.setSearchInput}
         onStatus={transfers.setStatus}
         onPage={transfers.setPage}

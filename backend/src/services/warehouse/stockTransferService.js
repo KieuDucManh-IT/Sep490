@@ -177,7 +177,12 @@ const assertBranchOwnsLocation = async (locationId, user) => {
   return location;
 };
 
+// Phiếu chi nhánh sang chi nhánh không thuộc việc của kho tổng nên báo như không có phiếu
 const canAccessTransfer = async (transfer, user) => {
+  const centralSide = isWarehouseManagerOrAdmin(user) || isWarehouseStaff(user);
+  if (centralSide && transfer.direction === 'branch_to_branch') {
+    throw appError('Không tìm thấy yêu cầu điều chuyển.', 404);
+  }
   if (isWarehouseManagerOrAdmin(user)) return;
   if (isWarehouseStaff(user) && isSameUser(transfer.assignedStaffId, user)) return;
   // Phiếu chi nhánh sang chi nhánh thì chi nhánh lấy hàng cũng được xem
@@ -225,30 +230,39 @@ export const withDiscrepancyFlag = async (result) => {
 
 // Danh sách
 
-// Nhân viên kho chỉ thấy phiếu của mình, chi nhánh chỉ thấy phiếu gửi về kho mình
-const scopeFilterFor = async (user) => {
-  if (isWarehouseStaff(user)) return { assignedStaffId: user._id };
-  if (isWarehouseManagerOrAdmin(user)) return {};
+const TRANSFER_SCOPES = ['incoming', 'outgoing'];
+const NOT_BRANCH_TO_BRANCH = { direction: { $ne: 'branch_to_branch' } };
+
+// Tab danh sách của chi nhánh: incoming là hàng về, outgoing là hàng phải gửi đi
+const readTransferScope = (query = {}) => {
+  if (query.scope == null || query.scope === '') return null;
+  if (!TRANSFER_SCOPES.includes(query.scope)) throw appError('Tab danh sách không hợp lệ.', 400);
+  return query.scope;
+};
+
+// Kho tổng chỉ thấy phiếu mình phải xử lý, nhân viên kho chỉ thấy phiếu được giao
+// Chi nhánh thấy phiếu gửi về kho mình và phiếu gom hàng lấy từ kho mình, lọc theo tab nếu có
+const scopeFilterFor = async (user, query = {}) => {
+  if (isWarehouseStaff(user)) return { assignedStaffId: user._id, ...NOT_BRANCH_TO_BRANCH };
+  if (isWarehouseManagerOrAdmin(user)) return NOT_BRANCH_TO_BRANCH;
   if (!isBranchManagerOrAdmin(user)) throw appError('Bạn không có quyền xem phiếu điều chuyển.', 403);
+  const scope = readTransferScope(query);
   const shopIds = await Shop.find({ managerId: user._id, status: 'ACTIVE', isDeleted: { $ne: true } })
     .distinct('_id');
   const locationIds = await InventoryLocation.find({ shopId: { $in: shopIds }, type: 'store' })
     .distinct('_id');
-  // Chi nhánh thấy phiếu gửi tới kho mình và phiếu gom hàng lấy từ kho mình
-  return {
-    $or: [
-      { toLocationId: { $in: locationIds } },
-      { direction: 'branch_to_branch', fromLocationId: { $in: locationIds } },
-    ],
-  };
+  const incoming = { toLocationId: { $in: locationIds } };
+  const outgoing = { direction: 'branch_to_branch', fromLocationId: { $in: locationIds } };
+  if (scope === 'incoming') return incoming;
+  if (scope === 'outgoing') return outgoing;
+  return { $or: [incoming, outgoing] };
 };
 
 // Danh sách phiếu điều chuyển, có gửi page hoặc limit thì mới phân trang
 export const listStockTransfers = async (user, query = {}) => {
-  const filter = { ...NOT_RETURN };
-  if (query.status && LISTABLE_STATUSES.includes(query.status)) filter.status = query.status;
-  const scopeFilter = await scopeFilterFor(user);
-  Object.assign(filter, scopeFilter);
+  const status = query.status && LISTABLE_STATUSES.includes(query.status) ? { status: query.status } : {};
+  // Ghép bằng $and để điều kiện chiều phiếu của từng vai trò không đè lên NOT_RETURN
+  const filter = andFilter({ ...NOT_RETURN, ...status }, await scopeFilterFor(user, query));
   const searchFilter = await buildSearchFilter(query.search, {
     codeField: 'transferCode',
     locationFields: ['fromLocationId', 'toLocationId'],

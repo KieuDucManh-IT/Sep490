@@ -11,6 +11,7 @@ import { InventoryBalance } from '../models/warehouse/inventory/InventoryBalance
 import { InventoryItem } from '../models/warehouse/inventory/InventoryItem.js';
 import { InventoryLocation } from '../models/warehouse/location/InventoryLocation.js';
 import User from '../models/system/User.js';
+import { CONVERSATION_CHAT_MAX_LENGTH, validateChatMessage } from '../validations/chat/chatMessageValidation.js';
 
 // Chuẩn hóa role sang chữ thường và loại bỏ ký tự khoảng trắng/gạch nối
 const cleanRole = (role) =>
@@ -678,15 +679,14 @@ export const sendMessage = async ({
     }
   }
 
-  // Validate nội dung
-  const trimmedContent = String(content || '').trim();
+  // Validate nội dung dùng chung
   const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
-
-  if (!trimmedContent && !hasAttachments && !productCard) {
-    const err = new Error('Tin nhắn phải có nội dung văn bản, hình ảnh hoặc thẻ sản phẩm');
-    err.status = 400;
-    throw err;
-  }
+  const trimmedContent = validateChatMessage(content, {
+    maxLength: CONVERSATION_CHAT_MAX_LENGTH,
+    allowEmpty: hasAttachments || Boolean(productCard),
+    emptyMessage: 'Tin nhắn phải có nội dung văn bản, hình ảnh hoặc thẻ sản phẩm',
+    maxLengthMessage: 'Nội dung tin nhắn tối đa 4.000 ký tự',
+  });
 
   let messageType = 'TEXT';
   if (hasAttachments) {

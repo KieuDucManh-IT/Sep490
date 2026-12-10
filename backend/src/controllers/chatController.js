@@ -3,6 +3,7 @@ import { ProductVariant } from '../models/masterdata/ProductVariant.js';
 import { ProductImage } from '../models/masterdata/ProductImages.js';
 import { pickRepresentativeImage } from '../services/masterdata/productImageHelper.js';
 import { customerVisibleProductFilter } from '../services/masterdata/productPricing.js';
+import { AI_CHAT_MAX_LENGTH, validateChatMessage } from '../validations/chat/chatMessageValidation.js';
 
 // ---------------------------------------------------------------------------
 // Cache catalog (2 phút). Lưu cả promise đang chạy để tránh nhiều request
@@ -316,12 +317,18 @@ function parseModelJson(text) {
 // Controller
 // ---------------------------------------------------------------------------
 export const chatWithStylist = async (req, res) => {
-  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-  if (!message) {
-    return res.status(400).json({ success: false, error: 'Bạn hãy nhập câu hỏi trước nhé.' });
-  }
-  if (message.length > 1500) {
-    return res.status(400).json({ success: false, error: 'Tin nhắn tối đa 1.500 ký tự.' });
+  let message;
+  try {
+    message = validateChatMessage(typeof req.body?.message === 'string' ? req.body.message : '', {
+      maxLength: AI_CHAT_MAX_LENGTH,
+      emptyMessage: 'Bạn hãy nhập câu hỏi trước nhé.',
+      maxLengthMessage: 'Tin nhắn tối đa 1.500 ký tự.',
+    });
+  } catch (validationErr) {
+    return res.status(validationErr.status || 400).json({
+      success: false,
+      error: validationErr.message,
+    });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

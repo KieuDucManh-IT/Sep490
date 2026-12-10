@@ -26,11 +26,15 @@ function handleControllerError(res, error, fallbackMessage, logLabel) {
 // Lấy danh sách tài khoản
 export const getUsers = async (req, res) => {
   try {
-    const data = await listUsers(req.query);
+    const result = await listUsers(req.query);
     return res.json({
       success: true,
-      count: data.length,
-      data,
+      count: result.data.length,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+      data: result.data,
     });
   } catch (error) {
     return handleControllerError(res, error, 'Lỗi hệ thống', 'Error in getUsers:');

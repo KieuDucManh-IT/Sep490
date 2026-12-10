@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
@@ -22,6 +22,8 @@ export default function ChatWindow({
   const [typingUsers, setTypingUsers] = useState([]);
   const [lightboxImage, setLightboxImage] = useState(null);
   const [showPinnedProduct, setShowPinnedProduct] = useState(true);
+  const onConversationUpdatedRef = useRef(onConversationUpdated);
+  onConversationUpdatedRef.current = onConversationUpdated;
 
   const conversationId = conversation?._id;
 
@@ -104,7 +106,7 @@ export default function ChatWindow({
           window.dispatchEvent(new CustomEvent('vestora:chat:unread_changed'));
         }
 
-        onConversationUpdated?.(conversationId, message);
+        onConversationUpdatedRef.current?.(conversationId, message);
       }
     };
 
@@ -150,7 +152,7 @@ export default function ChatWindow({
       socket.off('typing:update', handleTypingUpdate);
       socketService.leaveConversationRoom(conversationId);
     };
-  }, [conversationId, currentUserId, loadMessages, onConversationUpdated]);
+  }, [conversationId, currentUserId, loadMessages]);
 
   // 4. Xử lý gửi tin nhắn (kèm Optimistic UI)
   const handleSendMessage = async ({ content, files = [] }) => {
@@ -206,6 +208,22 @@ export default function ChatWindow({
                   m.clientMessageId === clientMessageId ? res.message : m
                 )
               );
+            })
+            .catch((err) => {
+              const errMsg =
+                err?.data?.error ||
+                err?.data?.message ||
+                err?.response?.data?.error ||
+                err?.response?.data?.message ||
+                response.error ||
+                'Không gửi được tin nhắn.';
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.clientMessageId === clientMessageId
+                    ? { ...m, content: '', status: 'FAILED', errorMessage: errMsg }
+                    : m
+                )
+              );
             });
         }
       }
@@ -215,7 +233,12 @@ export default function ChatWindow({
   // Xác định xem người đối diện có đang online không
   let otherUserId = '';
   if (isCustomerView) {
-    otherUserId = conversation.shopId?.managerId || conversation.shopId?.ownerId || '';
+    otherUserId =
+      conversation.shopId?.managerId?._id ||
+      conversation.shopId?.managerId ||
+      conversation.shopId?.ownerId?._id ||
+      conversation.shopId?.ownerId ||
+      '';
   } else {
     otherUserId = conversation.customerId?._id || conversation.customerId;
   }
@@ -251,6 +274,7 @@ export default function ChatWindow({
       <MessageList
         messages={messages}
         currentUserId={currentUserId}
+        isCustomerView={isCustomerView}
         hasMore={hasMore}
         isLoadingMore={isLoadingMessages}
         onLoadMore={handleLoadMore}

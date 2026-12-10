@@ -168,15 +168,17 @@ export const requestSalesReturn = (id, reason = '') =>
     reason,
   });
 
-export const advanceSalesReturn = (id, newStatus) =>
-  apiClient.post('/sales-orders/' + id + '/return/simulate', {
-    newStatus,
-  });
+export const linkSalesInventory = (id, assignments) =>
+  apiClient.post(`/sales-orders/${id}/inventory`, { assignments });
 
-export const completeSalesReturn = id =>
-  apiClient.post('/sales-orders/' + id + '/return/complete', {
-    confirmed: true,
-  });
+export const completeSalesReturn = (id, payload = {}) =>
+  apiClient.post(
+    `/sales-orders/${id}/return/complete`,
+    {
+      ...payload,
+      confirmed: true,
+    }
+  );
 
 export const uploadSalesEvidence = (id, kind, file) => {
   const form = new FormData();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   RotateCcw,
   Sparkles,
@@ -26,16 +26,18 @@ export {
   calculateAmountByPercent,
   calculateDeposit,
   calculateRentalPrice,
+  clampPercent,
+  validatePricingSubmission,
   fmtCurrency,
   formatDate,
 } from './pricing/utils/pricingHelpers';
 
 /**
- * Controller View: Quản lý Biểu Phí, Giá Thuê & Tiền Cọc Chuỗi (Role: Shop Owner)
- * Cấu trúc giao diện đồng bộ hoàn toàn với hệ sinh thái Shop Owner (OwnerBranchesPage, OwnerPoliciesPage):
- * - Layout container: shop-dashboard-layout -> admin-main-viewport -> shop-main-content -> store-mgmt-container
- * - Bảng số liệu: clean-kpi-grid, clean-kpi-card
- * - Không thay đổi bất kỳ trường dữ liệu hoặc logic tính toán nào (salePrice, rentalPricePerDay, deposit)
+ * [UC-14] Trang Cấu hình Giá bán, Giá thuê theo ngày & Tiền cọc cho toàn chuỗi (dành cho Shop Owner).
+ * - Kết nối dữ liệu qua hook usePricingData():
+ *   + Tải danh sách sản phẩm và hiển thị KPI tổng quan (Tổng mẫu, Giá thuê TB, Tiền cọc TB).
+ *   + Cho phép tìm kiếm, lọc theo trạng thái/loại hình/danh mục (PricingFilterBar) và phân trang (ShopPagination).
+ *   + Mở modal chỉnh sửa (PricingEditModal) để tính nhanh theo % và lưu qua PATCH /api/products/:id/pricing.
  */
 export default function OwnerPricingPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -77,6 +79,8 @@ export default function OwnerPricingPage() {
     handleQuickRentalPercent,
     handleDepositPercentChange,
     handleQuickDepositPercent,
+    handleManualRentalPriceChange,
+    handleManualDepositChange,
     handleSavePrice,
   } = usePricingData();
 
@@ -178,7 +182,7 @@ export default function OwnerPricingPage() {
               </div>
             </section>
 
-            {/* Error Banner nếu có lỗi API */}
+            {/* Thanh thông báo lỗi nếu quá trình tải danh sách bảng giá từ máy chủ thất bại */}
             {errorMsg ? (
               <div role="alert" className="pricing-alert-banner mb-4">
                 <AlertCircle size={18} className="pricing-alert-icon" />
@@ -262,6 +266,8 @@ export default function OwnerPricingPage() {
         onQuickRentalPercent={handleQuickRentalPercent}
         onDepositPercentChange={handleDepositPercentChange}
         onQuickDepositPercent={handleQuickDepositPercent}
+        onManualRentalPriceChange={handleManualRentalPriceChange}
+        onManualDepositChange={handleManualDepositChange}
       />
     </div>
   );

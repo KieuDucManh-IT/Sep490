@@ -12,6 +12,8 @@ import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js'
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
+import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import {
   balanceKey,
   checkBalanceInvariant,
@@ -21,7 +23,8 @@ import {
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 
 const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'];
-const ORDER_RESERVATION_TYPES = ['sale', 'rental'];
+// transfer là hàng chi nhánh giữ cho phiếu gom hàng của đơn, tính như đơn bán
+const ORDER_RESERVATION_TYPES = ['sale', 'rental', 'transfer'];
 const toObjectIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
 const withSession = (query, session) => (session ? query.session(session) : query);
 
@@ -120,6 +123,22 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
     )
     : [];
   const assignedToOrder = new Set(assignedItemIds.map(String));
+  const saleLines = notHeld.length
+    ? await withSession(SalesOrderDetail.find({ reservedItemIds: { $in: notHeld } })
+      .select('salesOrderId reservedItemIds').lean(), session)
+    : [];
+  const activeSaleIds = saleLines.length
+    ? await withSession(SalesOrder.find({
+      _id: { $in: saleLines.map(line => line.salesOrderId) },
+      orderStatus: { $in: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped'] },
+    }).distinct('_id'), session)
+    : [];
+  const activeSales = new Set(activeSaleIds.map(String));
+  for (const line of saleLines) {
+    if (activeSales.has(String(line.salesOrderId))) {
+      for (const id of line.reservedItemIds || []) assignedToOrder.add(String(id));
+    }
+  }
   const orphanReservedItemIds = notHeld.filter((id) => !assignedToOrder.has(String(id)));
 
   const storeIds = await withSession(
@@ -153,7 +172,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const rentalBookingsByPair = new Map();
   for (const r of activeReservations) {
     const key = `${r.locationId}|${r.variantId}`;
-    if (r.orderType === 'sale' && r.status === 'active') {
+    if (['sale', 'transfer'].includes(r.orderType) && r.status === 'active') {
       saleTotals.set(key, (saleTotals.get(key) || 0) + Number(r.quantity || 0));
       continue;
     }

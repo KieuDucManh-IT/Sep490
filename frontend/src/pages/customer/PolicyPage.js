@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { getPublicPolicies } from "../../services/businessPolicyService";
+import { parsePolicyContentBlocks } from "../../utils/policyFormatter";
 import {
   Sparkles,
   Phone,
@@ -12,62 +13,41 @@ import {
 } from "lucide-react";
 import "../../styles/PolicyPage.css";
 
+/**
+ * [UC-71] Chuyển đổi văn bản điều khoản thành JSX thông qua formatter dùng chung.
+ */
 function renderFormattedContent(text) {
-  if (!text) return null;
+  const blocks = parsePolicyContentBlocks(text);
+  if (blocks.length === 0) return null;
 
-  const lines = text.split("\n");
-  const elements = [];
-  let currentList = [];
-
-  const flushList = () => {
-    if (currentList.length > 0) {
-      elements.push(
-        <ul key={`ul-${elements.length}`} className="policy-article-list">
-          {currentList.map((item, idx) => (
-            <li key={idx} className="policy-article-list-item">
+  return blocks.map((block, idx) => {
+    if (block.type === "heading") {
+      return (
+        <h3 key={`h3-${idx}`} className="policy-section-heading">
+          <span className="policy-heading-marker" aria-hidden="true">
+            <ChevronRight size={16} />
+          </span>
+          <span>{block.text}</span>
+        </h3>
+      );
+    }
+    if (block.type === "list") {
+      return (
+        <ul key={`ul-${idx}`} className="policy-article-list">
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx} className="policy-article-list-item">
               <span>{item}</span>
             </li>
           ))}
         </ul>
       );
-      currentList = [];
     }
-  };
-
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    if (!trimmed) {
-      flushList();
-      return;
-    }
-
-    // Tiêu đề mục số: vd "1. Thời Hạn Thuê" hoặc "I. Điều Kiện Chung"
-    if (/^\d+\./.test(trimmed) || /^[IVXLCDM]+\./.test(trimmed)) {
-      flushList();
-      elements.push(
-        <h3 key={`h3-${idx}`} className="policy-section-heading">
-          <span className="policy-heading-marker" aria-hidden="true">
-            <ChevronRight size={16} />
-          </span>
-          <span>{trimmed}</span>
-        </h3>
-      );
-    }
-    // Gạch đầu dòng: vd "- Nội dung" hoặc "* Nội dung"
-    else if (trimmed.startsWith("-") || trimmed.startsWith("*")) {
-      currentList.push(trimmed.substring(1).trim());
-    } else {
-      flushList();
-      elements.push(
-        <p key={`p-${idx}`} className="policy-article-paragraph">
-          {trimmed}
-        </p>
-      );
-    }
+    return (
+      <p key={`p-${idx}`} className="policy-article-paragraph">
+        {block.text}
+      </p>
+    );
   });
-
-  flushList();
-  return elements;
 }
 
 export default function PolicyPage() {
@@ -77,7 +57,11 @@ export default function PolicyPage() {
   const [activeTab, setActiveTab] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Tải danh sách chính sách công khai đang bật từ Backend
+  /**
+   * [UC-71] Tải danh sách chính sách công khai đang bật từ Backend khi mở trang.
+   * - Gọi API: `getPublicPolicies()` -> `GET /api/shops/policies/public`.
+   * - Bước tiếp theo: Lưu dữ liệu vào state `policies` (chỉ cập nhật khi component còn mount) và tắt trạng thái `loading`.
+   */
   useEffect(() => {
     let isMounted = true;
     const fetchPolicies = async () => {
@@ -87,7 +71,7 @@ export default function PolicyPage() {
           setPolicies(data);
         }
       } catch (_) {
-        // Dự phòng khi mất kết nối mạng
+        // Giữ trang an toàn khi mất kết nối mạng hoặc API lỗi (sẽ hiển thị trạng thái rỗng)
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -99,7 +83,10 @@ export default function PolicyPage() {
     };
   }, []);
 
-  // Lọc danh sách tab đang kích hoạt từ dữ liệu database (isActive !== false)
+  /**
+   * [UC-71] Chuẩn hóa và lọc danh sách các tab chính sách đang kích hoạt (`isActive !== false`) từ dữ liệu API.
+   * - Hỗ trợ cả định dạng mảng chuẩn mới và object cũ để tương thích ngược.
+   */
   const availableTabs = useMemo(() => {
     if (!policies) return [];
     if (Array.isArray(policies)) {
@@ -115,7 +102,7 @@ export default function PolicyPage() {
           isActive: p.isActive,
         }));
     }
-    // Tương thích ngược nếu dữ liệu trả về dạng object
+    // Tương thích ngược nếu dữ liệu trả về dạng object theo key
     return Object.entries(policies)
       .filter(([_, p]) => p?.isActive !== false)
       .map(([k, p]) => ({
@@ -129,7 +116,9 @@ export default function PolicyPage() {
       }));
   }, [policies]);
 
-  // Tự động kích hoạt tab theo URL param (/policy/:tab) hoặc điều hướng vào tab đầu tiên
+  /**
+   * [UC-71] Đồng bộ tab đang chọn theo tham số URL (`/policy/:tab`); nếu không khớp hoặc chưa có tab thì điều hướng về tab đầu tiên.
+   */
   useEffect(() => {
     if (!availableTabs.length) return;
     if (tab) {
@@ -144,7 +133,9 @@ export default function PolicyPage() {
     navigate(`/policy/${defaultKey}`, { replace: true });
   }, [availableTabs, tab, activeTab, navigate]);
 
-  // Chuyển đổi tab đồng thời cập nhật slug trên URL (/policy/{tên-chính-sách})
+  /**
+   * [UC-71] Chuyển tab chính sách khi người dùng bấm chọn: cập nhật `activeTab`, đồng bộ URL `/policy/{key}` và cuộn mượt nút tab vào vùng nhìn thấy.
+   */
   const handleTabChange = useCallback((key) => {
     setActiveTab(key);
     navigate(`/policy/${key}`, { replace: true });
@@ -154,7 +145,10 @@ export default function PolicyPage() {
     }
   }, [navigate]);
 
-  // Xử lý điều hướng bằng bàn phím theo chuẩn WAI-ARIA cho Tabs
+  /**
+   * [UC-71] Hỗ trợ điều hướng qua lại giữa các tab chính sách bằng bàn phím (mũi tên trái/phải/lên/xuống, Home, End) theo chuẩn truy cập WAI-ARIA.
+   * - Bước tiếp theo: Gọi `handleTabChange` cho tab đích và chuyển focus bàn phím vào nút tab tương ứng.
+   */
   const handleTabKeyDown = useCallback(
     (e, currentIndex) => {
       const total = availableTabs.length;
@@ -193,7 +187,7 @@ export default function PolicyPage() {
     return availableTabs.find((t) => t.key === activeTab) || availableTabs[0];
   }, [availableTabs, activeTab]);
 
-  // Memoize nội dung phân tích định dạng để tránh re-parse khi state khác thay đổi
+  // Ghi nhớ kết quả phân tích định dạng nội dung chính sách để tránh tính toán lại khi các state khác thay đổi
   const formattedContent = useMemo(() => {
     return renderFormattedContent(activePolicyData?.content);
   }, [activePolicyData?.content]);
@@ -211,7 +205,7 @@ export default function PolicyPage() {
           </p>
         </header>
 
-        {/* Tab Switcher - Các Danh Mục Chính Sách Động từ Database */}
+        {/* Thanh chuyển tab danh mục các chính sách hoạt động đang bật từ cơ sở dữ liệu */}
         {availableTabs.length > 0 && (
           <div
             className="policy-tab-bar"
@@ -250,7 +244,7 @@ export default function PolicyPage() {
         >
           <div className="policy-article">
             {loading ? (
-              /* Trạng thái tải nội dung Shimmer Skeleton */
+              /* Trạng thái đang tải dữ liệu chính sách (khung chờ hiển thị) */
               <div className="policy-skeleton-loader" aria-live="polite">
                 <div className="policy-skeleton-line title" />
                 <div className="policy-skeleton-callout" />
@@ -279,7 +273,7 @@ export default function PolicyPage() {
                   {activePolicyData.title || "Chính Sách Hoạt Động"}
                 </h2>
 
-                {/* Hộp Callout Tóm Tắt Nổi Bật Dành Cho Khách Hàng */}
+                {/* Hộp tóm tắt cốt lõi nổi bật dành cho khách hàng */}
                 {activePolicyData.summary ? (
                   <div className="policy-summary-callout">
                     <Sparkles size={20} className="policy-summary-callout-icon" aria-hidden="true" />
@@ -304,7 +298,7 @@ export default function PolicyPage() {
           </div>
         </div>
 
-        {/* Khối Hỗ Trợ Khách Hàng & Concierge (Customer Care & Concierge) */}
+        {/* Khối hỗ trợ & tư vấn khách hàng trực tiếp qua hotline và email */}
         <section className="policy-concierge-card" aria-label="Hỗ trợ và tư vấn chính sách">
           <div className="policy-concierge-content">
             <div className="policy-concierge-icon-wrapper" aria-hidden="true">

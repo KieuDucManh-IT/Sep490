@@ -158,9 +158,9 @@ export default function SalesReturnModal({ order, show, onHide, onCreated }) {
   };
 
   const selectedCount = Object.values(lines).reduce((sum, value) => sum + value.itemIds.length, 0);
-  const returnWindowDays = 7;
+  const returnWindowDays = 1;
   const completedDate = new Date(order?.completedAt || order?.updatedAt || Date.now());
-  const deadline = new Date(completedDate.getTime() + (returnWindowDays * 24 * 60 * 60 * 1000));
+  const deadline = new Date(completedDate.getTime() + returnWindowDays * 24 * 60 * 60 * 1000);
   const isExpired = new Date() > deadline;
   return (
     <Modal show={show} onHide={saving ? undefined : onHide} size="lg" centered scrollable

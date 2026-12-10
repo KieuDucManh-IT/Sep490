@@ -74,24 +74,32 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
     let isMounted = true;
     getAssignedBranchApi()
       .then((res) => {
-        if (isMounted && res?.success && res.data) {
+        if (!isMounted || !res?.success) return;
+        if (res.data) {
           setAssignedBranch(res.data);
           try {
             localStorage.setItem('vestora_branch_cache', JSON.stringify(res.data));
+            localStorage.setItem('vestora_active_branch_id', res.data._id);
+          } catch {}
+        } else {
+          setAssignedBranch(null);
+          try {
+            localStorage.removeItem('vestora_branch_cache');
+            localStorage.removeItem('vestora_active_branch_id');
           } catch {}
         }
       })
       .catch(() => {});
 
     const handleBranchChanged = (e) => {
-      if (e.detail?.branch) {
-        setAssignedBranch(e.detail.branch);
+      if (e.detail && 'branch' in e.detail) {
+        setAssignedBranch(e.detail.branch || null);
       }
     };
     const handleStorage = () => {
       try {
         const cached = localStorage.getItem('vestora_branch_cache');
-        if (cached) setAssignedBranch(JSON.parse(cached));
+        setAssignedBranch(cached ? JSON.parse(cached) : null);
       } catch {}
     };
 
@@ -220,9 +228,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
           },
           {
             path: '/branch/stock-requests',
-            label: 'Yêu Cầu Bổ Sung Hàng',
+            label: 'Điều Chuyển Hàng',
             icon: PackageCheck,
-            desc: 'Tạo và theo dõi yêu cầu chuyển hàng từ kho tổng',
+            desc: 'Hàng về chi nhánh và hàng gửi cho chi nhánh khác',
           },
           {
             path: '/branch/stock-returns',

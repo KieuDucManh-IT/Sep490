@@ -8,6 +8,8 @@ import {
   Loader2,
   Store,
   ExternalLink,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   calculateShippingFeeApi,
@@ -16,14 +18,25 @@ import {
 import {
   formatCurrency,
   formatDate,
+  cleanText,
   autoMatchProvince,
   extractOrderAddressInfo,
   formatShippingError,
+  validateVnShippingPhone,
+  validateShippingPackageMeasures,
 } from './shippingUtils';
 import { useAdministrativeDivisions } from './hooks/useAdministrativeDivisions';
 import SearchableSelect from '../../components/SearchableSelect';
 import '../../styles/ShippingModal.css';
 
+/**
+ * [UC-53] Hộp thoại Tạo Vận Đơn Chiều Giao Đi qua GHN (dành cho Branch Manager ở chi tiết đơn bán/đơn thuê).
+ * - Gọi API:
+ *   + GET /api/shipping/master-data/provinces-new & wards-new/:id (qua useAdministrativeDivisions)
+ *   + POST /api/shipping/calculate-fee (tính trước cước phí & ngày giao dự kiến)
+ *   + POST /api/shipping/create-outbound (tạo đơn GHN, sinh trackingCode và cập nhật trạng thái giao hàng)
+ * - Bước tiếp theo: Khi tạo đơn thành công gọi onSuccess(res.data) rồi đóng modal; nếu GHN quá tải/timeout thì kích hoạt khóa 5 giây.
+ */
 export default function ShipmentCreateModal({
   show,
   onClose,
@@ -32,6 +45,40 @@ export default function ShipmentCreateModal({
   orderType = 'rental',
   onSuccess,
 }) {
+  const shipAddr = order?.shippingAddress || {};
+  const prevReceiver = initialShipment?.receiverInfo || {};
+  const savedProvId = prevReceiver.provinceId || shipAddr.provinceId || null;
+  const savedDistId = prevReceiver.districtId || shipAddr.districtId || null;
+  const savedWardCode = String(prevReceiver.wardCode || shipAddr.wardCode || '').trim();
+  const savedProvName = String(
+    prevReceiver.provinceName || shipAddr.city || shipAddr.province || shipAddr.provinceName || ''
+  ).trim();
+  const savedWardName = String(
+    prevReceiver.wardName || shipAddr.ward || shipAddr.wardName || ''
+  ).trim();
+  const savedStreet = String(
+    prevReceiver.address || shipAddr.street || shipAddr.address || ''
+  ).trim();
+  const isSavedHanoi = Boolean(
+    Number(savedProvId) === 1000000 ||
+    Number(savedProvId) === 201 ||
+    cleanText(savedProvName).includes('hanoi')
+  );
+  const isLegacyProv = Boolean(savedProvId && Number(savedProvId) < 1000000);
+  const hasLockedSourceAddress = Boolean(
+    order &&
+    savedProvId &&
+    Number(savedProvId) > 0 &&
+    savedWardCode &&
+    savedWardCode !== 'undefined' &&
+    savedWardName &&
+    savedStreet &&
+    isSavedHanoi &&
+    (!isLegacyProv || Number(savedDistId) > 0)
+  );
+  const [isAddressUnlocked, setIsAddressUnlocked] = useState(false);
+  const isAddressLocked = hasLockedSourceAddress && !isAddressUnlocked;
+
   const {
     provinces,
     wards,
@@ -44,9 +91,9 @@ export default function ShipmentCreateModal({
     handleWardChange,
     resetDivisions,
     reloadDivisions,
-  } = useAdministrativeDivisions(show);
+  } = useAdministrativeDivisions(Boolean(show && !isAddressLocked));
 
-  // Form State
+  // State thông tin người nhận & thông số kiện hàng/COD
   const [toName, setToName] = useState('');
   const [toPhone, setToPhone] = useState('');
   const [toAddress, setToAddress] = useState('');
@@ -58,7 +105,7 @@ export default function ShipmentCreateModal({
   const [note, setNote] = useState('Cho khách xem hàng không cho thử');
   const [customCod, setCustomCod] = useState('');
 
-  // Fee state
+  // State tính cước, trạng thái gửi đơn, khóa chống gửi dồn và cảnh báo địa bàn
   const [calculatingFee, setCalculatingFee] = useState(false);
   const [feeResult, setFeeResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,19 +114,40 @@ export default function ShipmentCreateModal({
   const [outOfScopeWarning, setOutOfScopeWarning] = useState('');
   const autoMatchedRef = useRef(false);
   const submittingRef = useRef(false);
+  // Biến đếm tuần tự request tính phí nhằm bỏ qua kết quả phản hồi cũ nếu người dùng bấm tính lại liên tiếp.
   const feeReqSeqRef = useRef(0);
+  const addressInputRef = useRef(null);
 
+  // Tự động mở khóa và focus vào ô Số nhà/Tên đường khi GHN báo xung đột địa chỉ nhận hàng.
+  const unlockAddressOnConflict = (errLike) => {
+    const errCode = String(
+      errLike?.code || errLike?.data?.code || errLike?.response?.data?.code || ''
+    ).toUpperCase();
+    const errMsg = String(errLike?.message || '').toLowerCase();
+    const isAddressConflict =
+      errCode === 'TO_ADDRESS_CONFLICT' ||
+      errCode === 'SEND_WARD_IS_INVALID' ||
+      errMsg.includes('to address conflict') ||
+      errMsg.includes('địa chỉ nhận hàng bị xung đột trên ghn') ||
+      errMsg.includes('không tra cứu được cước phí cho phường/xã nhận hàng');
+    if (!isAddressConflict) return;
+    setIsAddressUnlocked(true);
+    setTimeout(() => addressInputRef.current?.focus(), 0);
+  };
+
+  // Xóa kết quả cước tạm và vô hiệu hóa request tính phí đang chờ trước đó.
   const clearFeeResult = () => {
     feeReqSeqRef.current += 1;
     setCalculatingFee(false);
     setFeeResult(null);
   };
 
+  // Xóa thông báo lỗi biểu mẫu khi người dùng sửa lại trường nhập.
   const clearError = () => {
     if (errorMsg) setErrorMsg('');
   };
 
-  // Countdown timer cho nút gửi đơn (khóa nút chống gửi dồn / tránh rate-limit GHN)
+  // Bộ đếm ngược khóa nút gửi đơn (tránh gửi dồn hoặc kích hoạt giới hạn tốc độ GHN)
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => {
@@ -93,6 +161,7 @@ export default function ShipmentCreateModal({
     if (!show || !order) {
       autoMatchedRef.current = false;
       submittingRef.current = false;
+      setIsAddressUnlocked(false);
       clearFeeResult();
       setOutOfScopeWarning('');
       resetDivisions();
@@ -100,6 +169,7 @@ export default function ShipmentCreateModal({
     }
 
     resetDivisions();
+    setIsAddressUnlocked(false);
     setOutOfScopeWarning('');
     submittingRef.current = false;
 
@@ -141,9 +211,9 @@ export default function ShipmentCreateModal({
     autoMatchedRef.current = false;
   }, [show, order, initialShipment, orderType, resetDivisions]);
 
-  // 2. Tự động khớp Tỉnh/Thành (Hà Nội) và Phường/Xã 1 lần khi danh mục provinces sẵn sàng
+  // 2. Tự động khớp Tỉnh/Thành (Hà Nội) và Phường/Xã 1 lần khi danh mục provinces sẵn sàng (bỏ qua nếu đang khóa chỉ xem 0-fetch)
   useEffect(() => {
-    if (!show || !order || provinces.length === 0 || autoMatchedRef.current) return;
+    if (!show || !order || isAddressLocked || provinces.length === 0 || autoMatchedRef.current) return;
     autoMatchedRef.current = true;
 
     const {
@@ -160,14 +230,17 @@ export default function ShipmentCreateModal({
     const finalWardHint = prevReceiver.wardName || wardHint;
 
     let targetProvId = finalProvId ? String(finalProvId) : '';
+    let isOutOfScope = false;
     const exists = targetProvId && provinces.some((p) => String(p._id ?? p.ProvinceID) === targetProvId);
     if (!exists) {
       const matchedProv = autoMatchProvince(targetProvId || provHint, fullAddr, provinces);
       if (matchedProv) {
         targetProvId = String(matchedProv._id ?? matchedProv.ProvinceID);
       } else {
-        targetProvId = '';
-        if (provHint || finalProvId || fullAddr) {
+        // Cố định Hà Nội để luôn nạp danh sách Phường/Xã Hà Nội cho BM chỉnh lại nếu đơn gốc ngoài phạm vi
+        targetProvId = String(provinces[0]._id ?? provinces[0].ProvinceID);
+        if (provHint || finalProvId) {
+          isOutOfScope = true;
           setOutOfScopeWarning(
             'Địa chỉ đơn hàng nằm ngoài khu vực Hà Nội hoặc chưa xác định được Tỉnh/Thành. Hệ thống hiện chỉ hỗ trợ tạo vận đơn GHN tại Hà Nội.'
           );
@@ -176,47 +249,57 @@ export default function ShipmentCreateModal({
     }
 
     if (targetProvId) {
-      setOutOfScopeWarning('');
-      handleProvinceChange(targetProvId, finalWardHint, finalWardCode, fullAddr);
+      if (!isOutOfScope) setOutOfScopeWarning('');
+      handleProvinceChange(
+        targetProvId,
+        isOutOfScope ? '' : finalWardHint,
+        isOutOfScope ? '' : finalWardCode,
+        isOutOfScope ? '' : fullAddr
+      );
     }
-  }, [show, order, initialShipment, orderType, provinces, handleProvinceChange]);
+  }, [show, order, initialShipment, orderType, isAddressLocked, provinces, handleProvinceChange]);
 
-  const onProvinceSelect = (val) => {
-    clearFeeResult();
-    setOutOfScopeWarning('');
-    clearError();
-    handleProvinceChange(val);
-  };
-
+  // Xóa kết quả cước tạm và cập nhật mã Phường/Xã vừa chọn.
   const onWardSelect = (val) => {
     clearFeeResult();
     clearError();
     handleWardChange(val);
   };
 
-  const validateMeasureFields = () => {
-    if (!Number.isFinite(Number(weight)) || Number(weight) <= 0) {
-      return 'Khối lượng kiện hàng phải lớn hơn 0 (gram).';
-    }
-    if ([length, width, height].some((d) => !Number.isFinite(Number(d)) || Number(d) <= 0)) {
-      return 'Kích thước kiện hàng (Dài, Rộng, Cao) phải lớn hơn 0 cm.';
-    }
-    return '';
-  };
+  // Kiểm tra khối lượng và kích thước 3 chiều kiện hàng nằm trong ngưỡng hợp lệ của GHN (gram <= 50.000, cm <= 200).
+  const validateMeasureFields = () =>
+    validateShippingPackageMeasures({ weight, length, width, height });
 
+  const effectiveProvinceId = isAddressLocked ? String(savedProvId) : toProvinceId;
+  const effectiveDistrictId = isAddressLocked ? (savedDistId ? String(savedDistId) : '') : toDistrictId;
+  const effectiveWardCode = isAddressLocked ? savedWardCode : toWardCode;
+
+  // Trích xuất tên Tỉnh, tên Phường và cờ địa chỉ 2 cấp GHN v3 (>= 1.000.000) từ lựa chọn hiện tại.
   const getSelectedLocationMeta = () => {
-    const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(toProvinceId));
-    const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(toWardCode));
+    if (isAddressLocked) {
+      return {
+        provName: savedProvName || 'Thành phố Hà Nội',
+        wardName: savedWardName,
+        isNewAddress: !isLegacyProv,
+      };
+    }
+    const selectedProv = provinces.find((p) => String(p._id ?? p.ProvinceID) === String(effectiveProvinceId));
+    const selectedWard = wards.find((w) => String(w.WardCode || w._id) === String(effectiveWardCode));
     return {
       provName: selectedProv?.name || selectedProv?.ProvinceName || '',
       wardName: selectedWard?.WardName || selectedWard?.name || selectedWard?.label || '',
-      isNewAddress: Number(toProvinceId) >= 1000000,
+      isNewAddress: Number(effectiveProvinceId) >= 1000000,
     };
   };
 
-  // 5. Tính trước phí ship (Hỗ trợ GHN v3)
+  /**
+   * [UC-53] Tính trước cước phí và thời gian giao dự kiến cho kiện hàng.
+   * - Gọi API: POST /api/shipping/calculate-fee (calculateShippingFeeApi).
+   * - Cơ chế phức tạp: Dùng feeReqSeqRef kiểm tra phản hồi mới nhất để tránh ghi đè nếu bấm tính phí nhiều lần.
+   * - Bước tiếp theo: Lưu { total_fee, expected_delivery_time } vào feeResult để hiển thị trên form.
+   */
   const handleCalculateFee = async () => {
-    if (!toProvinceId || !toWardCode) {
+    if (!effectiveProvinceId || !effectiveWardCode) {
       setErrorMsg('Vui lòng chọn Tỉnh/Thành và Phường/Xã để tính phí giao hàng.');
       return;
     }
@@ -235,9 +318,9 @@ export default function ShipmentCreateModal({
       const res = await calculateShippingFeeApi({
         orderType,
         orderId: order?._id,
-        toProvinceId: Number(toProvinceId),
-        toDistrictId: toDistrictId ? Number(toDistrictId) : undefined,
-        toWardCode: String(toWardCode || ''),
+        toProvinceId: Number(effectiveProvinceId),
+        toDistrictId: effectiveDistrictId ? Number(effectiveDistrictId) : undefined,
+        toWardCode: String(effectiveWardCode || ''),
         toAddress: String(toAddress || '').trim(),
         toProvinceName: provName,
         toWardName: wardName,
@@ -253,17 +336,20 @@ export default function ShipmentCreateModal({
         setFeeResult(res.data);
       } else {
         setFeeResult(null);
+        const errPayload = { message: res?.message, status: res?.status, code: res?.code };
         const { msg } = formatShippingError(
-          { message: res?.message, status: res?.status, code: res?.code },
+          errPayload,
           { defaultMessage: 'Không thể tính phí vận chuyển.' }
         );
         setErrorMsg(msg);
+        unlockAddressOnConflict(errPayload);
       }
     } catch (err) {
       if (reqSeq !== feeReqSeqRef.current) return;
       setFeeResult(null);
       const { msg } = formatShippingError(err, { defaultMessage: 'Lỗi khi tính cước phí GHN.' });
       setErrorMsg(msg);
+      unlockAddressOnConflict(err);
     } finally {
       if (reqSeq === feeReqSeqRef.current) {
         setCalculatingFee(false);
@@ -271,16 +357,25 @@ export default function ShipmentCreateModal({
     }
   };
 
-  // 6. Gửi tạo đơn sang GHN
+  /**
+   * [UC-53] Kiểm tra hợp lệ địa chỉ/SĐT/kích thước và gửi yêu cầu tạo vận đơn chiều giao đi sang GHN.
+   * - Gọi API: POST /api/shipping/create-outbound (createOutboundShipmentApi).
+   * - Bước tiếp theo: Nếu thành công gọi onSuccess(res.data) cập nhật UI đơn hàng và đóng modal;
+   *   nếu GHN quá tải/timeout thì kích hoạt khóa chống gửi dồn 5 giây qua setCooldown(5).
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current || submitting || cooldown > 0) return;
-    if (!toProvinceId) {
+    if (!effectiveProvinceId) {
       setErrorMsg('Vui lòng chọn Tỉnh/Thành phố giao hàng.');
       return;
     }
-    if (!toWardCode) {
+    if (!effectiveWardCode) {
       setErrorMsg('Vui lòng chọn Phường/Xã giao hàng.');
+      return;
+    }
+    if (!toName.trim()) {
+      setErrorMsg('Vui lòng nhập họ tên người nhận.');
       return;
     }
     if (!toPhone.trim()) {
@@ -288,14 +383,12 @@ export default function ShipmentCreateModal({
       return;
     }
 
-    // Kiểm tra và chuẩn hóa số điện thoại Việt Nam (di động 10 số & cố định 02x, hỗ trợ +84/84)
-    let cleanPhone = toPhone.trim().replace(/[\s.-]/g, '');
-    if (cleanPhone.startsWith('+84')) cleanPhone = '0' + cleanPhone.slice(3);
-    else if (cleanPhone.startsWith('84') && cleanPhone.length >= 11) cleanPhone = '0' + cleanPhone.slice(2);
-
-    const vnPhoneRegex = /^(0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])[0-9]{7}|02[0-9]{8,9})$/;
-    if (!vnPhoneRegex.test(cleanPhone)) {
-      setErrorMsg('Số điện thoại không hợp lệ. Vui lòng nhập số di động 10 số hoặc số cố định 02x hợp lệ tại Việt Nam.');
+    const { valid: phoneValid, cleanPhone, error: phoneError } = validateVnShippingPhone(
+      toPhone,
+      'Vui lòng nhập số điện thoại nhận hàng.'
+    );
+    if (!phoneValid) {
+      setErrorMsg(phoneError);
       return;
     }
 
@@ -321,9 +414,9 @@ export default function ShipmentCreateModal({
         toName: toName.trim(),
         toPhone: cleanPhone,
         toAddress: toAddress.trim(),
-        toProvinceId: Number(toProvinceId),
-        toDistrictId: toDistrictId ? Number(toDistrictId) : undefined,
-        toWardCode: String(toWardCode),
+        toProvinceId: Number(effectiveProvinceId),
+        toDistrictId: effectiveDistrictId ? Number(effectiveDistrictId) : undefined,
+        toWardCode: String(effectiveWardCode),
         toProvinceName: provName,
         toWardName: wardName,
         isNewToAddress: isNewAddress,
@@ -340,16 +433,19 @@ export default function ShipmentCreateModal({
         if (onSuccess) onSuccess(res.data);
         onClose();
       } else {
+        const errPayload = { message: res?.message, status: res?.status, code: res?.code };
         const { msg, needCooldown } = formatShippingError(
-          { message: res?.message, status: res?.status, code: res?.code },
+          errPayload,
           { defaultMessage: 'Tạo vận đơn thất bại.' }
         );
         setErrorMsg(msg);
+        unlockAddressOnConflict(errPayload);
         if (needCooldown) setCooldown(5);
       }
     } catch (err) {
       const { msg, needCooldown } = formatShippingError(err, { defaultMessage: 'Tạo vận đơn thất bại.' });
       setErrorMsg(msg);
+      unlockAddressOnConflict(err);
       if (needCooldown) setCooldown(5);
     } finally {
       submittingRef.current = false;
@@ -376,7 +472,7 @@ export default function ShipmentCreateModal({
     >
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content border-0 shadow">
-          {/* Header */}
+          {/* Phần đầu modal: tiêu đề tạo vận đơn GHN và nút đóng */}
           <div className="modal-header bg-light border-bottom">
             <div className="d-flex align-items-center gap-2">
               <div className="p-2 rounded bg-primary text-white">
@@ -400,7 +496,7 @@ export default function ShipmentCreateModal({
             />
           </div>
 
-          {/* Body */}
+          {/* Phần thân modal: cảnh báo đơn hàng, nhập người nhận/địa chỉ, kích thước kiện, tính phí và lưu ý */}
           <div className="modal-body p-4">
             {divisionsError && (
               <div role="alert" className="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between gap-2 mb-3">
@@ -471,8 +567,30 @@ export default function ShipmentCreateModal({
 
               {/* Thông tin người nhận */}
               <div className="mb-3">
-                <div className="small fw-bold text-uppercase text-muted mb-2">
-                  2. Thông tin người nhận (Khách hàng)
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <div className="small fw-bold text-uppercase text-muted">
+                    2. Thông tin người nhận (Khách hàng)
+                  </div>
+                  {hasLockedSourceAddress && (
+                    isAddressLocked ? (
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="small text-muted d-inline-flex align-items-center gap-1">
+                          <Lock size={12} /> Địa chỉ cố định từ đơn hàng
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary py-0 px-2 small d-inline-flex align-items-center gap-1"
+                          onClick={() => setIsAddressUnlocked(true)}
+                        >
+                          <Unlock size={12} /> Mở khóa sửa khẩn cấp
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="small text-primary d-inline-flex align-items-center gap-1">
+                        <Unlock size={12} /> Đã mở khóa sửa địa chỉ
+                      </span>
+                    )
+                  )}
                 </div>
                 <div className="row g-2">
                   <div className="col-12 col-md-6">
@@ -498,48 +616,68 @@ export default function ShipmentCreateModal({
                     />
                   </div>
 
-                  {/* Địa giới hành chính: Cấp Tỉnh/Thành và Phường/Xã (Mô hình 2 cấp GHN v3) */}
+                  {/* Địa giới hành chính: Cấp Tỉnh/Thành cố định Hà Nội và Phường/Xã (Mô hình 2 cấp GHN v3) */}
                   <div className="col-12 col-md-6">
                     <label htmlFor="shipToProvince" className="form-label small text-muted mb-1">Tỉnh / Thành phố *</label>
                     <SearchableSelect
                       id="shipToProvince"
-                      options={provinces.map((p) => ({
-                        value: String(p._id ?? p.ProvinceID),
-                        label: p.name || p.ProvinceName,
-                        name: p.name || p.ProvinceName,
-                      }))}
-                      value={String(toProvinceId || '')}
-                      onChange={(val) => onProvinceSelect(val)}
-                      placeholder="-- Chọn hoặc gõ tìm Tỉnh / Thành --"
-                      searchPlaceholder="Gõ tên Tỉnh / Thành..."
+                      options={
+                        isAddressLocked
+                          ? [{ value: String(savedProvId), label: savedProvName || 'Thành phố Hà Nội', name: savedProvName || 'Thành phố Hà Nội' }]
+                          : (provinces.length > 0
+                              ? provinces.map((p) => ({
+                                  value: String(p._id ?? p.ProvinceID),
+                                  label: p.name || p.ProvinceName,
+                                  name: p.name || p.ProvinceName,
+                                }))
+                              : [{ value: '1000000', label: 'Thành phố Hà Nội', name: 'Thành phố Hà Nội' }])
+                      }
+                      value={String(effectiveProvinceId || '')}
+                      onChange={() => {}}
+                      placeholder="Thành phố Hà Nội"
+                      searchPlaceholder="Thành phố Hà Nội"
+                      disabled
                     />
                   </div>
                   <div className="col-12 col-md-6">
                     <label htmlFor="shipToWard" className="form-label small text-muted mb-1">Phường / Xã *</label>
                     <SearchableSelect
                       id="shipToWard"
-                      options={wards.map((w) => ({
-                        value: String(w.WardCode || w._id),
-                        label: w.label || w.WardName || w.name,
-                        name: w.WardName || w.name,
-                      }))}
-                      value={String(toWardCode || '')}
+                      options={
+                        isAddressLocked
+                          ? [{ value: savedWardCode, label: savedWardName, name: savedWardName }]
+                          : wards.map((w) => ({
+                              value: String(w.WardCode || w._id),
+                              label: w.label || w.WardName || w.name,
+                              name: w.WardName || w.name,
+                            }))
+                      }
+                      value={String(effectiveWardCode || '')}
                       onChange={(val) => onWardSelect(val)}
-                      placeholder={!toProvinceId ? 'Chọn Tỉnh trước' : loadingWards ? 'Đang tải danh sách...' : '-- Chọn hoặc gõ tìm Phường / Xã --'}
+                      placeholder={!effectiveProvinceId ? 'Ngoài phạm vi Hà Nội' : loadingWards ? 'Đang tải danh sách...' : '-- Chọn hoặc gõ tìm Phường / Xã --'}
                       searchPlaceholder="Gõ tên Phường / Xã..."
-                      disabled={!toProvinceId || loadingWards || wards.length === 0}
+                      disabled={isAddressLocked || !effectiveProvinceId || loadingWards || wards.length === 0}
                     />
                   </div>
 
                   <div className="col-12">
-                    <label htmlFor="shipToAddress" className="form-label small text-muted mb-1">Số nhà, tên đường chi tiết *</label>
+                    <label htmlFor="shipToAddress" className="form-label small text-muted mb-1">
+                      Số nhà, tên đường chi tiết (chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh) *
+                    </label>
                     <input
+                      ref={addressInputRef}
                       id="shipToAddress"
                       type="text"
-                      className="form-control form-control-sm"
+                      className={`form-control form-control-sm${isAddressLocked ? ' bg-light text-muted' : ''}`}
                       value={toAddress}
-                      onChange={(e) => { setToAddress(e.target.value); clearFeeResult(); clearError(); }}
-                      placeholder="VD: Số 24, Ngõ 105 Đường Cầu Giấy"
+                      onChange={(e) => {
+                        if (isAddressLocked) return;
+                        setToAddress(e.target.value);
+                        clearFeeResult();
+                        clearError();
+                      }}
+                      placeholder="Chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh"
+                      readOnly={isAddressLocked}
                       required
                     />
                   </div>
@@ -558,6 +696,7 @@ export default function ShipmentCreateModal({
                       id="shipWeight"
                       type="number"
                       min="100"
+                      max="50000"
                       step="50"
                       className="form-control form-control-sm"
                       value={weight}
@@ -575,6 +714,8 @@ export default function ShipmentCreateModal({
                       <input
                         id="shipLength"
                         type="number"
+                        min="1"
+                        max="200"
                         aria-label="Chiều dài (cm)"
                         className="form-control text-center p-1"
                         value={length}
@@ -584,6 +725,8 @@ export default function ShipmentCreateModal({
                       <input
                         id="shipWidth"
                         type="number"
+                        min="1"
+                        max="200"
                         aria-label="Chiều rộng (cm)"
                         className="form-control text-center p-1"
                         value={width}
@@ -593,6 +736,8 @@ export default function ShipmentCreateModal({
                       <input
                         id="shipHeight"
                         type="number"
+                        min="1"
+                        max="200"
                         aria-label="Chiều cao (cm)"
                         className="form-control text-center p-1"
                         value={height}
@@ -610,15 +755,22 @@ export default function ShipmentCreateModal({
                         id="shipCustomCod"
                         type="number"
                         min="0"
-                        className="form-control"
+                        className={`form-control${order.paymentStatus === 'paid' ? ' bg-light text-muted' : ''}`}
                         value={customCod}
-                        onChange={(e) => { setCustomCod(e.target.value); clearError(); }}
+                        onChange={(e) => {
+                          if (order.paymentStatus === 'paid') return;
+                          setCustomCod(e.target.value);
+                          clearError();
+                        }}
+                        readOnly={order.paymentStatus === 'paid'}
                         placeholder="0"
                       />
                       <span className="input-group-text">VND</span>
                     </div>
                     <small className="text-muted shipping-fee-sub">
-                      Cước ship do Shop thanh toán. COD chỉ thu tiền hàng/cọc còn thiếu.
+                      {order.paymentStatus === 'paid'
+                        ? 'Đơn đã thanh toán đủ — tiền thu hộ COD cố định 0 VND.'
+                        : 'Cước ship do Shop thanh toán. COD chỉ thu tiền hàng/cọc còn thiếu.'}
                     </small>
                   </div>
 
@@ -642,7 +794,7 @@ export default function ShipmentCreateModal({
                     type="button"
                     className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
                     onClick={handleCalculateFee}
-                    disabled={calculatingFee || !toWardCode}
+                    disabled={calculatingFee || !effectiveWardCode}
                   >
                     {calculatingFee ? <Loader2 size={14} className="spin" /> : <DollarSign size={14} />}
                     <span>{calculatingFee ? 'Đang tính...' : 'Kiểm tra cước phí'}</span>
@@ -669,7 +821,7 @@ export default function ShipmentCreateModal({
             </form>
           </div>
 
-          {/* Footer */}
+          {/* Phần chân modal: hiển thị tóm tắt cước phí và nút Hủy / Xác nhận tạo vận đơn */}
           <div className="modal-footer bg-light border-top">
             <button
               type="button"

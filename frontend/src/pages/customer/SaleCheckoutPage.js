@@ -1,5 +1,6 @@
 import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
-import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint } from '../../services/cart/checkoutFlow';
+import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint, previewCheckoutGroups } from '../../services/cart/checkoutFlow';
+import ConsolidationConfirmModal from '../../components/order/ConsolidationConfirmModal';
 /**
  * Sale Checkout Page — Dedicated Purchase Flow for Vestora
  * Haute Couture design tokens, zero native dialogs, zero emoji, zero axios.
@@ -38,6 +39,7 @@ export default function SaleCheckoutPage() {
   const navigate = useNavigate();
   const submissionLock = useRef(false);
   const [createdOrders, setCreatedOrders] = useState([]);
+  const [consolidationAsk, setConsolidationAsk] = useState(false);
   const { items, removeItems } = useCartStore();
 
   // Danh sách các sản phẩm mua đứt
@@ -159,8 +161,9 @@ export default function SaleCheckoutPage() {
   }, [saleItems]);
 
   // Xử lý gửi đơn mua hàng
-  const handleSubmitOrder = async (e) => {
-    e.preventDefault();
+  // acceptConsolidation chỉ true khi khách đã đồng ý chờ gom hàng
+  const handleSubmitOrder = async (e, acceptConsolidation = false) => {
+    e?.preventDefault();
     if (submissionLock.current) return;
     setValidationError('');
     setSubmitError('');
@@ -200,14 +203,19 @@ export default function SaleCheckoutPage() {
     try {
       const snapshot = saleItems;
       const fingerprint = checkoutFingerprint(snapshot);
-      const quote = await quoteCheckout(snapshot);
+      const quote = await quoteCheckout(snapshot, { allowConsolidation: true });
       const ids = new Set(snapshot.map(it => it.cartItemId));
       const current = useCartStore.getState().items.filter(it => ids.has(it.cartItemId));
       if (checkoutFingerprint(current) !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
       useCartStore.getState().applyQuote(quote.rows);
       if (!quote.valid) { setValidationError(quote.errors.join(' ')); return; }
       if (quote.changed) { setValidationError('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới và bấm đặt hàng lần nữa để xác nhận.'); return; }
-      const orders = await submitCheckoutGroups(groupCheckoutItems(snapshot), async (group) => {
+      // Chi nhánh thiếu hàng thì hỏi khách có chờ gom hàng từ nơi khác không
+      const groups = groupCheckoutItems(snapshot);
+      const preview = await previewCheckoutGroups(groups, 'sale');
+      if (preview.errors.length) { setValidationError(preview.errors.join(' ')); return; }
+      if (preview.needsConsolidation && acceptConsolidation !== true) { setConsolidationAsk(true); return; }
+      const orders = await submitCheckoutGroups(groups, async (group) => {
         const payload = {
           locationId: String(group.locationId),
           expectedTotalAmount: group.items.reduce((sum, it) => { const price = quote.rows.find(row => row.cartItemId === it.cartItemId).authoritative; return sum + price.lineTotal + price.lineDeposit; }, 0),
@@ -217,6 +225,7 @@ export default function SaleCheckoutPage() {
             ...(it.note ? { note: it.note } : {}),
           })),
           paymentMethod,
+          ...(acceptConsolidation === true ? { acceptConsolidation: true } : {}),
           shippingAddress: {
             receiverName: shippingAddress.receiverName.trim(),
             phone: shippingAddress.phone.trim(),
@@ -238,6 +247,10 @@ export default function SaleCheckoutPage() {
       });
       setSuccessOrder(orders[orders.length - 1]);
     } catch (err) {
+      if ((err.code || err.data?.code) === 'ERR_NEEDS_CONSOLIDATION') {
+        setConsolidationAsk(true);
+        return;
+      }
       // TASK-010: hết hàng khi giữ chỗ (409 ERR_OUT_OF_STOCK) — message dạng "Sản phẩm … chỉ còn N."
       setSubmitError((err.code || err.data?.code) === 'ERR_OUT_OF_STOCK'
         ? `${err.message} Vui lòng giảm số lượng hoặc chọn chi nhánh khác.`
@@ -467,13 +480,15 @@ export default function SaleCheckoutPage() {
                     />
 
                     <div>
-                      <label style={styles.label}>Số nhà, tên đường chi tiết *</label>
+                      <label style={styles.label}>
+                        Số nhà, tên đường chi tiết <span style={{ fontWeight: 400, color: '#6b7280' }}>(không nhập lại Phường/Quận/Tỉnh)</span> *
+                      </label>
                       <input
                         type="text"
                         required
                         value={shippingAddress.street}
                         onChange={(e) => handleInputChange('street', e.target.value)}
-                        placeholder="Ví dụ: Số 72 Lê Thánh Tôn"
+                        placeholder="Chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh"
                         className="sale-checkout-input"
                         style={styles.input}
                       />
@@ -728,6 +743,14 @@ export default function SaleCheckoutPage() {
           </form>
         )}
       </main>
+
+      <ConsolidationConfirmModal
+        isOpen={consolidationAsk}
+        isRental={false}
+        busy={submitting}
+        onClose={() => setConsolidationAsk(false)}
+        onConfirm={() => { setConsolidationAsk(false); handleSubmitOrder(null, true); }}
+      />
 
       {/* MODAL XÁC NHẬN ĐƠN MUA THÀNH CÔNG (HAUTE COUTURE) */}
       <HauteCoutureModal

@@ -12,6 +12,13 @@ import SearchableSelect from '../../../../components/SearchableSelect';
 import LeafletMapPicker from '../../../../components/LeafletMapPicker';
 import { FALLBACK_PROVINCES } from '../../../owner/branches/utils/branchConstants';
 
+/**
+ * [UC-12] Card cấu hình địa chỉ hành chính 2 cấp (Tỉnh/Thành, Phường/Xã), địa chỉ chi tiết và bản đồ ghim vị trí GPS.
+ * - Gọi API (qua callback):
+ *   + onProvinceChange -> GET /api/shipping/master-data/wards-new/:provinceId
+ *   + onGetDeviceLocation / onSyncAddressFromPin -> GET /api/shops/reverse-geocode
+ * - Bước tiếp theo: Đẩy tọa độ và địa chỉ mới về formData thông qua các handler của useBranchSettingsForm().
+ */
 export default function BranchLocationCard({
   formData,
   formErrors,
@@ -47,7 +54,7 @@ export default function BranchLocationCard({
         </div>
       </div>
 
-      {/* Administrative Division Selects with Fast Search */}
+      {/* Bộ chọn địa giới hành chính 2 cấp có tìm kiếm nhanh */}
       <Row className="g-3 mb-3">
         <Col md={6}>
           <Form.Group controlId="branchCity">
@@ -87,7 +94,7 @@ export default function BranchLocationCard({
         <Col md={6}>
           <Form.Group controlId="branchWard">
             <Form.Label className="branch-form-label">
-              Phường / Xã
+              Phường / Xã {wards.length > 0 && <span className="text-danger">*</span>}
             </Form.Label>
             <SearchableSelect
               id="branchWard"
@@ -111,14 +118,20 @@ export default function BranchLocationCard({
                   : '-- Chọn Tỉnh / Thành phố trước --'
               }
               searchPlaceholder="Gõ tìm nhanh Phường / Xã..."
+              isInvalid={Boolean(formErrors.ward)}
               disabled={!formData.city || loadingWards}
               allowClear
             />
+            {formErrors.ward && (
+              <div className="vestora-invalid-feedback d-block">
+                {formErrors.ward}
+              </div>
+            )}
           </Form.Group>
         </Col>
       </Row>
 
-      {/* Street Address */}
+      {/* Ô nhập địa chỉ chi tiết (số nhà, tên đường) */}
       <Form.Group controlId="branchAddress" className="mb-3">
         <Form.Label className="branch-form-label">
           Địa Chỉ Chi Tiết (Số nhà, Tên đường, Tòa nhà)
@@ -138,7 +151,7 @@ export default function BranchLocationCard({
         )}
       </Form.Group>
 
-      {/* GPS Quick Action Toolbar */}
+      {/* Thanh công cụ thao tác nhanh GPS & đồng bộ địa chỉ */}
       <div className="branch-gps-toolbar">
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
@@ -174,7 +187,7 @@ export default function BranchLocationCard({
         </button>
       </div>
 
-      {/* Interactive Leaflet Map Picker Container */}
+      {/* Khung bản đồ Leaflet tương tác cho phép click/kéo ghim */}
       <div
         id="branch-map-container"
         className={`branch-map-wrapper ${formErrors.coordinates ? 'has-error' : ''}`}
@@ -182,7 +195,6 @@ export default function BranchLocationCard({
         <LeafletMapPicker
           latitude={formData.latitude}
           longitude={formData.longitude}
-          cityName={formData.city}
           onChange={onMapLocationChange}
         />
       </div>
@@ -194,7 +206,7 @@ export default function BranchLocationCard({
         </div>
       )}
 
-      {/* Map Coordinate Chip & Guidance */}
+      {/* Nhãn hiển thị tọa độ đang ghim & hướng dẫn thao tác */}
       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2 pt-1">
         <span className="branch-map-hint">
           <Info size={13} className="text-slate-400" />

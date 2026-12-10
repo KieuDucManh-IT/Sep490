@@ -20,6 +20,9 @@ function ReceiptInfo({ receipt }) {
       </div>
       <div><small>Người tạo</small><strong>{receipt.createdBy?.FullName || '—'}</strong></div>
       <div><small>Nhân viên được giao</small><strong>{receipt.assignedStaffId?.FullName || '—'}</strong></div>
+      {receipt.forTransferId && (
+        <div><small>Nhập cho yêu cầu</small><strong>{receipt.forTransferId.transferCode}</strong></div>
+      )}
       {receipt.note && <div><small>Ghi chú</small><strong>{receipt.note}</strong></div>}
       {receipt.recountCount > 0 && (
         <div><small>Số lần kiểm nhận lại</small><strong>{receipt.recountCount}</strong></div>

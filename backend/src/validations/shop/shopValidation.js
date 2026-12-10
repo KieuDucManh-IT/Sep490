@@ -1,14 +1,14 @@
 import mongoose from 'mongoose';
 
 /**
- * Helper to construct an Error object augmented with an HTTP status code
+ * [UC-12 / UC-13] Hàm tạo đối tượng Error kèm mã HTTP statusCode để controller trả về đúng HTTP status.
  */
 export const validationError = (message, statusCode = 400) => {
   return Object.assign(new Error(message), { statusCode });
 };
 
 /**
- * Validate MongoDB ObjectId
+ * [UC-12 / UC-13] Kiểm tra giá trị có phải MongoDB ObjectId hợp lệ hay không (ném 400 nếu sai).
  */
 export const validateObjectId = (value, fieldName = 'id') => {
   if (!value || !mongoose.isValidObjectId(value)) {
@@ -17,7 +17,7 @@ export const validateObjectId = (value, fieldName = 'id') => {
 };
 
 /**
- * Validate and normalize Vietnamese telephone numbers
+ * [UC-12 / UC-13] Chuẩn hóa (+84 -> 0, xóa khoảng trắng) và kiểm tra SĐT di động Việt Nam 10 chữ số (03/05/07/08/09).
  */
 export const validatePhone = (phone, required = true) => {
   if (!phone) {
@@ -38,7 +38,7 @@ export const validatePhone = (phone, required = true) => {
 };
 
 /**
- * Validate latitude and longitude geographic coordinates
+ * [UC-12 / UC-13] Kiểm tra tọa độ địa lý: vĩ độ trong [-90, 90] và kinh độ trong [-180, 180].
  */
 export const validateCoordinates = (latitude, longitude, required = false) => {
   let validLat = null;
@@ -70,11 +70,13 @@ export const validateCoordinates = (latitude, longitude, required = false) => {
   return { latitude: validLat, longitude: validLng };
 };
 
+// [UC-12 / UC-13] Kiểm tra và chuẩn hóa cặp mã địa chỉ GHN (provinceId, wardCode, isNewAddress) phân biệt v2 3 cấp với v3 2 cấp (>= 1_000_000).
 const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
   const parsed = {};
   const hasProv = body.provinceId !== undefined;
   const hasWard = body.wardCode !== undefined;
   const hasNew = body.isNewAddress !== undefined;
+  // Khi cập nhật từng phần (PUT /:id/info) mà payload không nhắc tới trường GHN nào thì bỏ qua để giữ nguyên dữ liệu cũ.
   if (partial && !hasProv && !hasWard && !hasNew) return parsed;
 
   let parsedProv = null;
@@ -109,11 +111,13 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
     parsedNew = body.isNewAddress;
   }
 
+  // Cho phép client gửi rõ null/rỗng để xóa mã GHN cũ (khi người dùng chọn lại tỉnh chưa map), còn lại bắt buộc đủ cặp provinceId + wardCode.
   const isExplicitClear = parsedProv === null && parsedWard === null && (!hasNew || parsedNew === false);
   if (!isExplicitClear && (parsedProv !== null) !== (parsedWard !== null)) {
     throw validationError('Cần cung cấp đồng bộ cả Tỉnh/Thành (provinceId) và Phường/Xã (wardCode) GHN.', 400);
   }
 
+  // Nếu không truyền isNewAddress tường minh thì tự suy luận theo ngưỡng ID GHN v3 (>= 1_000_000).
   const effIsNew = parsedNew !== undefined
     ? parsedNew
     : (parsedProv !== null && parsedProv >= 1000000 ? true : undefined);
@@ -125,6 +129,7 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
     if (parsedProv < 1000000) {
       throw validationError('Mã Tỉnh/Thành v2 không thể đi kèm isNewAddress: true.', 400);
     }
+    // Mã phường/xã chuẩn GHN v3 luôn là chuỗi toàn chữ số.
     if (!/^\d+$/.test(parsedWard)) {
       throw validationError('Mã Phường/Xã GHN v3 (wardCode) không hợp lệ.', 400);
     }
@@ -139,8 +144,21 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
   return parsed;
 };
 
+const validateShopImageUrl = (rawUrl, fieldLabel = 'Đường dẫn ảnh') => {
+  if (rawUrl === undefined || rawUrl === null) return '';
+  const trimmed = String(rawUrl).trim();
+  if (!trimmed) return '';
+  if (!/^(\/[^/]|https?:\/\/)/i.test(trimmed)) {
+    throw validationError(`${fieldLabel} phải là đường dẫn HTTP(S) hoặc đường dẫn tải lên hợp lệ.`, 400);
+  }
+  return trimmed;
+};
+
 /**
- * Validate payload for creating a new branch
+ * [UC-13] Kiểm tra và chuẩn hóa toàn bộ payload đầu vào khi tạo chi nhánh mới (gọi từ shopController.createBranch - POST /api/shops).
+ * - Chức năng: Validate tên (3-100 ký tự), SĐT Việt Nam (validatePhone bắt buộc), Tỉnh/Thành, tọa độ GPS (không bắt buộc),
+ *   địa chỉ (<= 255 ký tự), ObjectId của managerId/ownerId và cặp mã địa giới GHN (parseGhnLocationFields).
+ * - Bước tiếp theo: Trả về object validated sạch để truyền sang shopBranchService.createNewBranch().
  */
 export const validateCreateBranchInput = (body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -160,7 +178,6 @@ export const validateCreateBranchInput = (body) => {
     bannerUrl,
     openingHours,
     managerId,
-    ownerId,
   } = body;
 
   const trimmedName = name?.trim();
@@ -168,12 +185,20 @@ export const validateCreateBranchInput = (body) => {
     throw validationError('Tên chi nhánh là bắt buộc và phải từ 3 đến 100 ký tự.', 400);
   }
 
+  // Chuẩn hóa + kiểm tra định dạng SĐT di động Việt Nam (bắt buộc).
   const cleanPhone = validatePhone(phone, true);
 
   if (!city || !city.trim()) {
     throw validationError('Tỉnh/Thành phố của chi nhánh là bắt buộc.', 400);
   }
 
+  const trimmedWard = ward ? ward.trim() : '';
+  const hasProvinceCode = body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+  if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+    throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
+  }
+
+  // Kiểm tra kinh độ/vĩ độ nếu có truyền lên (khi tạo chi nhánh cho phép bỏ trống tọa độ).
   const coords = validateCoordinates(latitude, longitude, false);
 
   const trimmedAddress = address ? address.trim() : '';
@@ -181,12 +206,9 @@ export const validateCreateBranchInput = (body) => {
     throw validationError('Địa chỉ gian hàng không được vượt quá 255 ký tự.', 400);
   }
 
+  // Chỉ validate ObjectId khi người dùng chọn bổ nhiệm Quản lý (bỏ qua giá trị rỗng hoặc chuỗi 'null'/'none').
   if (managerId && managerId !== 'null' && managerId !== 'none') {
     validateObjectId(managerId, 'người quản lý (managerId)');
-  }
-
-  if (ownerId) {
-    validateObjectId(ownerId, 'chủ sở hữu (ownerId)');
   }
 
   return {
@@ -195,20 +217,35 @@ export const validateCreateBranchInput = (body) => {
     phone: cleanPhone,
     address: trimmedAddress,
     city: city.trim(),
-    ward: ward ? ward.trim() : '',
+    ward: trimmedWard,
     latitude: coords.latitude,
     longitude: coords.longitude,
-    imageUrl: imageUrl?.trim() || '',
-    bannerUrl: bannerUrl?.trim() || '',
+    imageUrl: validateShopImageUrl(imageUrl, 'Logo chi nhánh'),
+    bannerUrl: validateShopImageUrl(bannerUrl, 'Ảnh bìa chi nhánh'),
     openingHours: openingHours?.trim() || '09:00 - 21:30 (Thứ 2 - Chủ Nhật)',
     managerId: (managerId && managerId !== 'null' && managerId !== 'none') ? managerId : null,
-    ownerId: ownerId || null,
     ...parseGhnLocationFields(body),
   };
 };
 
 /**
- * Validate payload for updating branch store address and GPS
+ * [UC-13] Kiểm tra đầu vào khi Shop Owner bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách (PATCH /api/shops/:id/manager).
+ */
+export const validateAssignManagerInput = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Dữ liệu yêu cầu phải là một object.', 400);
+  }
+  const { managerId } = body;
+  if (!managerId || managerId === 'null' || managerId === 'none') {
+    throw validationError('Vui lòng chọn Quản lý chi nhánh để bổ nhiệm.', 400);
+  }
+  validateObjectId(managerId, 'người quản lý (managerId)');
+  return { managerId: String(managerId).trim() };
+};
+
+/**
+ * [UC-12] Kiểm tra dữ liệu đầu vào khi cập nhật riêng địa chỉ & GPS chi nhánh (gọi bởi shopController.updateShopAddress).
+ * - Bước tiếp theo: Trả về object địa chỉ, tọa độ và mã GHN sạch để truyền sang shopBranchService.updateBranchAddress().
  */
 export const validateUpdateShopAddressInput = (body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -245,7 +282,9 @@ export const validateUpdateShopAddressInput = (body) => {
 };
 
 /**
- * Validate partial payload for updating branch store information
+ * [UC-12 / UC-13] Kiểm tra từng trường dữ liệu được gửi lên khi cập nhật thông tin chi nhánh (gọi bởi shopController.updateShopInfo).
+ * - Chức năng: Validate tên (3-100 ký tự), mô tả (10-1000 ký tự), hotline, địa chỉ (<= 255 ký tự), tọa độ, trạng thái (ACTIVE/SUSPENDED), managerId và mã GHN.
+ * - Bước tiếp theo: Trả về object result chứa các trường đã làm sạch cho shopBranchService.updateBranchInfo().
  */
 export const validateUpdateShopInfoInput = (body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -287,7 +326,13 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.ward !== undefined) {
-    result.ward = body.ward ? body.ward.trim() : '';
+    const trimmedWard = body.ward ? body.ward.trim() : '';
+    const hasProvinceCode =
+      body.provinceId !== undefined && body.provinceId !== null && body.provinceId !== '';
+    if ((body.hasWardsLoaded === true || hasProvinceCode) && !trimmedWard) {
+      throw validationError('Phường/Xã của chi nhánh là bắt buộc.', 400);
+    }
+    result.ward = trimmedWard;
   }
 
   if (body.latitude !== undefined || body.longitude !== undefined) {
@@ -297,11 +342,11 @@ export const validateUpdateShopInfoInput = (body) => {
   }
 
   if (body.imageUrl !== undefined) {
-    result.imageUrl = body.imageUrl?.trim() || '';
+    result.imageUrl = validateShopImageUrl(body.imageUrl, 'Logo chi nhánh');
   }
 
   if (body.bannerUrl !== undefined) {
-    result.bannerUrl = body.bannerUrl?.trim() || '';
+    result.bannerUrl = validateShopImageUrl(body.bannerUrl, 'Ảnh bìa chi nhánh');
   }
 
   if (body.openingHours !== undefined) {
@@ -331,27 +376,22 @@ export const validateUpdateShopInfoInput = (body) => {
 };
 
 /**
- * Validate operating status transitions
- */
-export const validateOperatingStatus = (status) => {
-  const allowed = ['ACTIVE', 'SUSPENDED', 'PENDING', 'REJECTED'];
-  if (!status || !allowed.includes(String(status).toUpperCase())) {
-    throw validationError(`Trạng thái không hợp lệ. Cho phép: ${allowed.join(', ')}`, 400);
-  }
-  return String(status).toUpperCase();
-};
-
-/**
- * Validate reverse geocode query parameters
+ * [UC-12 / UC-74] Kiểm tra tham số query tọa độ (lat/latitude, lng/longitude) cho API GET /api/shops/reverse-geocode.
+ * - Bước tiếp theo: Trả về { targetLat, targetLng } cho shopController.reverseGeocodeAddress gọi geoService.resolveReverseGeocode().
  */
 export const validateReverseGeocodeQuery = (query) => {
   const { lat, lng, latitude, longitude } = query || {};
-  const targetLat = parseFloat(lat || latitude);
-  const targetLng = parseFloat(lng || longitude);
+  const parseCoord = (val) => {
+    if (typeof val === 'number') return val;
+    if (typeof val !== 'string' || !val.trim()) return NaN;
+    return Number(val.trim());
+  };
+  const targetLat = parseCoord(lat ?? latitude);
+  const targetLng = parseCoord(lng ?? longitude);
 
   if (
-    isNaN(targetLat) ||
-    isNaN(targetLng) ||
+    !Number.isFinite(targetLat) ||
+    !Number.isFinite(targetLng) ||
     targetLat < -90 ||
     targetLat > 90 ||
     targetLng < -180 ||

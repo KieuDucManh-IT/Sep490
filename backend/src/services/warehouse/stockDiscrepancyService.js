@@ -210,7 +210,7 @@ const claimResolution = async ({ discrepancy, data, picked, user, session }) => 
       quantityResolved: discrepancy.quantityResolved,
     },
     { $set: { quantityResolved: nextResolved, status: nextStatus }, $push: { resolutions: resolution } },
-    { new: true, session },
+    { returnDocument: 'after', session },
   );
   if (!claimed) throw appError('Phiếu chênh lệch vừa được người khác cập nhật. Hãy tải lại phiếu.', 409);
 };

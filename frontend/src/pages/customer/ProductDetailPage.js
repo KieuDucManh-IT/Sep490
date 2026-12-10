@@ -53,6 +53,7 @@ import Footer from '../../components/Footer';
 import productService from '../../services/productService';
 import chatApi from '../../services/chatApi';
 import { useAuth } from '../../context/AuthContext';
+import useSystemStock from '../../hooks/useSystemStock';
 import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
 import { ORDER_TYPES } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
@@ -92,6 +93,7 @@ export default function ProductDetailPage() {
   // Date-aware availability synchronization (Rule 2: never show stale stock while checking)
   const [loadedProductId, setLoadedProductId] = useState('');
   const [loadedScheduleKey, setLoadedScheduleKey] = useState('');
+  const [stockRefreshTick, setStockRefreshTick] = useState(0);
   const [availabilityError, setAvailabilityError] = useState(null);
   const checkSeqRef = useRef(0);
 
@@ -371,8 +373,8 @@ export default function ProductDetailPage() {
     if (product.tag === 'rental') return 'rental';
     const hasRental = Boolean(
       Number(product.rentalPricePerDay) > 0 ||
-        Number(product.rentalPricePer3Days) > 0 ||
-        Boolean(product.rentalPricing)
+      Number(product.rentalPricePer3Days) > 0 ||
+      Boolean(product.rentalPricing)
     );
     const hasSale = Boolean(Number(product.salePrice) > 0);
     if (hasRental && hasSale) return 'both';
@@ -380,8 +382,11 @@ export default function ProductDetailPage() {
     return 'rental';
   }, [product]);
 
-  const canRent = productTag === 'rental' || productTag === 'both';
-  const canBuy = productTag === 'sale' || productTag === 'both';
+  const canRent =
+    productTag === 'rental' || productTag === 'both';
+
+  const canBuy =
+    productTag === 'sale' || productTag === 'both';
 
   useEffect(() => {
     if (!product?._id) return;
@@ -400,61 +405,118 @@ export default function ProductDetailPage() {
     return validateRentalDates(startDate, dueDate);
   }, [isRental, startDate, dueDate]);
 
-  const currentScheduleKey = isRental && id ? `${id}|${startDate}|${dueDate}` : '';
+  const currentScheduleKey = id
+    ? isRental
+      ? `${id}|rental|${startDate}|${dueDate}`
+      : `${id}|sale`
+    : '';
+
   const isCheckingAvailability = Boolean(
     product &&
-      isRental &&
-      dateRangeStatus.isValid &&
-      loadedScheduleKey !== currentScheduleKey &&
-      !availabilityError
+    dateRangeStatus.isValid &&
+    loadedScheduleKey !== currentScheduleKey &&
+    !availabilityError
   );
 
-  // Date-aware inventory refresh (Rule 2: sequence guard prevents stale race condition)
   useEffect(() => {
-    if (!id || !isRental || !product?._id || loadedProductId !== id) return;
-    if (!dateRangeStatus.isValid) return;
-
-    const targetKey = `${id}|${startDate}|${dueDate}`;
-    if (loadedScheduleKey === targetKey) return;
+    if (
+      !id ||
+      !product?._id ||
+      loadedProductId !== id ||
+      !dateRangeStatus.isValid
+    ) {
+      return;
+    }
 
     let cancelled = false;
+    let running = false;
+
     const seq = ++checkSeqRef.current;
+    const targetKey = currentScheduleKey;
+
     setAvailabilityError(null);
 
-    productService
-      .getProductById(id, { startDate, dueDate })
-      .then((res) => {
+    const refreshStock = async () => {
+      if (
+        cancelled ||
+        running ||
+        document.visibilityState === 'hidden'
+      ) {
+        return;
+      }
+
+      running = true;
+
+      try {
+        const response = await productService.getProductById(
+          id,
+          isRental ? { startDate, dueDate } : null
+        );
+
         if (cancelled || seq !== checkSeqRef.current) return;
-        const fresh = res?.data;
+
+        const fresh = response?.data;
+
         if (!fresh) {
-          setAvailabilityError('Không nhận được dữ liệu lịch trống từ máy chủ.');
-          return;
+          throw new Error('Không nhận được dữ liệu tồn kho.');
         }
-        setProduct((prev) => {
-          if (!prev) return prev;
+
+        setProduct(previous => {
+          if (!previous || String(previous._id) !== String(fresh._id)) {
+            return previous;
+          }
+
           return {
-            ...prev,
-            branches: fresh.branches ?? prev.branches,
-            variantAvailability: fresh.variantAvailability ?? prev.variantAvailability,
-            quantity: fresh.quantity ?? prev.quantity,
-            quantityAvailable: fresh.quantityAvailable ?? prev.quantityAvailable,
-            quantityOnHand: fresh.quantityOnHand ?? prev.quantityOnHand,
-            inStock: fresh.inStock ?? prev.inStock,
-            rentalSchedule: fresh.rentalSchedule ?? prev.rentalSchedule,
+            ...previous,
+            branches: fresh.branches,
+            variantAvailability: fresh.variantAvailability,
+            quantity: fresh.quantity,
+            quantityAvailable: fresh.quantityAvailable,
+            quantityOnHand: fresh.quantityOnHand,
+            inStock: fresh.inStock,
+            rentalPoolQuantity: fresh.rentalPoolQuantity,
+            rentalSchedule: fresh.rentalSchedule,
           };
         });
+
         setLoadedScheduleKey(targetKey);
         setAvailabilityError(null);
-      })
-      .catch(() => {
-        if (cancelled || seq !== checkSeqRef.current) return;
-        setAvailabilityError('Không thể kiểm tra tồn kho theo lịch lúc này. Vui lòng thử lại.');
-      });
+      } catch {
+        if (!cancelled && seq === checkSeqRef.current) {
+          setAvailabilityError(
+            'Không thể cập nhật tồn kho. Vui lòng thử lại.'
+          );
+        }
+      } finally {
+        running = false;
+      }
+    };
+
+    refreshStock();
+
+    const timer = window.setInterval(refreshStock, 15000);
+
+    window.addEventListener('focus', refreshStock);
+    document.addEventListener('visibilitychange', refreshStock);
 
     return () => {
       cancelled = true;
+
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshStock);
+      document.removeEventListener('visibilitychange', refreshStock);
     };
-  }, [id, isRental, startDate, dueDate, product?._id, loadedProductId, loadedScheduleKey, dateRangeStatus.isValid]);
+  }, [
+    id,
+    isRental,
+    startDate,
+    dueDate,
+    product?._id,
+    loadedProductId,
+    dateRangeStatus.isValid,
+    currentScheduleKey,
+    stockRefreshTick,
+  ]);
 
   // Matched variant & pricing
   const matchedVariant = useMemo(
@@ -474,9 +536,9 @@ export default function ProductDetailPage() {
   // Kiểm tra sản phẩm có hỗ trợ thử đồ AI không (aiTryOn !== false và không phải trang sức)
   const canTryOn = Boolean(
     product &&
-      product.aiTryOn !== false &&
-      product.aiTryOn !== 'false' &&
-      !isJewelry(product)
+    product.aiTryOn !== false &&
+    product.aiTryOn !== 'false' &&
+    !isJewelry(product)
   );
 
   // Date boundaries (today .. +60 days)
@@ -683,7 +745,18 @@ export default function ProductDetailPage() {
 
   // Rental availability never gates variant selection, quantity or CTA. Sale keeps stock checks.
   const rawBranchStock = variantStock(currentSelectedBranch, matchedVariant?._id);
-  const availableStock = isCheckingAvailability ? null : rawBranchStock;
+  const branchStock = isCheckingAvailability ? null : rawBranchStock;
+  const systemStock = useSystemStock({
+    enabled: Boolean(user) && !isRental && !isCheckingAvailability,
+    orderType: 'sale',
+    variantId: matchedVariant?._id,
+    locationId: branchLocationId,
+    refreshKey: stockRefreshTick,
+  });
+  const availableStock = branchStock === null && !systemStock
+    ? null
+    : Math.max(branchStock || 0, systemStock?.systemAvailable ?? 0);
+  const needsConsolidation = !isRental && availableStock !== null && quantity > (branchStock || 0);
   const isOutOfStock = !isRental && !isCheckingAvailability && (availableStock === null || availableStock <= 0);
   const isQtyExceedingStock = !isRental && !isCheckingAvailability
     && availableStock !== null && availableStock > 0 && quantity > availableStock;
@@ -732,8 +805,8 @@ export default function ProductDetailPage() {
   const handleRetryAvailability = () => {
     setAvailabilityError(null);
     setLoadedScheduleKey('');
+    setStockRefreshTick(value => value + 1);
   };
-
   // Add to cart
   const handleAddToCart = () => {
     if (!product) return false;
@@ -798,10 +871,10 @@ export default function ProductDetailPage() {
         salePrice: !isRentalItem ? currentPrice : 0,
         selectedBranch: !isRentalItem && validBranchLocationId
           ? {
-              locationId: validBranchLocationId,
-              name: currentSelectedBranch?.name || 'Chi nhánh',
-              address: currentSelectedBranch?.address || '',
-            }
+            locationId: validBranchLocationId,
+            name: currentSelectedBranch?.name || 'Chi nhánh',
+            address: currentSelectedBranch?.address || '',
+          }
           : null,
       };
 
@@ -831,6 +904,15 @@ export default function ProductDetailPage() {
     if (!user) {
       showToast('Vui lòng đăng nhập để nhắn tin tư vấn với Shop!');
       navigate(`/login?returnUrl=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+
+    const normalizedUserRole = String(user.Role || user.role || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, '');
+    if (normalizedUserRole !== 'customer') {
+      showToast('Chỉ tài khoản Khách hàng mới có thể nhắn tin tư vấn với chi nhánh!');
       return;
     }
 
@@ -981,9 +1063,8 @@ export default function ProductDetailPage() {
         <div className="pdetail-gallery-column">
           <div className="pdetail-main-stage">
             <div
-              className={`pdetail-badge-top-left badge-${
-                productTag === 'sale' ? 'sale' : productTag === 'both' ? 'both' : 'rental'
-              }`}
+              className={`pdetail-badge-top-left badge-${productTag === 'sale' ? 'sale' : productTag === 'both' ? 'both' : 'rental'
+                }`}
             >
               {productTag === 'sale' ? (
                 <ShoppingBag size={13} color="#b45309" />
@@ -1575,14 +1656,12 @@ export default function ProductDetailPage() {
                 </div>
               ) : (
                 <div
-                  className={`pdetail-stock-indicator ${
-                    isOutOfStock || availabilityError ? 'out-of-stock' : ''
-                  }`}
+                  className={`pdetail-stock-indicator ${isOutOfStock || availabilityError ? 'out-of-stock' : ''
+                    }`}
                 >
                   <span
-                    className={`pdetail-stock-dot ${
-                      isOutOfStock || availabilityError ? 'out-of-stock' : ''
-                    }`}
+                    className={`pdetail-stock-dot ${isOutOfStock || availabilityError ? 'out-of-stock' : ''
+                      }`}
                   />
                   <span>
                     {availabilityError
@@ -1590,7 +1669,9 @@ export default function ProductDetailPage() {
                       : availableStock === null
                         ? 'Chưa xác định tồn kho'
                         : !isOutOfStock
-                          ? `Còn hàng (${availableStock} sản phẩm)`
+                          ? systemStock
+                            ? `Còn ${branchStock || 0} tại ${currentSelectedBranch?.name || 'chi nhánh'} · ${availableStock} trên toàn hệ thống`
+                            : `Còn hàng (${availableStock} sản phẩm)`
                           : 'Hết hàng'}
                   </span>
                 </div>
@@ -1668,6 +1749,16 @@ export default function ProductDetailPage() {
                   </div>
                 </div>
               )}
+
+            {!isCheckingAvailability && !isOutOfStock && !isQtyExceedingStock && needsConsolidation && (
+              <div className="pdetail-availability-warning" role="status">
+                <Truck size={15} />
+                <span>
+                  Chi nhánh chỉ còn {branchStock || 0} sản phẩm, phần còn lại sẽ được gom từ nơi khác nên đơn có thể giao
+                  muộn 1–2 ngày.{isRental ? ' Ngày nhận đồ phải cách hôm nay ít nhất 3 ngày.' : ''}
+                </span>
+              </div>
+            )}
 
             {isQtyExceedingStock && (
               <div className="pdetail-availability-warning" role="alert">
@@ -1774,26 +1865,32 @@ export default function ProductDetailPage() {
             </button>
           </div>
 
-          {/* Tertiary Chat Action */}
-          <div>
-            <button
-              type="button"
-              className="pdetail-btn-chat-shop"
-              onClick={handleChatWithShop}
-              title={
-                currentSelectedBranch?.name
-                  ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
-                  : 'Nhắn tin tư vấn với Shop'
-              }
-            >
-              <MessageCircle size={15} />
-              <span>
-                {currentSelectedBranch?.name
-                  ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
-                  : 'Nhắn tin tư vấn với Shop'}
-              </span>
-            </button>
-          </div>
+          {/* Tertiary Chat Action — chỉ hiển thị cho Khách hàng (hoặc khách chưa đăng nhập) */}
+          {(!user ||
+            String(user.Role || user.role || '')
+              .trim()
+              .toLowerCase()
+              .replace(/[\s_-]/g, '') === 'customer') && (
+            <div>
+              <button
+                type="button"
+                className="pdetail-btn-chat-shop"
+                onClick={handleChatWithShop}
+                title={
+                  currentSelectedBranch?.name
+                    ? `Nhắn tin tư vấn với cơ sở ${currentSelectedBranch.name}`
+                    : 'Nhắn tin tư vấn với Shop'
+                }
+              >
+                <MessageCircle size={15} />
+                <span>
+                  {currentSelectedBranch?.name
+                    ? `Nhắn tin tư vấn (${currentSelectedBranch.name})`
+                    : 'Nhắn tin tư vấn với Shop'}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -2133,13 +2230,12 @@ export default function ProductDetailPage() {
                 >
                   <div className="card-media-box">
                     <span
-                      className={`product-type-badge ${
-                        item.tag === 'sale'
-                          ? 'badge-sale'
-                          : item.tag === 'both'
-                            ? 'badge-both'
-                            : 'badge-rental'
-                      }`}
+                      className={`product-type-badge ${item.tag === 'sale'
+                        ? 'badge-sale'
+                        : item.tag === 'both'
+                          ? 'badge-both'
+                          : 'badge-rental'
+                        }`}
                       style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }}
                     >
                       {item.tag === 'sale'
@@ -2302,9 +2398,8 @@ export default function ProductDetailPage() {
 
       {/* 6. Mobile Sticky Bottom Bar (hidden when modal/keyboard is open) */}
       <div
-        className={`pdetail-mobile-bottom-bar ${
-          showSizeModal || isKeyboardOpen ? 'hidden-for-keyboard' : ''
-        }`}
+        className={`pdetail-mobile-bottom-bar ${showSizeModal || isKeyboardOpen ? 'hidden-for-keyboard' : ''
+          }`}
       >
         <div className="pdetail-mobile-bottom-price">
           <span className="pdetail-mobile-bottom-price-main">

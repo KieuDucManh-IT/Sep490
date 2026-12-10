@@ -48,7 +48,14 @@ const salesOrderSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  orderStatus: { type: String, default: 'draft', enum: ['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
+  orderStatus: { type: String, default: 'draft', enum: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
+  // Đơn phải gom hàng từ nơi khác về chi nhánh giao
+  consolidation: {
+    required: { type: Boolean, default: false },
+    shortage: { type: Boolean, default: false },
+    shortageResolvedAt: { type: Date, default: null },
+    shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
+  },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   paymentMethod: { type: String, default: 'cod', enum: ['wallet', 'cod'] },
   subtotal: { type: Number, min: 0, required: true, default: 0 },
@@ -77,6 +84,8 @@ const salesOrderSchema = new mongoose.Schema({
   cancelReason: { type: String, trim: true, default: null },
   ghnCreateAttempts: { type: Number, default: 0, min: 0 },
   outboundCreationPending: { type: Boolean, default: false },
+  outboundCreationPendingAt: { type: Date, default: null },
+  inventorySelectionVersion: { type: Number, default: 0 },
   note: { type: String, trim: true },
 }, { timestamps: true });
 

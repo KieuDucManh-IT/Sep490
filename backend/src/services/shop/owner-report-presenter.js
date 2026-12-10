@@ -72,7 +72,7 @@ const METRICS = {
   heldDepositsSnapshot: amount, orders: MONEY,
   customers: { unique: amount, new: amount, returning: amount, returningRate: percent, ...META },
 };
-const LABEL = { shopId: id, name: text, status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null, isHQ: flag };
+const LABEL = { shopId: id, name: text, status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null };
 const INVENTORY = { available: amount, renting: amount, reserved: amount, maintenance: amount, unavailable: amount, inTransit: amount, ...META };
 const PRODUCT = { productId: id, name: text, quantity: amount, orderCount: amount, orderValue: amount, ...META };
 const OPERATIONS = { overdue: amount, upcomingReturns: amount, inspection: amount, openDisputes: amount, pendingHandover: amount, incomingTransfers: amount, failedShipments: amount, ...META };
@@ -108,7 +108,7 @@ const baselines = (value) => metricMap(value, flag);
 const metadata = (value) => metricMap(value, META);
 const BREAKDOWN = {
   rental: Object.fromEntries([...OPERATIONAL_STATUSES, REQUEST_STATUS].map((key) => [key, amount])),
-  sales: Object.fromEntries(['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
+  sales: Object.fromEntries(['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
 };
 const DATA = {
   metrics: METRICS, comparisonMetrics: METRICS, changePercent: changes, hasGrowthBaseline: baselines, orderStatusBreakdown: BREAKDOWN,

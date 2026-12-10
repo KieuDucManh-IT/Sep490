@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   getRentalOrdersApi,
   getSaleOrdersApi,
@@ -30,6 +30,10 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   const [ownerBranches, setOwnerBranches] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const prevAppliedSearchRef = useRef('');
+  const ordersAbortRef = useRef(null);
+  const metricsAbortRef = useRef(null);
   const [orders, setOrders] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [scopeInfo, setScopeInfo] = useState(null);
@@ -67,7 +71,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         })
         .catch(() => {});
     } else {
-      getBranchesListApi({ limit: 100 })
+      getBranchesListApi({ limit: 100, status: 'ACTIVE,SUSPENDED' })
         .then((res) => {
           if (!isMounted || !res?.success) return;
           const list = Array.isArray(res.data) ? res.data : [];
@@ -80,8 +84,29 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     };
   }, [isBranchMode, selectedBranchId]);
 
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    const applySearch = () => {
+      if (prevAppliedSearchRef.current !== trimmed) {
+        prevAppliedSearchRef.current = trimmed;
+        setDebouncedSearch(trimmed);
+        setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+      }
+    };
+    if (!trimmed) {
+      applySearch();
+      return undefined;
+    }
+    const timer = setTimeout(applySearch, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   // 2. Tải danh sách đơn hàng & metrics
   const fetchOrders = useCallback(async () => {
+    ordersAbortRef.current?.abort();
+    const controller = new AbortController();
+    ordersAbortRef.current = controller;
+
     setLoading(true);
     setError('');
     try {
@@ -96,11 +121,12 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         if (activeTab !== 'all') params.orderStatus = activeTab;
       }
 
-      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (debouncedSearch) params.search = debouncedSearch;
       if (selectedBranchId) params.branchId = selectedBranchId;
 
       const fetchApi = type === 'rental' ? getRentalOrdersApi : getSaleOrdersApi;
-      const res = await fetchApi(params);
+      const res = await fetchApi(params, { signal: controller.signal });
+      if (controller.signal.aborted) return;
 
       if (res.success) {
         const orderList = Array.isArray(res.data)
@@ -117,10 +143,6 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
             totalItems: res.pagination.totalItems ?? orderList.length,
           }));
         }
-        const metricsData = type === 'rental' ? res.data?.rentalMetrics : res.data?.salesMetrics;
-        if (metricsData) {
-          setMetrics(metricsData);
-        }
         const scope = res.scope || res.data?.scope;
         if (scope) {
           setScopeInfo(scope);
@@ -129,22 +151,36 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         setError(res.message || `Không thể tải danh sách đơn ${type === 'rental' ? 'thuê' : 'bán'}.`);
       }
     } catch (err) {
+      if (err?.name === 'AbortError' || controller.signal.aborted) return;
       setError(err.message || `Lỗi khi tải danh sách đơn ${type === 'rental' ? 'thuê' : 'bán'}.`);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [type, pagination.page, pagination.limit, activeTab, searchQuery, selectedBranchId]);
+  }, [type, pagination.page, pagination.limit, activeTab, debouncedSearch, selectedBranchId]);
 
   // Tải riêng metrics khi cần
   const fetchMetrics = useCallback(async () => {
+    metricsAbortRef.current?.abort();
+    const controller = new AbortController();
+    metricsAbortRef.current = controller;
     try {
       const params = selectedBranchId ? { branchId: selectedBranchId } : {};
-      const res = await getOrderMetricsApi(params);
+      const res = await getOrderMetricsApi(params, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.success && res.data) {
         setMetrics(type === 'rental' ? res.data.rentalMetrics : res.data.salesMetrics);
       }
     } catch {}
   }, [type, selectedBranchId]);
+
+  useEffect(() => {
+    return () => {
+      ordersAbortRef.current?.abort();
+      metricsAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     fetchOrders();
@@ -207,6 +243,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   }, []);
 
   const changeBranch = useCallback((branchId) => {
+    if (isBranchMode && !branchId) return;
     setSelectedBranchId(branchId);
     setPagination((prev) => ({ ...prev, page: 1 }));
 
@@ -237,7 +274,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         })
       );
     }
-  }, [branchesList]);
+  }, [branchesList, isBranchMode]);
 
   const changePage = useCallback((newPage) => {
     setPagination((prev) => ({ ...prev, page: newPage }));
@@ -252,6 +289,11 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     setSelectedOrderId(null);
     setIsModalOpen(false);
   }, []);
+
+  const refetch = useCallback(() => {
+    fetchOrders();
+    fetchMetrics();
+  }, [fetchOrders, fetchMetrics]);
 
   return {
     orders,
@@ -276,7 +318,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     changePage,
     openOrderDetail,
     closeOrderDetail,
-    refetch: fetchOrders,
+    refetch,
   };
 }
 

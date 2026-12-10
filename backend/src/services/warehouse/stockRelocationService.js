@@ -262,7 +262,7 @@ export const startStockRelocation = async (id, user) => {
   const doc = await StockRelocation.findOneAndUpdate(
     { _id: id, assignedStaffId: user._id, status: RELOCATION_STATUS.ASSIGNED },
     { $set: { status: RELOCATION_STATUS.IN_PROGRESS, startedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!doc) {
     throw appError('Phiếu không còn ở trạng thái được nhận thực hiện hoặc không được giao cho bạn.', 409);
@@ -329,7 +329,7 @@ export const completeStockRelocation = async (id, user, confirmations) => {
       const doc = await StockRelocation.findOneAndUpdate(
         { _id: id, assignedStaffId: user._id, status: RELOCATION_STATUS.IN_PROGRESS },
         { $set: { status: RELOCATION_STATUS.COMPLETED, completedAt: new Date() } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!doc) throw appError('Phiếu chưa được bắt đầu, đã bị hủy hoặc không được giao cho bạn.', 409);
       const rows = await StockRelocationDetail.find({ relocationId: id }).session(session);
@@ -367,7 +367,7 @@ export const cancelStockRelocation = async (id, user) => {
       const doc = await StockRelocation.findOneAndUpdate(
         { _id: id, status: { $in: OPEN_STATUSES } },
         { $set: { status: RELOCATION_STATUS.CANCELLED, cancelledAt: new Date() } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!doc) throw appError('Chỉ có thể hủy phiếu chưa hoàn tất.', 409);
       const rows = await StockRelocationDetail.find({ relocationId: id }).session(session);

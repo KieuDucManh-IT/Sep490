@@ -6,24 +6,40 @@ import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
 import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
 import { readyWallet, changeFunds } from '../walletService.js';
 import { closeReservations, releaseReserved } from '../warehouse/orderStockService.js';
+import { releaseSalesInventory } from './salesInventoryService.js';
+import { cancelOrderConsolidation } from '../warehouse/orderConsolidationService.js';
 
 const cancellableStatuses = ['draft', 'confirmed', 'processing'];
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const hasOutbound = (shipments) => shipments.some((shipment) => shipment.shipmentType === 'outbound');
 
+// Khách hủy được cả đơn đang gom hàng; danh sách trên vẫn dùng riêng cho bước tạo vận đơn
+const customerCancellableStatuses = [...cancellableStatuses, 'awaiting_stock'];
+
 export const canCancelSalesOrder = (order, shipments = []) =>
-  cancellableStatuses.includes(order.orderStatus) &&
+  customerCancellableStatuses.includes(order.orderStatus) &&
   !order.outboundCreationPending && !hasOutbound(shipments);
 
+export const OUTBOUND_LOCK_TTL_MS = 45 * 1000;
+
+const releaseSalesShipmentClaim = (orderId) =>
+  SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false, outboundCreationPendingAt: null } });
+
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-007 */
-export async function withSalesShipmentCreation(orderId, operation) {
+export async function withSalesShipmentCreation(orderId, operation, validate = async () => {}) {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - OUTBOUND_LOCK_TTL_MS);
   const claimed = await SalesOrder.updateOne({
     _id: orderId,
     orderStatus: { $in: cancellableStatuses },
-    outboundCreationPending: { $ne: true },
-  }, { $set: { outboundCreationPending: true } });
+    $or: [
+      { outboundCreationPending: { $ne: true } },
+      { outboundCreationPendingAt: { $lte: staleBefore } },
+      { outboundCreationPendingAt: null, updatedAt: { $lte: staleBefore } },
+    ],
+  }, { $set: { outboundCreationPending: true, outboundCreationPendingAt: now } });
   if (claimed.matchedCount !== 1) {
-    throw fail(409, 'SHIPMENT_CREATION_CONFLICT', 'Đơn mua đã thay đổi hoặc đang xử lý vận đơn. Vui lòng tải lại; nếu lần tạo trước bị gián đoạn, cần đối soát vận đơn.');
+    throw fail(409, 'SHIPMENT_CREATION_CONFLICT', 'Đơn mua đang xử lý vận đơn hoặc vừa gặp gián đoạn kết nối. Vui lòng đợi tối đa 45 giây rồi thử lại (hệ thống sẽ tự đối soát).');
   }
   let providerAccepted = false;
   try {
@@ -33,18 +49,26 @@ export async function withSalesShipmentCreation(orderId, operation) {
       shipmentStatus: { $in: ['preparing', 'shipped', 'delivered'] },
     });
     if (existing) {
-      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      await releaseSalesShipmentClaim(orderId);
       throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn đang xử lý.');
     }
+    // Thất bại kiểm tra nội bộ chắc chắn chưa gọi hãng vận chuyển: nhả claim.
+    try {
+      await validate();
+    } catch (error) {
+      await releaseSalesShipmentClaim(orderId);
+      throw error;
+    }
     const result = await operation(() => { providerAccepted = true; });
-    await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+    await releaseSalesShipmentClaim(orderId);
     return result;
   } catch (error) {
     // Only a definite validation/rejection before acceptance permits releasing the claim.
     // Timeouts, storage failures and crashes retain it until the provider outcome is reconciled.
-    if (!providerAccepted && [400, 422].includes(error.status) &&
+    const errStatus = error?.status ?? error?.statusCode;
+    if (!providerAccepted && [400, 422].includes(errStatus) &&
         !['GHN_TIMEOUT', 'GHN_UPSTREAM_ERROR'].includes(error.code)) {
-      await SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false } });
+      await releaseSalesShipmentClaim(orderId);
     }
     throw error;
   }
@@ -96,6 +120,10 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
     }, { $set: fields }, { session });
     if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
 
+    // Đơn đang gom hàng thì hủy các phiếu gom và nhả hàng giữ ở nơi lấy
+    // Đơn này chưa chọn hiện vật được và chỉ giữ một phần ở chi nhánh giao, nên bỏ qua bước nhả hiện vật
+    if (order.orderStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
+    else await releaseSalesInventory(order, session);
     const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
     await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
     if (totalRefunded > 0) {

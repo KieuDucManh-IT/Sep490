@@ -1,37 +1,39 @@
 import React, { useState } from 'react';
-import { Row, Col, Spinner, Button } from 'react-bootstrap';
-import { Store, CheckCircle2, Navigation, Users, Plus, AlertCircle, X } from 'lucide-react';
+import { Row, Col, Spinner, Button, Modal } from 'react-bootstrap';
+import { Store, CheckCircle2, Navigation, Users, Plus, AlertCircle, X, UserCheck } from 'lucide-react';
 import OwnerSidebar from '../../components/OwnerSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import ImageLightboxModal from '../../components/ImageLightboxModal';
+import SearchableSelect from '../../components/SearchableSelect';
 
 import { useProvincesWards } from './branches/hooks/useProvincesWards';
 import { useBranchesData } from './branches/hooks/useBranchesData';
 import { useBranchForm } from './branches/hooks/useBranchForm';
+import { buildManagerSelectOptions } from './branches/utils/branchHelpers';
 
 import BranchTaskbar from './branches/components/BranchTaskbar';
 import BranchCard from './branches/components/BranchCard';
 import BranchFormModal from './branches/components/BranchFormModal';
-import DeleteBranchModal from './branches/components/DeleteBranchModal';
 import BranchMapModal from './branches/components/BranchMapModal';
+import DeleteBranchModal from './branches/components/DeleteBranchModal';
 
 import '../../styles/OpsShops.css';
 import '../../styles/ShopDashboard.css';
 import '../../styles/ShopBranches.css';
 
 /**
- * Controller View: Quản lý chi nhánh & bổ nhiệm Branch Manager (Role: Shop Owner)
- * Kết nối dữ liệu từ 3 custom hooks và điều phối hiển thị qua các sub-components độc lập.
+ * [UC-13] Trang Quản lý mạng lưới chi nhánh của Shop Owner (Tạo, Sửa, Tạm ngưng, Xóa chi nhánh và Bổ nhiệm Quản lý).
  */
 export default function OwnerBranchesPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
 
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-  const [formModalMode, setFormModalMode] = useState('create');
-  const [activeBranch, setActiveBranch] = useState(null);
+  const [branchToAssign, setBranchToAssign] = useState(null);
+  const [selectedManagerId, setSelectedManagerId] = useState('');
+  const [assignError, setAssignError] = useState('');
+  const [assigningManager, setAssigningManager] = useState(false);
 
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [branchToDelete, setBranchToDelete] = useState(null);
   const [deletingBranch, setDeletingBranch] = useState(false);
 
@@ -42,6 +44,7 @@ export default function OwnerBranchesPage() {
     provinces,
     wards,
     setWards,
+    loadingProvinces,
     loadingWards,
     fetchWardsByProvince,
   } = useProvincesWards();
@@ -62,11 +65,13 @@ export default function OwnerBranchesPage() {
     setSelectedStatus,
     branchStats,
     loadData,
+    handleAssignManager,
     handleToggleSuspend,
     handleDeleteBranch,
   } = useBranchesData();
 
   const {
+    editingBranch,
     formData,
     formErrors,
     submitting,
@@ -87,55 +92,91 @@ export default function OwnerBranchesPage() {
     handleSubmitForm,
   } = useBranchForm({
     provinces,
+    wards,
     fetchWardsByProvince,
     setWards,
     showToast,
     onSuccess: loadData,
   });
 
+  /**
+   * [UC-13] Mở modal ở chế độ Tạo chi nhánh mới.
+   */
   const handleOpenCreateModal = () => {
-    setActiveBranch(null);
-    setFormModalMode('create');
     resetForm(null);
     setIsFormModalOpen(true);
   };
 
+  /**
+   * [UC-13] Mở modal ở chế độ Chỉnh sửa thông tin chi nhánh.
+   */
   const handleOpenEditModal = (branch) => {
-    setActiveBranch(branch);
-    setFormModalMode('edit');
     resetForm(branch);
     setIsFormModalOpen(true);
   };
 
+  const handleConfirmDeleteBranch = async (branchId) => {
+    if (!branchId) return;
+    setDeletingBranch(true);
+    const ok = await handleDeleteBranch(branchId);
+    setDeletingBranch(false);
+    if (ok) {
+      setBranchToDelete(null);
+    }
+  };
+
+  /**
+   * [UC-13] Xử lý gửi biểu mẫu Tạo chi nhánh: gọi handleSubmitForm() (POST /api/shops) và đóng modal khi lưu thành công.
+   */
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-    const isEdit = formModalMode === 'edit';
-    const success = await handleSubmitForm(activeBranch?._id, isEdit);
+    const success = await handleSubmitForm();
     if (success) {
       setIsFormModalOpen(false);
     }
   };
 
-  const handleOpenDeleteModal = (branch) => {
-    setBranchToDelete(branch);
-    setIsDeleteModalOpen(true);
+  /**
+   * [UC-13] Mở modal bổ nhiệm Quản lý cho chi nhánh mới tạo chưa có Quản lý phụ trách.
+   */
+  const handleOpenAssignModal = (branch) => {
+    setBranchToAssign(branch);
+    setSelectedManagerId('');
+    setAssignError('');
   };
 
-  const handleConfirmDelete = async () => {
-    if (!branchToDelete) return;
-    setDeletingBranch(true);
-    const success = await handleDeleteBranch(branchToDelete);
-    setDeletingBranch(false);
-    if (success) {
-      setIsDeleteModalOpen(false);
-      setBranchToDelete(null);
+  const handleConfirmAssignManager = async () => {
+    if (!branchToAssign?._id) return;
+    if (!selectedManagerId) {
+      setAssignError('Vui lòng chọn Quản lý chi nhánh để bổ nhiệm.');
+      return;
+    }
+    setAssigningManager(true);
+    const ok = await handleAssignManager(branchToAssign._id, selectedManagerId);
+    setAssigningManager(false);
+    if (ok) {
+      setBranchToAssign(null);
+      setSelectedManagerId('');
+      setAssignError('');
     }
   };
 
+  /**
+   * [UC-13] Mở modal xem vị trí GPS chi nhánh trên bản đồ Leaflet.
+   */
   const handleOpenMapModal = (branch) => {
     setBranchToViewMap(branch);
     setIsMapModalOpen(true);
   };
+
+  const assignableManagerOptions = buildManagerSelectOptions(managers, {
+    includeUnassignedOption: false,
+  });
+  const selectedAssignManager =
+    assignableManagerOptions.find((opt) => String(opt.value) === String(selectedManagerId)) || null;
+  const assignBranchAddress = branchToAssign
+    ? [branchToAssign.address, branchToAssign.ward, branchToAssign.city].filter(Boolean).join(', ')
+    : '';
 
   return (
     <div className="shop-dashboard-layout">
@@ -159,7 +200,7 @@ export default function OwnerBranchesPage() {
                   Quản Lý Chi Nhánh
                 </h1>
                 <p className="admin-page-desc">
-                  Quản lý hồ sơ thương hiệu, mạng lưới cửa hàng, định vị vị trí trên bản đồ và bổ nhiệm Quản lý chi nhánh phụ trách.
+                  Khởi tạo, chỉnh sửa thông tin chi nhánh cửa hàng, định vị bản đồ và phân công Quản lý phụ trách từng cơ sở.
                 </p>
               </div>
               <div className="d-flex align-items-center gap-2">
@@ -238,6 +279,7 @@ export default function OwnerBranchesPage() {
                 onRefresh={loadData}
                 onOpenCreateModal={handleOpenCreateModal}
                 provinces={provinces}
+                loadingProvinces={loadingProvinces}
               />
             </div>
 
@@ -268,8 +310,9 @@ export default function OwnerBranchesPage() {
                       branch={branch}
                       onEdit={handleOpenEditModal}
                       onToggleSuspend={handleToggleSuspend}
+                      onDelete={(b) => setBranchToDelete(b)}
+                      onAssignManager={handleOpenAssignModal}
                       onViewMap={handleOpenMapModal}
-                      onDelete={handleOpenDeleteModal}
                       onOpenLightbox={setLightboxImage}
                     />
                   </Col>
@@ -283,7 +326,7 @@ export default function OwnerBranchesPage() {
       <BranchFormModal
         show={isFormModalOpen}
         onHide={() => setIsFormModalOpen(false)}
-        mode={formModalMode}
+        editingBranch={editingBranch}
         formData={formData}
         formErrors={formErrors}
         onFieldChange={handleFieldChange}
@@ -305,21 +348,152 @@ export default function OwnerBranchesPage() {
         wards={wards}
         loadingWards={loadingWards}
         managers={managers}
-        activeBranch={activeBranch}
       />
 
-      <DeleteBranchModal
-        show={isDeleteModalOpen}
-        onHide={() => setIsDeleteModalOpen(false)}
-        branch={branchToDelete}
-        onConfirm={handleConfirmDelete}
-        deleting={deletingBranch}
-      />
+      <Modal
+        show={Boolean(branchToAssign)}
+        onHide={() => !assigningManager && setBranchToAssign(null)}
+        dialogClassName="vestora-modal-dialog assign-manager-modal-dialog"
+        backdrop="static"
+        centered
+      >
+        <div className="vestora-modal-header">
+          <div className="modal-header-brand-wrap">
+            <div className="modal-header-icon-badge create">
+              <UserCheck size={20} />
+            </div>
+            <div>
+              <h5 className="modal-title-main">Bổ Nhiệm Quản Lý Chi Nhánh</h5>
+              <p className="modal-subtitle-text">
+                {branchToAssign?.name
+                  ? `Phân công nhân sự trực tiếp vận hành tại ${branchToAssign.name}`
+                  : 'Chọn Quản lý chi nhánh phụ trách cơ sở'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-close"
+            onClick={() => setBranchToAssign(null)}
+            disabled={assigningManager}
+            aria-label="Đóng"
+          />
+        </div>
+        <div className="vestora-modal-body">
+          {branchToAssign && (
+            <div className="assign-branch-summary-card mb-3">
+              <div className="assign-branch-summary-icon">
+                <Store size={18} />
+              </div>
+              <div className="assign-branch-summary-info">
+                <div className="assign-branch-summary-name">{branchToAssign.name}</div>
+                <div className="assign-branch-summary-meta">
+                  {assignBranchAddress || 'Chưa cập nhật địa chỉ'}
+                  {branchToAssign.phone ? ` • Hotline: ${branchToAssign.phone}` : ''}
+                </div>
+              </div>
+              <span className="badge bg-light text-dark border">Đang chờ phân công</span>
+            </div>
+          )}
+
+          <div className="modal-section-card">
+            <div className="modal-section-header">
+              <span className="modal-section-title">
+                <Users size={14} />
+                <span>Phân Công Nhân Sự Phụ Trách</span>
+              </span>
+              <span className="modal-section-badge">
+                {assignableManagerOptions.length} quản lý sẵn sàng
+              </span>
+            </div>
+
+            <div className="modal-field-label">
+              <span>Chọn người quản lý chi nhánh</span>
+              <span className="req">*</span>
+            </div>
+            <SearchableSelect
+              options={assignableManagerOptions}
+              value={selectedManagerId}
+              onChange={(val) => {
+                setSelectedManagerId(val);
+                setAssignError('');
+              }}
+              placeholder="Tìm theo tên, email, số điện thoại..."
+              searchPlaceholder="Nhập họ tên, email hoặc SĐT quản lý..."
+              isInvalid={Boolean(assignError)}
+              allowClear
+            />
+            <div className="form-text text-muted small mt-2">
+              Mỗi người quản lý chỉ phụ trách một chi nhánh tại một thời điểm.
+            </div>
+            {assignError && (
+              <div className="vestora-invalid-feedback mt-2">
+                <AlertCircle size={12} />
+                <span>{assignError}</span>
+              </div>
+            )}
+
+            {selectedAssignManager && (
+              <div className="assign-manager-preview-card mt-3">
+                {selectedAssignManager.avatar ? (
+                  <img
+                    src={selectedAssignManager.avatar}
+                    alt={selectedAssignManager.label}
+                    className="branch-card-manager-avatar"
+                  />
+                ) : (
+                  <div className="branch-card-manager-avatar-placeholder">
+                    {(selectedAssignManager.label || 'Q').charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="assign-manager-preview-info">
+                  <div className="assign-manager-preview-name">{selectedAssignManager.label}</div>
+                  <div className="assign-manager-preview-contact">
+                    {[selectedAssignManager.email, selectedAssignManager.phone]
+                      .filter(Boolean)
+                      .join(' • ') || 'Tài khoản Quản lý chi nhánh'}
+                  </div>
+                </div>
+                <span className="assign-manager-ready-badge">
+                  <CheckCircle2 size={13} />
+                  <span>Sẵn sàng nhận chi nhánh</span>
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="vestora-modal-footer">
+          <button
+            type="button"
+            className="btn-modal-secondary"
+            onClick={() => setBranchToAssign(null)}
+            disabled={assigningManager}
+          >
+            Hủy Bỏ
+          </button>
+          <button
+            type="button"
+            className="btn-modal-primary"
+            onClick={handleConfirmAssignManager}
+            disabled={assigningManager}
+          >
+            {assigningManager ? 'Đang bổ nhiệm...' : 'Xác Nhận Bổ Nhiệm'}
+          </button>
+        </div>
+      </Modal>
 
       <BranchMapModal
         show={isMapModalOpen}
         onHide={() => setIsMapModalOpen(false)}
         branch={branchToViewMap}
+      />
+
+      <DeleteBranchModal
+        show={Boolean(branchToDelete)}
+        onHide={() => setBranchToDelete(null)}
+        branch={branchToDelete}
+        onConfirm={handleConfirmDeleteBranch}
+        deleting={deletingBranch}
       />
 
       <ImageLightboxModal

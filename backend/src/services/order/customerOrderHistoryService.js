@@ -7,29 +7,34 @@ import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 import { REQUEST_STATUS } from '../../utils/rentalStatus.js';
 
 const LABELS = {
-  [REQUEST_STATUS]: 'Chờ xác nhận',
+  awaiting_stock: 'Đang gom hàng',
+  [REQUEST_STATUS]: 'Đang chờ cửa hàng xác nhận',
   confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
   delivery_failed: 'Giao hàng chưa thành công', renting: 'Đang thuê', overdue: 'Quá hạn trả',
   returning: 'Đang trả hàng', partially_returned: 'Trả một phần', returned: 'Đã hoàn tất',
   completed: 'Đã nhận hàng', cancelled: 'Đã hủy',
 };
 const STATUSES = {
-  rental: ['confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
-  sale: ['confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
+  rental: [REQUEST_STATUS, 'awaiting_stock', 'confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
+  sale: ['awaiting_stock', 'confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
 };
 const RENTAL_HISTORY_GROUPS = {
-  awaiting_receipt: ['confirmed', 'shipped', 'delivery_failed'],
+  awaiting_receipt: ['awaiting_stock', 'confirmed', 'shipped', 'delivery_failed'],
   in_use: ['renting', 'overdue'],
   returns: ['returning', 'partially_returned'],
 };
 const SALE_HISTORY_GROUPS = {
-  awaiting_processing: ['confirmed', 'processing'],
+  awaiting_processing: ['awaiting_stock', 'confirmed', 'processing'],
   awaiting_receipt: ['shipped', 'delivery_failed'],
   returns: ['returning', 'returned'],
 };
 
 export function resolveCustomerOrderStatus(order, type, shipments = [], completedRentalStatus = null, rentalQuantity = 0) {
   let raw = type === 'rental' ? order.rentalStatus : order.orderStatus;
+  // Approval and stock collection precede shipping, even with stale shipment records.
+  if (type === 'rental' && [REQUEST_STATUS, 'awaiting_stock'].includes(raw)) {
+    return { id: raw, text: LABELS[raw], chipClass: raw };
+  }
   // Completed orders stay terminal even when legacy receipt details are incomplete.
   if (type === 'rental' && !['cancelled', 'draft', 'returned', 'completed'].includes(raw) && completedRentalStatus) {
     raw = completedRentalStatus;

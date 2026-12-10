@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Menu,
@@ -16,6 +16,11 @@ export default function OwnerTopHeader({
 }) {
   const location = useLocation();
   const { user } = useAuth();
+  const branchRequestGeneration = useRef(0);
+  const accountKey = `${user?._id || user?.id || ''}:${user?.Role || user?.role || ''}`;
+  useEffect(() => () => {
+    branchRequestGeneration.current += 1;
+  }, [accountKey]);
 
   const isBranchManager = useMemo(() => {
     const raw = user?.roleName || user?.Role || user?.role;
@@ -43,8 +48,10 @@ export default function OwnerTopHeader({
   });
 
   const loadBranchData = useCallback(async (targetBranchId) => {
+    const generation = branchRequestGeneration.current;
     try {
       const res = await getAssignedBranchApi(targetBranchId);
+      if (generation !== branchRequestGeneration.current) return;
       if (res?.success) {
         if (res.data) {
           setAssignedBranch(res.data);
@@ -52,14 +59,29 @@ export default function OwnerTopHeader({
             localStorage.setItem('vestora_branch_cache', JSON.stringify(res.data));
             localStorage.setItem('vestora_active_branch_id', res.data._id);
           } catch {}
+        } else {
+          setAssignedBranch(null);
+          try {
+            localStorage.removeItem('vestora_branch_cache');
+            localStorage.removeItem('vestora_active_branch_id');
+          } catch {}
         }
         if (Array.isArray(res.assignedBranches)) {
           setManagedBranches(res.assignedBranches);
           try {
-            localStorage.setItem(
-              'vestora_managed_branches_cache',
-              JSON.stringify(res.assignedBranches)
-            );
+            if (res.assignedBranches.length > 0) {
+              localStorage.setItem(
+                'vestora_managed_branches_cache',
+                JSON.stringify(res.assignedBranches)
+              );
+            } else {
+              localStorage.removeItem('vestora_managed_branches_cache');
+            }
+          } catch {}
+        } else if (!res.data) {
+          setManagedBranches([]);
+          try {
+            localStorage.removeItem('vestora_managed_branches_cache');
           } catch {}
         }
       }
@@ -73,11 +95,16 @@ export default function OwnerTopHeader({
       const activeId = localStorage.getItem('vestora_active_branch_id');
       loadBranchData(activeId);
     }
-  }, [isBranchManager, loadBranchData]);
+  }, [isBranchManager, loadBranchData, accountKey]);
 
   // Synchronize branch updates across components and window storage events
   useEffect(() => {
     const handleBranchChanged = (e) => {
+      if (e.detail && 'branch' in e.detail && !e.detail.branch) {
+        setAssignedBranch(null);
+        setManagedBranches([]);
+        return;
+      }
       const branchId = e.detail?.branchId || e.detail?.branch?._id;
       const newBranch = e.detail?.branch;
       if (newBranch && (newBranch.name || newBranch.shopName)) {
@@ -94,9 +121,9 @@ export default function OwnerTopHeader({
     const handleStorageChange = () => {
       try {
         const cachedBranch = localStorage.getItem('vestora_branch_cache');
-        if (cachedBranch) setAssignedBranch(JSON.parse(cachedBranch));
+        setAssignedBranch(cachedBranch ? JSON.parse(cachedBranch) : null);
         const cachedList = localStorage.getItem('vestora_managed_branches_cache');
-        if (cachedList) setManagedBranches(JSON.parse(cachedList));
+        setManagedBranches(cachedList ? JSON.parse(cachedList) : []);
       } catch {}
     };
 
@@ -142,7 +169,7 @@ export default function OwnerTopHeader({
     if (path === '/owner/pricing') return 'Bảng Giá & Tiền Đặt Cọc';
     if (path === '/owner/analytics') return 'Báo Cáo Tài Chính Chuỗi';
     if (path === '/owner/disputes') return 'Khiếu Nại & Tiền Đặt Cọc';
-    if (path === '/owner/settings') return 'Hồ Sơ Cửa Hàng & Ghim Map';
+    if (path === '/owner/policies') return 'Chính Sách Vận Hành Chuỗi';
 
     return isBranchManager ? 'Bảng Điều Khiển Chi Nhánh' : 'Bảng Điều Khiển Chuỗi';
   }, [breadcrumb, location.pathname, isBranchManager]);
@@ -215,9 +242,11 @@ export default function OwnerTopHeader({
           />
           <span>
             {isBranchManager
-              ? assignedBranch?.status === 'ACTIVE'
-                ? 'Chi Nhánh Hoạt Động'
-                : 'Chi Nhánh Tạm Ngưng'
+              ? assignedBranch
+                ? assignedBranch.status === 'ACTIVE'
+                  ? 'Chi Nhánh Hoạt Động'
+                  : 'Chi Nhánh Tạm Ngưng'
+                : 'Chưa Phân Công'
               : 'Toàn Chuỗi Hoạt Động'}
           </span>
         </div>

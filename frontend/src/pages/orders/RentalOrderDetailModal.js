@@ -5,7 +5,6 @@ import {
   Truck,
   ShieldCheck,
   Printer,
-  CheckCircle2,
   Search,
   CalendarRange,
   Clock,
@@ -23,7 +22,6 @@ import {
   DEPOSIT_STATUS_MAP,
   PAYMENT_STATUS_MAP,
   resolveOrderDisplayStatus,
-  extractOrderCancelReason,
 } from './orderUtils';
 import {
   ShipmentTrackingTimeline,
@@ -33,6 +31,9 @@ import {
 import { cancelShipmentApi } from '../../services/shippingApi';
 import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
+import ConsolidationPanel from '../../components/order/ConsolidationPanel';
+import RentalFulfillmentPanel from '../../components/order/rental-fulfillment-panel';
+import RentalCancellationSummary from '../../components/order/rental-cancellation-summary';
 import {
   RentalReturnWorkflow,
   RentalDeliveryVideos,
@@ -53,6 +54,7 @@ export default function RentalOrderDetailModal({
   const [isReturnShipmentOpen, setIsReturnShipmentOpen] = useState(false);
   const [retryShipment, setRetryShipment] = useState(null);
   const [returnFlowOpen, setReturnFlowOpen] = useState(false);
+  const [deliveryEvidence, setDeliveryEvidence] = useState(null);
 
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
@@ -72,11 +74,11 @@ export default function RentalOrderDetailModal({
       const res = await cancelShipmentApi(shipmentId, reason);
       if (res?.success) {
         refetchOrder();
-      } else {
-        alert(res?.message || 'Không thể hủy vận đơn.');
+        return { success: true };
       }
+      return { success: false, message: res?.message || 'Không thể hủy vận đơn.' };
     } catch (err) {
-      alert(err.message || 'Lỗi khi hủy vận đơn');
+      return { success: false, message: err?.message || 'Lỗi khi hủy vận đơn.' };
     }
   };
 
@@ -87,6 +89,8 @@ export default function RentalOrderDetailModal({
       return;
     }
 
+    setReturnFlowOpen(false);
+    setDeliveryEvidence(null);
     let isMounted = true;
     setLoading(true);
     setError('');
@@ -122,7 +126,7 @@ export default function RentalOrderDetailModal({
   const customerPhone = order.shippingAddress?.phone || customerInfo?.Phone || customer.phone || 'Chưa cập nhật';
   const customerEmail = customer.Email || customer.email || '';
   const customerAddress = order.shippingAddress?.street
-    ? [order.shippingAddress.street, order.shippingAddress.ward, order.shippingAddress.district, order.shippingAddress.city].filter(Boolean).join(', ')
+    ? [order.shippingAddress.street, order.shippingAddress.ward, order.shippingAddress.city].filter(Boolean).join(', ')
     : (order.shippingAddress?.address || customerInfo?.Address || customerInfo?.AddressDetail || customer.address || 'Nhận tại cửa hàng');
   const items = detailData?.items || order.items || initialOrder?.items || [];
   const rawShipments = detailData?.shipments || order.shipments || [];
@@ -136,6 +140,7 @@ export default function RentalOrderDetailModal({
 
   const rentalStart = order.startDate || order.rentalStartDate;
   const rentalDue = order.dueDate || order.rentalEndDate;
+  const canPrintHandover = !loading && !error && ['confirmed', 'ready_to_ship', 'shipped', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(order.rentalStatus);
   const actualReturned = order.actualReturnedAt || order.actualReturnDate;
   const isReturned = order.rentalStatus === 'returned';
   const isDepositRefunded = order.depositStatus === 'refunded';
@@ -169,6 +174,7 @@ export default function RentalOrderDetailModal({
       <RentalReturnWorkflow
         show
         orderId={orderId}
+        readOnly={isReadOnly}
         onClose={() => {
           setReturnFlowOpen(false);
           refetchOrder();
@@ -176,6 +182,13 @@ export default function RentalOrderDetailModal({
       />
     );
   }
+
+  const hasReturnActivity =
+    ['partially_returned', 'returned'].includes(order.rentalStatus) ||
+    shipments.some((s) => s.shipmentType === 'return');
+  const canOpenReturnFlow = isReadOnly
+    ? hasReturnActivity
+    : !['requested', 'awaiting_stock', 'cancelled'].includes(order.rentalStatus);
 
   return (
     <>
@@ -211,6 +224,7 @@ export default function RentalOrderDetailModal({
               {isReadOnly ? (
                 <span className="order-readonly-badge">
                   <ShieldCheck size={12} />
+                  <span>Chỉ xem</span>
                 </span>
               ) : (
                 <span className="order-active-branch-badge">
@@ -220,7 +234,7 @@ export default function RentalOrderDetailModal({
               )}
             </div>
             <p className="modal-subtitle-text">
-              Ngày tạo: {formatDate(order.createdAt)} • Chi nhánh phục vụ: {branchName}
+              Ngày tạo: {formatDate(order.createdAt)} • Kỳ thuê: {formatDate(rentalStart)} – {formatDate(rentalDue)} • Chi nhánh: {branchName}
             </p>
           </div>
         </div>
@@ -247,21 +261,13 @@ export default function RentalOrderDetailModal({
           </div>
         ) : (
           <>
-            {(order.rentalStatus === 'cancelled' || order.status === 'cancelled') && (
-              <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
-                <AlertCircle size={18} className="flex-shrink-0 mt-1" />
-                <div>
-                  <div className="fw-bold">
-                    Đơn thuê đã bị hủy
-                    {order.cancelledAt ? ` (${formatDate(order.cancelledAt)})` : ''}
-                  </div>
-                  <div className="small mt-1">
-                    <strong>Lý do hủy:</strong>{' '}
-                    {extractOrderCancelReason(order, shipments) || 'Chưa ghi nhận lý do cụ thể.'}
-                  </div>
-                </div>
-              </div>
-            )}
+            {order.requestConfirmation?.paymentConfirmed && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus) &&
+              <RentalFulfillmentPanel order={order} items={items} readOnly={isReadOnly} onUpdated={async () => { await refetchOrder(); onAction(); }} />}
+            <ConsolidationPanel orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
+              fulfillment={order.fulfillment}
+              required={order.consolidation?.required} allowSettle={!isReadOnly}
+              onSettled={() => { refetchOrder(); onAction(); }} />
+            <RentalCancellationSummary order={order} />
 
             {/* Section 1: Khách hàng & Lịch trình thuê */}
             <div className="modal-section-card">
@@ -357,7 +363,22 @@ export default function RentalOrderDetailModal({
                         </td>
                       </tr>
                     ) : (
-                      items.map((it, idx) => (
+                      items.map((it, idx) => {
+                        const qty = Math.max(1, Number(it.quantity || 1));
+                        const unitDaily =
+                          it.unitRentalFee ??
+                          it.rentalPrice ??
+                          it.price ??
+                          it.variantId?.productId?.rentalPricePerDay;
+                        const rowRentalTotal = it.lineTotal ?? (Number(unitDaily || 0) * qty);
+                        const unitDeposit =
+                          it.depositPerUnit ??
+                          it.depositAmount ??
+                          it.deposit ??
+                          it.variantId?.productId?.deposit;
+                        const rowDepositTotal = Number(unitDeposit || 0) * qty;
+
+                        return (
                         <tr key={it._id || idx}>
                           <td>
                             <div className="order-product-name">
@@ -369,7 +390,7 @@ export default function RentalOrderDetailModal({
                                 <span className="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-2">
                                   {Number(it.remainingQuantity || 0) === 0
                                     ? 'Đã trả đủ'
-                                    : `Đã trả: ${it.returnedQuantity}/${it.quantity || 1}`}
+                                    : `Đã trả: ${it.returnedQuantity}/${qty}`}
                                 </span>
                               )}
                             </div>
@@ -380,26 +401,27 @@ export default function RentalOrderDetailModal({
                             </span>
                           </td>
                           <td style={{ textAlign: 'center', fontWeight: 600 }}>
-                            {it.quantity || 1}
+                            {qty}
                           </td>
                           <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                            {formatCurrency(
-                              it.unitRentalFee ??
-                              it.rentalPrice ??
-                              it.price ??
-                              it.variantId?.productId?.rentalPricePerDay
+                            <div>{formatCurrency(rowRentalTotal)}</div>
+                            {unitDaily != null && (
+                              <div className="text-muted fw-normal" style={{ fontSize: '11px' }}>
+                                {formatCurrency(unitDaily)}/ngày/sp
+                              </div>
                             )}
                           </td>
                           <td style={{ textAlign: 'right', color: '#D97706', fontWeight: 600 }}>
-                            {formatCurrency(
-                              it.depositPerUnit ??
-                              it.depositAmount ??
-                              it.deposit ??
-                              it.variantId?.productId?.deposit
+                            <div>{formatCurrency(rowDepositTotal)}</div>
+                            {qty > 1 && unitDeposit != null && (
+                              <div className="text-muted fw-normal" style={{ fontSize: '11px' }}>
+                                {formatCurrency(unitDeposit)}/sp
+                              </div>
                             )}
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -484,6 +506,7 @@ export default function RentalOrderDetailModal({
               const hasActiveOutbound = shipments.some(
                 (s) => s.shipmentType === 'outbound' && ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)
               );
+              // Kiểm tra còn vận đơn thu hồi GHN đang chạy hoặc đã giao về shop nhưng chưa nghiệm thu (settled)
               const hasActiveReturn = shipments.some(
                 (s) =>
                   s.shipmentType === 'return' &&
@@ -492,6 +515,7 @@ export default function RentalOrderDetailModal({
               );
               const isFinished = ['returned', 'cancelled'].includes(order.rentalStatus || order.status);
               const canCreateOutbound = !isReadOnly && !isPickup && !hasActiveOutbound && !isFinished && (order.rentalStatus || order.status) === 'confirmed';
+              // Cho phép tạo vận đơn thu hồi đồ thuê qua GHN khi chưa có vận đơn thu hồi đang chạy và đơn đang thuê/trả dở/quá hạn
               const canCreateReturn = !isReadOnly && !hasActiveReturn && !isFinished && ['renting', 'partially_returned', 'overdue'].includes(order.rentalStatus || order.status);
 
               return (
@@ -512,6 +536,8 @@ export default function RentalOrderDetailModal({
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                          disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
+                          title="Chọn đủ hiện vật và tải video đóng hàng ở mục 5 trước khi tạo vận đơn"
                           onClick={() => {
                             setRetryShipment(null);
                             setIsCreateShipmentOpen(true);
@@ -574,7 +600,7 @@ export default function RentalOrderDetailModal({
                         const canRetryThis = !isFinished && (
                           s.shipmentType === 'return'
                             ? (!hasActiveReturn && ['renting', 'partially_returned', 'overdue'].includes(rentalStatus))
-                            : (!hasActiveOutbound && rentalStatus === 'confirmed')
+                            : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && rentalStatus === 'confirmed')
                         );
                         return (
                           <ShipmentTrackingTimeline
@@ -611,10 +637,11 @@ export default function RentalOrderDetailModal({
                 </div>
               );
             })()}
-            <RentalDeliveryVideos
+            {!['requested', 'awaiting_stock', 'cancelled'].includes(order.rentalStatus) && <RentalDeliveryVideos
               orderId={orderId}
               readOnly={isReadOnly}
-            />
+              onChange={setDeliveryEvidence}
+            />}
           </>
         )}
       </div>
@@ -622,7 +649,22 @@ export default function RentalOrderDetailModal({
       {/* 3. Modal Footer */}
       <div className="vestora-modal-footer">
         {isReadOnly ? (
-          <div className="d-flex justify-content-end w-100">
+          <div className="d-flex justify-content-end align-items-center gap-2 w-100">
+            {canOpenReturnFlow && (
+              <button
+                type="button"
+                className="btn-modal-primary d-flex align-items-center gap-1"
+                style={{
+                  background: '#059669',
+                  borderColor: '#059669',
+                }}
+                onClick={() => setReturnFlowOpen(true)}
+              >
+                <Search size={15} />
+                <span>Xem video / Kết quả trả đồ</span>
+              </button>
+            )}
+
             <button
               type="button"
               className="btn-modal-secondary px-4"
@@ -645,24 +687,15 @@ export default function RentalOrderDetailModal({
               <button
                 type="button"
                 className="btn-modal-secondary d-flex align-items-center gap-1"
-                onClick={() => onAction('print', order)}
+                disabled={!canPrintHandover}
+                title={canPrintHandover ? 'In phiếu bàn giao' : 'Chỉ in sau khi đơn đã duyệt và đủ hàng'}
+                onClick={() => { if (canPrintHandover) onAction('print', order); }}
               >
                 <Printer size={15} />
                 <span>In Phiếu Bàn Giao</span>
               </button>
 
-              {order.rentalStatus === 'draft' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  onClick={() => onAction('confirm', order)}
-                >
-                  <CheckCircle2 size={15} />
-                  <span>Xác Nhận Đơn</span>
-                </button>
-              )}
-
-              {order.rentalStatus !== 'cancelled' && (
+              {canOpenReturnFlow && (
                 <button
                   type="button"
                   className="btn-modal-primary d-flex align-items-center gap-1"
@@ -700,7 +733,7 @@ export default function RentalOrderDetailModal({
         onSuccess={() => refetchOrder()}
       />
 
-      {/* Shipment Return Modal */}
+      {/* [Đồng phụ trách - Trả hàng GHN] Modal tạo mới hoặc tạo lại (initialShipment={retryShipment}) vận đơn thu hồi đồ thuê qua GHN (gọi createReturnShipmentApi -> POST /api/shipping/create-return) rồi tải lại đơn */}
       <ShipmentReturnModal
         show={isReturnShipmentOpen}
         onClose={() => {

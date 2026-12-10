@@ -12,6 +12,9 @@ import { REQUEST_STATUS } from '../../utils/rentalStatus.js';
 import { createRentalRequestSchema, createRentalRequestStructureSchema, checkRentalRequestSchema } from '../../validations/sale&rental/rentalRequestValidation.js';
 import { parseCalendarDate } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { calculateRentalRequestTotals, validateRentalRequestPriceConfirmation } from './rentalRequestPricing.js';
+import { assessRentalRequest } from './rental-fulfillment-assessment.js';
+import { Shop } from '../../models/shop/Shop.js';
+import { saveTransactionalNotifications, emitCommittedNotifications } from '../system/notificationService.js';
 
 const failure = (status, code, message) => Object.assign(new Error(message), { status, code });
 const normalizeId = value => String(value).toLowerCase();
@@ -59,6 +62,8 @@ function mapRequestItem(detail) {
     productId: product?._id || detail.productId || null,
     productName: product?.name || detail.productName || null,
     variantName: variant?.name || detail.variantName || null,
+    size: variant?.size || detail.size || null,
+    color: variant?.color || detail.color || null,
     quantity: detail.quantity,
     unitRentalFee: detail.unitRentalFee,
     lineTotal: detail.lineTotal,
@@ -86,6 +91,12 @@ function toRentalRequestDto(order, details = []) {
     paidAmount: order.paidAmount,
     depositStatus: order.depositStatus,
     refundedDepositAmount: order.refundedDepositAmount || 0,
+    cancelReason: order.cancelReason || null,
+    cancelledAt: order.cancelledAt || null,
+    fulfillment: {
+      cancellationSource: order.fulfillment?.cancellationSource || null,
+      cancelledBy: order.fulfillment?.cancelledBy || null,
+    },
     shippingAddress: order.shippingAddress,
     note: order.note,
     items: details.map(mapRequestItem),
@@ -187,7 +198,9 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
   const session = await mongoose.startSession();
   try {
     let result;
+    let notifications = [];
     await session.withTransaction(async () => {
+      notifications = [];
       // The driver may retry this callback after a wallet write conflict. A
       // competing attempt can have committed our key since the initial read.
       const committed = await readCommittedRequest(customerId, validPayload.requestKey, session);
@@ -247,7 +260,22 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
         note: validPayload.items[index].note,
       })), { session });
       result = toRentalRequestDto({ ...order.toObject?.() || order, locationId: location }, insertedDetails);
+      const shop = currentLocation.shopId
+        ? await Shop.findById(currentLocation.shopId).select('managerId').session(session).lean()
+        : null;
+      if (shop?.managerId) {
+        notifications = await saveTransactionalNotifications([{
+          userId: shop.managerId,
+          title: `Yêu cầu thuê mới ${order.orderCode}`,
+          message: 'Khách hàng vừa gửi yêu cầu thuê. Vui lòng xem và duyệt đơn.',
+          type: 'rental_fulfillment',
+          link: '/branch/rental-orders',
+          referenceType: 'RentalOrder', referenceId: order._id,
+          metadata: { orderId: String(order._id) },
+        }], session);
+      }
     }, { readPreference: 'primary', readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+    emitCommittedNotifications(notifications);
     return result;
   } catch (error) {
     const unknownCommit = error?.hasErrorLabel?.('UnknownTransactionCommitResult') || error?.errorLabels?.includes('UnknownTransactionCommitResult');
@@ -292,7 +320,8 @@ export async function getRentalRequestById({ orderId, customerId } = {}) {
     throw failure(401, 'ERR_UNAUTHORIZED', 'Vui lòng đăng nhập để xem yêu cầu thuê.');
   }
   if (!mongoose.isValidObjectId(String(orderId))) throw failure(404, 'ERR_NOT_FOUND', 'Không tìm thấy yêu cầu thuê.');
-  const order = await RentalOrder.findOne({ _id: orderId, requestKey: { $type: 'string' } }).populate('locationId').lean();
+  const order = await RentalOrder.findOne({ _id: orderId, requestKey: { $type: 'string' } }).populate('locationId')
+    .populate('fulfillment.cancelledBy', 'FullName Role').lean();
   if (!order) throw failure(404, 'ERR_NOT_FOUND', 'Không tìm thấy yêu cầu thuê.');
   if (String(order.customerId) !== String(customerId)) throw failure(403, 'ERR_FORBIDDEN', 'Bạn không có quyền xem yêu cầu thuê này.');
   const details = await loadRentalRequestDetails([order._id]);
@@ -308,16 +337,15 @@ export async function checkRentalRequest({ customerId, ...input }, deps = {}) {
   }
   const parsed = checkRentalRequestSchema.safeParse(input);
   if (!parsed.success) throw failure(400, 'ERR_VALIDATION_FAILED', 'Thông tin kiểm tra không hợp lệ.');
-  // The Fulfillment implementation was rolled back. Keep this boundary closed
-  // until its read-only assessment service is integrated and verified.
-  if (!deps.assessRentalRequest) throw failure(503, 'ERR_ASSESSMENT_UNAVAILABLE', 'Chưa thể kiểm tra khả năng đáp ứng. Vui lòng thử lại sau.');
-  const result = await deps.assessRentalRequest(parsed.data);
+  const result = await (deps.assessRentalRequest || assessRentalRequest)(parsed.data);
   if (!result || !Array.isArray(result.groups) || result.groups.length !== parsed.data.groups.length ||
       result.groups.some(group => typeof group.branchEnough !== 'boolean' || typeof group.systemEnough !== 'boolean' || typeof group.deliveryRisk !== 'boolean')) {
     throw failure(503, 'ERR_ASSESSMENT_UNAVAILABLE', 'Chưa thể kiểm tra khả năng đáp ứng.');
   }
   // Never expose the manager's stock detail through the customer boundary.
   return { groups: result.groups.map(({ branchEnough, systemEnough, deliveryRisk }) => ({ branchEnough, systemEnough, deliveryRisk })),
-    suggestions: (result.suggestions || []).map(({ locationId, name }) => ({ locationId, name })), checkedAt: new Date().toISOString() };
+    suggestions: (result.suggestions || []).map(({ locationId, name, distanceKm, estimatedMinutes }) => ({ locationId, name,
+      distanceKm: parsed.data.customerPosition ? distanceKm ?? null : null,
+      estimatedMinutes: parsed.data.customerPosition ? estimatedMinutes ?? null : null })), checkedAt: new Date().toISOString() };
 }
 

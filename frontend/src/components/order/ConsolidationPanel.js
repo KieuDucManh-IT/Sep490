@@ -1,0 +1,150 @@
+// Khung gom hàng trong chi tiết đơn: phiếu gom đang chạy, phần thiếu, nút xử lý cho quản lý chi nhánh giao
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, Truck } from 'lucide-react';
+import { getOrderConsolidationApi, settleConsolidationApi } from '../../services/orderApi';
+import { TRANSFER_STATUS_LABELS } from '../../constants/warehouseLabels';
+import { useAuth } from '../../context/AuthContext';
+
+const DECISIONS = {
+  partial: {
+    label: 'Giao phần đang có + hoàn tiền phần thiếu',
+    confirm: 'Đơn sẽ giao phần đang có, phần thiếu được hoàn tiền vào ví khách. Tiếp tục?',
+    done: 'Đã chuyển đơn sang giao phần đang có và hoàn tiền phần thiếu.',
+  },
+  cancel: {
+    label: 'Hủy đơn',
+    confirm: 'Đơn sẽ bị hủy và hoàn tiền đầy đủ cho khách. Tiếp tục?',
+    done: 'Đã hủy đơn và hoàn tiền cho khách.',
+  },
+};
+
+const sourceName = (location) => {
+  if (!location) return '—';
+  const kind = location.type === 'warehouse' ? 'Kho tổng' : 'Chi nhánh';
+  const name = location.name || location.code || '';
+  return name.toLocaleLowerCase().startsWith(kind.toLocaleLowerCase()) ? name : `${kind} ${name}`.trim();
+};
+
+// orderType là sale hoặc rental; allowSettle là màn hình cho phép thao tác (không phải chỉ xem)
+// Nút xử lý thiếu hàng chỉ hiện cho quản lý chi nhánh, backend còn kiểm đúng chi nhánh giao
+export default function ConsolidationPanel({ orderType, orderId, status, required, fulfillment, allowSettle = false, onSettled }) {
+  const { user } = useAuth() || {};
+  const role = String(user?.Role || user?.role || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  const canSettle = allowSettle && role === 'BRANCHMANAGER';
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [asking, setAsking] = useState('');
+  const [busy, setBusy] = useState(false);
+  const visible = Boolean(orderId) && (status === 'awaiting_stock' || required);
+
+  const load = useCallback(() => {
+    if (!visible) return;
+    getOrderConsolidationApi(orderType, orderId)
+      .then((res) => { setData(res?.data || null); setError(''); })
+      .catch((err) => setError(err?.message || 'Không tải được thông tin gom hàng.'));
+  }, [visible, orderType, orderId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (!visible || (!data && !error)) return null;
+
+  const transfers = data?.transfers || [];
+  const shortage = data?.shortage || [];
+  const consolidation = data?.consolidation || {};
+  const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
+  if (orderType === 'rental' && fulfillment?.approvedAt && !transfers.length && !waitingDecision && !error) return null;
+
+  const settle = async (decision) => {
+    setBusy(true);
+    setError('');
+    try {
+      await settleConsolidationApi(orderType, orderId, decision);
+      setNotice(DECISIONS[decision].done);
+      setAsking('');
+      load();
+      if (onSettled) onSettled(decision);
+    } catch (err) {
+      setError(err?.message || 'Không xử lý được đơn thiếu hàng.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="border rounded-3 p-3 mb-3" style={{ background: '#FBFAF7', borderColor: '#E5E0D8' }}>
+      <div className="d-flex align-items-center gap-2 fw-bold mb-2">
+        <Truck size={18} />
+        {fulfillment?.approvedAt ? 'Phiếu gom hàng' : status === 'awaiting_stock' ? 'Đang gom hàng từ nơi khác' : 'Đơn có gom hàng từ nơi khác'}
+      </div>
+      {status === 'awaiting_stock' && !waitingDecision && (
+        <div className="small text-muted mb-2">
+          Chi nhánh giao chưa đủ hàng, cửa hàng đang chuyển thêm từ kho hoặc chi nhánh khác. Đơn có thể giao muộn
+          1–2 ngày.
+        </div>
+      )}
+      {error && <div role="alert" className="alert alert-danger py-2 small mb-2">{error}</div>}
+      {notice && <div role="status" className="alert alert-success py-2 small mb-2">{notice}</div>}
+
+      {transfers.length > 0 && (
+        <ul className="list-unstyled small mb-2">
+          {transfers.map((row) => (
+            <li key={row._id || row.transferCode} className="d-flex flex-wrap gap-2 py-1 border-bottom">
+              <strong>{row.transferCode}</strong>
+              <span>từ {sourceName(row.fromLocationId)}</span>
+              <span className="text-muted">· {TRANSFER_STATUS_LABELS[row.status] || row.status}</span>
+              {row.shortShipReason && <span className="text-danger">· Xuất thiếu: {row.shortShipReason}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {waitingDecision && (
+        <div role="alert" className="alert alert-warning py-2 small mb-2 d-flex gap-2">
+          <AlertTriangle size={16} className="flex-shrink-0 mt-1" />
+          <div>
+            Không gom đủ hàng, còn thiếu {shortage.reduce((total, row) => total + (row.missing || 0), 0)} sản phẩm.
+            {canSettle ? ' Vui lòng chọn cách xử lý.' : ' Cửa hàng đang xử lý, bạn sẽ nhận thông báo khi có kết quả.'}
+          </div>
+        </div>
+      )}
+
+      {waitingDecision && canSettle && !asking && (
+        <div className="d-flex flex-wrap gap-2">
+          {Object.entries(DECISIONS).map(([key, row]) => (
+            <button
+              key={key}
+              type="button"
+              disabled={busy}
+              className={`btn btn-sm ${key === 'cancel' ? 'btn-outline-danger' : 'btn-dark'}`}
+              onClick={() => setAsking(key)}
+            >
+              {row.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {asking && (
+        <div className="d-flex flex-wrap align-items-center gap-2 small">
+          <span>{DECISIONS[asking].confirm}</span>
+          <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => settle(asking)}>
+            {busy ? 'Đang xử lý...' : 'Xác nhận'}
+          </button>
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}
+            onClick={() => setAsking('')}>
+            Quay lại
+          </button>
+        </div>
+      )}
+
+      {consolidation.shortageResolution && (
+        <div className="small text-muted mt-2">
+          {consolidation.shortageResolution === 'partial'
+            ? 'Đơn thiếu hàng, cửa hàng đã giao phần đang có và hoàn tiền phần thiếu.'
+            : 'Đơn thiếu hàng, cửa hàng đã hủy đơn và hoàn tiền.'}
+        </div>
+      )}
+    </div>
+  );
+}

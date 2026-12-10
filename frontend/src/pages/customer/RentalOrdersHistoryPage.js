@@ -14,6 +14,7 @@ import { resolveOrderDisplayStatus } from '../orders/orderUtils';
 import { getRentalOrders, submitRentalDispute } from '../../services/rentalOrderApi';
 import { getMyRentalRequestsApi, getRentalRequestByIdApi } from '../../services/rentalRequestApi';
 import RentalRequestCard from '../../components/customer/RentalRequestCard';
+import OrderHistoryItems from '../../components/customer/order-history-items';
 import { getMySalesOrders } from '../../services/salesOrderApi';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import {
@@ -61,6 +62,7 @@ function getOrderSmartStatus(order, type = 'rental') {
   const displayed = warning?.status || resolved;
   const colorMap = {
     renting: { color: '#0284C7', bg: '#F0F9FF' },
+    awaiting_stock: { color: '#B45309', bg: '#FFF7ED' },
     confirmed: { color: '#2563EB', bg: '#EFF6FF' },
     processing: { color: '#7C3AED', bg: '#F5F3FF' },
     warning: { color: '#D97706', bg: '#FFFBEB' },
@@ -407,7 +409,7 @@ export default function RentalOrdersHistoryPage() {
             ) : (
               <div className="rental-history-list">
                 {displayedRentalOrders.map((o) => {
-                  if (activeRentalTab === 'pending_requests') return <RentalRequestCard key={o._id} request={o} />;
+                  if (activeRentalTab === 'pending_requests' || o.rentalStatus === 'requested') return <RentalRequestCard key={o._id} request={o} />;
                   const statusInfo = getOrderSmartStatus(o, 'rental');
 
                   const items = o.items || o.orderDetails || [];
@@ -450,6 +452,7 @@ export default function RentalOrdersHistoryPage() {
                         </span>
                       </div>
 
+
                       {statusInfo.warning && (
                         <div className="rental-order-card__warning">
                           <AlertCircle size={15} aria-hidden="true" />
@@ -458,21 +461,7 @@ export default function RentalOrdersHistoryPage() {
                       )}
 
                       <div className="rental-order-card__meta">
-                        <div className="rental-order-card__meta-item">
-                          <Package
-                            size={14}
-                            color="#C5A880"
-                          />
-
-                          <span>
-                            {items[0]?.productName ||
-                              items[0]?.name ||
-                              'Trang phục Haute Couture'}
-
-                            {items.length > 1 &&
-                              ` và ${items.length - 1} món khác`}
-                          </span>
-                        </div>
+                        <OrderHistoryItems items={items} />
 
                         <div className="rental-order-card__meta-item">
                           <Calendar
@@ -648,7 +637,6 @@ export default function RentalOrdersHistoryPage() {
                   const statusInfo = getOrderSmartStatus(o, 'sale');
 
                   const items = o.items || [];
-                  const firstItem = items[0];
 
                   return (
                     <div
@@ -693,20 +681,7 @@ export default function RentalOrdersHistoryPage() {
                       )}
 
                       <div className="rental-order-card__meta">
-                        <div className="rental-order-card__meta-item">
-                          <ShoppingBag
-                            size={14}
-                            color="#C5A880"
-                          />
-
-                          <span>
-                            {firstItem?.variantId?.productId?.name ||
-                              'Sản phẩm mua đứt Haute Couture'}
-
-                            {items.length > 1 &&
-                              ` và ${items.length - 1} món khác`}
-                          </span>
-                        </div>
+                        <OrderHistoryItems items={items} />
 
                         <div className="rental-order-card__meta-item">
                           {o.paymentMethod === 'wallet' ? (

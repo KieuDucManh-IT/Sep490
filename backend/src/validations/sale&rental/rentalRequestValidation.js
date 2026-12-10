@@ -80,4 +80,12 @@ export const checkRentalRequestSchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
   }).strict().optional(),
-}).strict();
+}).strict().superRefine((payload, ctx) => {
+  for (const [index, group] of payload.groups.entries()) {
+    const start = parseCalendarDate(group.startDate);
+    const due = parseCalendarDate(group.dueDate);
+    if (start && due && (due < start || computeCalendarRentalDays(group.startDate, group.dueDate) > 30)) {
+      ctx.addIssue({ code: 'custom', path: ['groups', index, 'dueDate'], message: 'Kỳ thuê phải theo thứ tự ngày và tối đa 30 ngày' });
+    }
+  }
+});

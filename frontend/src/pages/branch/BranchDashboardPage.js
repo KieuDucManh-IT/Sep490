@@ -201,7 +201,7 @@ export default function BranchDashboardPage() {
     { label: 'Chờ xác nhận / bàn giao', count: ops.pendingHandoverCount || 0, to: '/branch/rental-orders', icon: <Clock size={14} />, tone: 'warn' },
     { label: 'Đơn thuê quá hạn trả', count: kpis.overdueRentalsCount || 0, to: '/branch/rental-orders', icon: <AlertTriangle size={14} />, tone: 'danger' },
     { label: 'Khiếu nại đang mở', count: ops.openDisputesCount || 0, to: '/branch/rental-orders', icon: <ShieldAlert size={14} />, tone: 'danger' },
-    { label: 'Chuyển kho sắp về', count: ops.incomingTransfersToReceiveCount || 0, to: isBranchManagerRole ? '/branch/stock-requests' : '/branch/settings', icon: <PackageCheck size={14} />, tone: 'warn' },
+    { label: 'Chuyển kho sắp về', count: ops.incomingTransfersToReceiveCount || 0, to: isBranchManagerRole ? '/branch/stock-requests?tab=incoming' : '/branch/settings', icon: <PackageCheck size={14} />, tone: 'warn' },
     { label: 'Vận đơn giao thất bại', count: ops.failedShipmentsCount || 0, to: '/branch/sale-orders', icon: <Truck size={14} />, tone: 'danger' },
   ];
 

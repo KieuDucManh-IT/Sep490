@@ -5,8 +5,6 @@ import {
   Truck,
   CreditCard,
   Printer,
-  PackageCheck,
-  CheckCircle2,
   AlertCircle,
   ShieldCheck,
   ShoppingBag,
@@ -31,6 +29,7 @@ import {
 import { cancelShipmentApi } from '../../services/shippingApi';
 import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
+import ConsolidationPanel from '../../components/order/ConsolidationPanel';
 import ShipmentReturnModal, {
   SalesDeliveryVideos,
   SalesReturnWorkflow,
@@ -72,11 +71,11 @@ export default function SaleOrderDetailModal({
 
       if (res?.success) {
         refetchOrder();
-      } else {
-        alert(res?.message || 'Không thể hủy vận đơn.');
+        return { success: true };
       }
+      return { success: false, message: res?.message || 'Không thể hủy vận đơn.' };
     } catch (err) {
-      alert(err.message || 'Lỗi khi hủy vận đơn');
+      return { success: false, message: err?.message || 'Lỗi khi hủy vận đơn.' };
     }
   };
 
@@ -209,8 +208,12 @@ export default function SaleOrderDetailModal({
     order.branchName ||
     'Chi nhánh hệ thống';
 
+  const hasSalesReturnActivity =
+    (order.returnStatus && order.returnStatus !== 'none') ||
+    shipments.some((s) => s.shipmentType === 'return');
+
   const returnButton =
-    order.orderStatus === 'completed' ? (
+    order.orderStatus === 'completed' && (!isReadOnly || hasSalesReturnActivity) ? (
       <button
         type="button"
         className="btn-modal-primary"
@@ -218,7 +221,9 @@ export default function SaleOrderDetailModal({
       >
         {order.returnStatus === 'completed'
           ? 'Xem kết quả trả hàng'
-          : 'Video / Nghiệm thu trả hàng mua'}
+          : isReadOnly
+            ? 'Xem tiến độ trả hàng'
+            : 'Video / Nghiệm thu trả hàng mua'}
       </button>
     ) : null;
 
@@ -276,6 +281,7 @@ export default function SaleOrderDetailModal({
               {isReadOnly ? (
                 <span className="order-readonly-badge">
                   <ShieldCheck size={12} />
+                  <span>Chỉ xem</span>
                 </span>
               ) : (
                 <span className="order-active-branch-badge">
@@ -324,6 +330,9 @@ export default function SaleOrderDetailModal({
           </div>
         ) : (
           <>
+            <ConsolidationPanel orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
+              required={order.consolidation?.required} allowSettle={!isReadOnly}
+              onSettled={() => { refetchOrder(); onAction(); }} />
             {(order.orderStatus === 'cancelled' || order.status === 'cancelled') && (
               <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
                 <AlertCircle size={18} className="flex-shrink-0 mt-1" />
@@ -626,6 +635,18 @@ export default function SaleOrderDetailModal({
                     </div>
                   )}
 
+                  {Number(order.shippingFee || 0) > 0 && (
+                    <div className="small text-muted mt-1">
+                      Phí vận chuyển:{' '}
+                      <strong
+                        className="text-dark"
+                        style={{ fontFeatureSettings: 'tnum' }}
+                      >
+                        {formatCurrency(order.shippingFee)}
+                      </strong>
+                    </div>
+                  )}
+
                   <div className="mt-2 pt-2 border-top">
                     <span className="small text-muted me-2">
                       Tổng thanh toán:
@@ -673,6 +694,7 @@ export default function SaleOrderDetailModal({
                   s.shipmentType === 'outbound' &&
                   ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus)
               );
+              // Kiểm tra vận đơn thu hồi hàng mua GHN đang xử lý & giới hạn trả hàng trong 24 giờ kể từ lúc GHN giao thành công
               const hasActiveReturn = shipments.some(
                 (s) =>
                   s.shipmentType === 'return' &&
@@ -691,6 +713,7 @@ export default function SaleOrderDetailModal({
                 ['draft', 'confirmed', 'processing'].includes(
                   order.orderStatus || order.status
                 );
+              // Chỉ cho phép tạo vận đơn thu hồi hàng mua GHN khi đã giao & thanh toán đủ, chưa hoàn tất trả và còn trong hạn 24h
               const canCreateReturn =
                 !isReadOnly &&
                 !hasActiveReturn &&
@@ -724,6 +747,8 @@ export default function SaleOrderDetailModal({
                         <button
                           type="button"
                           className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                          disabled={!deliveryEvidence?.packingVideo || !deliveryEvidence?.inventoryReady}
+                          title="Chọn đủ hiện vật và tải video đóng hàng ở mục 5 trước khi tạo vận đơn"
                           onClick={() => {
                             setRetryShipment(null);
                             setIsCreateShipmentOpen(true);
@@ -750,12 +775,18 @@ export default function SaleOrderDetailModal({
                     </div>
                   </div>
 
+                  {order.outboundCreationPending && !hasActiveOutbound && (
+                    <div role="alert" className="alert alert-warning py-2 px-3 small mb-0 mt-2">
+                      Đơn mua đang trong tiến trình tạo vận đơn GHN (hoặc vừa gặp gián đoạn kết nối). Nếu bị khóa khi tạo lại, vui lòng đợi tối đa 45 giây để hệ thống tự mở khóa &amp; đối soát.
+                    </div>
+                  )}
+
                   {shipments.length > 0 ? (
                     <div className="mt-3">
                       {shipments.map((s, idx) => {
                         const canRetryThis = s.shipmentType === 'return'
                           ? (!hasActiveReturn && within24h && order.returnStatus !== 'completed')
-                          : (!hasActiveOutbound && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
+                          : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
                         return (
                           <ShipmentTrackingTimeline
                             key={s._id}
@@ -838,38 +869,6 @@ export default function SaleOrderDetailModal({
                 <Printer size={15} />
                 <span>In Hóa Đơn</span>
               </button>
-
-              {order.orderStatus === 'confirmed' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  onClick={() => onAction('start_packing', order)}
-                >
-                  <PackageCheck size={15} />
-                  <span>Bắt Đầu Đóng Gói</span>
-                </button>
-              )}
-
-              {order.orderStatus === 'processing' && (
-                <button
-                  type="button"
-                  className="btn-modal-primary d-flex align-items-center gap-1"
-                  style={{
-                    background: '#059669',
-                    borderColor: '#059669',
-                  }}
-                  disabled={!deliveryEvidence?.packingVideo}
-                  title={
-                    !deliveryEvidence?.packingVideo
-                      ? 'Tải video đóng hàng tại mục 5 trước'
-                      : ''
-                  }
-                  onClick={() => onAction('complete', order)}
-                >
-                  <CheckCircle2 size={15} />
-                  <span>Xác Nhận Đã Giao</span>
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -890,7 +889,7 @@ export default function SaleOrderDetailModal({
         onSuccess={() => refetchOrder()}
       />
 
-      {/* Shipment Return Modal (GHN v3 cho đơn mua) */}
+      {/* [Đồng phụ trách - Trả hàng GHN] Modal tạo mới hoặc tạo lại vận đơn thu hồi hàng mua qua GHN v3 trong hạn 24h (gọi createReturnShipmentApi -> POST /api/shipping/create-return) rồi tải lại đơn */}
       <ShipmentReturnModal
         show={isReturnShipmentOpen}
         onClose={() => {

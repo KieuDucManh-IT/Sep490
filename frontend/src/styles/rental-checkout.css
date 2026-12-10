@@ -1,0 +1,160 @@
+.rental-checkout {
+  --checkout-paper: #f8f7f4;
+  --checkout-surface: #fff;
+  --checkout-ink: #171717;
+  --checkout-muted: #66615b;
+  --checkout-line: #e5e0d8;
+  --checkout-accent: #806035;
+  --checkout-warning-bg: #fcf7ee;
+  --checkout-radius: 12px;
+  --checkout-space-1: 4px;
+  --checkout-space-2: 8px;
+  --checkout-space-3: 12px;
+  --checkout-space-4: 16px;
+  --checkout-space-5: 24px;
+  --checkout-space-6: 32px;
+  --checkout-text-sm: 13px;
+  --checkout-text: 14px;
+  --checkout-control: 48px;
+}
+
+.rental-checkout__header,
+.rental-checkout__layout {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: var(--checkout-space-6);
+  box-sizing: border-box;
+}
+
+.rental-checkout__header { padding-block: var(--checkout-space-6) var(--checkout-space-5); }
+.rental-checkout__back { min-height: 44px; }
+.rental-checkout__title {
+  font-family: var(--font-display, 'Newsreader', 'Playfair Display', Georgia, serif);
+  font-size: clamp(30px, 3vw, 38px);
+  font-weight: 600;
+  color: var(--checkout-ink);
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+
+.rental-checkout__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.85fr);
+  align-items: start;
+  gap: var(--checkout-space-5);
+}
+
+.rental-checkout__details { display: grid; gap: var(--checkout-space-4); min-width: 0; }
+.rental-checkout__summary { min-width: 0; position: sticky; top: 100px; }
+.rental-checkout__summary-card {
+  padding: var(--checkout-space-5);
+  background: var(--checkout-surface);
+  border: 1px solid var(--checkout-line);
+  border-radius: var(--checkout-radius);
+}
+
+.rental-checkout__intro,
+.rental-checkout__muted {
+  color: var(--checkout-muted);
+  font-size: var(--checkout-text-sm);
+  line-height: 1.6;
+  margin: 0 0 var(--checkout-space-4);
+}
+.rental-checkout__accent { color: var(--checkout-accent); }
+.rental-checkout__contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--checkout-space-4); }
+.rental-checkout__details input[type='text'],
+.rental-checkout__details input[type='tel'] { min-height: var(--checkout-control); }
+.rental-checkout__street-label { display: block; margin-bottom: var(--checkout-space-2); color: var(--checkout-ink); font-size: var(--checkout-text-sm); font-weight: 600; line-height: 1.6; }
+.rental-checkout__item-details { min-width: 0; overflow-wrap: anywhere; }
+.rental-checkout__note { margin-top: var(--checkout-space-5); }
+
+.rental-checkout .cart-branch-picker {
+  margin: 0;
+  padding: var(--checkout-space-4);
+  background: var(--checkout-paper);
+  border-color: var(--checkout-line);
+  border-radius: var(--checkout-radius);
+}
+.rental-checkout .cart-branch-picker > div { margin: 0; }
+.rental-checkout .cart-branch-picker__rental { justify-content: space-between; flex-wrap: nowrap; }
+.rental-checkout .cart-branch-picker__details { display: grid; gap: var(--checkout-space-1); min-width: 0; }
+.rental-checkout .cart-branch-picker__details strong { font-size: var(--checkout-text); font-weight: 600; }
+.rental-checkout .cart-branch-picker__details span { font-size: var(--checkout-text-sm); color: var(--checkout-muted); line-height: 1.6; }
+.rental-checkout .cart-branch-picker button { flex-shrink: 0; min-height: var(--checkout-control); font: inherit; font-size: var(--checkout-text-sm); }
+.rental-checkout .cart-branch-picker select { min-height: var(--checkout-control); width: 100%; font: inherit; font-size: var(--checkout-text); }
+.rental-checkout .cart-branch-picker label { width: 100%; margin-top: var(--checkout-space-3); font-size: var(--checkout-text-sm); }
+
+.rental-checkout .cart-checkout-review { margin-top: var(--checkout-space-5); font-size: var(--checkout-text-sm); }
+.rental-checkout__assessment { display: flex; align-items: flex-start; gap: var(--checkout-space-3); padding-block: var(--checkout-space-4); border-top: 1px solid var(--checkout-line); }
+.rental-checkout__assessment > svg { flex-shrink: 0; color: var(--checkout-accent); margin-top: var(--checkout-space-1); }
+.rental-checkout__assessment strong { font-size: var(--checkout-text); font-weight: 600; }
+.rental-checkout__assessment p { color: var(--checkout-muted); line-height: 1.6; margin: var(--checkout-space-1) 0 0; }
+.rental-checkout__suggestions { display: grid; gap: var(--checkout-space-2); margin-bottom: var(--checkout-space-4); }
+.rental-checkout__suggestions p { margin: 0; line-height: 1.6; color: var(--checkout-muted); }
+.rental-checkout__suggestions button,
+.rental-checkout .cart-checkout-progress button {
+  min-height: var(--checkout-control); padding: var(--checkout-space-2) var(--checkout-space-3); font: inherit;
+  color: var(--checkout-ink); background: var(--checkout-paper); border: 1px solid var(--checkout-line);
+  border-radius: var(--checkout-space-2); text-align: left; cursor: pointer;
+}
+
+.rental-checkout__risk { padding: var(--checkout-space-4); background: var(--checkout-warning-bg); border: 1px solid var(--checkout-line); border-radius: var(--checkout-space-2); }
+.rental-checkout__risk-title { display: flex; align-items: center; gap: var(--checkout-space-2); font-weight: 600; color: var(--checkout-accent); margin: 0 0 var(--checkout-space-2); }
+.rental-checkout__risk-title svg { flex-shrink: 0; }
+.rental-checkout .cart-checkout-review .rental-checkout__consent { display: flex; align-items: flex-start; gap: var(--checkout-space-2); min-height: var(--checkout-control); padding-block: var(--checkout-space-3); margin: 0; line-height: 1.65; cursor: pointer; }
+.rental-checkout .rental-checkout__consent input { appearance: none; flex: 0 0 20px; width: 20px; height: 20px; margin: 3px 0 0; border: 1px solid var(--checkout-accent); border-radius: var(--checkout-space-1); background: var(--checkout-surface); cursor: pointer; }
+.rental-checkout__consent span { min-width: 0; }
+.rental-checkout__risk > p:not(.rental-checkout__risk-title) { margin: var(--checkout-space-2) 0; line-height: 1.65; color: var(--checkout-muted); }
+.rental-checkout__suggestions button { display: grid; gap: var(--checkout-space-1); }
+.rental-checkout__suggestions small { color: var(--checkout-muted); line-height: 1.5; }
+.rental-checkout .cart-branch-picker .cart-branch-picker__selection { display: block; margin-top: var(--checkout-space-4); padding-top: var(--checkout-space-3); border-top: 1px solid var(--checkout-line); }
+.rental-checkout .cart-branch-picker__hint { font-size: var(--checkout-text-sm); color: var(--checkout-muted); line-height: 1.6; margin: 0; }
+.rental-checkout__consent input:checked { background: var(--checkout-ink); border-color: var(--checkout-ink); }
+.rental-checkout__consent input:checked::after { content: ''; display: block; width: 6px; height: 11px; border: solid var(--checkout-surface); border-width: 0 2px 2px 0; transform: translate(6px, 2px) rotate(45deg); }
+.rental-checkout__consent--payment { margin-block: var(--checkout-space-2); }
+.rental-checkout__consent--payment strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rental-checkout__text-button { display: block; min-height: var(--checkout-control); border: 0; padding: var(--checkout-space-2) 0; background: transparent; color: var(--checkout-muted); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: var(--checkout-space-1); cursor: pointer; }
+.rental-checkout__text-button:hover { color: var(--checkout-ink); }
+
+.rental-checkout__button {
+  display: flex; align-items: center; justify-content: center; gap: var(--checkout-space-2);
+  width: 100%; min-height: var(--checkout-control); padding: var(--checkout-space-3) var(--checkout-space-4);
+  margin-top: var(--checkout-space-4); border: 1px solid var(--checkout-ink); border-radius: var(--checkout-space-2);
+  background: var(--checkout-ink); color: var(--checkout-surface); font: inherit; font-size: var(--checkout-text);
+  font-weight: 600; line-height: 1.5; cursor: pointer; transition: background-color 150ms, border-color 150ms;
+}
+.rental-checkout__button:hover:not(:disabled) { background: var(--checkout-muted); border-color: var(--checkout-muted); }
+.rental-checkout__button--secondary { background: var(--checkout-surface); color: var(--checkout-muted); border-color: var(--checkout-line); margin-top: var(--checkout-space-2); }
+.rental-checkout__button--secondary:hover:not(:disabled) { background: var(--checkout-paper); color: var(--checkout-ink); border-color: var(--checkout-accent); }
+.rental-checkout__button:disabled { background: var(--checkout-line); color: var(--checkout-muted); border-color: var(--checkout-line); cursor: not-allowed; }
+.rental-checkout button:focus-visible,
+.rental-checkout input:focus-visible,
+.rental-checkout select:focus-visible,
+.rental-checkout textarea:focus-visible,
+.rental-checkout a:focus-visible { outline: 2px solid var(--checkout-accent); outline-offset: var(--checkout-space-1); }
+.rental-checkout__trust { display: flex; align-items: flex-start; gap: var(--checkout-space-2); padding-top: var(--checkout-space-4); margin-top: var(--checkout-space-4); border-top: 1px solid var(--checkout-line); color: var(--checkout-muted); }
+.rental-checkout__trust svg { flex-shrink: 0; color: var(--checkout-accent); margin-top: var(--checkout-space-1); }
+.rental-checkout__trust p { margin: 0; font-size: var(--checkout-text-sm); line-height: 1.65; }
+.rental-checkout__spinner { animation: rental-checkout-spin 1s linear infinite; }
+@keyframes rental-checkout-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 960px) {
+  .rental-checkout__layout { grid-template-columns: minmax(0, 1fr); }
+  .rental-checkout__summary { position: static; }
+}
+@media (max-width: 600px) {
+  .rental-checkout__header,
+  .rental-checkout__layout { padding-inline: var(--checkout-space-4); }
+  .rental-checkout__header { padding-block: var(--checkout-space-5); }
+  .rental-checkout__contact-fields { grid-template-columns: minmax(0, 1fr); }
+  .rental-checkout .cart-branch-picker__rental { flex-wrap: wrap; }
+  .rental-checkout .cart-branch-picker button { width: 100%; }
+  .rental-checkout__item { flex-wrap: wrap; }
+  .rental-checkout__item-details { flex-basis: 50%; }
+  .rental-checkout__item-price { width: 100%; padding-top: var(--checkout-space-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rental-checkout__button { transition: none; }
+  .rental-checkout__spinner { animation: none; }
+}

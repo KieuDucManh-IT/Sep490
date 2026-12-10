@@ -31,12 +31,12 @@ async function readChainShops(ShopModel) {
   const rows = await ShopModel.find({
     isDeleted: { $ne: true },
     status: { $in: ELIGIBLE_STATUSES },
-  }).select('_id name status isHQ isDeleted').sort({ _id: 1 }).lean();
+  }).select('_id name status isDeleted').sort({ _id: 1 }).lean();
   const shops = new Map();
   for (const row of rows) {
     const shopId = idOf(row._id);
     if (!shopId || row.isDeleted === true || !ELIGIBLE_STATUSES.includes(row.status)) continue;
-    if (!shops.has(shopId)) shops.set(shopId, { shopId, name: row.name, status: row.status, isHQ: row.isHQ === true });
+    if (!shops.has(shopId)) shops.set(shopId, { shopId, name: row.name, status: row.status });
   }
   return shops;
 }

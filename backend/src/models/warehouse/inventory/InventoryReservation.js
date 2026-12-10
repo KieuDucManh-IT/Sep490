@@ -5,6 +5,7 @@ const inventoryReservationSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   orderType: { type: String, required: true, enum: ['sale', 'rental', 'transfer'] },
   orderId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  sourceTransferId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer', default: null },
   quantity: { type: Number, required: true, min: 1 },
   startDate: { type: Date, default: null },
   dueDate: { type: Date, default: null },

@@ -17,6 +17,7 @@ import BranchSidebar from '../../components/BranchSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import OrderFilterBar, { OrderPagination } from './OrderFilterBar';
 import OrderKpiCards from './OrderKpiCards';
+import RentalPriorityAudit from '../../components/order/rental-priority-audit';
 import RentalOrderDetailModal from './RentalOrderDetailModal';
 import SaleOrderDetailModal from './SaleOrderDetailModal';
 import { useOrders } from './useOrders';
@@ -69,6 +70,8 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
       const m = metrics || {};
       return [
         { key: 'all', label: 'Tất Cả', count: m.total },
+        { key: 'requested', label: 'Chờ duyệt ' },
+        { key: 'awaiting_stock', label: 'Đang gom hàng' },
         { key: 'confirmed', label: 'Chờ Giao Hàng', count: m.confirmed },
         { key: 'renting', label: 'Đang Cho Thuê', count: m.renting },
         { key: 'overdue', label: 'Quá Hạn Trả', count: m.overdue },
@@ -82,6 +85,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
       { key: 'all', label: 'Tất Cả', count: m.total },
       { key: 'confirmed', label: 'Chờ Đóng Gói', count: m.confirmed },
       { key: 'processing', label: 'Đang Chuẩn Bị', count: m.processing },
+      { key: 'shipped', label: 'Đang Giao Hàng', count: m.shipped },
       { key: 'completed', label: 'Giao Thành Công', count: m.completed },
       { key: 'cancelled', label: 'Đã Hủy', count: m.cancelled },
     ];
@@ -170,6 +174,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
             </div>
 
             {/* Clean KPI Cards */}
+            {type === 'rental' && !isBranch && <RentalPriorityAudit />}
             <OrderKpiCards
               type={type}
               metrics={metrics}
@@ -252,18 +257,18 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                               {type === 'rental' ? 'Không Tìm Thấy Đơn Thuê Nào' : 'Không Tìm Thấy Đơn Bán Nào'}
                             </h5>
                             <p className="empty-desc text-muted small mb-0">
-                              {searchQuery || activeTab !== 'all' || selectedBranchId
+                              {searchQuery || activeTab !== 'all' || (!isBranch && selectedBranchId)
                                 ? 'Hãy điều chỉnh từ khóa tìm kiếm, tab trạng thái hoặc chi nhánh.'
                                 : 'Hiện chưa có đơn hàng nào được ghi nhận.'}
                             </p>
-                            {(searchQuery || activeTab !== 'all' || selectedBranchId) && (
+                            {(searchQuery || activeTab !== 'all' || (!isBranch && selectedBranchId)) && (
                               <button
                                 type="button"
                                 className="btn-modal-secondary d-inline-flex align-items-center gap-1 mt-3 mx-auto"
                                 onClick={() => {
                                   setSearchQuery('');
                                   changeTab('all');
-                                  changeBranch('');
+                                  if (!isBranch) changeBranch('');
                                 }}
                               >
                                 <RotateCcw size={13} />
@@ -277,8 +282,8 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                       orders.map((o) => {
                         const cust = o.customerId || o.customerInfo || o.customer || {};
                         const custInfo = Array.isArray(cust.Information) ? cust.Information[0] : (cust.Information || {});
-                        const customerName = cust.FullName || cust.fullName || cust.name || 'Khách vãng lai';
-                        const customerPhone = custInfo?.Phone || cust.phone || cust.Email || cust.email || '—';
+                        const customerName = o.shippingAddress?.receiverName || cust.FullName || cust.fullName || cust.name || 'Khách vãng lai';
+                        const customerPhone = o.shippingAddress?.phone || custInfo?.Phone || cust.phone || cust.Email || cust.email || '—';
                         const branchName =
                           o.locationId?.shopId?.name ||
                           o.locationId?.name ||
@@ -300,7 +305,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
 
                           const isOverdue =
                             (o.rentalStatus === 'overdue' || o.status === 'overdue') ||
-                            ((o.rentalStatus === 'renting' || o.status === 'renting') &&
+                            (['renting', 'partially_returned'].includes(o.rentalStatus || o.status) &&
                               (o.dueDate || o.rentalEndDate) &&
                               new Date(o.dueDate || o.rentalEndDate) < new Date());
 

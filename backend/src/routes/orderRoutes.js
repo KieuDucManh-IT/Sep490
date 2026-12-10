@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireExactRole } from '../middlewares/errorMiddleware.js';
 import {
   getRentalOrdersHandler,
   getRentalOrderByIdHandler,
@@ -10,6 +10,11 @@ import {
   getCustomerSalesOrdersHandler,
   createCustomerRentalOrderHandler,
 } from '../controllers/order/orderMonitoringController.js';
+import {
+  getOrderConsolidationHandler,
+  previewConsolidationHandler,
+  settleConsolidationHandler,
+} from '../controllers/order/orderConsolidationController.js';
 
 const router = express.Router();
 
@@ -20,8 +25,13 @@ router.get('/my-rentals', getCustomerRentalOrdersHandler);
 router.get('/my-sales', getCustomerSalesOrdersHandler);
 router.post('/checkout', createCustomerRentalOrderHandler);
 
-// Tất cả endpoints dưới đây yêu cầu role giám sát
-router.use(requireRoles('branch_manager', 'shop_owner', 'owner', 'admin'));
+// Gom hàng từ nơi khác khi chi nhánh giao không đủ tồn
+router.post('/consolidation-preview', previewConsolidationHandler);
+router.get('/consolidation/:orderType/:id', getOrderConsolidationHandler);
+router.post('/consolidation/:orderType/:id/settle', settleConsolidationHandler);
+
+// Tất cả endpoints dưới đây yêu cầu role giám sát (không cho Admin bypass)
+router.use(requireExactRole('branch_manager', 'shop_owner', 'owner'));
 
 // Giám sát Đơn Thuê
 router.get('/rentals', getRentalOrdersHandler);

@@ -8,12 +8,7 @@ import {
   RotateCcw,
   Store,
   ExternalLink,
-  ChevronDown,
-  ChevronUp,
-  SlidersHorizontal,
-  RefreshCw,
   Camera,
-  UploadCloud,
   AlertTriangle,
   CheckCircle2,
   Package,
@@ -28,22 +23,9 @@ import {
   normalizeShipmentDisplayItems,
 } from './shippingUtils';
 
-import {
-  updateManualShipmentStatusApi,
-  simulateGhnApi,
-  uploadShipmentProofApi,
-  getPrintTokenApi,
-} from '../../services/shippingApi';
+import { getPrintTokenApi } from '../../services/shippingApi';
 
 import '../../styles/ShippingModal.css';
-
-const VALID_SIMULATED_TRANSITIONS = {
-  preparing: ['shipped', 'failed', 'cancelled'],
-  shipped: ['delivered', 'failed', 'cancelled'],
-  failed: ['shipped', 'cancelled'],
-  delivered: [],
-  cancelled: [],
-};
 
 export default function ShipmentTrackingTimeline({
   shipment,
@@ -53,22 +35,15 @@ export default function ShipmentTrackingTimeline({
   returnItems = [],
   onCancel,
   onRetry,
-  onStatusUpdated,
   isBranchManager = false,
-  isLatest = true,
 }) {
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [actionError, setActionError] = useState('');
   const [printing, setPrinting] = useState(false);
   const [fallbackPrintUrl, setFallbackPrintUrl] = useState('');
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [showSimulator, setShowSimulator] = useState(false);
-  const [simulating, setSimulating] = useState(false);
-  const [simulateFeedback, setSimulateFeedback] = useState(null);
-  const [activeAction, setActiveAction] = useState(null);
-  const [proofFile, setProofFile] = useState(null);
-  const [proofPreview, setProofPreview] = useState('');
-  const [failReasonInput, setFailReasonInput] = useState('');
   const [selectedImageModal, setSelectedImageModal] = useState(null);
 
   if (!shipment) return null;
@@ -118,24 +93,45 @@ export default function ShipmentTrackingTimeline({
     }
   };
 
-  const handleCancelClick = async () => {
-    const reason = window.prompt('Nhập lý do hủy vận đơn:');
-    if (reason === null) return;
+  const handleCancelClick = () => {
+    setActionError('');
+    setConfirmingCancel((prev) => !prev);
+  };
 
-    if (onCancel) {
-      setCancelling(true);
-
-      try {
-        await onCancel(shipment._id, reason);
-      } finally {
-        setCancelling(false);
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    if (!onCancel || cancelling) return;
+    const trimmedReason = cancelReason.trim();
+    if (trimmedReason.length < 3 || trimmedReason.length > 500) {
+      setActionError('Lý do hủy vận đơn phải từ 3 đến 500 ký tự.');
+      return;
+    }
+    setActionError('');
+    setCancelling(true);
+    try {
+      const res = await onCancel(shipment._id, trimmedReason);
+      if (res?.success === false) {
+        setActionError(res.message || 'Không thể hủy vận đơn.');
+        return;
       }
+      setConfirmingCancel(false);
+      setCancelReason('');
+    } catch (err) {
+      setActionError(err?.message || 'Lỗi khi hủy vận đơn.');
+    } finally {
+      setCancelling(false);
     }
   };
 
+  /**
+   * [UC-53] Lấy token in phiếu gửi hàng A5 từ GHN và mở trang in ở tab mới.
+   * API gọi tới: getPrintTokenApi -> GET /api/shipping/print-token/:trackingCode.
+   * Bước tiếp theo: mở tab trống trước để tránh trình duyệt chặn popup; gán printUrl khi API trả về hoặc hiện nút fallback "Mở phiếu A5" nếu bị chặn.
+   */
   const handlePrintA5 = async () => {
     if (!shipment.trackingCode || printing) return;
     setPrinting(true);
+    setActionError('');
     setFallbackPrintUrl('');
     const printTab = window.open('', '_blank');
     try {
@@ -143,7 +139,7 @@ export default function ShipmentTrackingTimeline({
       const printUrl = res?.data?.printUrl;
       if (!printUrl) {
         if (printTab && !printTab.closed) printTab.close();
-        alert(res?.message || 'Không lấy được link in phiếu GHN A5.');
+        setActionError(res?.message || 'Không lấy được link in phiếu GHN A5.');
         return;
       }
       if (printTab && !printTab.closed) {
@@ -154,7 +150,7 @@ export default function ShipmentTrackingTimeline({
       }
     } catch (err) {
       if (printTab && !printTab.closed) printTab.close();
-      alert(
+      setActionError(
         err?.data?.message ||
         err?.response?.data?.message ||
         err?.message ||
@@ -163,181 +159,6 @@ export default function ShipmentTrackingTimeline({
     } finally {
       setPrinting(false);
     }
-  };
-
-  const handleManualStatusChange = async (newStatus) => {
-    let confirmMsg = '';
-
-    if (newStatus === 'shipped') {
-      confirmMsg = isReturn
-        ? 'Xác nhận bưu tá GHN đã lấy kiện hàng thu hồi từ khách hàng và bắt đầu chuyển về shop?'
-        : 'Xác nhận kiện hàng đã được bàn giao cho bưu tá GHN bắt đầu đi giao?';
-    } else if (newStatus === 'delivered') {
-      confirmMsg = isReturn
-        ? 'Xác nhận bưu tá GHN đã giao kiện hàng hoàn trả về đến cửa hàng (chuẩn bị kiểm tra KCS và nghiệm thu)?'
-        : 'Xác nhận khách hàng đã thực nhận hàng? Hành động này sẽ kích hoạt chu kỳ đơn hàng.';
-    } else if (newStatus === 'failed') {
-      const reason = window.prompt(
-        isReturn
-          ? 'Nhập lý do thu hồi đồ thất bại (ví dụ: Khách không nghe máy, khách đổi lịch):'
-          : 'Nhập lý do giao hàng thất bại (ví dụ: Khách hẹn lại ngày giao):'
-      );
-
-      if (reason === null) return;
-      return executeManualUpdate(newStatus, reason);
-    }
-
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
-
-    return executeManualUpdate(newStatus);
-  };
-
-  const executeManualUpdate = async (newStatus, reason = '') => {
-    setUpdatingStatus(true);
-
-    try {
-      const res = await updateManualShipmentStatusApi(shipment._id, {
-        newStatus,
-        reason,
-      });
-
-      if (res?.success) {
-        if (onStatusUpdated) onStatusUpdated();
-      } else {
-        alert(res?.message || 'Không thể cập nhật trạng thái');
-      }
-    } catch (err) {
-      alert(
-        err.response?.data?.message ||
-        err.message ||
-        'Lỗi khi cập nhật trạng thái'
-      );
-    } finally {
-      setUpdatingStatus(false);
-    }
-  };
-
-  const handleProofFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setProofFile(file);
-
-    const reader = new FileReader();
-    reader.onload = () => setProofPreview(reader.result);
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemoveProofFile = () => {
-    setProofFile(null);
-    setProofPreview('');
-  };
-
-  const handleSimulateDirect = async (ghnStatus, customPayload = {}) => {
-    if (!shipment.trackingCode) {
-      alert('Vận đơn chưa có trackingCode');
-      return;
-    }
-
-    setSimulating(true);
-    setSimulateFeedback(null);
-
-    try {
-      const res = await simulateGhnApi({
-        trackingCode: shipment.trackingCode,
-        ghnStatus,
-        ...customPayload,
-      });
-
-      if (res?.success) {
-        setSimulateFeedback({
-          type: 'success',
-          text: `Đã cập nhật trạng thái vận đơn sang [${ghnStatus}]`,
-        });
-
-        setActiveAction(null);
-        setProofFile(null);
-        setProofPreview('');
-        setFailReasonInput('');
-
-        if (onStatusUpdated) {
-          await onStatusUpdated();
-        }
-
-        setTimeout(() => setSimulateFeedback(null), 4000);
-      } else {
-        const errMsg =
-          res?.data?.message ||
-          res?.message ||
-          'Mô phỏng thất bại';
-
-        setSimulateFeedback({
-          type: 'error',
-          text: errMsg,
-        });
-
-        alert(errMsg);
-      }
-    } catch (err) {
-      const errMsg =
-        err.response?.data?.message ||
-        err.message ||
-        'Lỗi mô phỏng GHN';
-
-      setSimulateFeedback({
-        type: 'error',
-        text: errMsg,
-      });
-
-      alert(errMsg);
-    } finally {
-      setSimulating(false);
-    }
-  };
-
-  const handleConfirmDelivered = async () => {
-    if (!proofFile && !proofPreview) {
-      alert('Vui lòng chọn ảnh chụp khi giao hàng thành công (Bắt buộc).');
-      return;
-    }
-
-    let uploadedUrl = proofPreview || null;
-
-    if (proofFile) {
-      try {
-        const uploadRes = await uploadShipmentProofApi(proofFile);
-
-        if (uploadRes?.imageUrl) {
-          uploadedUrl = uploadRes.imageUrl;
-        }
-      } catch {
-        // Giữ cách xử lý hiện có: dùng ảnh preview nếu upload gặp sự cố.
-      }
-    }
-
-    if (!uploadedUrl) {
-      alert('Vui lòng chọn ảnh chụp khi giao hàng thành công (Bắt buộc).');
-      return;
-    }
-
-    await handleSimulateDirect('delivered', {
-      evidenceImage: uploadedUrl,
-      reason: 'Giao hàng thành công (Có ảnh xác nhận)',
-    });
-  };
-
-  const handleConfirmFailed = async () => {
-    const reasonText = failReasonInput.trim();
-
-    if (!reasonText) {
-      alert('Vui lòng nhập lý do chưa giao được hàng');
-      return;
-    }
-
-    await handleSimulateDirect('delivery_fail', {
-      failReason: reasonText,
-      reason: `Chưa giao được hàng: ${reasonText}`,
-    });
   };
 
   const isPreparing = shipment.shipmentStatus === 'preparing';
@@ -356,12 +177,6 @@ export default function ShipmentTrackingTimeline({
     !shipment.isSimulated &&
     isRealGhnTracking &&
     (isPreparing || isShipped);
-  const allowedSimTargets = VALID_SIMULATED_TRANSITIONS[shipment.shipmentStatus] || [];
-  const canSimulate = (targetStatus) => allowedSimTargets.includes(targetStatus);
-  const simDisabledTip = (targetStatus) =>
-    canSimulate(targetStatus)
-      ? undefined
-      : 'Không thể chuyển về hoặc bỏ qua bước từ trạng thái hiện tại';
 
   return (
     <div className="shipment-tracking-card border rounded-3 p-3 bg-white shadow-sm mb-3">
@@ -420,51 +235,6 @@ export default function ShipmentTrackingTimeline({
 
         {/* Action Buttons */}
         <div className="d-flex flex-wrap gap-2 align-items-center">
-          {/* Action Buttons cho đơn Return (Thu hồi) */}
-          {isBranchManager && isLatest && isReturn && !shipment.isSimulated && (
-            <>
-              {isPreparing && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-info d-flex align-items-center gap-1"
-                  onClick={() => handleManualStatusChange('shipped')}
-                  disabled={updatingStatus}
-                  title="Bưu tá đã lấy đồ từ khách hàng"
-                >
-                  <Truck size={14} />
-                  <span>{updatingStatus ? 'Đang lưu...' : 'Bưu tá đã lấy đồ'}</span>
-                </button>
-              )}
-              {isShipped && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-success d-flex align-items-center gap-1"
-                    onClick={() => handleManualStatusChange('delivered')}
-                    disabled={updatingStatus}
-                    title="Xác nhận shop đã nhận đồ thu hồi"
-                  >
-                    <Check size={14} />
-                    <span>
-                      {updatingStatus ? 'Đang lưu...' : 'Shop đã nhận đồ'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-warning d-flex align-items-center gap-1"
-                    onClick={() => handleManualStatusChange('failed')}
-                    disabled={updatingStatus}
-                    title="Báo cáo thu hồi thất bại"
-                  >
-                    <XCircle size={14} />
-                    <span>Báo thu hồi thất bại</span>
-                  </button>
-                </>
-              )}
-            </>
-          )}
-
           {canPrintA5 && (
             <>
               <button
@@ -518,6 +288,52 @@ export default function ShipmentTrackingTimeline({
             )}
         </div>
       </div>
+
+      {actionError && (
+        <div role="alert" className="alert alert-danger py-2 px-3 small mb-2 d-flex justify-content-between align-items-center gap-2">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="btn-close btn-sm"
+            aria-label="Đóng thông báo"
+            onClick={() => setActionError('')}
+          />
+        </div>
+      )}
+
+      {isBranchManager && !shipment.isSimulated && isPreparing && confirmingCancel && (
+        <form onSubmit={handleConfirmCancel} className="p-2 mb-3 bg-light border rounded-2 d-flex flex-wrap align-items-center gap-2">
+          <input
+            type="text"
+            className="form-control form-control-sm flex-grow-1"
+            style={{ minWidth: '180px' }}
+            placeholder="Nhập lý do hủy vận đơn (bắt buộc, 3-500 ký tự)..."
+            aria-label="Lý do hủy vận đơn"
+            maxLength={500}
+            value={cancelReason}
+            onChange={(e) => {
+              setCancelReason(e.target.value);
+              if (actionError) setActionError('');
+            }}
+            disabled={cancelling}
+          />
+          <button type="submit" className="btn btn-sm btn-danger" disabled={cancelling}>
+            {cancelling ? 'Đang hủy...' : 'Xác nhận hủy'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            disabled={cancelling}
+            onClick={() => {
+              setConfirmingCancel(false);
+              setCancelReason('');
+              setActionError('');
+            }}
+          >
+            Đóng
+          </button>
+        </form>
+      )}
 
       {/* Meta Specs Grid */}
       <div className="row g-2 small text-muted mb-3 bg-light rounded-2 p-2">
@@ -678,8 +494,8 @@ export default function ShipmentTrackingTimeline({
         </div>
       )}
 
-      {/* Lý do giao hàng thất bại */}
-      {shipment.failureReason && (
+      {/* Lý do giao hàng thất bại (chỉ hiện banner khi vận đơn đang failed; lịch sử bên dưới vẫn giữ failReason cũ) */}
+      {shipment.shipmentStatus === 'failed' && shipment.failureReason && (
         <div
           className="d-flex align-items-center gap-2 p-2 px-3 rounded-2 mb-3 text-danger"
           style={{
@@ -698,7 +514,7 @@ export default function ShipmentTrackingTimeline({
       )}
 
       {/* Lý do hủy vận đơn */}
-      {shipment.cancellationReason && (
+      {shipment.shipmentStatus === 'cancelled' && shipment.cancellationReason && (
         <div
           className="d-flex align-items-center gap-2 p-2 px-3 rounded-2 mb-3 text-danger"
           style={{
@@ -881,507 +697,6 @@ export default function ShipmentTrackingTimeline({
           </div>
         )}
       </div>
-
-      {/* Dev Mode Sandbox Simulation */}
-      {isBranchManager &&
-        !shipment.isSimulated &&
-        isLatest &&
-        process.env.NODE_ENV !== 'production' && (
-          <div
-            className="mt-3 pt-3 border-top"
-            style={{ borderColor: '#f1f5f9' }}
-          >
-            <div
-              role="button"
-              tabIndex={0}
-              className="d-flex align-items-center justify-content-between p-2 px-3 rounded-2"
-              style={{
-                backgroundColor: '#f8fafc',
-                border: '1px dashed #cbd5e1',
-                cursor: 'pointer',
-                userSelect: 'none',
-                transition: 'background-color 0.15s ease',
-              }}
-              onClick={() => setShowSimulator((prev) => !prev)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setShowSimulator((prev) => !prev);
-                }
-              }}
-            >
-              <div className="d-flex align-items-center gap-2">
-                <div
-                  className="d-flex align-items-center justify-content-center rounded-2"
-                  style={{
-                    width: '24px',
-                    height: '24px',
-                    backgroundColor: '#e2e8f0',
-                    color: '#475569',
-                  }}
-                >
-                  <SlidersHorizontal size={13} />
-                </div>
-
-                <span
-                  style={{
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    color: '#334155',
-                  }}
-                >
-                  Mô phỏng trạng thái giao hàng
-                </span>
-
-                <span
-                  className="badge rounded-pill"
-                  style={{
-                    fontSize: '10.5px',
-                    fontWeight: 600,
-                    backgroundColor: '#e0e7ff',
-                    color: '#4338ca',
-                    padding: '2px 8px',
-                  }}
-                >
-                  Thử nghiệm
-                </span>
-              </div>
-
-              <div
-                className="d-flex align-items-center gap-1 text-muted"
-                style={{ fontSize: '12px' }}
-              >
-                <span>
-                  {showSimulator ? 'Thu gọn' : 'Mở công cụ'}
-                </span>
-
-                {showSimulator ? (
-                  <ChevronUp size={14} />
-                ) : (
-                  <ChevronDown size={14} />
-                )}
-              </div>
-            </div>
-
-            {showSimulator && (
-              <div
-                className="mt-2 p-3 rounded-2"
-                style={{
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                }}
-              >
-                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                  <span
-                    className="text-secondary fw-semibold"
-                    style={{ fontSize: '12.5px' }}
-                  >
-                    Chọn trạng thái mô phỏng:
-                  </span>
-
-                  <span
-                    className="font-monospace text-muted"
-                    style={{ fontSize: '11.5px' }}
-                  >
-                    Vận đơn: {trackingCode}
-                  </span>
-                </div>
-
-                {/* Các nút mô phỏng giao hàng */}
-                <div className="d-flex flex-wrap gap-2 align-items-center">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-primary py-1 px-3"
-                    style={{
-                      fontSize: '12.5px',
-                      borderRadius: '6px',
-                    }}
-                    onClick={() => {
-                      setActiveAction(null);
-                      handleSimulateDirect('delivering', {
-                        reason: 'Shipper đang đi giao hàng',
-                      });
-                    }}
-                    disabled={simulating || !canSimulate('shipped')}
-                    title={simDisabledTip('shipped')}
-                  >
-                    Đang giao hàng
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`btn btn-sm py-1 px-3 ${
-                      activeAction === 'delivered'
-                        ? 'btn-success text-white'
-                        : 'btn-outline-success'
-                    }`}
-                    style={{
-                      fontSize: '12.5px',
-                      borderRadius: '6px',
-                      fontWeight: 600,
-                    }}
-                    onClick={() =>
-                      setActiveAction((prev) =>
-                        prev === 'delivered' ? null : 'delivered'
-                      )
-                    }
-                    disabled={simulating || !canSimulate('delivered')}
-                    title={simDisabledTip('delivered')}
-                  >
-                    Giao thành công
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`btn btn-sm py-1 px-3 ${
-                      activeAction === 'failed'
-                        ? 'btn-warning text-dark'
-                        : 'btn-outline-warning'
-                    }`}
-                    style={{
-                      fontSize: '12.5px',
-                      borderRadius: '6px',
-                      fontWeight: 600,
-                    }}
-                    onClick={() =>
-                      setActiveAction((prev) =>
-                        prev === 'failed' ? null : 'failed'
-                      )
-                    }
-                    disabled={simulating || !canSimulate('failed')}
-                    title={simDisabledTip('failed')}
-                  >
-                    Giao thất bại
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-danger py-1 px-3"
-                    style={{
-                      fontSize: '12.5px',
-                      borderRadius: '6px',
-                    }}
-                    onClick={() => {
-                      if (window.confirm('Xác nhận hủy vận đơn này?')) {
-                        setActiveAction(null);
-                        handleSimulateDirect('cancel', {
-                          reason: 'Hủy vận đơn',
-                        });
-                      }
-                    }}
-                    disabled={simulating || !canSimulate('cancelled')}
-                    title={simDisabledTip('cancelled')}
-                  >
-                    Hủy vận đơn
-                  </button>
-                </div>
-
-                {/* Tải ảnh khi giao hàng thành công */}
-                {activeAction === 'delivered' && canSimulate('delivered') && (
-                  <div
-                    className="mt-3 p-3 rounded-2"
-                    style={{
-                      backgroundColor: '#f0fdf4',
-                      border: '1px solid #bbf7d0',
-                    }}
-                  >
-                    <div className="d-flex align-items-center justify-content-between mb-2">
-                      <div className="d-flex align-items-center gap-2">
-                        <Camera size={16} className="text-success" />
-
-                        <strong
-                          style={{
-                            fontSize: '13px',
-                            color: '#166534',
-                          }}
-                        >
-                          Tải ảnh chụp khi giao hàng thành công{' '}
-                          <span className="text-danger">
-                            * (Bắt buộc)
-                          </span>
-                        </strong>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn-close btn-close-sm"
-                        onClick={() => setActiveAction(null)}
-                      />
-                    </div>
-
-                    <p
-                      className="text-muted small mb-2"
-                      style={{ fontSize: '12px' }}
-                    >
-                      Chụp hoặc tải ảnh kiện hàng khi giao cho người nhận
-                      làm bằng chứng xác nhận. Khách hàng và cửa hàng đều
-                      có thể xem ảnh này.
-                    </p>
-
-                    <div className="d-flex flex-wrap align-items-center gap-3">
-                      <div className="d-flex align-items-center gap-2">
-                        <input
-                          type="file"
-                          id="proof-image-file"
-                          accept="image/*"
-                          className="d-none"
-                          onChange={handleProofFileChange}
-                          disabled={simulating}
-                        />
-
-                        <label
-                          htmlFor="proof-image-file"
-                          className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 py-1 px-3"
-                          style={{
-                            cursor: 'pointer',
-                            fontSize: '12.5px',
-                          }}
-                        >
-                          <UploadCloud size={14} />
-
-                          <span>
-                            {proofFile
-                              ? 'Đổi ảnh khác'
-                              : 'Chọn ảnh chụp khi giao hàng *'}
-                          </span>
-                        </label>
-
-                        {proofPreview ? (
-                          <div className="position-relative">
-                            <img
-                              src={proofPreview}
-                              alt="Preview"
-                              className="rounded border"
-                              style={{
-                                width: '48px',
-                                height: '48px',
-                                objectFit: 'cover',
-                                cursor: 'pointer',
-                              }}
-                              onClick={() =>
-                                setSelectedImageModal(proofPreview)
-                              }
-                            />
-
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-danger position-absolute top-0 end-0 p-0 rounded-circle d-flex align-items-center justify-content-center"
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                transform: 'translate(30%, -30%)',
-                              }}
-                              onClick={handleRemoveProofFile}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ) : (
-                          <span
-                            className="text-danger small fst-italic"
-                            style={{ fontSize: '11.5px' }}
-                          >
-                            * Chưa chọn ảnh
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="ms-auto d-flex gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-secondary py-1 px-3"
-                          onClick={() => setActiveAction(null)}
-                          disabled={simulating}
-                        >
-                          Hủy
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-success py-1 px-3 d-flex align-items-center gap-1"
-                          style={{
-                            fontSize: '13px',
-                            fontWeight: 600,
-                          }}
-                          onClick={handleConfirmDelivered}
-                          disabled={
-                            (!proofFile && !proofPreview) || simulating
-                          }
-                        >
-                          {simulating ? (
-                            <>
-                              <RefreshCw size={13} className="spin" />
-                              <span>Đang lưu...</span>
-                            </>
-                          ) : (
-                            <>
-                              <Check size={14} />
-                              <span>Xác nhận giao thành công</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Nhập lý do giao hàng thất bại */}
-                {activeAction === 'failed' && canSimulate('failed') && (
-                  <div
-                    className="mt-3 p-3 rounded-2"
-                    style={{
-                      backgroundColor: '#fffbeb',
-                      border: '1px solid #fde68a',
-                    }}
-                  >
-                    <div className="d-flex align-items-center justify-content-between mb-2">
-                      <div className="d-flex align-items-center gap-2">
-                        <AlertTriangle
-                          size={16}
-                          className="text-warning"
-                        />
-
-                        <strong
-                          style={{
-                            fontSize: '13px',
-                            color: '#92400e',
-                          }}
-                        >
-                          Lý do chưa giao được hàng
-                        </strong>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn-close btn-close-sm"
-                        onClick={() => setActiveAction(null)}
-                      />
-                    </div>
-
-                    <p
-                      className="text-muted small mb-2"
-                      style={{ fontSize: '12px' }}
-                    >
-                      Lý do chưa giao được sẽ được hiển thị trên hành trình
-                      đơn hàng để khách hàng và cửa hàng cùng nắm thông tin.
-                    </p>
-
-                    <div className="mb-2">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Nhập lý do chưa giao được (ví dụ: Khách hẹn giao lại vào ngày mai)..."
-                        value={failReasonInput}
-                        onChange={(e) =>
-                          setFailReasonInput(e.target.value)
-                        }
-                        style={{ fontSize: '13px' }}
-                      />
-                    </div>
-
-                    <div className="d-flex flex-wrap gap-1 mb-3">
-                      <span
-                        className="small text-muted me-1"
-                        style={{ fontSize: '11.5px' }}
-                      >
-                        Gợi ý:
-                      </span>
-
-                      {[
-                        'Khách hẹn lại ngày mai',
-                        'Không liên lạc được người nhận',
-                        'Khách đổi địa chỉ giao hàng',
-                        'Khách bận đi công tác',
-                        'Địa chỉ không tìm thấy',
-                      ].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          className="badge bg-white text-secondary border border-secondary-subtle py-1 px-2"
-                          style={{
-                            cursor: 'pointer',
-                            fontSize: '11.5px',
-                          }}
-                          onClick={() => setFailReasonInput(preset)}
-                        >
-                          + {preset}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="d-flex justify-content-end gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary py-1 px-3"
-                        onClick={() => setActiveAction(null)}
-                        disabled={simulating}
-                      >
-                        Hủy
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-warning text-dark py-1 px-3 d-flex align-items-center gap-1"
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 600,
-                        }}
-                        onClick={handleConfirmFailed}
-                        disabled={!failReasonInput.trim() || simulating}
-                      >
-                        {simulating
-                          ? 'Đang lưu...'
-                          : 'Xác nhận chưa giao được'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {simulateFeedback && (
-                  <div
-                    className={`mt-2 py-1 px-2 rounded-2 small d-flex align-items-center gap-1 ${
-                      simulateFeedback.type === 'error'
-                        ? 'text-danger'
-                        : 'text-success'
-                    }`}
-                    style={{
-                      backgroundColor:
-                        simulateFeedback.type === 'error'
-                          ? '#fef2f2'
-                          : '#ecfdf5',
-                      border: `1px solid ${
-                        simulateFeedback.type === 'error'
-                          ? '#fecaca'
-                          : '#a7f3d0'
-                      }`,
-                      fontSize: '12px',
-                    }}
-                  >
-                    <Check size={13} />
-                    <span>{simulateFeedback.text}</span>
-                  </div>
-                )}
-
-                <div
-                  className="mt-2 pt-2 border-top d-flex align-items-center justify-content-between text-muted"
-                  style={{
-                    fontSize: '11.5px',
-                    borderColor: '#f1f5f9',
-                  }}
-                >
-                  <span>
-                    Mô phỏng thay đổi trạng thái vận chuyển từ GHN.
-                  </span>
-
-                  <span className="font-monospace text-secondary">
-                    Mã: {trackingCode}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
       {/* Lightbox xem ảnh bằng chứng giao hàng */}
       {selectedImageModal && (

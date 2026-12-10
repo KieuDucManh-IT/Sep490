@@ -4,7 +4,7 @@ import { Layers, Map } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import '../styles/LeafletMapPicker.css';
 
-// SVG Icon definition matching Vestora Luxury Gold/Black branding
+// Tạo icon ghim vị trí tùy chỉnh bằng SVG theo nhận diện thương hiệu Vestora (không gọi API).
 const createVestoraMarkerIcon = () => {
   const svgHtml = `
     <div class="vestora-pin-marker">
@@ -27,10 +27,18 @@ const createVestoraMarkerIcon = () => {
   });
 };
 
-// Default fallback coordinates (Hanoi / Central Vietnam)
+// Tọa độ tâm mặc định (khu vực trung tâm Hà Nội) dùng khi chưa có GPS hợp lệ.
 const DEFAULT_CENTER = [21.028511, 105.854167];
 const DEFAULT_ZOOM = 15;
 
+const isValidCoordPair = (lat, lng) =>
+  !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+/**
+ * [UC-12 / UC-13] Component bản đồ tương tác Leaflet dùng để ghim hoặc xem tọa độ chi nhánh.
+ * - Tải bản đồ nền từ tile server Google Maps (Road & Satellite Hybrid), không gọi API backend Vestora.
+ * - Bước tiếp theo: Khi người dùng click lên bản đồ hoặc kéo thả ghim, phát tọa độ { latitude, longitude } qua callback onChange().
+ */
 export default function LeafletMapPicker({
   latitude,
   longitude,
@@ -44,36 +52,38 @@ export default function LeafletMapPicker({
   const markerRef = useRef(null);
   const roadLayerRef = useRef(null);
   const satelliteLayerRef = useRef(null);
-  const isInternalMoveRef = useRef(false);
+  const lastInternalCoordsRef = useRef(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const [mapLayerType, setMapLayerType] = useState('roadmap'); // 'roadmap' | 'satellite'
 
   const [currentCoords, setCurrentCoords] = useState(() => {
     const lat = parseFloat(latitude);
     const lng = parseFloat(longitude);
-    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+    if (isValidCoordPair(lat, lng)) {
       return [lat, lng];
     }
     return DEFAULT_CENTER;
   });
 
-  const hasCoords = !isNaN(parseFloat(latitude)) && !isNaN(parseFloat(longitude));
+  const hasCoords = isValidCoordPair(parseFloat(latitude), parseFloat(longitude));
 
-  // 1. Initialize Leaflet Map
+  // 1. Khởi tạo instance bản đồ Leaflet, nạp lớp nền Google Road/Hybrid, gắn ghim kéo thả,
+  //    bắt sự kiện dragend/click để gọi onChange() và tự căn lại kích thước bản đồ khi mở trong Modal.
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
     if (!mapInstanceRef.current) {
       const initialLat = parseFloat(latitude);
       const initialLng = parseFloat(longitude);
-      const initCenter =
-        !isNaN(initialLat) && !isNaN(initialLng)
-          ? [initialLat, initialLng]
-          : DEFAULT_CENTER;
+      const validInitCoords = isValidCoordPair(initialLat, initialLng);
+      const initCenter = validInitCoords ? [initialLat, initialLng] : DEFAULT_CENTER;
 
+      setMapLayerType('roadmap');
       const map = L.map(mapContainerRef.current, {
         center: initCenter,
-        zoom: hasCoords ? DEFAULT_ZOOM : 13,
+        zoom: validInitCoords ? DEFAULT_ZOOM : 13,
         zoomControl: true,
         scrollWheelZoom: !readOnly,
         dragging: true,
@@ -106,7 +116,7 @@ export default function LeafletMapPicker({
       // Mặc định nạp lớp bản đồ đường đi
       googleRoad.addTo(map);
 
-      // Create Custom Pin Marker
+      // Tạo icon ghim tùy chỉnh theo nhận diện Vestora và đặt marker lên bản đồ (chỉ cho kéo khi !readOnly).
       const icon = createVestoraMarkerIcon();
       const marker = L.marker(initCenter, {
         icon,
@@ -114,33 +124,33 @@ export default function LeafletMapPicker({
         autoPan: true,
       }).addTo(map);
 
-      // Drag event on marker
+      // Khi người dùng kéo thả ghim xong: lưu tọa độ vừa kéo để effect ngoài không gọi flyTo giật khung hình, rồi gửi tọa độ lên form cha.
       marker.on('dragend', () => {
         if (readOnly) return;
         const pos = marker.getLatLng();
-        isInternalMoveRef.current = true;
+        const nextLat = pos.lat.toFixed(6);
+        const nextLng = pos.lng.toFixed(6);
+        lastInternalCoordsRef.current = { lat: Number(nextLat), lng: Number(nextLng) };
         setCurrentCoords([pos.lat, pos.lng]);
-        if (onChange) {
-          onChange({
-            latitude: pos.lat.toFixed(6),
-            longitude: pos.lng.toFixed(6),
-          });
-        }
+        onChangeRef.current?.({
+          latitude: nextLat,
+          longitude: nextLng,
+        });
       });
 
-      // Click event on map canvas
+      // Khi người dùng click trực tiếp lên nền bản đồ: dời ghim tới điểm vừa click và đẩy tọa độ lên form cha.
       map.on('click', (e) => {
         if (readOnly) return;
         const { lat, lng } = e.latlng;
         marker.setLatLng([lat, lng]);
-        isInternalMoveRef.current = true;
+        const nextLat = lat.toFixed(6);
+        const nextLng = lng.toFixed(6);
+        lastInternalCoordsRef.current = { lat: Number(nextLat), lng: Number(nextLng) };
         setCurrentCoords([lat, lng]);
-        if (onChange) {
-          onChange({
-            latitude: lat.toFixed(6),
-            longitude: lng.toFixed(6),
-          });
-        }
+        onChangeRef.current?.({
+          latitude: nextLat,
+          longitude: nextLng,
+        });
       });
 
       mapInstanceRef.current = map;
@@ -187,6 +197,7 @@ export default function LeafletMapPicker({
         clearTimeout(timer3);
         window.removeEventListener('resize', handleWindowResize);
         ro.disconnect();
+        map.stop?.();
         map.remove();
         mapInstanceRef.current = null;
         markerRef.current = null;
@@ -194,19 +205,14 @@ export default function LeafletMapPicker({
     }
   }, [readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 2. Synchronize external coordinates change (e.g. from GPS button, city dropdown, or props update)
+  // 2. Đồng bộ lại vị trí ghim và bay mượt (flyTo) tới tọa độ mới khi prop latitude/longitude thay đổi từ bên ngoài (chọn Tỉnh, nút GPS).
   useEffect(() => {
     const lat = parseFloat(latitude);
     const lng = parseFloat(longitude);
+    const prevInternal = lastInternalCoordsRef.current;
+    lastInternalCoordsRef.current = null;
 
-    if (
-      !isNaN(lat) &&
-      !isNaN(lng) &&
-      lat >= -90 &&
-      lat <= 90 &&
-      lng >= -180 &&
-      lng <= 180
-    ) {
+    if (isValidCoordPair(lat, lng)) {
       setCurrentCoords([lat, lng]);
 
       if (markerRef.current) {
@@ -215,19 +221,29 @@ export default function LeafletMapPicker({
 
       if (mapInstanceRef.current) {
         mapInstanceRef.current.invalidateSize();
-        // If the movement was triggered externally (not by local dragging), smoothly fly to target
-        if (!isInternalMoveRef.current) {
+        const isSameInternalMove =
+          prevInternal &&
+          Math.abs(lat - prevInternal.lat) < 1e-6 &&
+          Math.abs(lng - prevInternal.lng) < 1e-6;
+        // Chỉ bay mượt (flyTo) khi tọa độ thay đổi từ bên ngoài (chọn Tỉnh/nút GPS), bỏ qua nếu chính người dùng vừa kéo/click ghim đó.
+        if (!isSameInternalMove) {
           mapInstanceRef.current.flyTo([lat, lng], DEFAULT_ZOOM, {
             duration: 1.2,
           });
         }
-        isInternalMoveRef.current = false;
+      }
+    } else {
+      setCurrentCoords(DEFAULT_CENTER);
+      if (markerRef.current) {
+        markerRef.current.setLatLng(DEFAULT_CENTER);
+      }
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.setView(DEFAULT_CENTER, 13);
       }
     }
   }, [latitude, longitude]);
 
-  // Recenter button click
-  // Toggle Map Layer: Roadmap vs Satellite Hybrid
+  // Chuyển đổi qua lại giữa 2 lớp bản đồ: bản đồ đường phố (roadmap) và ảnh vệ tinh kết hợp tên đường (satellite), không gọi API backend.
   const handleToggleMapLayer = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -243,6 +259,7 @@ export default function LeafletMapPicker({
     setMapLayerType(nextType);
   }, [mapLayerType]);
 
+  // Đưa khung nhìn bản đồ quay về đúng tâm điểm của ghim cửa hàng hiện tại (không gọi API).
   const handleRecenter = useCallback(() => {
     if (mapInstanceRef.current && markerRef.current) {
       const pos = markerRef.current.getLatLng();
@@ -260,7 +277,7 @@ export default function LeafletMapPicker({
         }
       }}
     >
-      {/* Top Header Floating Glassmorphic Overlay */}
+      {/* Thanh nổi góc trên bản đồ: hiển thị nhãn vị trí, tọa độ hiện tại và nút "Về vị trí ghim" */}
       <div className="leaflet-map-overlay-top">
         <div className={`leaflet-map-badge ${hasCoords ? 'gold' : ''}`}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -293,10 +310,10 @@ export default function LeafletMapPicker({
         </button>
       </div>
 
-      {/* Map DOM Element */}
+      {/* Vùng DOM chứa canvas bản đồ Leaflet */}
       <div ref={mapContainerRef} className="leaflet-map-container" />
 
-      {/* Floating Action: Toggle Satellite / Roadmap */}
+      {/* Nút nổi chuyển đổi lớp bản đồ: Đường phố (Roadmap) <-> Vệ tinh (Satellite) */}
       <div className="leaflet-map-floating-actions" role="toolbar" aria-label="Chuyển đổi kiểu bản đồ">
         <button
           type="button"
@@ -313,7 +330,7 @@ export default function LeafletMapPicker({
         </button>
       </div>
 
-      {/* Bottom Hint */}
+      {/* Thanh hướng dẫn thao tác kéo/nhấp ghim phía dưới bản đồ (ẩn ở chế độ chỉ xem) */}
       {!readOnly && (
         <div className="leaflet-map-overlay-bottom">
           <div className="leaflet-map-hint">

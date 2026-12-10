@@ -543,7 +543,7 @@ export const submitStocktake = async (stocktakeId, user) => {
   const updated = await Stocktake.findOneAndUpdate(
     { _id: stocktakeId, status: STOCKTAKE_STATUS.IN_PROGRESS },
     { $set: { status: STOCKTAKE_STATUS.COUNTED, completedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw appError('Phiếu kiểm kê không ở trạng thái đang kiểm.', 409);
   return getStocktake(stocktakeId, user);
@@ -568,7 +568,7 @@ export const cancelStocktake = async (stocktakeId, payload, user) => {
             cancelReason: reason,
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (cancelled) return;
       const exists = await Stocktake.exists({ _id: stocktakeId }).session(session);
@@ -609,7 +609,7 @@ export const approveStocktake = async (stocktakeId, user) => {
       const stocktake = await Stocktake.findOneAndUpdate(
         { _id: stocktakeId, status: STOCKTAKE_STATUS.COUNTED },
         { $set: { status: STOCKTAKE_STATUS.APPROVED, approvedBy: user._id } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       if (!stocktake) throw appError('Phiếu kiểm kê chưa gửi kết quả, đã được xử lý hoặc đã bị hủy.', 409);
       const details = await StocktakeDetail.find({ stocktakeId })

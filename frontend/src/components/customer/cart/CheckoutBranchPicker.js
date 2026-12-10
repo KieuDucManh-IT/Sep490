@@ -6,10 +6,12 @@ import { pendingCheckout, acknowledgeCheckoutHistory, uncertainMessage } from '.
 import { ORDER_TYPES } from '../../../services/cart/cartTypes';
 import { variantStock } from '../../../services/cart/productSelection';
 import { useCartStore } from '../../../stores/useCartStore';
+import { getUserLocation } from '../../../utils/userLocation';
+import { calculateHaversineDistanceKm, formatDistanceLabel } from '../../../utils/geoUtils';
 
 const isRentalItem = (item) => item?.orderType === ORDER_TYPES.RENTAL || item?.orderType === 'rental';
 const EMPTY_ITEMS = [];
-const normalizeActiveBranch = (shop) => {
+const normalizeActiveBranch = (shop, position) => {
   const locationId = shop?.availability?.locationId || shop?.locationId;
   if (!locationId || !/^[0-9a-fA-F]{24}$/.test(String(locationId))) return null;
   if (String(shop.status || '').toUpperCase() !== 'ACTIVE' || shop.isDeleted === true) return null;
@@ -18,6 +20,7 @@ const normalizeActiveBranch = (shop) => {
     locationId: String(locationId),
     name: String(shop.name || 'Chi nhánh'),
     address: String(shop.address || [shop.ward, shop.city].filter(Boolean).join(', ') || ''),
+    distanceKm: position?.isExactGps ? calculateHaversineDistanceKm(position.latitude, position.longitude, shop.latitude, shop.longitude) : null,
   };
 };
 
@@ -29,7 +32,9 @@ export const loadRentalCheckoutBranches = async (productId) => {
     throw new Error(response.message || 'Không thể tải danh sách chi nhánh đang hoạt động.');
   }
   if (response?.success !== true || !Array.isArray(response.data)) return [];
-  return response.data.map(normalizeActiveBranch).filter(Boolean);
+  const position = getUserLocation();
+  return response.data.map(shop => normalizeActiveBranch(shop, position)).filter(Boolean)
+    .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032 */
@@ -81,6 +86,7 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
       locationId: String(branch.locationId),
       name: String(branch.name || 'Chi nhánh'),
       address: String(branch.address || ''),
+      ...(branch.distanceKm != null ? { distanceKm: branch.distanceKm } : {}),
     };
     if (isRentalCheckout) {
       onBranchChange?.(selected);
@@ -99,15 +105,22 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
       }}>Tôi đã kiểm tra lịch sử và chưa có đơn, cho phép đặt lại</button>}
     </div>}
     {isRentalCheckout ? (
-      <div>
-        <span>Chi nhánh nhận đơn: {selectedBranch?.name || 'Chưa chọn chi nhánh'}</span>
+      <div className="cart-branch-picker__rental">
+        <div className="cart-branch-picker__details">
+          <strong>{selectedBranch?.name || 'Chưa chọn chi nhánh'}</strong>
+          {selectedBranch?.address && <span>{selectedBranch.address}</span>}
+          {selectedBranch?.distanceKm != null && <span>Cách bạn khoảng {formatDistanceLabel(selectedBranch.distanceKm)} (đường chim bay)</span>}
+        </div>
         <button type="button" disabled={disabled} onClick={() => open(items[0])}>Chọn / đổi chi nhánh</button>
       </div>
     ) : items.map(item => <div key={item.cartItemId}>
       <span>{item.name} ({item.size} / {item.color}): {item.selectedBranch?.name || 'Chưa chọn chi nhánh'}</span>
       <button type="button" disabled={disabled} onClick={() => open(item)}>Chọn / đổi chi nhánh</button>
     </div>)}
-    {selection && <div>
+    {selection && <div className="cart-branch-picker__selection">
+      {isRentalCheckout && <p className="cart-branch-picker__hint">{selection.branches?.some(branch => branch.distanceKm != null)
+        ? 'Ưu tiên chi nhánh gần bạn. Khoảng cách đường chim bay chỉ mang tính tham khảo; tồn kho được kiểm tra theo ngày thuê.'
+        : 'Chưa có khoảng cách. Cập nhật vị trí GPS ở thanh đầu trang rồi mở lại danh sách để xem chi nhánh gần bạn.'}</p>}
       <label>Chi nhánh cho {isRentalCheckout ? 'đơn thuê' : selection.item.name}
         <select value="" disabled={disabled || !selection.branches} onChange={e => {
           const branch = selection.branches.find(b => String(b.locationId) === e.target.value);
@@ -116,7 +129,7 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
           <option value="">{selection.branches ? 'Chọn chi nhánh' : 'Đang tải chi nhánh...'}</option>
           {(selection.branches || []).map(b => (
             <option value={String(b.locationId)} key={String(b.locationId)}>
-              {b.name}{isRentalCheckout ? '' : ` — còn ${variantStock(b, selection.item.variantId)}`}
+              {b.name}{isRentalCheckout ? (b.distanceKm != null ? ` — khoảng ${formatDistanceLabel(b.distanceKm)}` : ' — chưa có khoảng cách') : ` — còn ${variantStock(b, selection.item.variantId)}`}
             </option>
           ))}
         </select>

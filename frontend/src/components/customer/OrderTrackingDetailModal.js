@@ -29,6 +29,8 @@ import {
   Star,
 } from 'lucide-react';
 import ProductReviewModal from './ProductReviewModal';
+import ConsolidationPanel from '../order/ConsolidationPanel';
+import RentalCancellationSummary from '../order/rental-cancellation-summary';
 import {
   sanitizeTimelineText,
   normalizeShipmentDisplayItems,
@@ -559,7 +561,7 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
             `Trang phục #${idx + 1}`;
 
           const prodSize =
-            item.size || item.variantId?.size || 'M';
+            item.size || item.variantId?.size || 'Chưa cập nhật';
 
           const unitPrice =
             item.rentalPrice ??
@@ -1309,8 +1311,11 @@ export default function OrderTrackingDetailModal({
     (shipment) => shipment?.shipmentType === 'outbound'
   );
   const canCancelSale = !isRental && !saleCancellationBlocked && order.canCancel === true &&
-    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    ['draft', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) &&
     !saleHasOutbound && !order.outboundCreationPending;
+
+  // Đơn thuê đang gom hàng vẫn hủy được, backend chặn khi đã có phiếu gom xuất kho
+  const canCancelRental = isRental && ['confirmed', 'awaiting_stock'].includes(order.rentalStatus);
 
   const orderItems =
     order.items || order.orderDetails || order.details || [];
@@ -1341,7 +1346,7 @@ export default function OrderTrackingDetailModal({
 
     const reason = cancelReason.trim();
 
-    if ((!isRental && !canCancelSale) || (isRental && order.rentalStatus !== 'confirmed')) {
+    if ((!isRental && !canCancelSale) || (isRental && !canCancelRental)) {
       setActionError('Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại.');
       return;
     }
@@ -1559,6 +1564,9 @@ export default function OrderTrackingDetailModal({
             gap: '20px',
           }}
         >
+          {isRental && <RentalCancellationSummary order={order} />}
+          <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
+            status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
           {loading && !trackingData ? (
             <div
               style={{
@@ -1717,8 +1725,8 @@ export default function OrderTrackingDetailModal({
 
                       <TrackingProofAndFailureAlerts
                         deliveryProofImage={latestOutbound.deliveryProofImage}
-                        failureReason={latestOutbound.failureReason}
-                        cancellationReason={latestOutbound.cancellationReason}
+                        failureReason={latestOutbound.shipmentStatus === 'failed' ? latestOutbound.failureReason : null}
+                        cancellationReason={latestOutbound.shipmentStatus === 'cancelled' ? latestOutbound.cancellationReason : null}
                         onImageClick={(img) => setSelectedEvidenceImage(img)}
                       />
 
@@ -1811,6 +1819,8 @@ export default function OrderTrackingDetailModal({
                           ? 'Đang chuyển về shop'
                           : latestReturn.shipmentStatus === 'preparing'
                           ? 'Chờ shipper lấy hàng trả'
+                          : latestReturn.shipmentStatus === 'failed'
+                          ? 'Thu hồi thất bại'
                           : latestReturn.shipmentStatus === 'cancelled'
                           ? 'Vận đơn trả đã hủy'
                           : latestReturn.shipmentStatus}
@@ -1998,7 +2008,7 @@ export default function OrderTrackingDetailModal({
             }}
           >
             <div>
-              {((isRental && order.rentalStatus === 'confirmed') || canCancelSale) && (
+              {(canCancelRental || canCancelSale) && (
                 <button
                   type="button"
                   onClick={() => setViewMode('cancel')}

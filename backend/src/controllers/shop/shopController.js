@@ -1,8 +1,8 @@
 import {
   validateCreateBranchInput,
+  validateAssignManagerInput,
   validateUpdateShopAddressInput,
   validateUpdateShopInfoInput,
-  validateOperatingStatus,
   validateReverseGeocodeQuery,
   validateBranchPerformanceQuery,
 } from '../../validations/shop/shopValidation.js';
@@ -14,12 +14,12 @@ import {
   getShopStatistics,
   getShopDetails,
   toggleShopSuspension,
-  updateOperatingStatus,
   resolveMyShopProfile,
   resolveAssignedBranchForUser,
   updateBranchAddress,
   updateBranchInfo,
   createNewBranch,
+  assignBranchManager,
   removeBranch,
   listEligibleBranchManagers,
 } from '../../services/shop/shopBranchService.js';
@@ -28,8 +28,9 @@ import { resolveReverseGeocode } from '../../services/shop/geoService.js';
 import { processAndUploadShopMedia } from '../../services/shop/shopMediaService.js';
 
 /**
- * Lấy danh sách hồ sơ chi nhánh có phân trang, bộ lọc và tìm kiếm
- * GET /api/shops
+ * [UC-13] Lấy danh sách hồ sơ chi nhánh / cửa hàng có phân trang, lọc theo trạng thái, Tỉnh/Thành, chủ sở hữu và từ khóa tìm kiếm.
+ * - Route: GET /api/shops
+ * - Bước tiếp theo: Truyền tham số query vào shopBranchService.listShopApplications() -> trả JSON { success, total, page, totalPages, data }.
  */
 export const getShopApplications = async (req, res) => {
   try {
@@ -61,6 +62,7 @@ export const getShopApplications = async (req, res) => {
       dueDate,
       quantity,
       onlyAvailable,
+      currentUser: req.user || null,
     });
 
     return res.json({
@@ -80,8 +82,9 @@ export const getShopApplications = async (req, res) => {
 };
 
 /**
- * Lấy số liệu thống kê tổng hợp mạng lưới chi nhánh theo trạng thái
- * GET /api/shops/stats
+ * [UC-13] Lấy số liệu thống kê tổng hợp mạng lưới chi nhánh theo trạng thái hoạt động.
+ * - Route: GET /api/shops/stats
+ * - Bước tiếp theo: Gọi shopBranchService.getShopStatistics() ($facet aggregation) -> trả JSON counts, totalShops, newToday, approvalRate.
  */
 export const getShopStats = async (_req, res) => {
   try {
@@ -105,12 +108,13 @@ export const getShopStats = async (_req, res) => {
 };
 
 /**
- * Xem thông tin chi tiết một chi nhánh theo ID
- * GET /api/shops/:id
+ * [UC-13] Xem thông tin chi tiết một chi nhánh / cửa hàng theo ID.
+ * - Route: GET /api/shops/:id
+ * - Bước tiếp theo: Gọi shopBranchService.getShopDetails(req.params.id) (validate ObjectId + populate ownerId/managerId) -> trả JSON data.
  */
 export const getShopById = async (req, res) => {
   try {
-    const shop = await getShopDetails(req.params.id);
+    const shop = await getShopDetails(req.params.id, req.user || null);
     return res.json({ success: true, data: shop });
   } catch (error) {
     const status = error.statusCode || 500;
@@ -122,8 +126,9 @@ export const getShopById = async (req, res) => {
 };
 
 /**
- * Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh
- * PUT /api/shops/:id/toggle-suspend
+ * [UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED).
+ * - Route: PUT /api/shops/:id/toggle-suspend
+ * - Bước tiếp theo: Gọi shopBranchService.toggleShopSuspension(req.params.id, req.user) -> trả JSON { shopId, status } và thông báo.
  */
 export const toggleSuspendShop = async (req, res) => {
   try {
@@ -147,35 +152,32 @@ export const toggleSuspendShop = async (req, res) => {
 };
 
 /**
- * Cập nhật trạng thái vòng đời hoạt động của gian hàng (Admin)
- * PUT /api/shops/:id/operating-status
+ * [UC-13] Bổ nhiệm Quản lý chi nhánh lần đầu cho chi nhánh mới tạo chưa có quản lý.
+ * - Route: PATCH /api/shops/:id/manager
  */
-export const updateShopOperatingStatus = async (req, res) => {
+export const assignManager = async (req, res) => {
   try {
-    const targetStatus = validateOperatingStatus(req.body.status);
-    const result = await updateOperatingStatus(req.params.id, targetStatus);
+    const { managerId } = validateAssignManagerInput(req.body);
+    const updatedShop = await assignBranchManager(req.params.id, managerId, req.user);
 
     return res.json({
       success: true,
-      message: result.message,
-      data: {
-        shopId: result.shopId,
-        name: result.name,
-        status: result.status,
-      },
+      message: `Đã bổ nhiệm quản lý cho chi nhánh "${updatedShop.name}" thành công.`,
+      data: updatedShop,
     });
   } catch (error) {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Có lỗi xảy ra khi cập nhật trạng thái vận hành.',
+      message: error.message || 'Lỗi khi bổ nhiệm quản lý chi nhánh.',
     });
   }
 };
 
 /**
- * Lấy thông tin gian hàng mặc định của người dùng hoặc hệ thống
- * GET /api/shops/my-shop
+ * [UC-13] Lấy thông tin gian hàng mặc định gắn với tài khoản hiện tại (hoặc gian hàng mặc định của hệ thống).
+ * - Route: GET /api/shops/my-shop
+ * - Bước tiếp theo: Lấy ownerId/managerId/branchId từ query hoặc req.user -> gọi shopBranchService.resolveMyShopProfile() -> trả JSON data.
  */
 export const getMyShop = async (req, res) => {
   try {
@@ -197,8 +199,10 @@ export const getMyShop = async (req, res) => {
 
 
 /**
- * Lấy chi nhánh được chỉ định cho tài khoản đã xác thực
- * GET /api/shops/assigned-branch
+ * [UC-12] Lấy chi nhánh được chỉ định cho tài khoản đã xác thực (Branch Manager / Owner / Admin).
+ * - Route: GET /api/shops/assigned-branch
+ * - Bước tiếp theo: Gọi resolveAssignedBranchForUser({ userId, userRole, branchId }) để truy vấn Shop theo managerId;
+ *   trả về { data: null, assignedBranches: [] } nếu chưa được gán, hoặc trả về chi nhánh đang chọn kèm danh sách assignedBranches.
  */
 export const getAssignedBranch = async (req, res) => {
   try {
@@ -236,8 +240,9 @@ export const getAssignedBranch = async (req, res) => {
 };
 
 /**
- * Cập nhật địa chỉ và vị trí bản đồ số của chi nhánh
- * PUT /api/shops/:id/address
+ * [UC-12] Cập nhật địa chỉ và vị trí bản đồ số của chi nhánh.
+ * - Route: PUT /api/shops/:id/address
+ * - Bước tiếp theo: Validate body qua validateUpdateShopAddressInput() -> gọi updateBranchAddress() kiểm tra quyền và lưu vào Shop -> trả JSON data mới.
  */
 export const updateShopAddress = async (req, res) => {
   try {
@@ -259,8 +264,9 @@ export const updateShopAddress = async (req, res) => {
 };
 
 /**
- * Cập nhật toàn bộ thông tin chi nhánh và quản lý bổ nhiệm
- * PUT /api/shops/:id/info hoặc PUT /api/shops/:id
+ * [UC-12 / UC-13] Cập nhật toàn bộ thông tin chi nhánh (hồ sơ, địa chỉ, ảnh, trạng thái, mã GHN và quản lý bổ nhiệm).
+ * - Route: PUT /api/shops/:id/info hoặc PUT /api/shops/:id
+ * - Bước tiếp theo: Validate payload qua validateUpdateShopInfoInput() -> gọi updateBranchInfo() kiểm tra quyền (chặn BM sửa managerId) & lưu MongoDB -> trả JSON updatedShop.
  */
 export const updateShopInfo = async (req, res) => {
   try {
@@ -282,15 +288,9 @@ export const updateShopInfo = async (req, res) => {
 };
 
 /**
- * Hàm hỗ trợ hạ cấp (deprecated - giữ lại để đảm bảo tương thích mã nguồn)
- */
-export const checkAndDemoteBranchManager = async (_managerId) => {
-  return;
-};
-
-/**
- * Khởi tạo chi nhánh mới trong hệ thống
- * POST /api/shops
+ * [UC-13] Khởi tạo chi nhánh mới trong mạng lưới cửa hàng (có kiểm tra trùng tên & bổ nhiệm Branch Manager 1:1).
+ * - Route: POST /api/shops
+ * - Bước tiếp theo: Validate payload qua validateCreateBranchInput() -> gọi shopBranchService.createNewBranch(validated, req.user) -> trả JSON HTTP 201.
  */
 export const createBranch = async (req, res) => {
   try {
@@ -312,8 +312,9 @@ export const createBranch = async (req, res) => {
 };
 
 /**
- * Xóa mềm chi nhánh khỏi hệ thống (bảo vệ tối thiểu 1 cơ sở)
- * DELETE /api/shops/:id
+ * [UC-13] Xóa mềm chi nhánh khỏi hệ thống (gỡ bỏ Branch Manager đang phụ trách và bảo vệ tối thiểu 1 cơ sở).
+ * - Route: DELETE /api/shops/:id
+ * - Bước tiếp theo: Gọi shopBranchService.removeBranch(req.params.id, req.user) -> trả JSON { deletedId, message }.
  */
 export const deleteBranch = async (req, res) => {
   try {
@@ -334,8 +335,9 @@ export const deleteBranch = async (req, res) => {
 };
 
 /**
- * Lấy danh sách tài khoản đủ điều kiện bổ nhiệm Quản lý chi nhánh
- * GET /api/shops/managers
+ * [UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đủ điều kiện bổ nhiệm (chưa phụ trách chi nhánh nào).
+ * - Route: GET /api/shops/managers
+ * - Bước tiếp theo: Gọi shopBranchService.listEligibleBranchManagers() -> trả JSON { success, data: managers }.
  */
 export const getBranchManagers = async (_req, res) => {
   try {
@@ -355,8 +357,9 @@ export const getBranchManagers = async (_req, res) => {
 };
 
 /**
- * Giải mã tọa độ bản đồ số sang địa giới hành chính
- * GET /api/shops/reverse-geocode
+ * [UC-12 / UC-74] Giải mã tọa độ bản đồ số (lat, lng) sang địa giới hành chính Việt Nam.
+ * - Route: GET /api/shops/reverse-geocode
+ * - Bước tiếp theo: Validate tọa độ qua validateReverseGeocodeQuery() -> gọi geoService.resolveReverseGeocode() (cache -> BigDataCloud -> Photon -> Nominatim) -> trả JSON { source, data }.
  */
 export const reverseGeocodeAddress = async (req, res) => {
   try {
@@ -378,8 +381,9 @@ export const reverseGeocodeAddress = async (req, res) => {
 };
 
 /**
- * Nén và tải ảnh Logo / Ảnh bìa chi nhánh lên Cloudinary
- * POST /api/shops/upload-image
+ * [UC-12 / UC-13] Nén và tải ảnh Logo ('avatar') hoặc Ảnh bìa ('banner') chi nhánh lên Cloudinary (fallback local).
+ * - Route: POST /api/shops/upload-image (sau middleware auth & multer shopUpload)
+ * - Bước tiếp theo: Gọi shopMediaService.processAndUploadShopMedia() -> trả JSON { success, url, public_id, message } về FE.
  */
 export const uploadShopImage = async (req, res, next) => {
   try {
@@ -421,10 +425,10 @@ export const getBranchPerformanceReport = async (req, res) => {
       .toLowerCase()
       .replace(/[\s_-]/g, '');
 
-    if (!['branchmanager', 'admin'].includes(normalizedRole)) {
+    if (normalizedRole !== 'branchmanager') {
       return res.status(403).json({
         success: false,
-        message: 'Chức năng báo cáo hiệu suất chi nhánh chỉ dành cho Quản lý chi nhánh hoặc Ban quản trị.',
+        message: 'Chức năng báo cáo hiệu suất chi nhánh chỉ dành cho Quản lý chi nhánh.',
       });
     }
 

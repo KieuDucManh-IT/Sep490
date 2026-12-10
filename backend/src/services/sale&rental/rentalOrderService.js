@@ -18,6 +18,7 @@ import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.
 
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { HISTORY_STATUSES, operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
@@ -1260,6 +1261,8 @@ export const cancelRentalOrder = async ({
     order.depositStatus = 'refunded';
     order.cancelReason = validation.data.cancelReason;
     order.cancelledAt = new Date();
+    order.fulfillment ||= {};
+    order.fulfillment.cancelledBy = userId;
     order.note = order.note
       ? `${order.note}; Hủy đơn: ${validation.data.cancelReason}`
       : `Hủy đơn: ${validation.data.cancelReason}`;
@@ -1296,6 +1299,7 @@ export const getRentalOrderById = async (orderId) => {
   const order = await RentalOrder.findById(orderId)
     .populate('locationId')
     .populate('customerId', 'name email phone avatar')
+    .populate('fulfillment.cancelledBy', 'FullName Role')
     .lean();
 
   if (!order) {
@@ -1365,10 +1369,10 @@ export const listRentalOrders = async ({
   page = 1,
   limit = 20,
 }) => {
-  const filter = {};
+  const filter = { rentalStatus: customerId && historyStatus !== undefined && !rentalStatus
+    ? { $in: [...HISTORY_STATUSES] } : operationalRentalFilter(rentalStatus) };
   if (customerId) filter.customerId = customerId;
   if (locationId) filter.locationId = locationId;
-  if (rentalStatus) filter.rentalStatus = rentalStatus;
 
   const pagination = normalizeHistoryPagination(page, limit);
   page = pagination.page;
@@ -1383,6 +1387,7 @@ export const listRentalOrders = async ({
     RentalOrder.find(pageFilter)
       .populate('locationId', 'name address')
       .populate('customerId', 'name phone email')
+      .populate('fulfillment.cancelledBy', 'FullName Role')
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)

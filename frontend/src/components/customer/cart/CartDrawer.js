@@ -17,8 +17,10 @@ import './CartDrawer.css';
 
 export default function CartDrawer() {
   const navigate = useNavigate();
-  const { items, isOpen, totalItemCount, closeCart, clearCart } = useCartStore();
+  const { items, isOpen, totalItemCount, closeCart, clearCart, cartError, storageError, hasCorruptStorage, confirmResetCorruptStorage } = useCartStore();
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const hasItems = items && items.length > 0;
 
@@ -28,8 +30,23 @@ export default function CartDrawer() {
   };
 
   const handleConfirmClear = () => {
-    clearCart();
+    const result = clearCart();
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể làm trống giỏ hàng.');
+      return;
+    }
+    setActionError('');
     setIsConfirmClearOpen(false);
+  };
+
+  const handleConfirmReset = () => {
+    const result = confirmResetCorruptStorage();
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể xóa dữ liệu giỏ hàng bị lỗi.');
+      return;
+    }
+    setActionError('');
+    setIsResetModalOpen(false);
   };
 
   return (
@@ -58,7 +75,7 @@ export default function CartDrawer() {
           </div>
 
           <div className="vestora-cart-drawer-header-actions">
-            {hasItems && (
+            {hasItems && !hasCorruptStorage && (
               <button
                 type="button"
                 className="vestora-cart-btn-clear"
@@ -84,7 +101,13 @@ export default function CartDrawer() {
 
         {/* Drawer Body */}
         <div className="vestora-cart-drawer-body">
-          {!hasItems ? (
+          {(cartError || storageError || actionError) && <p role="alert">{actionError || storageError || cartError}</p>}
+          {hasCorruptStorage && (
+            <button type="button" className="vestora-cart-btn-danger" onClick={() => setIsResetModalOpen(true)}>
+              Xóa dữ liệu giỏ bị lỗi
+            </button>
+          )}
+          {!hasItems && !hasCorruptStorage ? (
             <div className="vestora-cart-empty-state" data-testid="cart-empty-state">
               <div className="vestora-cart-empty-icon-wrap">
                 <ShoppingBag size={34} strokeWidth={1.5} />
@@ -119,6 +142,13 @@ export default function CartDrawer() {
         )}
       </aside>
 
+      <ConfirmRemoveModal
+        isOpen={isResetModalOpen}
+        title="Xóa dữ liệu giỏ bị lỗi"
+        message="Dữ liệu giỏ hiện có sẽ bị xóa và không thể khôi phục. Quý khách có muốn tiếp tục?"
+        onConfirm={handleConfirmReset}
+        onCancel={() => setIsResetModalOpen(false)}
+      />
       {/* Modal xác nhận làm trống toàn bộ giỏ */}
       <ConfirmRemoveModal
         isOpen={isConfirmClearOpen}

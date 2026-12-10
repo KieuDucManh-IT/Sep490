@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import ProductReviewModal from './ProductReviewModal';
 import ConsolidationPanel from '../order/ConsolidationPanel';
+import RentalCancellationSummary from '../order/rental-cancellation-summary';
 import {
   sanitizeTimelineText,
   normalizeShipmentDisplayItems,
@@ -560,7 +561,7 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
             `Trang phục #${idx + 1}`;
 
           const prodSize =
-            item.size || item.variantId?.size || 'M';
+            item.size || item.variantId?.size || 'Chưa cập nhật';
 
           const unitPrice =
             item.rentalPrice ??
@@ -1563,6 +1564,7 @@ export default function OrderTrackingDetailModal({
             gap: '20px',
           }}
         >
+          {isRental && <RentalCancellationSummary order={order} />}
           <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
             status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
           {loading && !trackingData ? (

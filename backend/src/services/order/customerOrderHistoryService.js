@@ -4,14 +4,18 @@ import { RentalReturnDetail } from '../../models/sale&rental/RentalReturnDetail.
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
 
+import { REQUEST_STATUS } from '../../utils/rentalStatus.js';
+
 const LABELS = {
-  awaiting_stock: 'Đang gom hàng', confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
+  awaiting_stock: 'Đang gom hàng',
+  [REQUEST_STATUS]: 'Đang chờ cửa hàng xác nhận',
+  confirmed: 'Chờ giao hàng', processing: 'Đang chuẩn bị', shipped: 'Đang giao hàng',
   delivery_failed: 'Giao hàng chưa thành công', renting: 'Đang thuê', overdue: 'Quá hạn trả',
   returning: 'Đang trả hàng', partially_returned: 'Trả một phần', returned: 'Đã hoàn tất',
   completed: 'Đã nhận hàng', cancelled: 'Đã hủy',
 };
 const STATUSES = {
-  rental: ['awaiting_stock', 'confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
+  rental: [REQUEST_STATUS, 'awaiting_stock', 'confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
   sale: ['awaiting_stock', 'confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
 };
 const RENTAL_HISTORY_GROUPS = {
@@ -27,6 +31,10 @@ const SALE_HISTORY_GROUPS = {
 
 export function resolveCustomerOrderStatus(order, type, shipments = [], completedRentalStatus = null, rentalQuantity = 0) {
   let raw = type === 'rental' ? order.rentalStatus : order.orderStatus;
+  // Approval and stock collection precede shipping, even with stale shipment records.
+  if (type === 'rental' && [REQUEST_STATUS, 'awaiting_stock'].includes(raw)) {
+    return { id: raw, text: LABELS[raw], chipClass: raw };
+  }
   // Completed orders stay terminal even when legacy receipt details are incomplete.
   if (type === 'rental' && !['cancelled', 'draft', 'returned', 'completed'].includes(raw) && completedRentalStatus) {
     raw = completedRentalStatus;

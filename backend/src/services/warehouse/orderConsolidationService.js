@@ -4,6 +4,7 @@
 // File này chỉ dùng model và service kho cấp thấp, không import service đơn hàng hay điều chuyển
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
+import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
@@ -13,7 +14,7 @@ import { createNotification } from '../system/notificationService.js';
 import { getAvailable, getBalances, sumAvailable } from './balanceQueryService.js';
 import { buildConsolidationPlan } from './consolidationPlanRules.js';
 import { adjustOrderReservation } from './itemStateService.js';
-import { orderError, raiseRentalHold } from './orderStockService.js';
+import { orderError, raiseRentalHold, releaseReserved } from './orderStockService.js';
 import { checkRentalAvailability, checkSalesAvailability } from './productInventoryHelper.js';
 import { RENTAL_TURNAROUND_DAYS } from './rentalScheduleRules.js';
 import { makeCode } from './shared/codes.js';
@@ -206,13 +207,21 @@ const holdAtStore = async ({ locationId, variantId, quantity }, session) => {
 };
 
 // Tạo phiếu chuyển tự duyệt cho từng nơi lấy và giữ hàng ở nơi đó, chạy chung transaction với đơn
-export const holdConsolidationSources = async ({ plan, locations, order, orderType, session }) => {
+export const holdConsolidationSources = async ({ plan, locations, order, orderType, session, preheldOrderId = null, approvedBy = null }) => {
   const typeOf = new Map(locations.map((place) => [place.locationId, place.type]));
   const created = [];
   const now = new Date();
   for (const group of plan.transfers) {
     const fromStore = typeOf.get(group.fromLocationId) === 'store';
     for (const item of group.items) {
+      if (preheldOrderId) {
+        const hold = await InventoryReservation.findOne({ orderId: preheldOrderId, orderType: 'transfer',
+          locationId: group.fromLocationId, variantId: item.variantId, status: 'active', quantity: item.quantity }).session(session);
+        if (!hold) throw orderError(409, 'Phần hàng giữ cho yêu cầu gom không còn khớp.', 'ERR_CONSOLIDATION_HOLD');
+        continue;
+      }
+      if (!fromStore) await InventoryBalance.updateMany({ locationId: group.fromLocationId, variantId: item.variantId },
+        { $inc: { scheduleVersion: 1 } }, { session });
       if (fromStore) {
         await holdAtStore(
           { locationId: group.fromLocationId, variantId: item.variantId, quantity: item.quantity },
@@ -231,7 +240,8 @@ export const holdConsolidationSources = async ({ plan, locations, order, orderTy
       direction: fromStore ? 'branch_to_branch' : 'central_to_branch',
       fromLocationId: group.fromLocationId,
       toLocationId: order.locationId,
-      createdBy: order.customerId,
+      createdBy: approvedBy || order.customerId,
+      approvedBy,
       approvedAt: now,
       status: 'approved',
       sourceOrderType: orderType,
@@ -244,7 +254,11 @@ export const holdConsolidationSources = async ({ plan, locations, order, orderTy
       quantityRequested: item.quantity,
       quantityApproved: item.quantity,
     })), { session });
-    await InventoryReservation.insertMany(group.items.map((item) => ({
+    if (preheldOrderId) {
+      await InventoryReservation.updateMany({ orderId: preheldOrderId, orderType: 'transfer', status: 'active',
+        locationId: group.fromLocationId, variantId: { $in: group.items.map(item => item.variantId) } },
+      { $set: { orderId: transfer._id } }, { session });
+    } else await InventoryReservation.insertMany(group.items.map((item) => ({
       variantId: item.variantId,
       locationId: group.fromLocationId,
       orderType: 'transfer',
@@ -272,6 +286,19 @@ export const releaseSourceStoreHold = async (transfer, details, session) => {
 
 // Hủy các phiếu gom của đơn và nhả hàng đã giữ, đã có phiếu xuất kho thì không cho hủy
 export const cancelOrderConsolidation = async (order, session) => {
+  if (order.fulfillment?.requestStatus === 'requested' ||
+      (!order.fulfillment?.requestStatus && order.fulfillment?.approvedAt && order.fulfillment?.sources?.length)) {
+    const held = await InventoryReservation.find({ orderId: order._id, orderType: 'transfer', status: 'active' }).session(session);
+    const locations = await InventoryLocation.find({ _id: { $in: held.map(row => row.locationId) } }).session(session).lean();
+    for (const row of held) {
+      if (locations.some(location => idOf(location) === idOf(row.locationId) && location.type === 'store')) {
+        await adjustOrderReservation({ locationId: row.locationId, variantId: row.variantId, quantity: -row.quantity }, session);
+      }
+    }
+    await InventoryReservation.updateMany({ orderId: order._id, orderType: 'transfer', status: 'active' },
+      { $set: { status: 'released' } }, { session });
+    order.fulfillment.requestStatus = 'cancelled';
+  }
   const transfers = await StockTransfer.find({ sourceOrderId: order._id }).session(session);
   if (transfers.some((transfer) => DONE_TRANSFER_STATUSES.includes(transfer.status))) {
     throw orderError(
@@ -292,17 +319,18 @@ export const cancelOrderConsolidation = async (order, session) => {
 };
 
 // Giữ hàng của đơn ở chi nhánh giao cho số món đạt vừa nhận qua phiếu gom
-const holdArrivedStock = async ({ order, orderType, detail, quantity }, session) => {
+const holdArrivedStock = async ({ order, orderType, detail, quantity, sourceTransferId }, session) => {
   const rental = orderType === 'RentalOrder';
   await InventoryReservation.create([{
     variantId: detail.variantId,
     locationId: order.locationId,
     orderType: rental ? 'rental' : 'sale',
     orderId: order._id,
+    sourceTransferId,
     quantity,
     startDate: rental ? order.startDate : null,
     dueDate: rental ? order.dueDate : null,
-    turnaroundDays: rental ? RENTAL_TURNAROUND_DAYS : undefined,
+    turnaroundDays: rental ? (order.fulfillment?.approvedAt ? 0 : RENTAL_TURNAROUND_DAYS) : undefined,
     reservedAt: new Date(),
   }], { session });
   if (rental) {
@@ -318,7 +346,20 @@ const holdArrivedStock = async ({ order, orderType, detail, quantity }, session)
   }
 };
 
-// Gọi khi chi nhánh giao chốt nhận một phiếu gom: giữ số vừa nhận cho đơn và kiểm đơn đã đủ hàng chưa
+// Rebuild this receipt's rental hold in the same transaction as receipt amendments.
+export const releaseArrivedRentalHold = async (transfer, session) => {
+  if (transfer.sourceOrderType !== 'RentalOrder') return;
+  const held = await InventoryReservation.find({ orderId: transfer.sourceOrderId, sourceTransferId: transfer._id,
+    orderType: 'rental', status: 'active' }).session(session).lean();
+  if (!held.length) return;
+  const quantities = new Map();
+  for (const row of held) quantities.set(idOf(row.variantId), (quantities.get(idOf(row.variantId)) || 0) + row.quantity);
+  quantities.datedBookings = held;
+  await InventoryReservation.updateMany({ _id: { $in: held.map(row => row._id) } }, { $set: { status: 'released' } }, { session });
+  await releaseReserved({ locationId: transfer.toLocationId, reservedByVariant: quantities }, session);
+};
+
+// Gọi khi chi nhánh nhận một phần hoặc chốt phiếu: giữ số đã nhận và chỉ xác nhận đơn khi tất cả phiếu hoàn tất.
 // Trả về thông tin để gửi thông báo sau khi transaction xong
 export const onOrderTransferCompleted = async ({ transfer, details, session }) => {
   const Model = ORDER_MODELS[transfer.sourceOrderType];
@@ -328,8 +369,11 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
   if (!order || order[statusField] !== 'awaiting_stock') return null;
   for (const detail of details) {
     const good = Math.max(0, (detail.quantityReceived || 0) - (detail.quantityDamaged || 0));
-    if (good > 0) {
-      await holdArrivedStock({ order, orderType: transfer.sourceOrderType, detail, quantity: good }, session);
+    const held = await InventoryReservation.find({ orderId: order._id, sourceTransferId: transfer._id,
+      variantId: detail.variantId, status: 'active' }).session(session).lean();
+    const additional = good - held.reduce((sum, row) => sum + row.quantity, 0);
+    if (additional > 0) {
+      await holdArrivedStock({ order, orderType: transfer.sourceOrderType, detail, quantity: additional, sourceTransferId: transfer._id }, session);
     }
   }
   const transfers = await StockTransfer.find({ sourceOrderId: order._id, status: { $ne: 'cancelled' } })

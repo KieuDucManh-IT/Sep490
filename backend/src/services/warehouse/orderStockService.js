@@ -195,7 +195,7 @@ export const createOrderStockService = ({
   // Giữ chỗ cho đơn thuê theo ngày
   // Hai đơn không trùng ngày thì dùng chung được một món, có tính ngày nghỉ giữa hai lần thuê
   // Tăng scheduleVersion để hai người đặt cùng lúc phải chờ nhau
-  const reserveRentalStock = async ({ locationId, startDate, dueDate, lines }, session) => {
+  const reserveRentalStock = async ({ locationId, startDate, dueDate, lines, turnaroundDays = RENTAL_TURNAROUND_DAYS }, session) => {
     requireSession(session);
     const now = new Date();
     const reserved = [];
@@ -274,10 +274,10 @@ export const createOrderStockService = ({
 
       const availableQuantity = computePeriodAvailability({
         pool,
-        bookings: ctx.rentalBookings,
+        bookings: turnaroundDays === 0 ? ctx.rentalBookings.map(booking => ({ ...booking, turnaroundDays: 0 })) : ctx.rentalBookings,
         startDate,
         dueDate,
-        turnaroundDays: RENTAL_TURNAROUND_DAYS,
+        turnaroundDays,
         now,
       });
 
@@ -299,7 +299,7 @@ export const createOrderStockService = ({
           quantity: line.quantity,
           startDate,
           dueDate,
-          turnaroundDays: RENTAL_TURNAROUND_DAYS,
+          turnaroundDays,
           isInFlight: false,
         },
       ];
@@ -351,9 +351,9 @@ export const createOrderStockService = ({
   };
 
   // Giữ chỗ cho đơn, có ngày thuê thì tính theo lịch, không có thì giữ luôn
-  const reserveStock = async ({ locationId, lines, startDate = null, dueDate = null }, session) => {
+  const reserveStock = async ({ locationId, lines, startDate = null, dueDate = null, turnaroundDays = RENTAL_TURNAROUND_DAYS }, session) => {
     if (startDate && dueDate) {
-      return reserveRentalStock({ locationId, startDate, dueDate, lines }, session);
+      return reserveRentalStock({ locationId, startDate, dueDate, lines, turnaroundDays }, session);
     }
     requireSession(session);
     const reserved = [];

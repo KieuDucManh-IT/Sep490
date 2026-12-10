@@ -1,3 +1,4 @@
+import { OPERATIONAL_STATUSES, REQUEST_STATUS } from '../../utils/rentalStatus.js';
 const MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const AVAILABILITY = ['AVAILABLE', 'PARTIAL', 'UNAVAILABLE'];
 const REASONS = ['EVENT_TIME_MISSING', 'EVENT_LINK_MISSING', 'SOURCE_COVERAGE_INCOMPLETE', 'INVALID_AMOUNT', 'INVENTORY_SOURCE_CONFLICT'];
@@ -58,6 +59,7 @@ export function calculateReturningRate(returning, unique) {
 const amount = (value) => { const parsed = integer(value); return parsed === null ? null : Number(parsed); };
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-003 */
 const percent = (value) => typeof value === 'number' && Number.isFinite(value) && /^-?\d+(\.\d{1,2})?$/.test(String(value)) ? value : null;
+const flag = (value) => typeof value === 'boolean' ? value : null;
 const text = (value) => typeof value === 'string' ? value : null;
 const id = (value) => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value) ? value.toLowerCase() : null;
 const timestamp = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
@@ -105,7 +107,7 @@ const changes = (value) => metricMap(value, percent);
 const baselines = (value) => metricMap(value, flag);
 const metadata = (value) => metricMap(value, META);
 const BREAKDOWN = {
-  rental: Object.fromEntries(['draft', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'].map((key) => [key, amount])),
+  rental: Object.fromEntries([...OPERATIONAL_STATUSES, REQUEST_STATUS].map((key) => [key, amount])),
   sales: Object.fromEntries(['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'].map((key) => [key, amount])),
 };
 const DATA = {

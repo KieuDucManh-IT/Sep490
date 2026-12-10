@@ -46,6 +46,7 @@ import {
 import {
   startWalletReconcileJob,
 } from "./src/jobs/walletReconcileJob.js";
+import { startRentalFulfillmentJob } from "./src/jobs/rental-fulfillment-job.js";
 
 import {
   startShipmentSyncJob,
@@ -170,6 +171,7 @@ async function startServer() {
     await WalletTransaction.init();
 
     startWalletReconcileJob();
+    startRentalFulfillmentJob();
     startShipmentSyncJob();
     syncAllProductRatings().catch(() => {});
     if (process.env.GHN_API_TOKEN) {

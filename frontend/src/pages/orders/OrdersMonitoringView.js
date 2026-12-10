@@ -17,6 +17,7 @@ import BranchSidebar from '../../components/BranchSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import OrderFilterBar, { OrderPagination } from './OrderFilterBar';
 import OrderKpiCards from './OrderKpiCards';
+import RentalPriorityAudit from '../../components/order/rental-priority-audit';
 import RentalOrderDetailModal from './RentalOrderDetailModal';
 import SaleOrderDetailModal from './SaleOrderDetailModal';
 import { useOrders } from './useOrders';
@@ -69,6 +70,8 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
       const m = metrics || {};
       return [
         { key: 'all', label: 'Tất Cả', count: m.total },
+        { key: 'requested', label: 'Chờ duyệt ' },
+        { key: 'awaiting_stock', label: 'Đang gom hàng' },
         { key: 'confirmed', label: 'Chờ Giao Hàng', count: m.confirmed },
         { key: 'renting', label: 'Đang Cho Thuê', count: m.renting },
         { key: 'overdue', label: 'Quá Hạn Trả', count: m.overdue },
@@ -171,6 +174,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
             </div>
 
             {/* Clean KPI Cards */}
+            {type === 'rental' && !isBranch && <RentalPriorityAudit />}
             <OrderKpiCards
               type={type}
               metrics={metrics}

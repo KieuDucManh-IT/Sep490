@@ -24,6 +24,7 @@ const formatDateHeader = (dateStr) => {
 export default function MessageList({
   messages,
   currentUserId,
+  isCustomerView,
   hasMore,
   isLoadingMore,
   onLoadMore,
@@ -109,6 +110,7 @@ export default function MessageList({
             <MessageItem
               message={msg}
               currentUserId={currentUserId}
+              isCustomerView={isCustomerView}
               onImageClick={onImageClick}
             />
           </React.Fragment>

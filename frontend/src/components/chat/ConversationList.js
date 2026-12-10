@@ -92,7 +92,12 @@ export default function ConversationList({
             let otherUserId = '';
             if (isCustomerView) {
               // Đối diện là Shop Manager hoặc Shop Owner
-              otherUserId = conv.shopId?.managerId || conv.shopId?.ownerId || '';
+              otherUserId =
+                conv.shopId?.managerId?._id ||
+                conv.shopId?.managerId ||
+                conv.shopId?.ownerId?._id ||
+                conv.shopId?.ownerId ||
+                '';
             } else {
               // Đối diện là Customer
               otherUserId = conv.customerId?._id || conv.customerId;

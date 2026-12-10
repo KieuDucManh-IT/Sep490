@@ -212,13 +212,12 @@ export async function isolateGarmentImage(imageUrl, category = 'upper_body') {
     return garmentIsolationCache.get(imageUrl);
   }
 
-  const replicate = getReplicateClient();
   try {
     console.log('[TryOnService] [isolateGarmentImage] Bóc tách trang phục bằng AI BiRefNet:', imageUrl);
     const birefnetVersion =
-      'lucataco/birefnet:959550b07e5c544b82d029580e0c804f86d84a3c1032cf05d3cf55ff1153cfb5';
+      'men1scus/birefnet:f74986db0355b58403ed20963af156525e2891ea3c2d499bfbfb2a28cd87c5d7';
 
-    const output = await replicate.run(birefnetVersion, {
+    const output = await safeReplicateRun(birefnetVersion, {
       input: {
         image: imageUrl,
       },

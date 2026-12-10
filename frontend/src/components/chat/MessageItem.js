@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, CheckCheck } from 'lucide-react';
+import { Check, CheckCheck, AlertCircle } from 'lucide-react';
 import ProductReferenceCard from './ProductReferenceCard';
 
 const formatTime = (dateStr) => {
@@ -11,14 +11,23 @@ const formatTime = (dateStr) => {
 export default function MessageItem({
   message,
   currentUserId,
+  isCustomerView,
   onImageClick,
 }) {
   const senderId = message.senderId?._id || message.senderId;
-  const isMine = String(senderId) === String(currentUserId);
+  const hasSenderRole = typeof message.senderRole === 'string' && message.senderRole !== 'system';
+  const isMine =
+    typeof isCustomerView === 'boolean' && hasSenderRole
+      ? isCustomerView
+        ? message.senderRole === 'customer'
+        : message.senderRole !== 'customer'
+      : Boolean(senderId && currentUserId) && String(senderId) === String(currentUserId);
   const isSystem = message.messageType === 'SYSTEM' || message.senderRole === 'system';
 
   const senderName = message.senderId?.FullName || 'Người dùng';
   const senderAvatar = message.senderId?.Avatar || '';
+
+  const isFailed = message.status === 'FAILED';
 
   // Kiểm tra trạng thái đã xem
   const isRead =
@@ -68,6 +77,7 @@ export default function MessageItem({
 
       <div
         className={`chat-msg-bubble ${isOnlyImages ? 'bubble-only-images' : ''}`}
+        style={isFailed ? { opacity: 0.85, border: '1px solid #ef4444' } : undefined}
       >
         {/* Thẻ sản phẩm nếu có */}
         {hasProduct && (
@@ -86,8 +96,8 @@ export default function MessageItem({
           />
         )}
 
-        {/* Nội dung tin nhắn văn bản */}
-        {hasContent && (
+        {/* Nội dung tin nhắn văn bản (ẩn nội dung gốc nếu gửi thất bại do vi phạm) */}
+        {hasContent && !isFailed && (
           <div className="chat-msg-text">{message.content}</div>
         )}
 
@@ -112,8 +122,13 @@ export default function MessageItem({
         <div className={`chat-msg-time-status ${isOnlyImages ? 'overlay-status' : ''}`}>
           <span>{formatTime(message.createdAt)}</span>
           {isMine && (
-            <span title={isRead ? 'Đã xem' : 'Đã gửi'} className="chat-status-icon">
-              {isRead ? (
+            <span
+              title={isFailed ? 'Không gửi được' : isRead ? 'Đã xem' : 'Đã gửi'}
+              className="chat-status-icon"
+            >
+              {isFailed ? (
+                <AlertCircle size={14} color="#fca5a5" />
+              ) : isRead ? (
                 <CheckCheck size={14} className="status-read" />
               ) : (
                 <Check size={14} className="status-sent" />
@@ -121,6 +136,11 @@ export default function MessageItem({
             </span>
           )}
         </div>
+        {isFailed && (
+          <div style={{ fontSize: '11px', color: '#fecaca', marginTop: '4px' }}>
+            Không gửi được{message.errorMessage ? `: ${message.errorMessage}` : ''}
+          </div>
+        )}
       </div>
     </div>
   );

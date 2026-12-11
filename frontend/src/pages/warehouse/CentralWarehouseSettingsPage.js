@@ -7,18 +7,11 @@ import WarehousePageLayout from './shared/WarehousePageLayout';
 const toForm = (warehouse) => ({
   name: warehouse?.name || '',
   address: warehouse?.address || '',
-  maxCapacity: warehouse?.maxCapacity ?? '',
   note: warehouse?.note || '',
 });
 
-/** Lỗi ngay trên form trước khi gửi: sức chứa là số nguyên dương, không nhỏ hơn số đang chứa. */
-const validate = (form, currentQuantity) => {
-  if (!form.name.trim()) return 'Vui lòng nhập tên kho.';
-  const capacity = Number(form.maxCapacity);
-  if (form.maxCapacity === '' || !Number.isInteger(capacity) || capacity <= 0) return 'Sức chứa tối đa phải là số nguyên dương.';
-  if (capacity < currentQuantity) return `Sức chứa tối đa không được nhỏ hơn số lượng đang chứa (${currentQuantity} cái).`;
-  return '';
-};
+// Kho tổng không có sức chứa riêng, sức chứa đặt ở từng kệ
+const validate = (form) => (form.name.trim() ? '' : 'Vui lòng nhập tên kho.');
 
 /**
  * "Thiết lập kho tổng" (TASK-014 A1): Quản lý kho chỉ sửa thông tin kho tổng duy nhất.
@@ -55,7 +48,7 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
   const submit = async (event) => {
     event.preventDefault();
     setNotice('');
-    const message = validate(form, currentQuantity);
+    const message = validate(form);
     if (message) { setError(message); return; }
     setSaving(true);
     setError('');
@@ -63,7 +56,6 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
       await inventoryLocationService.update(warehouse._id, {
         name: form.name.trim(),
         address: form.address.trim(),
-        maxCapacity: Number(form.maxCapacity),
         note: form.note.trim(),
       });
       setNotice('Đã lưu thông tin kho tổng.');
@@ -75,9 +67,6 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
       setSaving(false);
     }
   };
-
-  const capacity = Number(warehouse?.maxCapacity) || 0;
-  const percent = capacity ? Math.round((currentQuantity / capacity) * 100) : null;
 
   return (
     <WarehousePageLayout>
@@ -93,8 +82,6 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
         <>
           <KpiCards items={[
             { key: 'current', label: 'Đang chứa', value: currentQuantity, unit: 'cái' },
-            { key: 'capacity', label: 'Sức chứa tối đa', value: warehouse.maxCapacity ?? '—', unit: warehouse.maxCapacity ? 'cái' : '' },
-            { key: 'percent', label: 'Đã dùng', value: percent == null ? '—' : `${percent}%`, tone: percent > 95 ? 'danger' : percent >= 80 ? 'warn' : 'default' },
           ]} />
           <section className="wm-panel">
             <Form onSubmit={submit}>
@@ -115,14 +102,6 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
                   <Form.Group controlId="central-name">
                     <Form.Label>Tên kho</Form.Label>
                     <Form.Control required maxLength={160} value={form.name} onChange={set('name')} disabled={readOnly} />
-                  </Form.Group>
-                </Col>
-                <Col md={6}>
-                  <Form.Group controlId="central-capacity">
-                    <Form.Label>Sức chứa tối đa (cái)</Form.Label>
-                    <Form.Control required type="number" min={Math.max(1, currentQuantity)} step="1"
-                      value={form.maxCapacity} onChange={set('maxCapacity')} disabled={readOnly} />
-                    <Form.Text>Không nhỏ hơn số đang chứa ({currentQuantity} cái).</Form.Text>
                   </Form.Group>
                 </Col>
                 <Col md={12}>

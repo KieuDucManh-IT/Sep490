@@ -18,7 +18,8 @@ import { adjustOrderReservation } from './itemStateService.js';
 import { orderError, raiseRentalHold, releaseReserved } from './orderStockService.js';
 import { checkRentalAvailability, checkSalesAvailability } from './productInventoryHelper.js';
 import { RENTAL_TURNAROUND_DAYS } from './rentalScheduleRules.js';
-import { heldForTransfersByVariant, releaseTransferHold } from './transferForwardService.js';
+import { heldForTransfersByVariant } from './transferForwardService.js';
+import { releaseAllHolds } from './transferHoldService.js';
 
 // Đơn thuê cần gom hàng thì ngày bắt đầu phải cách hôm nay ít nhất từng này ngày
 export const CONSOLIDATION_RENTAL_LEAD_DAYS = 3;
@@ -320,26 +321,9 @@ export const releaseOrderHolds = async (order, session) => {
   );
 };
 
-// Số chi nhánh lấy đang giữ cho một dòng phiếu: chưa xác nhận là số yêu cầu, sau đó là số đồng ý giao
-const storeHeldQuantity = (transfer, detail) => (transfer.status === 'requested'
-  ? detail.quantityRequested : detail.quantityApproved) || 0;
-
 // Phiếu lấy hàng do quản lý kho điều phối: phiếu gom của đơn hoặc phiếu con của yêu cầu bổ sung
 export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId)
   || transfer?.childKind === 'dispatch';
-
-// Nhả phần quantityReserved đã tăng ở chi nhánh lấy, dùng khi phiếu lấy hàng xuất kho hoặc bị hủy
-export const releaseSourceStoreHold = async (transfer, details, session) => {
-  if (!isDispatchedSource(transfer) || transfer.direction !== 'branch_to_branch') return;
-  for (const detail of details) {
-    const quantity = storeHeldQuantity(transfer, detail);
-    if (quantity > 0) {
-      await adjustOrderReservation({
-        locationId: transfer.fromLocationId, variantId: detail.variantId, quantity: -quantity,
-      }, session);
-    }
-  }
-};
 
 // Hủy các phiếu gom của đơn và nhả hàng đã giữ (cả phần giữ theo id đơn), đã có phiếu xuất thì không cho hủy
 export const cancelOrderConsolidation = async (order, session) => {
@@ -366,8 +350,7 @@ export const cancelOrderConsolidation = async (order, session) => {
   }
   for (const transfer of transfers.filter((row) => !['cancelled', 'rejected'].includes(row.status))) {
     const details = await StockTransferDetail.find({ transferId: transfer._id }).session(session);
-    await releaseSourceStoreHold(transfer, details, session);
-    await releaseTransferHold(transfer._id, 'released', session);
+    await releaseAllHolds(transfer, details, session);
     transfer.status = 'cancelled';
     transfer.cancelledAt = new Date();
     transfer.cancelReason = `Hủy theo đơn ${order.orderCode}`;

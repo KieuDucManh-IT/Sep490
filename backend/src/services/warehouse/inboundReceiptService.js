@@ -55,10 +55,9 @@ const SUPPLIER_RECEIPT = { receiptType: 'supplier' };
 const NOT_ASSIGNED_MESSAGE = 'Phiếu này chưa được giao cho bạn.';
 
 const capacityOf = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
-const sum = (rows, field) => rows.reduce((total, row) => total + (row[field] || 0), 0);
 
 const receiptPopulation = [
-  { path: 'locationId', select: 'code name maxCapacity' },
+  { path: 'locationId', select: 'code name' },
   { path: 'supplierId', select: 'supplierCode name' },
   { path: 'createdBy', select: 'FullName Email' },
   { path: 'assignedStaffId', select: 'FullName Email' },
@@ -105,7 +104,7 @@ const getPhysicalCapacity = async (locationId, session = null) => {
   const location = await InventoryLocation.findById(locationId).session(session).lean();
   if (!location) throw appError('Không tìm thấy kho/cửa hàng.', 404);
   const storageLocations = await StorageLocation.find({ locationId })
-    .select('_id parentStorageId maxCapacity type status')
+    .select('_id code parentStorageId maxCapacity type status')
     .session(session)
     .lean();
   const storageById = new Map(storageLocations.map((storage) => [String(storage._id), storage]));
@@ -121,30 +120,6 @@ const getPhysicalCapacity = async (locationId, session = null) => {
     if (row._id) addToStorageChain(usedByStorage, storageById, String(row._id), quantity);
   }
   return { location, storageLocations, storageById, usedByStorage, used };
-};
-
-// Tính chỗ mà các phiếu nhập khác đang chiếm
-const getOpenCommitment = async (locationId, excludeReceiptId = null, session = null) => {
-  const query = { locationId, status: { $in: OPEN_STATUSES } };
-  if (excludeReceiptId) query._id = { $ne: excludeReceiptId };
-  const receipts = await InboundReceipt.find(query).select('_id status').session(session).lean();
-  if (!receipts.length) return 0;
-  const details = await InboundReceiptDetail.aggregate([
-    { $match: { receiptId: { $in: receipts.map((receipt) => receipt._id) } } },
-    {
-      $group: {
-        _id: '$receiptId',
-        expected: { $sum: '$quantityExpected' },
-        received: { $sum: { $max: ['$quantityReceived', 0] } },
-      },
-    },
-  ]).session(session);
-  const receiptById = new Map(receipts.map((receipt) => [String(receipt._id), receipt]));
-  return details.reduce((total, detail) => {
-    const receipt = receiptById.get(String(detail._id));
-    if (receipt.status === RECEIPT_STATUS.AWAITING_RECEIVING) return total + detail.expected;
-    return total + detail.received;
-  }, 0);
 };
 
 // Đọc phiếu
@@ -412,8 +387,8 @@ const assertShelvesValid = async (receipt, toStore, session) => {
   }
 };
 
-// Kiểm tra kệ và kho còn đủ chỗ không, tính cả phiếu nhập khác đang mở
-const assertReceiptCapacity = async (receipt, toStore, snapshot, session) => {
+// Kiểm tra từng kệ và các cấp cha còn đủ chỗ không, kho tổng không còn sức chứa riêng
+const assertReceiptCapacity = (toStore, snapshot) => {
   const addedByStorage = new Map();
   for (const line of toStore) {
     addToStorageChain(addedByStorage, snapshot.storageById, String(line.storageId), line.quantity);
@@ -426,12 +401,6 @@ const assertReceiptCapacity = async (receipt, toStore, snapshot, session) => {
     if (used + addedByStorage.get(id) > limit) {
       throw appError(`Không đủ sức chứa tại ${storage.code}: còn ${Math.max(0, limit - used)} cái.`, 409);
     }
-  }
-  const otherCommitted = await getOpenCommitment(receipt.locationId, receipt._id, session);
-  const locationLimit = capacityOf(snapshot.location.maxCapacity);
-  if (snapshot.used + otherCommitted + sum(toStore, 'quantity') > locationLimit) {
-    const left = Math.max(0, locationLimit - snapshot.used - otherCommitted);
-    throw appError(`Không đủ sức chứa toàn kho: còn ${left} cái.`, 409);
   }
 };
 
@@ -482,17 +451,19 @@ export const putawayReceipt = async (receiptId, payload, user) => {
       if (String(receipt.assignedStaffId) !== String(user._id)) throw appError(NOT_ASSIGNED_MESSAGE, 403);
       const details = await InboundReceiptDetail.find({ receiptId }).session(session);
       const allocations = validatePutaway(payload, details.map((item) => String(item._id)));
-      const { lines, toStore } = buildPutawayPlan(details, allocations);
-      const snapshot = await getPhysicalCapacity(receipt.locationId, session);
-      await assertShelvesValid(receipt, toStore, session);
-      await assertReceiptCapacity(receipt, toStore, snapshot, session);
       const variants = await ProductVariant.find({
-        _id: { $in: toStore.map((line) => line.detail.variantId) },
+        _id: { $in: details.map((detail) => detail.variantId) },
       })
         .select('sku')
         .session(session)
         .lean();
       const skuByVariant = new Map(variants.map((variant) => [String(variant._id), variant.sku]));
+      // Câu lỗi phân bổ in SKU cho dễ đọc
+      const labelOf = (detail) => skuByVariant.get(String(detail.variantId)) || String(detail.variantId);
+      const { lines, toStore } = buildPutawayPlan(details, allocations, labelOf);
+      const snapshot = await getPhysicalCapacity(receipt.locationId, session);
+      await assertShelvesValid(receipt, toStore, session);
+      assertReceiptCapacity(toStore, snapshot);
       for (const line of toStore) {
         const sku = skuByVariant.get(String(line.detail.variantId));
         await storeOnShelf({ receipt, line, sku, user, session });

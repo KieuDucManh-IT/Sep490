@@ -4,13 +4,11 @@ import { Category } from '../../models/masterdata/Category.js';
 import { ProductImage } from '../../models/masterdata/ProductImages.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { validateProduct } from '../../validations/masterdata/productValidation.js';
-import { validateProductVariant } from '../../validations/masterdata/productVariantValidation.js';
-import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
-import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
-import { InboundReceiptDetail } from '../../models/warehouse/inbound/InboundReceiptDetail.js';
 import { enrichProductsWithInventory } from '../warehouse/productInventoryHelper.js';
 import { normalizeColorKey } from './productImageHelper.js';
 import { hasRequiredPrices } from './productPricing.js';
+import { buildVariantSku } from './skuRules.js';
+import { hasStockForVariants } from '../warehouse/shared/stockPresence.js';
 
 const imageError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const populateProduct = (query) => query.populate('categoryId').lean();
@@ -110,46 +108,11 @@ const withImages = async (product) => {
   return { ...product, images };
 };
 
-const skuPart = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
-const buildVariantSku = async (productCode, variant, excludeId = null) => {
-  const attributes = variant.attributes && typeof variant.attributes === 'object' ? Object.entries(variant.attributes).map(([key, value]) => `${key}-${value}`) : [];
-const descriptor = [variant.color, variant.size, ...attributes].map(skuPart).filter(Boolean).join('-');
-if (!descriptor) throw imageError('Biến thể cần có màu sắc, kích thước hoặc thuộc tính để tạo SKU tự động.');
-  const base = `${skuPart(productCode)}-${descriptor}`.slice(0, 90).replace(/-+$/g, '');
-  let candidate = base;
-  let suffix = 2;
-  while (await ProductVariant.exists({ sku: candidate, ...(excludeId ? { _id: { $ne: excludeId } } : {}) })) candidate = `${base.slice(0, 94 - String(suffix).length)}-${suffix++}`;
-  return candidate;
-};
-
-const syncProductVariants = async (productId, productCode, incoming) => {
-  if (incoming === undefined) return;
-  if (!Array.isArray(incoming)) throw imageError('Danh sách biến thể phải là một mảng.');
-  const ids = incoming.filter((variant) => variant?._id).map((variant) => String(variant._id));
-  if (new Set(ids).size !== ids.length) throw imageError('Biến thể bị lặp trong danh sách.');
-  const existing = await ProductVariant.find({ productId, isDeleted: { $ne: true } });
-  if (ids.some((id) => !existing.some((variant) => String(variant._id) === id))) throw imageError('Có biến thể không thuộc sản phẩm này.');
-  for (const input of incoming) {
-    const current = input._id ? existing.find((variant) => String(variant._id) === String(input._id)) : null;
-    const variantInput = { ...input };
-    delete variantInput._id;
-    variantInput.productId = productId;
-    delete variantInput.variantName;
-    variantInput.sku = await buildVariantSku(productCode, variantInput, current?._id);
-    const changes = validateProductVariant(variantInput, current?.toObject());
-    if (current) { Object.assign(current, changes); await current.save(); }
-    else await ProductVariant.create(changes);
-  }
-  // A list submitted by the editor is authoritative; protect variants that already have stock/history.
-  const removedVariants = existing.filter((variant) => !ids.includes(String(variant._id)));
-  for (const variant of removedVariants) {
-    const referenced = await Promise.all([
-      InventoryItem.exists({ variantId: variant._id }), InventoryBalance.exists({ variantId: variant._id }),
-      InboundReceiptDetail.exists({ variantId: variant._id }),
-    ]);
-    if (referenced.some(Boolean)) throw imageError(`Không thể xóa biến thể ${variant.sku} vì đã phát sinh tồn kho hoặc phiếu nhập.`);
-    variant.isDeleted = true;
-    variant.status = 'inactive';
+// Đổi mã sản phẩm thì sinh lại SKU của các biến thể đang có
+const regenerateVariantSkus = async (productId, productCode) => {
+  const variants = await ProductVariant.find({ productId, isDeleted: { $ne: true } });
+  for (const variant of variants) {
+    variant.sku = await buildVariantSku(productCode, variant.toObject(), variant._id);
     await variant.save();
   }
 };
@@ -176,19 +139,18 @@ export const productService = {
     return enrichProductsWithInventory(mapped, variants);
   },
   create: async (payload) => {
-    const { images, variants, ...productPayload } = payload || {};
+    // Biến thể quản lý riêng ở màn Biến thể, gửi kèm variants thì validate báo trường không hỗ trợ
+    const { images, ...productPayload } = payload || {};
     const normalized = validateProduct(productPayload);
     await assertActiveCategories(normalized.categoryId);
     const product = await Product.create(normalized);
     try {
-      // Biến thể trước, ảnh sau: màu của ảnh được kiểm tra theo biến thể vừa lưu.
-      await syncProductVariants(product._id, product.productCode, variants || []);
+      // Sản phẩm mới chưa có biến thể nên ảnh lúc tạo chỉ là ảnh chung
       await saveImages(product._id, images || []);
     } catch (error) {
       await Promise.all([
         ProductImage.deleteMany({ productId: product._id }),
         Product.findByIdAndDelete(product._id),
-        ProductVariant.deleteMany({ productId: product._id }),
       ]);
       throw error;
     }
@@ -197,7 +159,7 @@ export const productService = {
   update: async (id, payload) => {
     const product = await Product.findById(id);
     if (!product) return null;
-    const { images, variants, ...productPayload } = payload || {};
+    const { images, ...productPayload } = payload || {};
     const current = product.toObject();
     delete current.productType;
     const changes = validateProduct(productPayload, current);
@@ -208,18 +170,13 @@ export const productService = {
     // Không tự bật lại isSetPrice: chỉ Shop Owner mở bán qua API định giá.
     if (product.isSetPrice === true && !hasRequiredPrices(product)) product.isSetPrice = false;
     await product.save();
-    await syncProductVariants(product._id, product.productCode, variants);
     await saveImages(product._id, images);
-    if (current.productCode !== product.productCode) {
-      const productVariants = await ProductVariant.find({ productId: product._id, isDeleted: { $ne: true } });
-      for (const variant of productVariants) {
-        variant.sku = await buildVariantSku(product.productCode, variant.toObject(), variant._id);
-        await variant.save();
-      }
-    }
+    if (current.productCode !== product.productCode) await regenerateVariantSkus(product._id, product.productCode);
     return withImages(await populateProduct(Product.findById(product._id)));
   },
   remove: async (id) => {
+    const variantIds = await ProductVariant.find({ productId: id, isDeleted: { $ne: true } }).distinct('_id');
+    if (await hasStockForVariants(variantIds)) throw imageError('Không thể xóa sản phẩm vì vẫn còn hàng tồn kho.');
     const product = await Product.findOneAndUpdate({ _id: id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, status: 'inactive' } }, { returnDocument: 'after' });
     if (product) await ProductImage.deleteMany({ productId: product._id });
     if (product) await ProductVariant.updateMany({ productId: product._id }, { $set: { status: 'inactive', isDeleted: true } });

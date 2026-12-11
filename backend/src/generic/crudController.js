@@ -1,10 +1,14 @@
 const handleError = (error, res, next) => {
   if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
   if (error.code === 11000) {
-    const duplicate = Object.entries(error.keyValue || {})[0];
+    // Chỉ mục ghép như (locationId, code) thì báo theo mã, không báo theo key đầu
+    const entries = Object.entries(error.keyValue || {});
+    const duplicate = entries.find(([key]) => key === 'code') || entries[0];
     const labels = { productCode: 'Mã sản phẩm', sku: 'SKU', supplierCode: 'Mã nhà cung cấp', code: 'Mã dữ liệu' };
+    const storageCode = duplicate?.[0] === 'code' && /storagelocations/i.test(error.message || '');
+    const label = storageCode ? 'Mã vị trí lưu trữ' : labels[duplicate?.[0]] || duplicate?.[0];
     const message = duplicate
-      ? `${labels[duplicate[0]] || duplicate[0]} "${duplicate[1]}" đã tồn tại.`
+      ? `${label} "${duplicate[1]}" đã tồn tại.`
       : 'Giá trị bị trùng đã tồn tại.';
     return res.status(409).json({ success: false, message });
   }

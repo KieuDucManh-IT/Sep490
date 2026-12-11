@@ -40,10 +40,10 @@ const variantIdsToReconcile = async ({ variantIds } = {}, session) => {
   return withSession(ProductVariant.find(filter).distinct('_id'), session);
 };
 
-// Tìm các món đang bị phiếu kho giữ
+// Tìm các món đang bị phiếu kho giữ: phiếu di chuyển kệ, phiếu trả đã duyệt, phiếu chuyển kho đang soạn
 // Món giữ cho đơn khách thì không tính vì đã có InventoryReservation
 export const warehouseHeldItemIds = async (session) => {
-  const [relocationIds, returnIds] = await Promise.all([
+  const [relocationIds, returnIds, pickingIds] = await Promise.all([
     withSession(
       StockRelocation.find({ status: { $in: ['assigned', 'in_progress'] } }).distinct('_id'),
       session,
@@ -52,8 +52,12 @@ export const warehouseHeldItemIds = async (session) => {
       StockTransfer.find({ direction: 'branch_to_central', status: 'approved' }).distinct('_id'),
       session,
     ),
+    withSession(
+      StockTransfer.find({ direction: { $ne: 'branch_to_central' }, status: 'preparing' }).distinct('_id'),
+      session,
+    ),
   ]);
-  const [relocationLines, returnLines] = await Promise.all([
+  const [relocationLines, returnLines, pickingLines] = await Promise.all([
     relocationIds.length
       ? withSession(
         StockRelocationDetail.find({ relocationId: { $in: relocationIds } }).select('itemIds').lean(),
@@ -66,8 +70,18 @@ export const warehouseHeldItemIds = async (session) => {
         session,
       )
       : [],
+    pickingIds.length
+      ? withSession(
+        StockTransferDetail.find({ transferId: { $in: pickingIds } }).select('pickAllocations').lean(),
+        session,
+      )
+      : [],
   ]);
-  return new Set([...relocationLines, ...returnLines].flatMap((line) => (line.itemIds || []).map(String)));
+  const picked = pickingLines.flatMap((line) => (line.pickAllocations || []).flatMap((row) => row.itemIds || []));
+  return new Set([
+    ...[...relocationLines, ...returnLines].flatMap((line) => (line.itemIds || []).map(String)),
+    ...picked.map(String),
+  ]);
 };
 
 // Tính tồn đúng ra phải có dựa theo các món

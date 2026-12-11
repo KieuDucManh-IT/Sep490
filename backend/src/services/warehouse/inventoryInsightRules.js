@@ -140,17 +140,10 @@ function isAncestor(parentOf, candidateId, parentId) {
   return false;
 }
 
-// Số tổng của kho
-export const capacitySummary = (location, used, committed = 0) => {
-  const maxCapacity = location?.maxCapacity ?? null;
-  return {
-    locationId: location?._id ? String(location._id) : null,
-    code: location?.code || '',
-    name: location?.name || '',
-    used,
-    committed,
-    maxCapacity,
-    percent: capacityPercent(used, maxCapacity),
-    tone: capacityTone(used, maxCapacity),
-  };
-};
+// Số tổng của kho, kho không có sức chứa nên chỉ trả số đang chứa
+export const capacitySummary = (location, used) => ({
+  locationId: location?._id ? String(location._id) : null,
+  code: location?.code || '',
+  name: location?.name || '',
+  used,
+});

@@ -47,7 +47,7 @@ Thanh lý                           requested → completed | rejected
 | `shared/errors.js` | `appError(message, statusCode, code)` — lỗi nghiệp vụ có mã HTTP. |
 | `shared/roles.js` | `normalizeRole` (bỏ khoảng trắng, `_`, `-`), `isWarehouseManager`, `isWarehouseStaff`, `isBranchManager`, `isBranchManagerOrAdmin`, `isAdmin`, `requireRole`. |
 | `shared/locations.js` | `getCentralWarehouse(session)` — đúng một kho tổng đang hoạt động, nếu không thì 409. |
-| `shared/capacity.js` | Sức chứa: `assertBranchCapacity` (chi nhánh), `capacitySnapshot` (kho tổng, gồm phần đã cam kết cho phiếu đang mở), `addToStorageChain`. |
+| `shared/capacity.js` | Sức chứa khu / dãy / kệ: `capacitySnapshot` (số đang chứa của kho và từng vị trí), `addToStorageChain`. Kho không có sức chứa. |
 | `shared/pagination.js` | `parsePaging`, `pagedResult`, `searchRegex` — hàm thuần, có unit test. |
 | `shared/listing.js` | `listSlips`: danh sách phiếu có phân trang, tìm kiếm, gom chi tiết bằng một truy vấn `$in` (không N+1). |
 | `inventoryLedgerService.js` | Ghi sổ biến động `StockMovement`; không ghi balance. |

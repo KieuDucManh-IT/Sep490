@@ -1,6 +1,7 @@
 // Quản lý kho và các vị trí trong kho
 // Admin tạo và xóa kho, quản lý kho chỉ sửa kho tổng và các khu, dãy, kệ
-// Sức chứa của cấp cha phải đủ cho các cấp con
+// Sức chứa chỉ có ở khu, dãy, kệ; sức chứa của cấp cha phải đủ cho các cấp con
+// Không xóa được kho hoặc vị trí còn hàng
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { StorageLocation } from '../../models/warehouse/location/StorageLocation.js';
 import {
@@ -13,7 +14,9 @@ import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBala
 import { getCentralWarehouse } from './shared/locations.js';
 import { isAdmin } from './shared/roles.js';
 import { appError } from './shared/errors.js';
-import { assertWarehouseCapacity, pickCentralWarehouseChanges } from './locationRules.js';
+import { addToStorageChain } from './shared/capacity.js';
+import { hasStockAtLocation, hasStockInStorage } from './shared/stockPresence.js';
+import { pickCentralWarehouseChanges } from './locationRules.js';
 
 const capacityConflict = (message) => Object.assign(new Error(message), { statusCode: 409 });
 const capacityOf = (value) => Number.isInteger(value) && value >= 0 ? value : 0;
@@ -34,7 +37,7 @@ const onHandTotal = async (locationId) => {
 // Thông tin kho tổng cho màn thiết lập
 export const getCentralWarehouseSettings = async () => {
   const central = await getCentralWarehouse(null, {
-    select: 'code name type address maxCapacity note status',
+    select: 'code name type address note status',
   });
   return { ...central, currentQuantity: await onHandTotal(central._id) };
 };
@@ -49,6 +52,7 @@ export const inventoryLocationService = {
   create: async (payload) => {
     const data = validateInventoryLocation(payload);
     await validateWarehouseManager(data.managerId);
+    await assertSingleCentral(data);
     await validateShopLink(data);
     if (data.type === 'warehouse') data.shopId = null;
     return InventoryLocation.create(data);
@@ -70,21 +74,9 @@ export const inventoryLocationService = {
       Object.hasOwn(changes, 'managerId') ? changes.managerId : location.managerId,
     );
     const candidate = { ...location.toObject(), ...changes };
+    await assertSingleCentral(candidate, location._id);
     await validateShopLink(candidate, location._id);
     if (candidate.type === 'warehouse') changes.shopId = null;
-    const childrenCapacity = await childCapacityTotal({ locationId: location._id, parentStorageId: null });
-    const nextCapacity = Object.hasOwn(changes, 'maxCapacity') ? changes.maxCapacity : location.maxCapacity;
-    if (candidate.type === 'warehouse' && (managerOnly || Object.hasOwn(changes, 'maxCapacity'))) {
-      assertWarehouseCapacity({
-        maxCapacity: nextCapacity,
-        currentQuantity: await onHandTotal(location._id),
-        childrenCapacity,
-      });
-    } else if (childrenCapacity > capacityOf(nextCapacity)) {
-      throw capacityConflict(
-        `Sức chứa tối đa phải từ ${childrenCapacity} cái trở lên để chứa các khu hiện có.`,
-      );
-    }
     Object.assign(location, changes);
     return location.save();
   },
@@ -92,8 +84,21 @@ export const inventoryLocationService = {
     if (await StorageLocation.exists({ locationId: id })) {
       throw capacityConflict('Không thể xóa kho/cửa hàng khi vẫn còn vị trí lưu trữ bên trong.');
     }
+    if (await hasStockAtLocation(id)) {
+      throw capacityConflict('Không thể xóa kho/cửa hàng khi vẫn còn hàng tồn.');
+    }
     return InventoryLocation.findByIdAndDelete(id);
   },
+};
+
+// Hệ thống chỉ có một kho tổng đang hoạt động
+const assertSingleCentral = async (candidate, currentId = null) => {
+  if (candidate.type !== 'warehouse' || (candidate.status || 'active') !== 'active') return;
+  const filter = { type: 'warehouse', status: 'active' };
+  if (currentId) filter._id = { $ne: currentId };
+  if (await InventoryLocation.exists(filter)) {
+    throw appError('Hệ thống đã có kho tổng đang hoạt động.', 409);
+  }
 };
 
 const validateShopLink = async (candidate, currentId = null) => {
@@ -192,16 +197,33 @@ const validateParentAndCapacity = async (candidate, currentId = null) => {
         `Sức chứa còn lại của cha là ${Math.max(0, parent.maxCapacity - siblingsCapacity)} cái.`,
       );
     }
-  } else if (!parent && ['zone', 'temporary_area'].includes(candidate.type)) {
-    const location = await InventoryLocation.findById(candidate.locationId);
-    if (!location) throw Object.assign(new Error('Không tìm thấy kho/cửa hàng.'), { statusCode: 400 });
-    const siblingFilter = { locationId: location._id, parentStorageId: null, _id: { $ne: currentId } };
-    const siblingsCapacity = await childCapacityTotal(siblingFilter);
-    if (siblingsCapacity + capacityOf(candidate.maxCapacity) > capacityOf(location.maxCapacity)) {
-      throw capacityConflict(
-        `Sức chứa còn lại của kho/cửa hàng là ${Math.max(0, location.maxCapacity - siblingsCapacity)} cái.`,
-      );
-    }
+  }
+};
+
+// Số hàng đang chứa ở một vị trí, tính cả các vị trí con
+const storedInStorage = async (storage) => {
+  const storages = await StorageLocation.find({ locationId: storage.locationId })
+    .select('_id parentStorageId')
+    .lean();
+  const storageById = new Map(storages.map((row) => [String(row._id), row]));
+  const balances = await InventoryBalance.find({ locationId: storage.locationId, storageId: { $ne: null } })
+    .select('storageId quantityOnHand')
+    .lean();
+  const totals = new Map();
+  for (const row of balances) {
+    addToStorageChain(totals, storageById, String(row.storageId), Math.max(0, row.quantityOnHand || 0));
+  }
+  return totals.get(String(storage._id)) || 0;
+};
+
+// Không giảm sức chứa xuống dưới số hàng đang chứa
+const assertCapacityCoversStock = async (storage, nextCapacity) => {
+  if (nextCapacity == null) return;
+  const stored = await storedInStorage(storage);
+  if (nextCapacity < stored) {
+    throw capacityConflict(
+      `Sức chứa mới (${nextCapacity}) nhỏ hơn số hàng đang chứa tại ${storage.code} (${stored}).`,
+    );
   }
 };
 
@@ -216,28 +238,32 @@ export const storageLocationService = {
     return StorageLocation.create(data);
   },
   update: async (id, payload) => {
-    const location = await StorageLocation.findById(id);
-    if (!location) return null;
+    const storage = await StorageLocation.findById(id);
+    if (!storage) return null;
     const central = await getCentralWarehouse(null, { select: '_id' });
-    if (String(location.locationId) !== String(central._id)) {
+    if (String(storage.locationId) !== String(central._id)) {
       throw appError('Vị trí này không thuộc kho tổng nên không sửa được ở đây.', 409);
     }
     const changes = validateStorageLocation(
       { ...(payload || {}), locationId: String(central._id) },
-      location.toObject(),
+      storage.toObject(),
     );
-    const candidate = { ...location.toObject(), ...changes, _id: location._id };
-    if (candidate.parentStorageId && String(candidate.parentStorageId) === String(location._id)) {
+    const candidate = { ...storage.toObject(), ...changes, _id: storage._id };
+    if (candidate.parentStorageId && String(candidate.parentStorageId) === String(storage._id)) {
       throw Object.assign(new Error('Vị trí không thể là cha của chính nó.'), { statusCode: 400 });
     }
-    await validateParentAndCapacity(candidate, location._id);
-    Object.assign(location, changes);
-    return location.save();
+    await validateParentAndCapacity(candidate, storage._id);
+    if (Object.hasOwn(changes, 'maxCapacity') && changes.maxCapacity !== storage.maxCapacity) {
+      await assertCapacityCoversStock(storage, changes.maxCapacity);
+    }
+    Object.assign(storage, changes);
+    return storage.save();
   },
   remove: async (id) => {
     if (await StorageLocation.exists({ parentStorageId: id })) {
       throw capacityConflict('Hãy xóa các dãy/kệ bên trong trước khi xóa vị trí này.');
     }
+    if (await hasStockInStorage([id])) throw capacityConflict('Không thể xóa vị trí khi vẫn còn hàng.');
     return StorageLocation.findByIdAndDelete(id);
   },
 };

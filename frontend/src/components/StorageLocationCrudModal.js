@@ -9,7 +9,7 @@ const capacityOf = (value) => Number.isInteger(Number(value)) && value !== null 
 /**
  * Form tạo / sửa vị trí lưu trữ. Vị trí chỉ thuộc kho tổng (TASK-014 A2): không có ô chọn kho,
  * backend luôn gán kho tổng.
- * @param {object} props.warehouse kho tổng (`{ _id, name, maxCapacity }`)
+ * @param {object} props.warehouse kho tổng (`{ _id, name }`)
  */
 export default function StorageLocationCrudModal({ mode, record, parent, warehouse, rows, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
@@ -27,9 +27,15 @@ export default function StorageLocationCrudModal({ mode, record, parent, warehou
   const parentDetails = parent || rows.find((row) => row._id === form.parentStorageId);
   const codePrefix = mode === 'create' && parent ? parent.code + '-' : '';
   const minimumCapacity = record ? rows.filter((row) => idOf(row.parentStorageId) === record._id).reduce((sum, row) => sum + capacityOf(row.maxCapacity), 0) : 0;
-  const capacityLimit = parentDetails
-    ? Math.max(0, capacityOf(parentDetails.maxCapacity) - rows.filter((row) => idOf(row.parentStorageId) === parentDetails._id && row._id !== record?._id).reduce((sum, row) => sum + capacityOf(row.maxCapacity), 0))
-    : Math.max(0, capacityOf(warehouse?.maxCapacity) - rows.filter((row) => !idOf(row.parentStorageId) && row._id !== record?._id).reduce((sum, row) => sum + capacityOf(row.maxCapacity), 0));
+  // Khu gốc không bị giới hạn vì kho tổng không còn sức chứa riêng
+  const siblings = parentDetails
+    ? rows.filter((row) => idOf(row.parentStorageId) === parentDetails._id && row._id !== record?._id)
+    : [];
+  const siblingsCapacity = siblings.reduce((sum, row) => sum + capacityOf(row.maxCapacity), 0);
+  const capacityLimit = parentDetails ? Math.max(0, capacityOf(parentDetails.maxCapacity) - siblingsCapacity) : null;
+  const capacityHint = capacityLimit == null
+    ? `Tối thiểu ${minimumCapacity} cái để chứa các vị trí con.`
+    : `Còn tối đa ${capacityLimit} cái; tối thiểu ${minimumCapacity} cái để chứa các vị trí con.`;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -86,7 +92,7 @@ export default function StorageLocationCrudModal({ mode, record, parent, warehou
           <label>Loại<input readOnly value={typeLabel[form.type]} /></label>
           <label>Mã vị trí{codePrefix ? <span className="wm-code-input"><span>{codePrefix}</span><input required value={form.suffix} onChange={(event) => setForm({ ...form, suffix: event.target.value })} /></span> : <input required value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} />}</label>
           <label>Tên vị trí<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label>Sức chứa tối đa (cái)<input type="number" min={minimumCapacity} max={capacityLimit} step="1" value={form.maxCapacity} onChange={(event) => setForm({ ...form, maxCapacity: event.target.value })} /><small>Còn tối đa {capacityLimit} cái; tối thiểu {minimumCapacity} cái để chứa các vị trí con.</small></label>
+          <label>Sức chứa tối đa (cái)<input type="number" min={minimumCapacity} max={capacityLimit ?? undefined} step="1" value={form.maxCapacity} onChange={(event) => setForm({ ...form, maxCapacity: event.target.value })} /><small>{capacityHint}</small></label>
           <label>Trạng thái<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></label>
         </div>
       </Modal.Body>

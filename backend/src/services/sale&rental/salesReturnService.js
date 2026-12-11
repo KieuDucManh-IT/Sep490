@@ -15,7 +15,6 @@ import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { moveItems, recordItemMovements } from '../warehouse/itemStateService.js';
-import { assertBranchCapacity } from '../warehouse/shared/capacity.js';
 import { isAdmin, isBranchManager } from '../warehouse/shared/roles.js';
 import {
   checkReturnLines, parseSalesReturnPayload, returnableItemsOf, returnedItemStatus, totalRefundAmount,
@@ -168,8 +167,6 @@ export const createSalesReturn = async (orderId, payload, user) => {
         returnedItemIds: previous.returnedItemIds,
         itemById,
       });
-      const location = await InventoryLocation.findById(order.locationId).session(session).lean();
-      await assertBranchCapacity(location, data.items.map((line) => ({ quantity: line.quantityReturned })), session);
 
       const now = new Date();
       const [salesReturn] = await SalesReturn.create([{

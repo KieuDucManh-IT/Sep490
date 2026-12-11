@@ -355,13 +355,6 @@ export const dropCancelledReceipt = async ({ receipt, user }, session) => {
   return dropped;
 };
 
-// Nhả phần giữ của một phiếu theo id phiếu: xuất kho thì consumed, hủy phiếu thì released
-export const releaseTransferHold = (transferId, status, session) => InventoryReservation.updateMany(
-  { ...TRANSFER_HOLD, orderId: transferId },
-  { $set: { status } },
-  { session },
-);
-
 // Báo quản lý chi nhánh khi phiếu nhập cho yêu cầu bị hủy
 export const notifyShortageReceiptCancelled = async (receipt, dropped = []) => {
   if (!receipt?.forTransferId) return;

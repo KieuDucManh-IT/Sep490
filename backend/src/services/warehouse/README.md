@@ -14,8 +14,10 @@ Nhập kho (NCC → kho tổng)          awaiting_receiving → received → app
   stockTransferService               (requested → rejected; requested/approved/preparing → cancelled)
                                      Trừ kho tổng lúc shipped, cộng chi nhánh lúc nhận (nhận một phần vẫn ở shipped).
                                      Chốt nhận thiếu → phiếu chênh lệch.
-                                     Thiếu hàng: duyệt phần đang có kèm phiếu nhập cho phần thiếu (`forTransferId`).
-                                     Xếp kệ phiếu nhập xong thì tự tạo phiếu chuyển tiếp `approved` (`parentTransferId`)
+                                     Yêu cầu bổ sung: requested → dispatched → completed (màn gom hàng).
+                                     Mỗi nguồn là một phiếu con `childKind: dispatch` (`parentTransferId`).
+                                     Cột NCC tạo phiếu nhập gắn yêu cầu (`forTransferId`).
+                                     Xếp kệ phiếu nhập xong thì tạo phiếu chuyển tiếp `approved` (`forward`)
                                      và giữ hàng bằng InventoryReservation `transfer`; xuất thì consumed, hủy thì released.
 
 Trả hàng (chi nhánh → kho tổng)    requested → approved → shipped → receipt_submitted → receipt_approved → completed

@@ -45,7 +45,7 @@ import {
 import {
   cancelOrderConsolidation,
   holdConsolidationSources,
-  notifyConsolidationCreated,
+  notifyDispatchPending,
   planOrderStock,
 } from '../warehouse/orderConsolidationService.js';
 import {
@@ -737,7 +737,7 @@ export const createRentalOrder = async ({
 
     const createdDetails = await RentalOrderDetail.insertMany(detailDocs, { session });
     if (reservationDocs.length) await InventoryReservation.insertMany(reservationDocs, { session });
-    const consolidationTransfers = plan.needsConsolidation
+    const dispatchHolds = plan.needsConsolidation
       ? await holdConsolidationSources({ plan, locations, order, orderType: 'RentalOrder', session })
       : [];
 
@@ -749,8 +749,8 @@ export const createRentalOrder = async ({
 
     // Phát thông báo real-time tới Khách hàng, Quản lý chi nhánh (Branch Manager) và Chủ shop
     notifyNewRentalOrder(order, customerId);
-    if (consolidationTransfers.length) {
-      await notifyConsolidationCreated(order, consolidationTransfers);
+    if (dispatchHolds.length) {
+      await notifyDispatchPending(order);
     }
 
     return {

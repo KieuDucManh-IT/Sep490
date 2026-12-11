@@ -1,34 +1,47 @@
 import React, { useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
+import { Link, useNavigate } from 'react-router-dom';
 import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
-import { INBOUND_STATUS_LABELS, TRANSFER_STATUS_LABELS, labelOf } from '../../../constants/warehouseLabels';
+import { INBOUND_STATUS_LABELS, formatVariantName, labelOf } from '../../../constants/warehouseLabels';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
+import { INBOUND_PREFILL_PATH } from '../inboundReceipts/inboundHelpers';
 import TransferLinesTable from './TransferLinesTable';
-import ApprovePanel from './ApprovePanel';
 import PickPanel from './PickPanel';
 import ReceivePanel from './ReceivePanel';
-import { idOf, locationName } from './transferHelpers';
+import SourceDecisionPanel from './SourceDecisionPanel';
+import {
+  idOf, isDispatchedSource, isReplenishmentRequest, locationName, transferStatusLabel,
+} from './transferHelpers';
 
 // TASK-016 D1: nhận một phần (chưa chốt) phiếu vẫn ở `shipped`; chốt nhận → `completed`.
 const RECEIVING_STATUSES = ['shipped'];
+const DISPATCH_PATH = '/warehousemanager/consolidation-dispatch';
+const CHILD_KIND_LABELS = { dispatch: 'Điều phối', forward: 'Chuyển tiếp hàng nhập NCC' };
 
 /** Panel nhập liệu ứng với vai trò + trạng thái phiếu; null = chỉ xem. */
 // outgoing: chi nhánh đang xem là nơi xuất của phiếu chi nhánh sang chi nhánh
 function panelFor(mode, status, outgoing) {
+  if (outgoing && status === 'requested') return 'source';
   if (outgoing) return status === 'approved' ? 'pick' : null;
-  if (mode === 'warehouse' && status === 'requested') return 'approve';
   if (mode === 'staff' && status === 'approved') return 'pick';
   if (mode === 'branch' && RECEIVING_STATUSES.includes(status)) return 'receive';
   return null;
 }
 
-function guidanceFor(mode, status, outgoing) {
-  if (outgoing && status === 'approved') return 'Lấy hàng tại cửa hàng cho đơn cần gom, lưu phân bổ rồi xác nhận xuất.';
+// Yêu cầu bổ sung đang chờ quản lý kho điều phối (lần đầu hoặc điều phối lại)
+const waitingDispatch = (transfer) => isReplenishmentRequest(transfer)
+  && (transfer.status === 'requested' || (transfer.status === 'dispatched' && transfer.dispatch?.status === 'pending'));
+
+function guidanceFor(mode, transfer, outgoing) {
+  const { status } = transfer;
+  if (outgoing && status === 'requested') return 'Kiểm hàng tại cửa hàng, nhập số giao được từng dòng rồi xác nhận. Giao ít hơn hoặc từ chối thì ghi lý do để kho tổng điều phối lại.';
+  if (outgoing && status === 'approved') return 'Lấy hàng tại cửa hàng cho chi nhánh nhận, lưu phân bổ rồi xác nhận xuất.';
   if (outgoing && status === 'preparing') return 'Kiểm lại hàng đã soạn rồi xác nhận xuất sang chi nhánh nhận.';
   if (outgoing) return '';
-  if (mode === 'warehouse' && status === 'requested') return 'Kiểm tra số lượng khả dụng, chọn nhân viên phụ trách rồi duyệt phiếu.';
+  if (mode === 'warehouse' && waitingDispatch(transfer)) return 'Bấm "Điều phối" để chia yêu cầu cho kho tổng, chi nhánh khác hoặc nhập NCC.';
+  if (mode === 'branch' && waitingDispatch(transfer)) return 'Yêu cầu đang chờ kho tổng điều phối nơi lấy hàng.';
   if (mode === 'staff' && status === 'approved') return 'Bấm "Lấy theo gợi ý" để điền sẵn kệ và món, sửa nếu cần rồi lưu phân bổ.';
   if (mode === 'staff' && status === 'preparing') return 'Rà soát phân bổ trước khi xác nhận xuất hàng khỏi kho tổng.';
   if (mode === 'branch' && RECEIVING_STATUSES.includes(status)) return 'Mặc định mọi món đã xuất là Đạt; chỉ đánh dấu món cần xử lý hoặc mất rồi xác nhận.';
@@ -36,39 +49,64 @@ function guidanceFor(mode, status, outgoing) {
 }
 
 function canCancel(mode, status, transfer) {
-  // Phiếu gom hàng của đơn chỉ hủy theo đơn
-  if (transfer.sourceOrderId) return false;
+  // Phiếu gom của đơn chỉ hủy theo đơn, phiếu con của yêu cầu chỉ hủy theo yêu cầu
+  if (transfer.sourceOrderId || transfer.childKind) return false;
+  if (transfer.isRequest) return ['requested', 'dispatched'].includes(status) && ['warehouse', 'branch'].includes(mode);
   if (mode === 'warehouse') return ['requested', 'approved', 'preparing'].includes(status);
   return mode === 'branch' && status === 'requested';
 }
 
-// Phiếu nhập cho phần thiếu và phiếu chuyển tiếp sinh ra từ yêu cầu này
+// Các phiếu con, phiếu nhập và phần đã bỏ của một yêu cầu bổ sung
 function LinkedDocuments({ transfer }) {
   const receipts = transfer.shortageReceipts || [];
-  const forwards = transfer.forwardTransfers || [];
-  if (!receipts.length && !forwards.length) return null;
+  const children = transfer.childTransfers || transfer.forwardTransfers || [];
+  const dropped = transfer.dispatch?.dropped || [];
+  if (!receipts.length && !children.length && !dropped.length) return null;
   return <div className="wm-detail-grid mb-3">
+    {children.length > 0 && <div>
+      <small>Phiếu con</small>
+      {children.map((row) => <strong key={row._id} className="d-block">
+        {row.transferCode} · {CHILD_KIND_LABELS[row.childKind] || 'Chuyển tiếp'} · từ {locationName(row.fromLocationId)}
+        {' · '}{row.status === 'requested' ? row.quantityRequested : row.quantityApproved} món · {transferStatusLabel(row)}
+        {row.sourceDecisionReason && <small className="d-block text-danger">Lý do: {row.sourceDecisionReason}</small>}
+      </strong>)}
+    </div>}
     {receipts.length > 0 && <div>
-      <small>Phiếu nhập cho phần thiếu</small>
+      <small>Phiếu nhập NCC</small>
       {receipts.map((row) => <strong key={row._id} className="d-block">
         {row.receiptCode} · {labelOf(INBOUND_STATUS_LABELS, row.status, row.status)}
       </strong>)}
     </div>}
-    {forwards.length > 0 && <div>
-      <small>Phiếu chuyển tiếp</small>
-      {forwards.map((row) => <strong key={row._id} className="d-block">
-        {row.transferCode} · {labelOf(TRANSFER_STATUS_LABELS, row.status, row.status)}
+    {dropped.length > 0 && <div>
+      <small>Phần không giao</small>
+      {dropped.map((row, index) => <strong key={`${idOf(row.variantId)}-${index}`} className="d-block">
+        {row.quantity} món · {row.reason || 'không có lý do'}
       </strong>)}
     </div>}
   </div>;
 }
 
-// Quản lý kho giao nhân viên cho phiếu gom hàng xuất từ kho tổng
+// Nhắc quản lý kho tạo phiếu nhập cho phần NCC đã điều phối mà chưa có phiếu
+function ReceiptReminder({ transfer }) {
+  const navigate = useNavigate();
+  const lines = transfer.supplierLines || [];
+  if (!lines.length) return null;
+  const total = lines.reduce((sum, line) => sum + line.quantityExpected, 0);
+  const openForm = () => navigate(INBOUND_PREFILL_PATH, {
+    state: { inboundPrefill: { forTransferId: transfer._id, transferCode: transfer.transferCode, lines } },
+  });
+  return <Alert variant="warning" className="py-2 d-flex flex-wrap gap-2 align-items-center">
+    Chưa tạo phiếu nhập cho {total} món ({lines.map((line) => formatVariantName(line.variant)).join(', ')}).
+    <button type="button" className="secondary" onClick={openForm}>Tạo tiếp</button>
+  </Alert>;
+}
+
+// Quản lý kho giao nhân viên cho phiếu lấy hàng xuất từ kho tổng
 function AssignStaffControl({ transfer, staff, busy, onAction }) {
   const [staffId, setStaffId] = useState('');
   const assign = () => onAction(
     () => stockTransferService.assignStaff(transfer._id, staffId),
-    'Đã giao nhân viên soạn phiếu gom hàng.',
+    'Đã giao nhân viên soạn phiếu.',
   );
   return <div className="wm-stock-actions justify-content-start mb-3">
     <select aria-label="Nhân viên soạn hàng" value={staffId} onChange={(event) => setStaffId(event.target.value)}>
@@ -84,13 +122,17 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
   const { status } = transfer;
   const outgoing = mode === 'branch' && transfer.direction === 'branch_to_branch' && Boolean(branchId)
     && idOf(transfer.toLocationId?.shopId) !== branchId;
+  const request = isReplenishmentRequest(transfer);
   const panel = panelFor(mode, status, outgoing);
-  const guidance = guidanceFor(mode, status, outgoing);
+  const guidance = guidanceFor(mode, transfer, outgoing);
   const canShip = status === 'preparing' && (mode === 'staff' || outgoing);
-  const canAssign = mode === 'warehouse' && transfer.sourceOrderId && status === 'approved'
+  const canAssign = mode === 'warehouse' && isDispatchedSource(transfer) && status === 'approved'
     && transfer.fromLocationId?.type === 'warehouse' && !transfer.assignedStaffId;
+  const canDispatch = mode === 'warehouse' && waitingDispatch(transfer);
   const cancelButton = canCancel(mode, status, transfer)
-    ? <button type="button" className="danger" disabled={busy} onClick={onCancel}>Hủy phiếu</button>
+    ? <button type="button" className="danger" disabled={busy} onClick={onCancel}>
+      {request ? 'Hủy yêu cầu' : 'Hủy phiếu'}
+    </button>
     : null;
   // Panel mount lại khi phiếu được tải lại để lấy số liệu mới nhất từ server.
   const panelKey = `${transfer._id}:${status}:${transfer.updatedAt || ''}`;
@@ -100,34 +142,47 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
     <Modal.Header closeButton>
       <div className="wm-stock-detail-heading mb-0">
         <div>
-          <small>{transfer.transferCode} · {labelOf(TRANSFER_STATUS_LABELS, status, status)}
+          <small>{transfer.transferCode} · {transferStatusLabel(transfer)}
             {transfer.hasDiscrepancy && <span className="wm-status-badge status-cancelled ms-2">Có chênh lệch</span>}</small>
           <Modal.Title as="h2">{locationName(transfer.toLocationId)}</Modal.Title>
-          <p>Kho xuất: {locationName(transfer.fromLocationId)} · Người tạo: {transfer.createdBy?.FullName || '—'}</p>
-          {transfer.parentTransferId && <p className="mb-0">Chuyển tiếp từ {transfer.parentTransferId.transferCode}</p>}
-          {transfer.sourceOrderId && <p className="mb-0">
-            Gom cho đơn {transfer.sourceOrderId.orderCode || ''}
-            {transfer.assignedStaffId ? ` · Nhân viên soạn: ${transfer.assignedStaffId.FullName || '—'}` : ''}
+          <p>{request ? 'Yêu cầu bổ sung' : `Kho xuất: ${locationName(transfer.fromLocationId)}`}
+            {' · '}Người tạo: {transfer.createdBy?.FullName || '—'}</p>
+          {transfer.parentTransferId && <p className="mb-0">
+            {transfer.childKind === 'dispatch' ? 'Phiếu con của yêu cầu' : 'Chuyển tiếp từ'} {transfer.parentTransferId.transferCode}
+          </p>}
+          {transfer.sourceOrderId && <p className="mb-0">Gom cho đơn {transfer.sourceOrderId.orderCode || ''}</p>}
+          {transfer.assignedStaffId && (transfer.sourceOrderId || transfer.childKind) && <p className="mb-0">
+            Nhân viên soạn: {transfer.assignedStaffId.FullName || '—'}
+          </p>}
+          {transfer.dispatch?.redispatch && <p className="mb-0 text-danger">
+            Điều phối lại{transfer.dispatch.redispatchReason ? ` · ${transfer.dispatch.redispatchReason}` : ''}
           </p>}
           {transfer.shortShipReason && <p className="mb-0 text-danger">Xuất thiếu: {transfer.shortShipReason}</p>}
+          {transfer.sourceDecisionReason && <p className="mb-0 text-danger">
+            {status === 'rejected' ? 'Chi nhánh lấy từ chối' : 'Chi nhánh lấy giảm số'}: {transfer.sourceDecisionReason}
+          </p>}
         </div>
       </div>
     </Modal.Header>
     <Modal.Body className="wm-stock-detail">
       {error && <Alert variant="danger" className="py-2">{error}</Alert>}
       {notice && <Alert variant="success" className="py-2">{notice}</Alert>}
-      <WarehouseWorkflowProgress flow="transfer" status={status} />
+      <WarehouseWorkflowProgress flow={request && transfer.isRequest ? 'request' : 'transfer'} status={status} />
       <WarehouseCancelledNote slip={transfer} />
       <LinkedDocuments transfer={transfer} />
+      {mode === 'warehouse' && <ReceiptReminder transfer={transfer} />}
       {canAssign && <AssignStaffControl transfer={transfer} staff={staff} busy={busy} onAction={onAction} />}
       {guidance && <div className="wm-action-guidance"><PackageCheck size={17} /><div><strong>Bước tiếp theo</strong>{guidance}</div></div>}
-      {panel === 'approve' && <ApprovePanel key={panelKey} {...panelProps} staff={staff} />}
       {panel === 'pick' && <PickPanel key={panelKey} {...panelProps} storages={storages || []} fromStore={outgoing} />}
       {panel === 'receive' && <ReceivePanel key={panelKey} {...panelProps} />}
+      {panel === 'source' && <SourceDecisionPanel key={panelKey} {...panelProps} />}
       {!panel && <>
         <TransferLinesTable transfer={transfer} />
         <div className="wm-stock-actions">
           {cancelButton}
+          {canDispatch && <Link className="wm-primary-button" to={`${DISPATCH_PATH}?open=replenishment:${transfer._id}`}>
+            Điều phối
+          </Link>}
           {canShip && <button type="button" disabled={busy}
             onClick={() => onAction(() => stockTransferService.ship(transfer._id), outgoing
               ? 'Đã xác nhận xuất hàng sang chi nhánh nhận.'

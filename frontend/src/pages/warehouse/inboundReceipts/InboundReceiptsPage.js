@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Button } from 'react-bootstrap';
+import { useLocation, useNavigate } from 'react-router-dom';
 import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
 import { ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge } from '../../../components/warehouse';
 import { INBOUND_STATUS_LABELS } from '../../../constants/warehouseLabels';
@@ -45,8 +46,12 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
   const master = useInboundMasterData(isManager);
   const fetchPage = useCallback((params) => inboundReceiptService.listPage(params), []);
   const list = usePagedList(fetchPage);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Đi từ màn điều phối: mở luôn form tạo phiếu nhập điền sẵn cho yêu cầu bổ sung
+  const [prefill, setPrefill] = useState(() => (isManager ? location.state?.inboundPrefill || null : null));
   const [selected, setSelected] = useState(null);
-  const [modalMode, setModalMode] = useState('');
+  const [modalMode, setModalMode] = useState(prefill ? 'create' : '');
   const [dialog, setDialog] = useState('');
   const [error, setError] = useState('');
 
@@ -54,6 +59,10 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
     setSelected(null);
     setModalMode('');
     setDialog('');
+    if (prefill) {
+      setPrefill(null);
+      navigate(location.pathname, { replace: true, state: null });
+    }
   };
 
   /** Danh sách không có chi tiết dòng hàng, nên mở phiếu luôn tải lại đầy đủ qua GET /:id. */
@@ -196,6 +205,7 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
           shelves={master.shelves}
           hidden={Boolean(dialog)}
           error={error}
+          prefill={modalMode === 'create' ? prefill : null}
           onClose={closeModal}
           onCreate={saveCreate}
           onReceive={saveReceive}

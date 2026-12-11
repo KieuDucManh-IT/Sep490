@@ -53,6 +53,7 @@ import InventoryReportPage from './pages/warehouse/InventoryReportPage';
 import WarehouseStocktakePage from './pages/warehouse/stocktakes/WarehouseStocktakePage';
 import WarehouseAdjustmentPage from './pages/warehouse/adjustments/WarehouseAdjustmentPage';
 import WarehouseTransfersPage from './pages/warehouse/transfers/WarehouseTransfersPage';
+import ConsolidationDispatchPage from './pages/warehouse/consolidation/ConsolidationDispatchPage';
 import WarehouseBranchReturnsPage from './pages/warehouse/branchReturns/BranchReturnsPage';
 import WarehouseRelocationsPage from './pages/warehouse/relocations/WarehouseRelocationsPage';
 import WarehouseDiscrepanciesPage from './pages/warehouse/discrepancies/WarehouseDiscrepanciesPage';
@@ -266,6 +267,7 @@ function App() {
         <Route path="/warehousemanager/stocktakes" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseStocktakePage /></ProtectedRoute>} />
         <Route path="/warehousemanager/adjustments" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseAdjustmentPage /></ProtectedRoute>} />
         <Route path="/warehousemanager/outbound" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseTransfersPage mode="warehouse" /></ProtectedRoute>} />
+        <Route path="/warehousemanager/consolidation-dispatch" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><ConsolidationDispatchPage /></ProtectedRoute>} />
         <Route path="/warehousemanager/transfers" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseTransfersPage mode="warehouse" /></ProtectedRoute>} />
         <Route path="/warehousemanager/branch-returns" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseBranchReturnsPage mode="warehouse" /></ProtectedRoute>} />
         <Route path="/warehousemanager/relocations" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'ADMIN']}><WarehouseRelocationsPage mode="manager" /></ProtectedRoute>} />

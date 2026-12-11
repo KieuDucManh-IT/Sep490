@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireExactRole } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireExactRole, requireRoles } from '../middlewares/errorMiddleware.js';
 import {
   getRentalOrdersHandler,
   getRentalOrderByIdHandler,
@@ -11,7 +11,11 @@ import {
   createCustomerRentalOrderHandler,
 } from '../controllers/order/orderMonitoringController.js';
 import {
+  confirmDispatchHandler,
+  getDispatchMatrixHandler,
+  getDispatchQueueHandler,
   getOrderConsolidationHandler,
+  markNoSourceHandler,
   previewConsolidationHandler,
   settleConsolidationHandler,
 } from '../controllers/order/orderConsolidationController.js';
@@ -29,6 +33,13 @@ router.post('/checkout', createCustomerRentalOrderHandler);
 router.post('/consolidation-preview', previewConsolidationHandler);
 router.get('/consolidation/:orderType/:id', getOrderConsolidationHandler);
 router.post('/consolidation/:orderType/:id/settle', settleConsolidationHandler);
+
+// Quản lý kho điều phối nơi lấy hàng cho đơn cần gom
+const dispatcher = requireRoles('warehouse_manager');
+router.get('/consolidation-dispatch', dispatcher, getDispatchQueueHandler);
+router.get('/consolidation-dispatch/:orderType/:id', dispatcher, getDispatchMatrixHandler);
+router.post('/consolidation-dispatch/:orderType/:id/confirm', dispatcher, confirmDispatchHandler);
+router.post('/consolidation-dispatch/:orderType/:id/no-source', dispatcher, markNoSourceHandler);
 
 // Tất cả endpoints dưới đây yêu cầu role giám sát (không cho Admin bypass)
 router.use(requireExactRole('branch_manager', 'shop_owner', 'owner'));

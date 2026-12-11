@@ -25,6 +25,27 @@ const rentalOrderSchema = new mongoose.Schema({
     shortage: { type: Boolean, default: false },
     shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
+    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay lúc đặt
+    dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
+    // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
+    needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    // Gợi ý nơi lấy đang giữ hàng, sau khi xác nhận là số quản lý kho đã chọn
+    plan: {
+      type: [{
+        _id: false,
+        variantId: mongoose.Schema.Types.ObjectId,
+        fromLocationId: mongoose.Schema.Types.ObjectId,
+        quantity: Number,
+      }],
+      default: [],
+    },
+    // Phần quản lý kho báo không còn nguồn
+    unsourced: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    dispatchRequestedAt: { type: Date, default: null },
+    dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    dispatchedAt: { type: Date, default: null },
+    // Đơn quay lại chờ điều phối vì chi nhánh lấy từ chối hoặc giảm số
+    redispatch: { type: Boolean, default: false },
   },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   startDate: { type: Date, required: true },

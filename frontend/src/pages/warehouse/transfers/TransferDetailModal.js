@@ -9,7 +9,8 @@ import TransferLinesTable from './TransferLinesTable';
 import ApprovePanel from './ApprovePanel';
 import PickPanel from './PickPanel';
 import ReceivePanel from './ReceivePanel';
-import { idOf, locationName } from './transferHelpers';
+import SourceDecisionPanel from './SourceDecisionPanel';
+import { idOf, locationName, transferStatusLabel } from './transferHelpers';
 
 // TASK-016 D1: nhận một phần (chưa chốt) phiếu vẫn ở `shipped`; chốt nhận → `completed`.
 const RECEIVING_STATUSES = ['shipped'];
@@ -17,6 +18,7 @@ const RECEIVING_STATUSES = ['shipped'];
 /** Panel nhập liệu ứng với vai trò + trạng thái phiếu; null = chỉ xem. */
 // outgoing: chi nhánh đang xem là nơi xuất của phiếu chi nhánh sang chi nhánh
 function panelFor(mode, status, outgoing) {
+  if (outgoing && status === 'requested') return 'source';
   if (outgoing) return status === 'approved' ? 'pick' : null;
   if (mode === 'warehouse' && status === 'requested') return 'approve';
   if (mode === 'staff' && status === 'approved') return 'pick';
@@ -25,6 +27,7 @@ function panelFor(mode, status, outgoing) {
 }
 
 function guidanceFor(mode, status, outgoing) {
+  if (outgoing && status === 'requested') return 'Kiểm hàng tại cửa hàng, nhập số giao được từng dòng rồi xác nhận. Giao ít hơn hoặc từ chối thì ghi lý do để kho tổng điều phối lại.';
   if (outgoing && status === 'approved') return 'Lấy hàng tại cửa hàng cho đơn cần gom, lưu phân bổ rồi xác nhận xuất.';
   if (outgoing && status === 'preparing') return 'Kiểm lại hàng đã soạn rồi xác nhận xuất sang chi nhánh nhận.';
   if (outgoing) return '';
@@ -100,7 +103,7 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
     <Modal.Header closeButton>
       <div className="wm-stock-detail-heading mb-0">
         <div>
-          <small>{transfer.transferCode} · {labelOf(TRANSFER_STATUS_LABELS, status, status)}
+          <small>{transfer.transferCode} · {transferStatusLabel(transfer)}
             {transfer.hasDiscrepancy && <span className="wm-status-badge status-cancelled ms-2">Có chênh lệch</span>}</small>
           <Modal.Title as="h2">{locationName(transfer.toLocationId)}</Modal.Title>
           <p>Kho xuất: {locationName(transfer.fromLocationId)} · Người tạo: {transfer.createdBy?.FullName || '—'}</p>
@@ -110,6 +113,9 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
             {transfer.assignedStaffId ? ` · Nhân viên soạn: ${transfer.assignedStaffId.FullName || '—'}` : ''}
           </p>}
           {transfer.shortShipReason && <p className="mb-0 text-danger">Xuất thiếu: {transfer.shortShipReason}</p>}
+          {transfer.sourceDecisionReason && <p className="mb-0 text-danger">
+            {status === 'rejected' ? 'Chi nhánh lấy từ chối' : 'Chi nhánh lấy giảm số'}: {transfer.sourceDecisionReason}
+          </p>}
         </div>
       </div>
     </Modal.Header>
@@ -124,6 +130,7 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
       {panel === 'approve' && <ApprovePanel key={panelKey} {...panelProps} staff={staff} />}
       {panel === 'pick' && <PickPanel key={panelKey} {...panelProps} storages={storages || []} fromStore={outgoing} />}
       {panel === 'receive' && <ReceivePanel key={panelKey} {...panelProps} />}
+      {panel === 'source' && <SourceDecisionPanel key={panelKey} {...panelProps} />}
       {!panel && <>
         <TransferLinesTable transfer={transfer} />
         <div className="wm-stock-actions">

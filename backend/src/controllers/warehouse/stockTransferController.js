@@ -60,6 +60,12 @@ export const decideTransferRequest = asyncHandler(async (req, res) => {
   ok(res, data);
 }, errorOptions);
 
+// Chi nhánh lấy hàng xác nhận hoặc từ chối phiếu gom
+export const decideSourceTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.decideSourceTransfer(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
 export const shipTransfer = asyncHandler(async (req, res) => {
   const data = await transferService.shipTransfer(req.params.id, req.user);
   ok(res, data);

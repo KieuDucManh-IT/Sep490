@@ -4,6 +4,7 @@
 // Xuất thì trừ kho tổng, nhận thì cộng chi nhánh, thiếu hàng thì mở phiếu chênh lệch
 import mongoose from 'mongoose';
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
+import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { StorageLocation } from '../../models/warehouse/location/StorageLocation.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
@@ -14,13 +15,14 @@ import { StockDiscrepancy } from '../../models/warehouse/transfer/StockDiscrepan
 import User from '../../models/system/User.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
 import { openTransferDiscrepancies } from './stockDiscrepancyService.js';
-import { moveItem, moveItems } from './itemStateService.js';
+import { adjustOrderReservation, moveItem, moveItems } from './itemStateService.js';
 import { getAvailable, getBalances, sumAvailable } from './balanceQueryService.js';
 import { buildPickSuggestion } from './pickSuggestionRules.js';
 import { createSupplierReceiptInSession } from './inboundReceiptService.js';
 import {
   notifyConsolidationProgress, onOrderTransferCompleted, releaseSourceStoreHold,
 } from './orderConsolidationService.js';
+import { notifyRedispatch, reopenDispatch } from './consolidationDispatchService.js';
 import { markRestockRequested } from './productStockStatusService.js';
 import {
   findLinkedDocuments, heldForTransfersByVariant, releaseTransferHold, shortageByVariant,
@@ -28,7 +30,7 @@ import {
 import { makeCode } from './shared/codes.js';
 import { appError } from './shared/errors.js';
 import {
-  ROLES, WAREHOUSE_STAFF_ROLE_PATTERN, hasRole, isBranchManager, isBranchManagerOrAdmin,
+  ROLES, WAREHOUSE_STAFF_ROLE_PATTERN, hasRole, isAdmin, isBranchManager, isBranchManagerOrAdmin,
   isSameUser, isWarehouseManagerOrAdmin, isWarehouseStaff,
 } from './shared/roles.js';
 import { getCentralWarehouse } from './shared/locations.js';
@@ -43,6 +45,7 @@ import {
   validateCancelReason,
   validateShortageApproval,
 } from '../../validations/warehouse/stockTransferValidation.js';
+import { validateSourceDecision } from '../../validations/warehouse/consolidationDispatchValidation.js';
 
 export const TRANSFER_STATUS = {
   REQUESTED: 'requested',
@@ -74,6 +77,7 @@ const transferPopulation = [
   { path: 'shippedBy', select: 'FullName Email' },
   { path: 'receivedBy', select: 'FullName Email' },
   { path: 'cancelledBy', select: 'FullName Email' },
+  { path: 'sourceDecidedBy', select: 'FullName Email' },
   { path: 'parentTransferId', select: 'transferCode status' },
   { path: 'sourceOrderId', select: 'orderCode' },
 ];
@@ -418,6 +422,7 @@ const saveApprovedQuantities = async ({ transfer, details, lines, session }) => 
 };
 
 // Quản lý kho duyệt và giao nhân viên, hoặc từ chối
+// Phiếu chi nhánh sang chi nhánh do chi nhánh lấy xác nhận nên không lọt vào đây
 export const decideTransferRequest = async (transferId, payload, user) => {
   if (!isWarehouseManagerOrAdmin(user)) {
     throw appError('Chỉ quản lý kho tổng mới được duyệt yêu cầu điều chuyển.', 403);
@@ -429,6 +434,7 @@ export const decideTransferRequest = async (transferId, payload, user) => {
       const transfer = await StockTransfer.findOne({
         _id: transferId,
         ...NOT_RETURN,
+        $and: [NOT_BRANCH_TO_BRANCH],
         status: TRANSFER_STATUS.REQUESTED,
       })
         .session(session);
@@ -460,6 +466,7 @@ export const approveWithShortageInbound = async (transferId, payload, user) => {
       const transfer = await StockTransfer.findOne({
         _id: transferId,
         ...NOT_RETURN,
+        $and: [NOT_BRANCH_TO_BRANCH],
         status: TRANSFER_STATUS.REQUESTED,
       })
         .session(session);
@@ -499,6 +506,104 @@ export const approveWithShortageInbound = async (transferId, payload, user) => {
   }
   // Hàng sắp về nên cho hiện lại sản phẩm với khách, giống tạo phiếu nhập thường
   await markRestockRequested(data.items.map((item) => item.variantId));
+  return getStockTransfer(transferId, user);
+};
+
+// Chi nhánh lấy hàng xác nhận phiếu gom
+
+// Số giao được của từng dòng: từ chối thì mọi dòng bằng 0, xác nhận thì phải gửi đủ dòng
+const sourceApprovedQuantities = (details, data) => {
+  if (data.decision === 'reject') return new Map(details.map((detail) => [String(detail._id), 0]));
+  const byId = new Map(details.map((detail) => [String(detail._id), detail]));
+  if (data.items.length !== details.length || data.items.some((item) => !byId.has(item.detailId))) {
+    throw appError('Cần nhập số giao được cho đầy đủ các dòng trong phiếu.');
+  }
+  for (const item of data.items) {
+    if (item.quantityApproved > byId.get(item.detailId).quantityRequested) {
+      throw appError('Số giao được không được lớn hơn số yêu cầu.');
+    }
+  }
+  return new Map(data.items.map((item) => [item.detailId, item.quantityApproved]));
+};
+
+// Nhả phần chi nhánh lấy không giao: giảm quantityReserved và giảm bản ghi giữ hàng theo id phiếu
+const releaseSourceCut = async ({ transfer, detail, quantity }, session) => {
+  const row = await adjustOrderReservation({
+    locationId: transfer.fromLocationId, variantId: detail.variantId, quantity: -quantity,
+  }, session);
+  if (!row) throw appError('Số giữ hàng ở chi nhánh không khớp, vui lòng báo quản lý kho.', 409);
+  const holds = await InventoryReservation.find({
+    orderType: 'transfer', status: 'active', orderId: transfer._id, variantId: detail.variantId,
+  }).session(session);
+  let left = quantity;
+  for (const hold of holds) {
+    if (left <= 0) break;
+    const taken = Math.min(left, hold.quantity);
+    hold.quantity -= taken;
+    if (hold.quantity <= 0) {
+      hold.quantity = taken;
+      hold.status = 'released';
+    }
+    left -= taken;
+    await hold.save({ session });
+  }
+};
+
+// Quản lý chi nhánh lấy hàng (hoặc admin) xác nhận số giao được từng dòng, hoặc từ chối cả phiếu
+// Có dòng bị giảm thì bắt buộc có lý do; phần giảm được nhả và đơn quay lại chờ quản lý kho điều phối
+export const decideSourceTransfer = async (transferId, payload, user) => {
+  if (!mongoose.isValidObjectId(transferId)) throw appError('Mã phiếu điều chuyển không hợp lệ.');
+  const data = validateSourceDecision(payload);
+  const sourceTransfer = { _id: transferId, direction: 'branch_to_branch', sourceOrderId: { $ne: null } };
+  const found = await StockTransfer.findOne(sourceTransfer).select('fromLocationId').lean();
+  if (!found) throw appError('Không tìm thấy phiếu gom hàng.', 404);
+  if (!isAdmin(user) && !(isBranchManager(user) && await ownedStoreLocation(found.fromLocationId, user))) {
+    throw appError('Chỉ quản lý chi nhánh lấy hàng mới được xác nhận phiếu này.', 403);
+  }
+  const session = await mongoose.startSession();
+  let transfer = null;
+  let reopened = null;
+  try {
+    await session.withTransaction(async () => {
+      transfer = await StockTransfer.findOne({ ...sourceTransfer, status: TRANSFER_STATUS.REQUESTED })
+        .session(session);
+      if (!transfer) throw appError('Phiếu không còn chờ chi nhánh xác nhận.', 409);
+      const details = await StockTransferDetail.find({ transferId }).session(session);
+      const approvedOf = sourceApprovedQuantities(details, data);
+      const reduced = details.some((detail) => approvedOf.get(String(detail._id)) < detail.quantityRequested);
+      if (reduced && !data.reason) throw appError('Nhập lý do khi giảm số hoặc từ chối phiếu.');
+      const excluded = new Map();
+      for (const detail of details) {
+        const approved = approvedOf.get(String(detail._id));
+        const cut = detail.quantityRequested - approved;
+        if (cut > 0) {
+          await releaseSourceCut({ transfer, detail, quantity: cut }, session);
+          excluded.set(String(detail.variantId), new Set([String(transfer.fromLocationId)]));
+        }
+        detail.quantityApproved = approved;
+        await detail.save({ session });
+      }
+      const now = new Date();
+      const anyApproved = details.some((detail) => detail.quantityApproved > 0);
+      transfer.status = anyApproved ? TRANSFER_STATUS.APPROVED : TRANSFER_STATUS.REJECTED;
+      if (anyApproved) {
+        transfer.approvedBy = user._id;
+        transfer.approvedAt = now;
+      }
+      transfer.sourceDecidedBy = user._id;
+      transfer.sourceDecidedAt = now;
+      transfer.sourceDecisionReason = data.reason;
+      await transfer.save({ session });
+      if (reduced) {
+        reopened = await reopenDispatch({
+          orderType: transfer.sourceOrderType, orderId: transfer.sourceOrderId, excluded,
+        }, session);
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+  await notifyRedispatch(reopened, transfer);
   return getStockTransfer(transferId, user);
 };
 

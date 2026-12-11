@@ -196,7 +196,7 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
       }
       let refund;
       if (decision === 'partial') {
-        const { short } = await shortageOfOrder(order._id, session);
+        const { short } = await shortageOfOrder(order, session);
         const details = await config.Detail.find({ [config.parentField]: order._id }).session(session);
         const rows = splitShortage(details, short);
         const kept = details.reduce((total, detail) => total + (detail.quantity || 0), 0)

@@ -38,7 +38,7 @@ import {
 
 import {
   holdConsolidationSources,
-  notifyConsolidationCreated,
+  notifyDispatchPending,
   planOrderStock,
 } from '../warehouse/orderConsolidationService.js';
 
@@ -826,7 +826,7 @@ export const createSalesOrder = async ({
       );
     }
 
-    const consolidationTransfers = plan.needsConsolidation
+    const dispatchHolds = plan.needsConsolidation
       ? await holdConsolidationSources({ plan, locations, order, orderType: 'SalesOrder', session })
       : [];
 
@@ -835,8 +835,8 @@ export const createSalesOrder = async ({
     }
 
     notifyNewSalesOrder(order, customerId);
-    if (consolidationTransfers.length) {
-      await notifyConsolidationCreated(order, consolidationTransfers);
+    if (dispatchHolds.length) {
+      await notifyDispatchPending(order);
     }
 
     return {

@@ -1,10 +1,13 @@
-// API gom hàng cho đơn: xem trước, xem phiếu gom của đơn, xử lý đơn thiếu hàng
+// API gom hàng cho đơn: xem trước, xem phiếu gom của đơn, xử lý đơn thiếu hàng, điều phối của quản lý kho
 import mongoose from 'mongoose';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import { settleConsolidationShortage } from '../../services/sale&rental/consolidationShortageService.js';
+import {
+  confirmDispatch, getDispatchMatrix, getDispatchQueue, markNoSource,
+} from '../../services/warehouse/consolidationDispatchService.js';
 import {
   findOrderTransfers, previewConsolidation, shortageOfOrder,
 } from '../../services/warehouse/orderConsolidationService.js';
@@ -69,7 +72,7 @@ export const getOrderConsolidationHandler = handle(async (req) => {
   if (!order) throw fail(404, 'Không tìm thấy đơn.');
   await assertCanViewOrder(order, req.user);
   const transfers = await findOrderTransfers(order._id);
-  const { short } = await shortageOfOrder(order._id, null);
+  const { short } = await shortageOfOrder(order, null);
   return {
     consolidation: order.consolidation || { required: false },
     transfers,
@@ -83,4 +86,22 @@ export const settleConsolidationHandler = handle((req) => settleConsolidationSho
   orderId: req.params.id,
   decision: req.body?.decision,
   user: req.user,
+}));
+
+// GET /orders/consolidation-dispatch, đơn chờ quản lý kho điều phối
+export const getDispatchQueueHandler = handle((req) => getDispatchQueue(req.user, req.query));
+
+// GET /orders/consolidation-dispatch/:orderType/:id, ma trận nơi lấy của một đơn
+export const getDispatchMatrixHandler = handle((req) => getDispatchMatrix({
+  orderType: req.params.orderType, orderId: req.params.id, user: req.user,
+}));
+
+// POST /orders/consolidation-dispatch/:orderType/:id/confirm với body { allocations }
+export const confirmDispatchHandler = handle((req) => confirmDispatch({
+  orderType: req.params.orderType, orderId: req.params.id, payload: req.body, user: req.user,
+}));
+
+// POST /orders/consolidation-dispatch/:orderType/:id/no-source
+export const markNoSourceHandler = handle((req) => markNoSource({
+  orderType: req.params.orderType, orderId: req.params.id, user: req.user,
 }));

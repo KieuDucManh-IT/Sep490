@@ -18,6 +18,20 @@ const DECISIONS = {
   },
 };
 
+// Phiếu gom từ chi nhánh đang chờ chi nhánh lấy xác nhận, không phải chờ kho tổng duyệt
+const statusLabel = (row) => (row.status === 'requested' && row.direction === 'branch_to_branch'
+  ? 'Chờ chi nhánh lấy xác nhận'
+  : TRANSFER_STATUS_LABELS[row.status] || row.status);
+
+// Phía cửa hàng thấy đơn đang chờ ai: kho tổng điều phối hay chi nhánh lấy xác nhận
+const dispatchNoteOf = (status, consolidation, transfers) => {
+  if (status !== 'awaiting_stock') return '';
+  if (consolidation.dispatchStatus === 'pending') return 'Chờ kho tổng điều phối nơi lấy hàng.';
+  const waiting = transfers.filter((row) => row.status === 'requested' && row.direction === 'branch_to_branch');
+  if (!waiting.length) return '';
+  return `Chờ ${waiting.map((row) => sourceName(row.fromLocationId)).join(', ')} xác nhận.`;
+};
+
 const sourceName = (location) => {
   if (!location) return '—';
   const kind = location.type === 'warehouse' ? 'Kho tổng' : 'Chi nhánh';
@@ -52,6 +66,8 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const shortage = data?.shortage || [];
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
+  // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
+  const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
 
   const settle = async (decision) => {
     setBusy(true);
@@ -81,6 +97,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
           1–2 ngày.
         </div>
       )}
+      {dispatchNote && <div className="small fw-semibold mb-2">{dispatchNote}</div>}
       {error && <div role="alert" className="alert alert-danger py-2 small mb-2">{error}</div>}
       {notice && <div role="status" className="alert alert-success py-2 small mb-2">{notice}</div>}
 
@@ -90,8 +107,11 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
             <li key={row._id || row.transferCode} className="d-flex flex-wrap gap-2 py-1 border-bottom">
               <strong>{row.transferCode}</strong>
               <span>từ {sourceName(row.fromLocationId)}</span>
-              <span className="text-muted">· {TRANSFER_STATUS_LABELS[row.status] || row.status}</span>
+              <span className="text-muted">· {statusLabel(row)}</span>
               {row.shortShipReason && <span className="text-danger">· Xuất thiếu: {row.shortShipReason}</span>}
+              {row.sourceDecisionReason && role !== 'CUSTOMER' && (
+                <span className="text-danger">· Chi nhánh lấy báo: {row.sourceDecisionReason}</span>
+              )}
             </li>
           ))}
         </ul>

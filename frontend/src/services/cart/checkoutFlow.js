@@ -1,45 +1,124 @@
 import { validateCart } from './cartValidationApi';
-import { validateRentalDates } from './cartCalculations';
 import { previewConsolidationApi } from '../orderApi';
+import {
+  validateRentalDates,
+  calculateRentalLineTotals,
+  calculateSaleLineTotals,
+} from './cartCalculations';
+import { ORDER_TYPES } from './cartTypes';
 
-export function groupCheckoutItems(items, includeDates = true) {
+export const ERR_PRICE_CHANGED = 'ERR_PRICE_CHANGED';
+export const uncertainMessage = 'Chưa xác định được kết quả đặt đơn. Vui lòng kiểm tra lịch sử đơn hàng trước khi đặt lại các sản phẩm này.';
+const ATTEMPT_KEY = 'vestora_checkout_pending_v1';
+const invalidatedRequestKeys = new Set();
+const inMemoryAttempts = new Map();
+const inFlightAttempts = new Set();
+const isObjectId = value => /^[a-fA-F0-9]{24}$/.test(String(value || '').trim());
+const isSafeNonNegativeInt = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const createRequestKey = () => window.crypto?.randomUUID?.() || `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+const cloneValue = value => JSON.parse(JSON.stringify(value));
+const freezeValue = value => {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  Object.values(value).forEach(freezeValue);
+  return Object.freeze(value);
+};
+const readAttempts = () => {
+  try { const value = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || '[]'); return Array.isArray(value) ? value : value ? [value] : []; }
+  catch { return { unknown: true }; }
+};
+const writeAttempts = attempts => {
+  try { if (attempts.length) localStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempts)); else localStorage.removeItem(ATTEMPT_KEY); return true; }
+  catch { return false; }
+};
+const extractErrorCode = error => error?.data?.error_code || error?.data?.code || error?.code || null;
+const isPriceChangedError = error => Number(error?.status) === 409 && extractErrorCode(error) === ERR_PRICE_CHANGED;
+const isRentalGroup = group => group?.orderType === ORDER_TYPES.RENTAL || (Array.isArray(group?.items) && group.items.length > 0 && group.items.every(item => item.orderType === ORDER_TYPES.RENTAL));
+const isRentalRequestGroup = group => isRentalGroup(group) && group.expectedTotalAmount !== undefined;
+const isDefiniteNoWriteError = (error, group) => {
+  const status = Number(error?.status), code = extractErrorCode(error);
+  if (error?.data?.noWrite === true || isPriceChangedError(error)) return true;
+  if (!isRentalGroup(group)) return status >= 400 && status < 500 && status !== 408;
+  return (status === 400 && code === 'ERR_VALIDATION_FAILED') ||
+    (status === 422 && ['ERR_BRANCH_UNAVAILABLE', 'ERR_DELIVERY_RISK_NOT_ACCEPTED'].includes(code)) ||
+    (status === 409 && ['ERR_WALLET_UNAVAILABLE', 'ERR_INSUFFICIENT_WALLET_BALANCE'].includes(code)) ||
+    (status === 503 && code === 'ERR_ASSESSMENT_UNAVAILABLE');
+};
+
+export const buildRequestPayload = (group, requestKey) => ({
+  requestKey,
+  expectedTotalAmount: group.expectedTotalAmount,
+  paymentConfirmed: group.paymentConfirmed === true,
+  deliveryRiskAccepted: group.deliveryRiskAccepted === true,
+  locationId: group.locationId,
+  startDate: group.startDate,
+  dueDate: group.dueDate,
+  items: (group.items || []).map(item => ({ variantId: String(item.variantId), quantity: item.quantity, ...(item.note ? { note: item.note } : {}) })),
+  ...(group.shippingAddress ? { shippingAddress: cloneValue(group.shippingAddress) } : {}),
+  ...(group.note ? { note: group.note } : {}),
+});
+const retryPayloadForAttempt = buildRequestPayload;
+
+/** Group rental lines by common branch and rental period, and sales by branch. */
+export function groupCheckoutItems(items, includeDates = true, options = {}) {
+  const commonLocationId = options?.locationId ? String(options.locationId).trim() : null;
   const groups = new Map();
-  for (const item of items) {
-    const locationId = item.selectedBranch?.locationId;
-    if (!/^[a-fA-F0-9]{24}$/.test(String(locationId || '')) || !/^[a-fA-F0-9]{24}$/.test(String(item.variantId || ''))) throw new Error(`Vui lòng chọn lại biến thể và chi nhánh cho ${item.name}.`);
-    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) throw new Error(`Số lượng của ${item.name} không hợp lệ.`);
-    if (item.orderType === 'rental') {
+  for (const item of items || []) {
+    const rental = item.orderType === ORDER_TYPES.RENTAL;
+    const locationId = rental ? commonLocationId || item.selectedBranch?.locationId : item.selectedBranch?.locationId;
+    if (!isObjectId(locationId) || !isObjectId(item.variantId)) throw new Error(`Vui lòng chọn lại biến thể và chi nhánh cho ${item.name || 'sản phẩm'}.`);
+    if (!(rental ? Number.isSafeInteger(item.quantity) && item.quantity > 0 : Number.isSafeInteger(item.quantity) && item.quantity > 0 && item.quantity <= 99)) throw new Error(`Số lượng của ${item.name || 'sản phẩm'} không hợp lệ.`);
+    if (rental) {
       const dates = validateRentalDates(item.startDate, item.dueDate);
       if (!dates.isValid) throw new Error(dates.errorMessage);
+      const totals = calculateRentalLineTotals(item.rentalPricePerDay ?? 0, item.depositAmount ?? 0, dates.rentalDays, item.quantity);
+      if (!totals.ok) throw new Error(totals.errorMessage);
+    } else {
+      const totals = calculateSaleLineTotals(item.salePrice ?? 0, item.quantity);
+      if (!totals.ok) throw new Error(totals.errorMessage);
     }
-    const key = `${locationId}|${includeDates ? item.orderType : ''}|${includeDates && item.orderType === 'rental' ? `${item.startDate}|${item.dueDate}` : ''}`;
-    if (!groups.has(key)) groups.set(key, { locationId, startDate: item.startDate, dueDate: item.dueDate, items: [] });
+    const key = rental ? `rental|${locationId}|${includeDates ? `${item.startDate}|${item.dueDate}` : 'all'}` : `sale|${locationId}|${includeDates ? 'sale' : ''}`;
+    if (!groups.has(key)) groups.set(key, { orderType: item.orderType, locationId, startDate: rental ? item.startDate : undefined, dueDate: rental ? item.dueDate : undefined, items: [] });
     groups.get(key).items.push(item);
   }
   return [...groups.values()];
 }
 
-/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028 */
-// allowConsolidation: bỏ qua lỗi thiếu tồn ở chi nhánh, phần đó sẽ kiểm bằng xem trước gom hàng
-export async function quoteCheckout(items, { allowConsolidation = false } = {}) {
-  const rows = []; const errors = [];
-  // Aggregate every selected date range at the branch, matching current reservation semantics.
-  for (const group of groupCheckoutItems(items, false)) {
-    const payload = { locationId: group.locationId, rentalItems: [], saleItems: [] };
-    for (const it of group.items) {
-      const row = { cartItemId: it.cartItemId, variantId: it.variantId, quantity: it.quantity };
-      if (it.orderType === 'rental') payload.rentalItems.push({ ...row, startDate: it.startDate, dueDate: it.dueDate,
-        clientRentalPricePerDay: it.rentalPricePerDay, clientDepositPerUnit: it.depositAmount });
-      else payload.saleItems.push({ ...row, clientSalePrice: it.salePrice });
-    }
-    const res = await validateCart(payload);
-    if (!res?.success || !Array.isArray(res.data?.items) || res.data.items.length !== group.items.length) throw new Error('Không thể xác minh báo giá. Vui lòng thử lại.');
-    rows.push(...res.data.items);
-    const itemErrors = (res.data.errors || []).filter(e => !allowConsolidation || e.code !== 'ERR_INSUFFICIENT_STOCK');
-    errors.push(...itemErrors.map(e => e.message));
-    if (!res.data.valid && !res.data.errors?.length) errors.push('Một số sản phẩm không còn khả dụng.');
+export async function quoteCheckout(items, options = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return { rows: [], valid: true, errors: [], changed: false, summary: null };
+  const rows = [], errors = [];
+  const locationId = options?.locationId ? String(options.locationId).trim() : null;
+  if (list.every(item => item.orderType === ORDER_TYPES.RENTAL) && !locationId) {
+    const rentalItems = list.map(item => {
+      const dates = validateRentalDates(item.startDate, item.dueDate);
+      if (!dates.isValid) throw new Error(dates.errorMessage);
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) throw new Error(`Số lượng của ${item.name || 'sản phẩm'} không hợp lệ.`);
+      return { cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate, clientRentalPricePerDay: item.rentalPricePerDay, clientDepositPerUnit: item.depositAmount };
+    });
+    const response = await validateCart({ locationId: null, rentalItems, saleItems: [] });
+    if (!response?.success || !Array.isArray(response.data?.items) || response.data.items.length !== list.length) throw new Error('Không thể xác minh báo giá. Vui lòng thử lại.');
+    rows.push(...response.data.items); errors.push(...(response.data.errors || []).map(error => error.message));
+    if (!response.data.valid && !response.data.errors?.length) errors.push('Một số sản phẩm không còn khả dụng.');
+    return { rows, valid: !errors.length && response.data.summary?.grandTotal !== null, errors, changed: rows.some(row => row.priceChanged), summary: response.data.summary || null };
   }
-  return { rows, valid: !errors.length, errors, changed: rows.some(row => row.priceChanged) };
+  let summary = null;
+  for (const group of groupCheckoutItems(list, false, options)) {
+    const payload = { locationId: group.locationId, rentalItems: [], saleItems: [] };
+    for (const item of group.items) {
+      const row = { cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity };
+      if (item.orderType === ORDER_TYPES.RENTAL) payload.rentalItems.push({ ...row, startDate: item.startDate, dueDate: item.dueDate, clientRentalPricePerDay: item.rentalPricePerDay, clientDepositPerUnit: item.depositAmount });
+      else payload.saleItems.push({ ...row, clientSalePrice: item.salePrice });
+    }
+    const response = await validateCart(payload);
+    if (!response?.success || !Array.isArray(response.data?.items) || response.data.items.length !== group.items.length) throw new Error('Không thể xác minh báo giá. Vui lòng thử lại.');
+    summary = response.data.summary || null;
+    rows.push(...response.data.items);
+    const itemErrors = (response.data.errors || []).filter(error =>
+      !(options.allowConsolidation && group.orderType === ORDER_TYPES.SALE && error.code === 'ERR_INSUFFICIENT_STOCK'));
+    errors.push(...itemErrors.map(error => error.message));
+    if (!response.data.valid && !response.data.errors?.length) errors.push('Một số sản phẩm không còn khả dụng.');
+  }
+  return { rows, valid: !errors.length && summary?.grandTotal !== null, errors, changed: rows.some(row => row.priceChanged), summary };
 }
 
 const formatDay = (value) => {
@@ -73,56 +152,100 @@ export async function previewCheckoutGroups(groups, orderType) {
   return result;
 }
 
-export const checkoutFingerprint = items => JSON.stringify(items.map(it => [it.cartItemId, it.variantId, it.quantity, it.selectedBranch?.locationId, it.startDate, it.dueDate, it.salePrice, it.rentalPricePerDay, it.depositAmount]));
-const ATTEMPT_KEY = 'vestora_checkout_pending_v1';
-const readAttempts = () => {
-  const value = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || '[]');
-  return Array.isArray(value) ? value : value ? [value] : [];
-};
-const writeAttempts = attempts => {
-  if (attempts.length) localStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempts));
-  else localStorage.removeItem(ATTEMPT_KEY);
-};
+export const checkoutFingerprint = (items, extra = {}) => JSON.stringify({ items: (items || []).map(item => [item.cartItemId, item.variantId, item.quantity, item.orderType === ORDER_TYPES.RENTAL ? (extra.locationId || null) : (item.selectedBranch?.locationId || null), item.startDate, item.dueDate, item.salePrice, item.rentalPricePerDay, item.depositAmount]), expectedTotalAmount: extra.expectedTotalAmount ?? null, paymentConfirmed: extra.paymentConfirmed === true, deliveryRiskAccepted: extra.deliveryRiskAccepted === true });
 export function pendingCheckout(items) {
-  try {
-    return readAttempts().find(pending => pending.cartItemIds?.some(id => items.some(it => it.cartItemId === id))) || null;
-  } catch { return { unknown: true }; }
+  const attempts = readAttempts();
+  if (attempts?.unknown) return attempts;
+  return attempts.find(attempt => attempt.cartItemIds?.some(id => items.some(item => item.cartItemId === id))) || null;
 }
-// Called only after the customer explicitly confirms checking order history.
 export function acknowledgeCheckoutHistory(items) {
-  writeAttempts(readAttempts().filter(pending => !pending.cartItemIds?.some(id => items.some(it => it.cartItemId === id))));
+  const attempts = readAttempts();
+  if (attempts?.unknown) return;
+  writeAttempts(attempts.filter(attempt => !attempt.cartItemIds?.some(id => items.some(item => item.cartItemId === id))));
+  for (const [key] of inMemoryAttempts) if (!attempts.some(attempt => (attempt.attemptId || attempt.requestKey) === key)) inMemoryAttempts.delete(key);
 }
-export const uncertainMessage = 'Chưa xác định được kết quả đặt đơn. Vui lòng kiểm tra lịch sử đơn hàng trước khi đặt lại các sản phẩm này.';
+export function confirmUpdatedRentalTotal(group, amount) {
+  if (!isSafeNonNegativeInt(amount)) return { ok: false, errorCode: 'ERR_UNSAFE_TOTAL', errorMessage: 'Tổng tiền mới không hợp lệ hoặc vượt giới hạn an toàn.' };
+  return { ok: true, errorCode: null, errorMessage: null, group: { ...cloneValue(group), expectedTotalAmount: amount, requestKey: createRequestKey() } };
+}
+const createPriceChangedError = (error, group) => {
+  const result = new Error(error?.message || 'Giá đã thay đổi. Vui lòng lấy báo giá mới và xác nhận lại.');
+  result.status = 409; result.code = ERR_PRICE_CHANGED; result.data = error?.data; result.priceChanged = true; result.requiresRequote = true; result.requiresConfirmation = true; result.autoSubmit = false;
+  result.priceChange = { ok: false, priceChanged: true, requiresConfirmation: true, errorCode: ERR_PRICE_CHANGED, errorMessage: result.message, oldExpectedTotalAmount: group?.expectedTotalAmount ?? null, authoritativeTotalAmount: error?.data?.authoritativeTotalAmount ?? null, newQuoteRequired: true, autoSubmit: false };
+  return result;
+};
 
-/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-030 */
-export async function submitCheckoutGroups(groups, createOrder, onCreated) {
-  const allItems = groups.flatMap(g => g.items);
-  if (pendingCheckout(allItems)) throw new Error(uncertainMessage);
+export async function submitCheckoutGroups(groups, createOrder, onCreated, options = {}) {
+  const allItems = groups.flatMap(group => group.items || []), pending = pendingCheckout(allItems);
+  if (pending) {
+    const original = inMemoryAttempts.get(pending.attemptId || pending.requestKey);
+    if (!options.retryPending || groups.length !== 1 || !original || groups[0].requestKey !== pending.requestKey) throw new Error(uncertainMessage);
+  } else if (options.retryPending) throw new Error(uncertainMessage);
   const orders = [];
-  for (const group of groups) {
-    // Persist before sending: refresh after a timeout must not silently resubmit this group.
-    const attempt = { cartItemIds: group.items.map(it => it.cartItemId), startedAt: new Date().toISOString() };
-    const attemptIds = new Set(attempt.cartItemIds);
-    const clearAttempt = () => writeAttempts(readAttempts().filter(row => !row.cartItemIds?.some(id => attemptIds.has(id))));
-    writeAttempts([...readAttempts(), attempt]);
-    try {
-      const res = await createOrder(group);
-      const order = res?.data;
-      if (res?.success === false || !order?._id) throw new Error(uncertainMessage);
-      orders.push(order);
-      onCreated(group, order);
-      clearAttempt();
-    } catch (error) {
-      const definiteRejection = error.status >= 400 && error.status < 500 && error.status !== 408;
-      if (definiteRejection) clearAttempt();
-      const failure = new Error(definiteRejection ? error.message : uncertainMessage);
-      failure.orders = orders;
-      failure.uncertain = !definiteRejection;
-      // Giữ mã lỗi nghiệp vụ (vd ERR_OUT_OF_STOCK) để trang checkout hiển thị đúng.
-      failure.code = definiteRejection ? (error.data?.code || error.code || null) : null;
-      failure.data = definiteRejection ? error.data : undefined;
-      throw failure;
+  for (const rawGroup of groups) {
+    const group = cloneValue(rawGroup);
+    if (isRentalRequestGroup(group) && !isSafeNonNegativeInt(group.expectedTotalAmount)) throw new Error('Tổng tiền dự kiến của yêu cầu thuê không hợp lệ hoặc vượt giới hạn an toàn.');
+    const requestKey = group.requestKey || createRequestKey();
+    if (invalidatedRequestKeys.has(requestKey)) throw new Error('Báo giá cho mã yêu cầu này đã hết hiệu lực. Vui lòng lấy báo giá mới và xác nhận lại.');
+    const attemptId = group.attemptId || requestKey;
+    if (inFlightAttempts.has(attemptId)) throw new Error('Yêu cầu này đang được gửi. Vui lòng không gửi lặp lại.');
+    const frozenGroup = freezeValue({ ...group, requestKey }), frozenPayload = retryPayloadForAttempt(frozenGroup, requestKey), existingMem = inMemoryAttempts.get(attemptId);
+    if (existingMem && JSON.stringify(existingMem.payload) !== JSON.stringify(frozenPayload)) throw new Error('Payload đã được đóng băng cho lần gửi này; vui lòng tạo requestKey mới sau khi xác nhận lại.');
+    if (existingMem && Object.hasOwn(options, 'ownerId') && existingMem.ownerId !== options.ownerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
+    if (!existingMem) inMemoryAttempts.set(attemptId, { group: frozenGroup, payload: freezeValue(cloneValue(frozenPayload)), ownerId: options.ownerId });
+    const groupToSend = inMemoryAttempts.get(attemptId);
+    const attempt = { attemptId, requestKey, locationId: groupToSend.group.locationId || null, startDate: groupToSend.group.startDate || null, dueDate: groupToSend.group.dueDate || null, expectedTotalAmount: isRentalRequestGroup(groupToSend.group) ? groupToSend.group.expectedTotalAmount : null, cartItemIds: groupToSend.group.items.map(item => item.cartItemId), quantities: groupToSend.group.items.map(item => ({ cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate })), startedAt: new Date().toISOString() };
+    const itemIds = new Set(attempt.cartItemIds);
+    const clearAttempt = () => { const rows = readAttempts(); if (!rows.unknown) writeAttempts(rows.filter(row => row.attemptId !== attemptId && row.requestKey !== requestKey && !row.cartItemIds?.some(id => itemIds.has(id)))); inMemoryAttempts.delete(attemptId); };
+    const stored = readAttempts();
+    if (stored.unknown) throw new Error(uncertainMessage);
+    if (!stored.some(row => row.attemptId === attemptId || row.requestKey === requestKey) && !writeAttempts([...stored, attempt])) {
+      inMemoryAttempts.delete(attemptId);
+      throw new Error('Không thể lưu mã khôi phục. Vui lòng cho phép lưu trữ trước khi thanh toán.');
     }
+    inFlightAttempts.add(attemptId);
+    try {
+      const response = await createOrder(groupToSend.group);
+      const order = response?.data;
+      if (response?.success === false || (!order?._id && !order?.requestCode)) { const error = new Error(uncertainMessage); error.uncertain = true; error.orders = orders; throw error; }
+      orders.push(order); onCreated(groupToSend.group, order); clearAttempt();
+    } catch (error) {
+      if (error?.uncertain && error.message === uncertainMessage) throw error;
+      const code = extractErrorCode(error), priceMismatch = isPriceChangedError(error), definiteNoWrite = isDefiniteNoWriteError(error, groupToSend.group);
+      if (definiteNoWrite) { clearAttempt(); if (priceMismatch) invalidatedRequestKeys.add(requestKey); }
+      if (priceMismatch) { const failure = createPriceChangedError(error, groupToSend.group); failure.orders = orders; failure.uncertain = false; failure.requestKey = requestKey; throw failure; }
+      const failure = new Error(definiteNoWrite ? error.message : uncertainMessage);
+      failure.orders = orders; failure.uncertain = !definiteNoWrite; failure.code = definiteNoWrite ? code : null; failure.data = definiteNoWrite ? error.data : undefined; failure.requestKey = requestKey; throw failure;
+    } finally { inFlightAttempts.delete(attemptId); }
   }
   return orders;
 }
+
+/** Resolve a committed attempt after reload without persisting contact details. */
+export async function recoverPendingCheckout(items, lookup, onCreated) {
+  const marker = pendingCheckout(items);
+  if (!marker || marker.unknown) throw new Error(uncertainMessage);
+  if (inFlightAttempts.has(marker.attemptId || marker.requestKey)) throw new Error('Yêu cầu đang được gửi.');
+  const response = await lookup(marker.requestKey);
+  const order = Array.isArray(response?.data) ? response.data[0] : null;
+  if (!response?.success || !order?._id || !order?.requestCode) throw new Error(uncertainMessage);
+  const snapshot = (marker.quantities || []).filter(line => items.some(item => item.cartItemId === line.cartItemId &&
+    (!line.variantId || item.variantId === line.variantId) && (!line.startDate || item.startDate === line.startDate) &&
+    (!line.dueDate || item.dueDate === line.dueDate)));
+  onCreated({ items: snapshot, requestKey: marker.requestKey }, order);
+  const rows = readAttempts();
+  if (!rows.unknown) writeAttempts(rows.filter(row => row.requestKey !== marker.requestKey));
+  inMemoryAttempts.delete(marker.attemptId || marker.requestKey);
+  return order;
+}
+
+export async function retryPendingGroup(items, createOrder, onCreated, options = {}) {
+  const marker = pendingCheckout(items);
+  if (!marker || marker.unknown) { const error = new Error(uncertainMessage); error.uncertain = true; throw error; }
+  const attempt = inMemoryAttempts.get(marker.attemptId || marker.requestKey);
+  if (!attempt) { const error = new Error(uncertainMessage); error.uncertain = true; throw error; }
+  if (Object.hasOwn(options, 'ownerId') && (!options.ownerId || options.ownerId !== attempt.ownerId)) throw new Error('Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu để thử lại.');
+  return submitCheckoutGroups([{ ...attempt.group, attemptId: marker.attemptId || marker.requestKey, requestKey: attempt.group.requestKey }], createOrder, onCreated, { ...options, retryPending: true });
+}
+
+export const __checkoutFlowTestUtils = { clearForTests: () => { invalidatedRequestKeys.clear(); inMemoryAttempts.clear(); inFlightAttempts.clear(); } };

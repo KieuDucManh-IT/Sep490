@@ -35,7 +35,7 @@ export default function TransferListTable({ rows, total, query, searchInput, loa
       <tbody>
         {loading && <tr className="wm-loading-row"><td colSpan="6">Đang tải phiếu điều chuyển...</td></tr>}
         {!loading && !rows.length && <tr><td colSpan="6">
-          <EmptyState title="Chưa có yêu cầu điều chuyển" description={query.status || query.search ? 'Không có phiếu khớp bộ lọc.' : undefined} />
+          <EmptyState title="Chưa có phiếu điều chuyển" description={query.status || query.search ? 'Không có phiếu khớp bộ lọc.' : undefined} />
         </td></tr>}
         {!loading && rows.map((row) => <tr key={row._id}>
           <td><strong>{row.transferCode}</strong><small className="wm-row-summary">{row.createdBy?.FullName || 'Người tạo chưa rõ'}</small></td>

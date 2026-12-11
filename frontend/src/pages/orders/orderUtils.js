@@ -1,4 +1,5 @@
 export const RENTAL_STATUS_MAP = {
+  requested: { text: 'Chờ duyệt', chipClass: 'draft' },
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   awaiting_stock: { text: 'Đang gom hàng', chipClass: 'processing' },
   confirmed: { text: 'Chờ giao hàng', chipClass: 'confirmed' },
@@ -146,6 +147,19 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
   }
   if (currentStatus === 'cancelled') {
     return { text: 'Đã hủy', chipClass: 'cancelled' };
+  }
+
+  // Approval and stock collection precede the delivery lifecycle.
+  if (!isSale && currentStatus === 'requested') {
+    return isBranch
+      ? RENTAL_STATUS_MAP.requested
+      : { ...RENTAL_STATUS_MAP.requested, text: 'Đang chờ cửa hàng xác nhận' };
+  }
+  if (!isSale && currentStatus === 'awaiting_stock') {
+    if (isBranch && order.fulfillment?.approvedAt && !order.fulfillment?.requestStatus) {
+      return { ...RENTAL_STATUS_MAP.awaiting_stock, text: 'Chờ gửi yêu cầu gom' };
+    }
+    return RENTAL_STATUS_MAP.awaiting_stock;
   }
 
   // 1. Vận đơn đang trong hành trình giao nhận thực tế (chỉ xét: preparing, shipped, delivered)

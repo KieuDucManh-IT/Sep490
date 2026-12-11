@@ -12,6 +12,9 @@ import Footer from '../../components/Footer';
 import OrderTrackingDetailModal from '../../components/customer/OrderTrackingDetailModal';
 import { resolveOrderDisplayStatus } from '../orders/orderUtils';
 import { getRentalOrders, submitRentalDispute } from '../../services/rentalOrderApi';
+import { getMyRentalRequestsApi, getRentalRequestByIdApi } from '../../services/rentalRequestApi';
+import RentalRequestCard from '../../components/customer/RentalRequestCard';
+import OrderHistoryItems from '../../components/customer/order-history-items';
 import { getMySalesOrders } from '../../services/salesOrderApi';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import {
@@ -31,6 +34,7 @@ import '../../styles/RentalOrdersHistory.css';
 
 const RENTAL_TABS = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'pending_requests', label: 'Đang chờ cửa hàng xác nhận' },
   { id: 'awaiting_receipt', label: 'Chờ nhận đồ' },
   { id: 'in_use', label: 'Đang thuê' },
   { id: 'returns', label: 'Trả đồ' },
@@ -99,7 +103,7 @@ export default function RentalOrdersHistoryPage() {
     searchParams.get('tab') === 'sale' ? 'sales' : 'rentals';
 
   const [category, setCategory] = useState(initialCategory);
-  const [activeRentalTab, setActiveRentalTab] = useState('all');
+  const [activeRentalTab, setActiveRentalTab] = useState(() => searchParams.get('status') === 'pending' ? 'pending_requests' : 'all');
   const [activeSaleTab, setActiveSaleTab] = useState('all');
   const [rentalPage, setRentalPage] = useState(1);
   const [salePage, setSalePage] = useState(1);
@@ -157,7 +161,9 @@ export default function RentalOrdersHistoryPage() {
     setRentalError('');
 
     try {
-      const res = await getRentalOrders({ historyStatus: activeRentalTab, page: rentalPage, limit: 5 });
+      const res = activeRentalTab === 'pending_requests'
+        ? await getMyRentalRequestsApi({ page: rentalPage, limit: 5 })
+        : await getRentalOrders({ historyStatus: activeRentalTab, page: rentalPage, limit: 5 });
       if (requestId !== rentalRequestId.current) return;
       const orders = res.data || [];
       setRentalOrders(orders);
@@ -249,9 +255,9 @@ export default function RentalOrdersHistoryPage() {
     }
   }, [targetCode, category, rentalOrders, saleOrders]);
 
-  const displayedRentalOrders = rentalOrders.filter(
-    (o) => o.rentalStatus !== 'draft'
-  );
+  const displayedRentalOrders = activeRentalTab === 'pending_requests'
+    ? rentalOrders
+    : rentalOrders.filter((o) => o.rentalStatus !== 'draft');
 
   const displayedSaleOrders = saleOrders.filter(
     (o) => o.orderStatus !== 'draft'
@@ -403,6 +409,15 @@ export default function RentalOrdersHistoryPage() {
             ) : (
               <div className="rental-history-list">
                 {displayedRentalOrders.map((o) => {
+                  if (activeRentalTab === 'pending_requests' || o.rentalStatus === 'requested') {
+                    return (
+                      <RentalRequestCard
+                        key={o._id}
+                        request={o}
+                        onOpenDetail={() => setSelectedRentalOrder({ ...o, orderCode: o.orderCode || o.requestCode })}
+                      />
+                    );
+                  }
                   const statusInfo = getOrderSmartStatus(o, 'rental');
 
                   const items = o.items || o.orderDetails || [];
@@ -445,6 +460,7 @@ export default function RentalOrdersHistoryPage() {
                         </span>
                       </div>
 
+
                       {statusInfo.warning && (
                         <div className="rental-order-card__warning">
                           <AlertCircle size={15} aria-hidden="true" />
@@ -453,21 +469,7 @@ export default function RentalOrdersHistoryPage() {
                       )}
 
                       <div className="rental-order-card__meta">
-                        <div className="rental-order-card__meta-item">
-                          <Package
-                            size={14}
-                            color="#C5A880"
-                          />
-
-                          <span>
-                            {items[0]?.productName ||
-                              items[0]?.name ||
-                              'Trang phục Haute Couture'}
-
-                            {items.length > 1 &&
-                              ` và ${items.length - 1} món khác`}
-                          </span>
-                        </div>
+                        <OrderHistoryItems items={items} />
 
                         <div className="rental-order-card__meta-item">
                           <Calendar
@@ -643,7 +645,6 @@ export default function RentalOrdersHistoryPage() {
                   const statusInfo = getOrderSmartStatus(o, 'sale');
 
                   const items = o.items || [];
-                  const firstItem = items[0];
 
                   return (
                     <div
@@ -688,20 +689,7 @@ export default function RentalOrdersHistoryPage() {
                       )}
 
                       <div className="rental-order-card__meta">
-                        <div className="rental-order-card__meta-item">
-                          <ShoppingBag
-                            size={14}
-                            color="#C5A880"
-                          />
-
-                          <span>
-                            {firstItem?.variantId?.productId?.name ||
-                              'Sản phẩm mua đứt Haute Couture'}
-
-                            {items.length > 1 &&
-                              ` và ${items.length - 1} món khác`}
-                          </span>
-                        </div>
+                        <OrderHistoryItems items={items} />
 
                         <div className="rental-order-card__meta-item">
                           {o.paymentMethod === 'wallet' ? (

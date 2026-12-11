@@ -876,6 +876,21 @@
   color: #18181b;
 }
 
+.pdetail-stepper-value--input {
+  width: 76px;
+  height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: #fff;
+  outline-offset: -2px;
+}
+
+.pdetail-calculation-error {
+  margin-top: 8px;
+  color: #B91C1C;
+  font-size: 12px;
+}
+
 /* Stock Indicator */
 .pdetail-stock-indicator {
   display: flex;

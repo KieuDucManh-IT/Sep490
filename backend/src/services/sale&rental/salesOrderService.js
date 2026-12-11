@@ -2454,6 +2454,37 @@ export async function getSalesReturnFlow(user, id) {
   );
 
   const isBM = isSalesBranchManager(user);
+  const canSelectInventory = isBM &&
+    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    !order.outboundCreationPending &&
+    !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus);
+
+  const availableByVariant = new Map();
+  if (canSelectInventory && order.locationId) {
+    const variantIds = [
+      ...new Set(details.map(detail => saleId(detail.variantId)).filter(Boolean)),
+    ];
+    if (variantIds.length) {
+      const availableItems = await InventoryItem.find({
+        locationId: saleId(order.locationId),
+        variantId: { $in: variantIds },
+        storageId: null,
+        status: 'available',
+      })
+        .sort({ createdAt: 1 })
+        .select('_id itemCode variantId')
+        .lean();
+
+      for (const item of availableItems) {
+        const key = saleId(item.variantId);
+        if (!availableByVariant.has(key)) availableByVariant.set(key, []);
+        availableByVariant.get(key).push({
+          itemId: item._id,
+          itemCode: item.itemCode,
+        });
+      }
+    }
+  }
 
   let inventoryReady = false;
   let inventoryError = '';
@@ -2477,15 +2508,13 @@ export async function getSalesReturnFlow(user, id) {
     orderStatus: order.orderStatus,
     inventoryReady,
     inventoryError,
-    canSelectInventory: isBM &&
-      ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
-      !order.outboundCreationPending &&
-      !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus),
+    canSelectInventory,
     physicalDetails: details.map(detail => ({
       detailId: detail._id,
       sku: detail.variantId?.sku || '',
       name: detail.variantId?.productId?.name || 'Trang phục',
       quantity: detail.quantity,
+      availableItems: availableByVariant.get(saleId(detail.variantId)) || [],
     })),
     physicalItems: details.flatMap(detail =>
       (detail.itemIds?.length ? detail.itemIds : detail.reservedItemIds || []).map(id => ({

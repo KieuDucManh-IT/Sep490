@@ -4,6 +4,7 @@
 // File này chỉ dùng model và service kho cấp thấp, không import service đơn hàng hay điều chuyển
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
+import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
@@ -14,7 +15,7 @@ import { createNotification } from '../system/notificationService.js';
 import { getAvailable, getBalances, sumAvailable } from './balanceQueryService.js';
 import { buildConsolidationPlan } from './consolidationPlanRules.js';
 import { adjustOrderReservation } from './itemStateService.js';
-import { orderError, raiseRentalHold } from './orderStockService.js';
+import { orderError, raiseRentalHold, releaseReserved } from './orderStockService.js';
 import { checkRentalAvailability, checkSalesAvailability } from './productInventoryHelper.js';
 import { RENTAL_TURNAROUND_DAYS } from './rentalScheduleRules.js';
 import { heldForTransfersByVariant, releaseTransferHold } from './transferForwardService.js';
@@ -342,6 +343,19 @@ export const releaseSourceStoreHold = async (transfer, details, session) => {
 
 // Hủy các phiếu gom của đơn và nhả hàng đã giữ (cả phần giữ theo id đơn), đã có phiếu xuất thì không cho hủy
 export const cancelOrderConsolidation = async (order, session) => {
+  if (order.fulfillment?.requestStatus === 'requested' ||
+      (!order.fulfillment?.requestStatus && order.fulfillment?.approvedAt && order.fulfillment?.sources?.length)) {
+    const held = await InventoryReservation.find({ orderId: order._id, orderType: 'transfer', status: 'active' }).session(session);
+    const locations = await InventoryLocation.find({ _id: { $in: held.map(row => row.locationId) } }).session(session).lean();
+    for (const row of held) {
+      if (locations.some(location => idOf(location) === idOf(row.locationId) && location.type === 'store')) {
+        await adjustOrderReservation({ locationId: row.locationId, variantId: row.variantId, quantity: -row.quantity }, session);
+      }
+    }
+    await InventoryReservation.updateMany({ orderId: order._id, orderType: 'transfer', status: 'active' },
+      { $set: { status: 'released' } }, { session });
+    order.fulfillment.requestStatus = 'cancelled';
+  }
   const transfers = await StockTransfer.find({ sourceOrderId: order._id }).session(session);
   if (transfers.some((transfer) => DONE_TRANSFER_STATUSES.includes(transfer.status))) {
     throw orderError(
@@ -387,17 +401,18 @@ export const missingOfOrder = async (order, session = null) => {
 };
 
 // Giữ hàng của đơn ở chi nhánh giao cho số món đạt vừa nhận qua phiếu gom
-const holdArrivedStock = async ({ order, orderType, detail, quantity }, session) => {
+const holdArrivedStock = async ({ order, orderType, detail, quantity, sourceTransferId }, session) => {
   const rental = orderType === 'RentalOrder';
   await InventoryReservation.create([{
     variantId: detail.variantId,
     locationId: order.locationId,
     orderType: rental ? 'rental' : 'sale',
     orderId: order._id,
+    sourceTransferId,
     quantity,
     startDate: rental ? order.startDate : null,
     dueDate: rental ? order.dueDate : null,
-    turnaroundDays: rental ? RENTAL_TURNAROUND_DAYS : undefined,
+    turnaroundDays: rental ? (order.fulfillment?.approvedAt ? 0 : RENTAL_TURNAROUND_DAYS) : undefined,
     reservedAt: new Date(),
   }], { session });
   if (rental) {
@@ -413,7 +428,20 @@ const holdArrivedStock = async ({ order, orderType, detail, quantity }, session)
   }
 };
 
-// Gọi khi chi nhánh giao chốt nhận một phiếu gom: giữ số vừa nhận cho đơn và kiểm đơn đã đủ hàng chưa
+// Rebuild this receipt's rental hold in the same transaction as receipt amendments.
+export const releaseArrivedRentalHold = async (transfer, session) => {
+  if (transfer.sourceOrderType !== 'RentalOrder') return;
+  const held = await InventoryReservation.find({ orderId: transfer.sourceOrderId, sourceTransferId: transfer._id,
+    orderType: 'rental', status: 'active' }).session(session).lean();
+  if (!held.length) return;
+  const quantities = new Map();
+  for (const row of held) quantities.set(idOf(row.variantId), (quantities.get(idOf(row.variantId)) || 0) + row.quantity);
+  quantities.datedBookings = held;
+  await InventoryReservation.updateMany({ _id: { $in: held.map(row => row._id) } }, { $set: { status: 'released' } }, { session });
+  await releaseReserved({ locationId: transfer.toLocationId, reservedByVariant: quantities }, session);
+};
+
+// Gọi khi chi nhánh nhận một phần hoặc chốt phiếu: giữ số đã nhận và chỉ xác nhận đơn khi tất cả phiếu hoàn tất.
 // Trả về thông tin để gửi thông báo sau khi transaction xong
 export const onOrderTransferCompleted = async ({ transfer, details, session }) => {
   const Model = ORDER_MODELS[transfer.sourceOrderType];
@@ -423,8 +451,11 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
   if (!order || order[statusField] !== 'awaiting_stock') return null;
   for (const detail of details) {
     const good = Math.max(0, (detail.quantityReceived || 0) - (detail.quantityDamaged || 0));
-    if (good > 0) {
-      await holdArrivedStock({ order, orderType: transfer.sourceOrderType, detail, quantity: good }, session);
+    const held = await InventoryReservation.find({ orderId: order._id, sourceTransferId: transfer._id,
+      variantId: detail.variantId, status: 'active' }).session(session).lean();
+    const additional = good - held.reduce((sum, row) => sum + row.quantity, 0);
+    if (additional > 0) {
+      await holdArrivedStock({ order, orderType: transfer.sourceOrderType, detail, quantity: additional, sourceTransferId: transfer._id }, session);
     }
   }
   const outcome = await evaluateOrderProgress(order, transfer.sourceOrderType, session);

@@ -123,7 +123,8 @@ export async function selectSalesInventory(user, order, assignments, session) {
   }
   const items = await InventoryItem.find({ itemCode: { $in: [...seenCodes] } }).session(session);
   const byCode = new Map(items.map(item => [item.itemCode, item]));
-  const alreadySelected = details.some(row => row.reservedItemIds?.length);
+  const oldIds = new Set(details.flatMap(row => row.reservedItemIds || []).map(idOf));
+
   for (const { detail, codes } of rows) {
     for (const code of codes) {
       const item = byCode.get(code);
@@ -131,30 +132,52 @@ export async function selectSalesInventory(user, order, assignments, session) {
           idOf(item.variantId) !== idOf(detail.variantId)) {
         throw orderError(400, `Mã ${code} không tồn tại hoặc sai chi nhánh/biến thể.`);
       }
-      const owned = (detail.reservedItemIds || []).some(id => idOf(id) === idOf(item));
-      if (item.status !== (alreadySelected ? 'reserved' : 'available') || (alreadySelected && !owned)) {
-        throw orderError(409, `Hiện vật ${code} không khả dụng hoặc khác mã đã xác nhận.`);
+      const isKept = oldIds.has(idOf(item));
+      if (isKept) {
+        if (item.status !== 'reserved') {
+          throw orderError(409, `Hiện vật ${code} không còn ở trạng thái giữ chỗ.`);
+        }
+      } else if (item.status !== 'available') {
+        throw orderError(409, `Hiện vật ${code} không khả dụng trong kho.`);
       }
     }
-    if (alreadySelected && detail.reservedItemIds?.length !== detail.quantity) {
-      throw orderError(409, 'Dữ liệu chọn hiện vật chưa đầy đủ; cần đối soát.');
-    }
   }
-  if (alreadySelected) return { alreadySelected: true };
+
+  const newIds = new Set(items.map(item => idOf(item)));
+  const removedIds = [...oldIds].filter(id => !newIds.has(id));
+  const addedItems = items.filter(item => !oldIds.has(idOf(item)));
+
+  if (!removedIds.length && !addedItems.length && oldIds.size === newIds.size &&
+      rows.every(({ detail, codes }) =>
+        (detail.reservedItemIds || []).length === codes.length &&
+        codes.every((code, idx) => idOf(detail.reservedItemIds[idx]) === idOf(byCode.get(code)))
+      )) {
+    return { alreadySelected: true };
+  }
 
   // Ghi cùng document với hủy/giao/tạo vận đơn để MongoDB phát hiện xung đột.
   const claim = await SalesOrder.updateOne({
     _id: order._id, orderStatus: order.orderStatus, outboundCreationPending: { $ne: true },
   }, { $inc: { inventorySelectionVersion: 1 } }, { session });
   if (claim.matchedCount !== 1) throw orderError(409, 'Đơn vừa thay đổi, vui lòng tải lại.');
-  // available -> reserved không đổi quantityReserved: số lượng đã giữ lúc tạo đơn.
-  await moveItems(items, { status: 'reserved' }, session);
+
+  if (removedIds.length) {
+    const removedItems = await InventoryItem.find({ _id: { $in: removedIds } }).session(session);
+    if (removedItems.length !== removedIds.length || removedItems.some(item => item.status !== 'reserved')) {
+      throw orderError(409, 'Có hiện vật cũ không còn ở trạng thái giữ chỗ; cần đối soát.');
+    }
+    await moveItems(removedItems, { status: 'available' }, session);
+  }
+  if (addedItems.length) {
+    // available -> reserved không đổi quantityReserved: số lượng đã giữ lúc tạo đơn.
+    await moveItems(addedItems, { status: 'reserved' }, session);
+  }
   for (const { detail, codes } of rows) {
     await SalesOrderDetail.updateOne({ _id: detail._id }, {
       $set: { reservedItemIds: codes.map(code => byCode.get(code)._id) },
     }, { session });
   }
-  return { alreadySelected: false };
+  return { alreadySelected: false, updated: oldIds.size > 0 };
 }
 
 export async function commitSalesStock(order, actorId, session) {

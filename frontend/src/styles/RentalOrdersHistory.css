@@ -4,6 +4,7 @@
    ============================================================ */
 
 .rental-history-page {
+  font-family: var(--font-sans, 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -25,7 +26,7 @@
 }
 
 .rental-history-title {
-  font-family: 'Newsreader', 'Playfair Display', serif;
+  font-family: var(--font-display, 'Playfair Display', serif);
   font-size: 32px;
   font-weight: 600;
   color: #171717;
@@ -37,7 +38,7 @@
   font-size: 14px;
   color: #78716C;
   margin: 0;
-  font-family: 'Hanken Grotesk', 'Inter', sans-serif;
+  font-family: inherit;
 }
 
 /* ── Filter Tabs ── */
@@ -61,7 +62,7 @@
   font-weight: 400;
   cursor: pointer;
   transition: all 0.15s ease-in-out;
-  font-family: 'Hanken Grotesk', 'Inter', sans-serif;
+  font-family: inherit;
 }
 
 .rental-history-tab--active {
@@ -83,6 +84,7 @@
 }
 
 .rental-history-pagination button {
+  font-family: inherit;
   min-height: 40px;
   padding: 8px 14px;
   border: 1px solid #E5E0D8;
@@ -138,7 +140,7 @@
 }
 
 .rental-history-empty h3 {
-  font-family: 'Newsreader', serif;
+  font-family: var(--font-display, 'Playfair Display', serif);
   font-size: 20px;
   color: #171717;
   margin: 16px 0 8px 0;
@@ -199,7 +201,7 @@
 }
 
 .rental-order-card__code {
-  font-family: 'Hanken Grotesk', monospace;
+  font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   color: #171717;
@@ -264,7 +266,7 @@
   font-size: 17px;
   font-weight: 700;
   color: #171717;
-  font-family: 'Hanken Grotesk', sans-serif;
+  font-family: inherit;
 }
 
 .rental-order-card__price-deposit {
@@ -327,6 +329,7 @@
   margin-top: 20px;
 }
 .rental-category-tab {
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   gap: 8px;

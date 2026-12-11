@@ -14,7 +14,7 @@
 slides/
 tests/
 test/
-docs_test/
+docs_test/6``
 backend/tests/
 !/backend/tests/
 /backend/tests/*

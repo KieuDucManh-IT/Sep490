@@ -22,7 +22,7 @@ import { getBalances, sumAvailable } from './balanceQueryService.js';
 import { buildPickSuggestion } from './pickSuggestionRules.js';
 import {
   isDispatchedSource, notifyConsolidationProgress, notifyWarehouseManagers, onOrderTransferCompleted,
-  releaseSourceStoreHold,
+  releaseArrivedRentalHold, releaseSourceStoreHold,
 } from './orderConsolidationService.js';
 import { notifyRedispatch, reopenDispatch, supplierLinesOf } from './consolidationDispatchService.js';
 import {
@@ -1094,6 +1094,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
         throw appError('Cần xác nhận đầy đủ các dòng hàng trong phiếu.');
       }
       await assertBranchCapacity(destination, incomingQuantities(receipt, detailById), session);
+      if (transfer.sourceOrderId) await releaseArrivedRentalHold(transfer, session);
       for (const line of receipt.items) {
         const detail = detailById.get(line.detailId);
         await receiveDetailLine({ transfer, detail, line, receipt, destination, user, session });
@@ -1106,7 +1107,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
       }
       if (receipt.note) transfer.note = appendNote(transfer.note, 'Nhận hàng', receipt.note);
       await transfer.save({ session });
-      if (receipt.complete && transfer.sourceOrderId) {
+      if (transfer.sourceOrderId && (receipt.complete || transfer.sourceOrderType === 'RentalOrder')) {
         const received = await StockTransferDetail.find({ transferId }).session(session);
         consolidation = await onOrderTransferCompleted({ transfer, details: received, session });
       }

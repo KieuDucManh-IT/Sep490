@@ -18,6 +18,7 @@ import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.
 
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { HISTORY_STATUSES, operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
@@ -59,6 +60,7 @@ import { createNotification, notifyRoles } from '../system/notificationService.j
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
+import { cancelRequestedRental } from './rental-fulfillment-service.js';
 
 /**
  * Phát thông báo bất đồng bộ khi đơn thuê mới được tạo thành công
@@ -1116,6 +1118,14 @@ export const cancelRentalOrder = async ({
   }
 
   // Khách hủy được cả đơn đang gom hàng nếu chưa có phiếu gom nào xuất kho
+  if (order.rentalStatus === 'requested' || (order.rentalStatus === 'cancelled'
+      && order.requestConfirmation?.paymentConfirmed && !order.fulfillment?.cancellationSource
+      && String(order.fulfillment?.cancelledBy) === String(userId))) {
+    const cancelled = await cancelRequestedRental(rentalOrderId, validation.data.cancelReason, userId);
+    return { success: true, message: 'Hủy đơn thuê thành công', order: cancelled,
+      refundSummary: { totalDepositRefunded: cancelled.refundedDepositAmount,
+        rentalFeeRefunded: cancelled.paidAmount - cancelled.refundedDepositAmount, cancellationFee: 0 } };
+  }
   if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) {
     throw new ServiceError(
       400,
@@ -1260,6 +1270,8 @@ export const cancelRentalOrder = async ({
     order.depositStatus = 'refunded';
     order.cancelReason = validation.data.cancelReason;
     order.cancelledAt = new Date();
+    order.fulfillment ||= {};
+    order.fulfillment.cancelledBy = userId;
     order.note = order.note
       ? `${order.note}; Hủy đơn: ${validation.data.cancelReason}`
       : `Hủy đơn: ${validation.data.cancelReason}`;
@@ -1296,6 +1308,7 @@ export const getRentalOrderById = async (orderId) => {
   const order = await RentalOrder.findById(orderId)
     .populate('locationId')
     .populate('customerId', 'name email phone avatar')
+    .populate('fulfillment.cancelledBy', 'FullName Role')
     .lean();
 
   if (!order) {
@@ -1365,10 +1378,10 @@ export const listRentalOrders = async ({
   page = 1,
   limit = 20,
 }) => {
-  const filter = {};
+  const filter = { rentalStatus: customerId && historyStatus !== undefined && !rentalStatus
+    ? { $in: [...HISTORY_STATUSES] } : operationalRentalFilter(rentalStatus) };
   if (customerId) filter.customerId = customerId;
   if (locationId) filter.locationId = locationId;
-  if (rentalStatus) filter.rentalStatus = rentalStatus;
 
   const pagination = normalizeHistoryPagination(page, limit);
   page = pagination.page;
@@ -1383,6 +1396,7 @@ export const listRentalOrders = async ({
     RentalOrder.find(pageFilter)
       .populate('locationId', 'name address')
       .populate('customerId', 'name phone email')
+      .populate('fulfillment.cancelledBy', 'FullName Role')
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)

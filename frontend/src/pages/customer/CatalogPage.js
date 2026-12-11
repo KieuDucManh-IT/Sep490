@@ -35,22 +35,22 @@ import { productThumbnail } from '../../utils/productThumbnail';
 import { formatLocalDate, validateRentalDates } from '../../services/cart/cartCalculations';
 import '../../styles/Catalog.css';
 
-const COLOR_SWATCHES = [
-  { name: 'Đen', code: '#111827', key: 'black' },
-  { name: 'Trắng/Kem', code: '#F9FAFB', key: 'white', border: true },
-  { name: 'Xám', code: '#9CA3AF', key: 'grey' },
-  { name: 'Xanh nhạt', code: '#93C5FD', key: 'lightblue' },
-  { name: 'Xanh dương', code: '#2563EB', key: 'blue' },
-  { name: 'Xanh đậm', code: '#1E3A8A', key: 'navy' },
-  { name: 'Xanh ngọc', code: '#059669', key: 'green' },
-  { name: 'Olive', code: '#65A30D', key: 'olive' },
-  { name: 'Vàng', code: '#EAB308', key: 'yellow' },
-  { name: 'Đào', code: '#FDBA74', key: 'peach' },
-  { name: 'Cam', code: '#F97316', key: 'orange' },
-  { name: 'Đỏ', code: '#EF4444', key: 'red' },
-  { name: 'Tím', code: '#7C3AED', key: 'purple' },
-  { name: 'Tím nhạt', code: '#C084FC', key: 'lilac' },
-];
+// const COLOR_SWATCHES = [
+//   { name: 'Đen', code: '#111827', key: 'black' },
+//   { name: 'Trắng/Kem', code: '#F9FAFB', key: 'white', border: true },
+//   { name: 'Xám', code: '#9CA3AF', key: 'grey' },
+//   { name: 'Xanh nhạt', code: '#93C5FD', key: 'lightblue' },
+//   { name: 'Xanh dương', code: '#2563EB', key: 'blue' },
+//   { name: 'Xanh đậm', code: '#1E3A8A', key: 'navy' },
+//   { name: 'Xanh ngọc', code: '#059669', key: 'green' },
+//   { name: 'Olive', code: '#65A30D', key: 'olive' },
+//   { name: 'Vàng', code: '#EAB308', key: 'yellow' },
+//   { name: 'Đào', code: '#FDBA74', key: 'peach' },
+//   { name: 'Cam', code: '#F97316', key: 'orange' },
+//   { name: 'Đỏ', code: '#EF4444', key: 'red' },
+//   { name: 'Tím', code: '#7C3AED', key: 'purple' },
+//   { name: 'Tím nhạt', code: '#C084FC', key: 'lilac' },
+// ];
 
 export default function CatalogPage() {
   const location = useLocation();
@@ -464,7 +464,7 @@ export default function CatalogPage() {
               );
             })}
 
-            {selectedColors.map((clr) => {
+            {/* {selectedColors.map((clr) => {
               const clrItem = COLOR_SWATCHES.find((c) => c.key === clr);
               return (
                 <span key={clr} className="catalog-chip-pill">
@@ -478,7 +478,7 @@ export default function CatalogPage() {
                   </button>
                 </span>
               );
-            })}
+            })} */}
 
             {aiTryOnOnly && (
               <span
@@ -854,21 +854,20 @@ export default function CatalogPage() {
                   badgeClass = 'badge-sale';
                 }
 
-                const rentalPriceNumber =
-                  item.rentalPricePer3Days || (item.rentalPricePerDay ? item.rentalPricePerDay * 3 : 0);
+                const rentalPriceNumber = item.rentalPricePerDay || 0;
                 const salePriceNumber = item.salePrice || 0;
 
                 let priceNumber = 0;
                 let priceUnit = '';
                 if (isBoth) {
                   priceNumber = rentalPriceNumber > 0 ? rentalPriceNumber : salePriceNumber;
-                  priceUnit = rentalPriceNumber > 0 ? '/ 3 ngày' : '';
+                  priceUnit = rentalPriceNumber > 0 ? '/ 1 ngày' : '';
                 } else if (isSale) {
                   priceNumber = salePriceNumber;
                   priceUnit = '';
                 } else {
                   priceNumber = rentalPriceNumber;
-                  priceUnit = rentalPriceNumber > 0 ? '/ 3 ngày' : '';
+                  priceUnit = rentalPriceNumber > 0 ? '/ 1 ngày' : '';
                 }
 
                 const priceMain = priceNumber > 0 ? formatVND(priceNumber) : 'Liên hệ';
@@ -966,9 +965,9 @@ export default function CatalogPage() {
                           {item.reviewsCount > 0 ? item.rating : 0}
                         </span>
                         <span>({item.reviewsCount || 0})</span>
-                        <span className="meta-separator">•</span>
-                        {/* TASK-011 & TASK-012: số khả dụng lấy từ API; hiển thị Sắp có hàng khi có restock request */}
-                        {(() => {
+                        {isSale && <span className="meta-separator">•</span>}
+                        {/* Rental availability is not a stock promise. */}
+                        {isSale && (() => {
                           const availableQty = Math.max(0, Number(item.quantityAvailable ?? 0) || 0);
                           const isRestockPending = Boolean(item.restockRequestedAt);
                           if (availableQty > 0) {

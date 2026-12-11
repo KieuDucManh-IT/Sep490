@@ -35,12 +35,13 @@ const dispatchNoteOf = (status, consolidation, transfers) => {
 const sourceName = (location) => {
   if (!location) return '—';
   const kind = location.type === 'warehouse' ? 'Kho tổng' : 'Chi nhánh';
-  return `${kind} ${location.name || location.code || ''}`.trim();
+  const name = location.name || location.code || '';
+  return name.toLocaleLowerCase().startsWith(kind.toLocaleLowerCase()) ? name : `${kind} ${name}`.trim();
 };
 
 // orderType là sale hoặc rental; allowSettle là màn hình cho phép thao tác (không phải chỉ xem)
 // Nút xử lý thiếu hàng chỉ hiện cho quản lý chi nhánh, backend còn kiểm đúng chi nhánh giao
-export default function ConsolidationPanel({ orderType, orderId, status, required, allowSettle = false, onSettled }) {
+export default function ConsolidationPanel({ orderType, orderId, status, required, fulfillment, allowSettle = false, onSettled }) {
   const { user } = useAuth() || {};
   const role = String(user?.Role || user?.role || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
   const canSettle = allowSettle && role === 'BRANCHMANAGER';
@@ -66,6 +67,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const shortage = data?.shortage || [];
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
+  if (orderType === 'rental' && fulfillment?.approvedAt && !transfers.length && !waitingDecision && !error) return null;
   // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
   const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
 
@@ -89,7 +91,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
     <div className="border rounded-3 p-3 mb-3" style={{ background: '#FBFAF7', borderColor: '#E5E0D8' }}>
       <div className="d-flex align-items-center gap-2 fw-bold mb-2">
         <Truck size={18} />
-        {status === 'awaiting_stock' ? 'Đang gom hàng từ nơi khác' : 'Đơn có gom hàng từ nơi khác'}
+        {fulfillment?.approvedAt ? 'Phiếu gom hàng' : status === 'awaiting_stock' ? 'Đang gom hàng từ nơi khác' : 'Đơn có gom hàng từ nơi khác'}
       </div>
       {status === 'awaiting_stock' && !waitingDecision && (
         <div className="small text-muted mb-2">

@@ -207,6 +207,11 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
           : await settleRentalPartial(order, rows, session);
       } else {
         refund = await cancelByStore(order, orderType, session);
+        if (orderType === 'rental') {
+          order.fulfillment ||= {};
+          order.fulfillment.cancelledBy = user._id;
+          order.fulfillment.cancellationSource = 'manager';
+        }
       }
       order.consolidation.shortage = false;
       order.consolidation.shortageResolution = decision;

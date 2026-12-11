@@ -125,10 +125,13 @@ export const loadDateAvailabilityContext = async (
   const locKeys = new Set(uniqueLocations.map(idOf));
   const varKeys = new Set(uniqueVariants.map(idOf));
 
-  const [balancesRaw, { byPair: dbBookingsByPair, activeSaleByPair }] = await Promise.all([
-    getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
-    loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
-  ]);
+  const [balancesRaw, { byPair: dbBookingsByPair, activeSaleByPair }] = session
+    ? [await getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
+      await loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session)]
+    : await Promise.all([
+      getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }),
+      loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }),
+    ]);
 
   const balances = (balancesRaw || []).filter((r) => locKeys.has(idOf(r.locationId)) && varKeys.has(idOf(r.variantId)));
   const balanceAggByPair = new Map();

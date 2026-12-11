@@ -12,6 +12,7 @@ import {
 } from '../controllers/order/orderMonitoringController.js';
 import {
   confirmDispatchHandler,
+  dropShortageHandler,
   getDispatchMatrixHandler,
   getDispatchQueueHandler,
   getOrderConsolidationHandler,
@@ -40,6 +41,7 @@ router.get('/consolidation-dispatch', dispatcher, getDispatchQueueHandler);
 router.get('/consolidation-dispatch/:orderType/:id', dispatcher, getDispatchMatrixHandler);
 router.post('/consolidation-dispatch/:orderType/:id/confirm', dispatcher, confirmDispatchHandler);
 router.post('/consolidation-dispatch/:orderType/:id/no-source', dispatcher, markNoSourceHandler);
+router.post('/consolidation-dispatch/replenishment/:id/drop', dispatcher, dropShortageHandler);
 
 // Tất cả endpoints dưới đây yêu cầu role giám sát (không cho Admin bypass)
 router.use(requireExactRole('branch_manager', 'shop_owner', 'owner'));

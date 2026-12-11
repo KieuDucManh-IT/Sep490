@@ -15,7 +15,7 @@ import '../../../styles/WarehouseUx.css';
 import './transfers.css';
 
 const PAGE_TEXT = {
-  warehouse: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Duyệt yêu cầu xuất kho', tab: 'Duyệt yêu cầu', path: '/warehousemanager/outbound' },
+  warehouse: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Yêu cầu và phiếu xuất kho', tab: 'Phiếu xuất kho', path: '/warehousemanager/outbound' },
   staff: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Soạn và xuất hàng được giao', tab: 'Việc xuất kho được giao', path: '/warehousestaff/outbound' },
   branch: { eyebrow: 'CHI NHÁNH / ĐIỀU CHUYỂN HÀNG', title: 'Điều chuyển hàng', path: '/branch/stock-requests' },
 };
@@ -28,7 +28,7 @@ const BRANCH_TABS = [
 /**
  * Điều chuyển kho tổng → chi nhánh, dùng chung cho 3 vai trò:
  * - `branch`: chi nhánh tạo yêu cầu bổ sung hàng, nhận hàng (nhiều đợt).
- * - `warehouse`: chủ kho duyệt / từ chối và giao nhân viên.
+ * - `warehouse`: chủ kho mở yêu cầu để điều phối, giao nhân viên cho phiếu con kho tổng.
  * - `staff`: nhân viên kho chọn vị trí lấy hàng, soạn và xuất hàng.
  */
 export default function WarehouseTransfersPage({ mode = 'branch' }) {

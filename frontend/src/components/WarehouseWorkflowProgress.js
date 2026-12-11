@@ -4,6 +4,8 @@ import { Check } from 'lucide-react';
 const flows = {
   inbound: { labels: ['Tạo phiếu', 'Tiếp nhận', 'Duyệt', 'Xếp kệ'], states: ['created', 'awaiting_receiving', 'received', 'approved'] },
   transfer: { labels: ['Yêu cầu', 'Duyệt', 'Soạn hàng', 'Điều chuyển', 'Nhận hàng'], states: ['requested', 'approved', 'preparing', 'shipped', 'completed'] },
+  // Yêu cầu bổ sung (phiếu cha): kho tổng điều phối thành các phiếu con, xong hết thì hoàn tất
+  request: { labels: ['Yêu cầu', 'Điều phối', 'Hoàn tất'], states: ['requested', 'dispatched', 'completed'] },
   branchReturn: { labels: ['Yêu cầu', 'Duyệt & khóa hàng', 'Gửi hàng', 'Kiểm nhận', 'Xếp kệ', 'Hoàn tất'], states: ['requested', 'approved', 'shipped', 'receipt_submitted', 'receipt_approved', 'completed'] },
   // Duyệt kiểm kê sinh phiếu điều chỉnh; tồn đổi khi áp dụng phiếu điều chỉnh (người dùng chốt 28/11).
   stocktake: { labels: ['Tạo phiếu', 'Kiểm đếm', 'Chờ duyệt', 'Đã duyệt, tạo điều chỉnh'], states: ['draft', 'in_progress', 'counted', 'approved'] },

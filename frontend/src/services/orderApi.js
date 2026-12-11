@@ -70,6 +70,11 @@ export const markNoSourceApi = async (orderType, id) => {
   return await api.post(`/orders/consolidation-dispatch/${orderType}/${id}/no-source`);
 };
 
+// Bỏ phần còn thiếu của yêu cầu bổ sung đang chờ điều phối lại, bắt buộc lý do
+export const dropShortageApi = async (id, reason) => {
+  return await api.post(`/orders/consolidation-dispatch/replenishment/${id}/drop`, { reason });
+};
+
 const orderApi = {
   getRentalOrdersApi,
   getRentalOrderDetailApi,
@@ -86,6 +91,7 @@ const orderApi = {
   getDispatchMatrixApi,
   confirmDispatchApi,
   markNoSourceApi,
+  dropShortageApi,
 };
 
 export default orderApi;

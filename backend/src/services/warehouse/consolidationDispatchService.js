@@ -1,33 +1,27 @@
-// Quản lý kho điều phối gom hàng: xem đơn chờ, xem ma trận nơi lấy, xác nhận hoặc báo không còn nguồn
-// Chi nhánh lấy giảm hoặc từ chối phiếu thì đơn quay lại chờ điều phối cho phần còn thiếu
+// Quản lý kho điều phối: đơn khách cần gom hàng và yêu cầu bổ sung của chi nhánh dùng chung một màn
+// Xem danh sách chờ, xem ma trận nơi lấy, xác nhận; đơn khách báo không còn nguồn, yêu cầu thì bỏ phần thiếu
+// Chi nhánh lấy giảm hoặc từ chối phiếu thì nguồn quay lại chờ điều phối cho phần còn thiếu
 // File này không import service điều chuyển để stockTransferService gọi ngược vào được
 import mongoose from 'mongoose';
-import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
-import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { validateDispatchConfirm } from '../../validations/warehouse/consolidationDispatchValidation.js';
 import { buildConsolidationPlan } from './consolidationPlanRules.js';
+import { DISPATCH_SOURCES, SUPPLIER, fail, orderSourceByModel } from './dispatchSources.js';
 import {
-  addTo, branchManagerOf, evaluateOrderProgress, heldForOrder, holdPlanForOrder, holdSource,
-  loadActiveLocations, loadSystemStock, missingOfOrder, notify, notifyConsolidationProgress,
-  notifyWarehouseManagers, planRows, releaseOrderHolds,
+  addTo, branchManagerOf, evaluateOrderProgress, holdPlanForOrder, holdSource, loadActiveLocations,
+  loadSystemStock, notify, notifyConsolidationProgress, notifyWarehouseManagers, planRows, releaseOrderHolds,
 } from './orderConsolidationService.js';
+import {
+  REQUEST_FILTER, closeRequestIfDone, notifyRequester, supplierProgress,
+} from './transferForwardService.js';
 import { makeCode } from './shared/codes.js';
 import { isWarehouseManagerOrAdmin } from './shared/roles.js';
 
-const TYPES = {
-  sale: { Model: SalesOrder, modelName: 'SalesOrder', statusField: 'orderStatus' },
-  rental: { Model: RentalOrder, modelName: 'RentalOrder', statusField: 'rentalStatus' },
-};
-const PENDING_MESSAGE = 'Đơn không còn chờ điều phối.';
-const fail = (status, message, code) => Object.assign(new Error(message), {
-  status, statusCode: status, code,
-});
+const KINDS = ['all', 'order', 'replenishment'];
 const idOf = (value) => String(value?._id ?? value ?? '');
-const dateOnly = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
 
 // Chỉ quản lý kho hoặc admin được điều phối
 const assertDispatcher = (user) => {
@@ -36,38 +30,22 @@ const assertDispatcher = (user) => {
   }
 };
 
-// Đọc loại đơn và id đơn từ đường dẫn
-const readOrderRef = (orderType, orderId) => {
-  const config = TYPES[orderType];
-  if (!config) throw fail(400, 'Loại đơn không hợp lệ.', 'INVALID_INPUT');
-  if (!mongoose.isValidObjectId(orderId)) throw fail(400, 'Mã đơn không hợp lệ.', 'INVALID_INPUT');
-  return config;
+// Đọc loại nguồn và id từ đường dẫn, groups giới hạn loại nào được dùng thao tác này
+const readSource = (sourceType, id, groups = ['order', 'replenishment']) => {
+  const source = DISPATCH_SOURCES[sourceType];
+  if (!source || !groups.includes(source.group)) throw fail(400, 'Loại đơn không hợp lệ.', 'INVALID_INPUT');
+  if (!mongoose.isValidObjectId(id)) throw fail(400, 'Mã đơn không hợp lệ.', 'INVALID_INPUT');
+  return source;
 };
 
-// Đơn đang chờ điều phối: còn đợi hàng và dispatchStatus là pending
-const isPending = (order, config) => order[config.statusField] === 'awaiting_stock'
-  && order.consolidation?.dispatchStatus === 'pending';
-
-// Lấy đơn đang chờ điều phối, không có thì 404, đổi trạng thái rồi thì 409
-const loadPendingOrder = async (config, orderId, session = null) => {
-  const query = config.Model.findById(orderId);
-  if (session) query.session(session);
-  const order = await query;
-  if (!order) throw fail(404, 'Không tìm thấy đơn.', 'ORDER_NOT_FOUND');
-  if (!isPending(order, config)) throw fail(409, PENDING_MESSAGE, 'ORDER_CHANGED');
-  return order;
-};
-
-// Kỳ thuê của đơn thuê để tính khả dụng như lúc đặt
-const rentalPeriod = (order) => ({ startDate: dateOnly(order.startDate), dueDate: dateOnly(order.dueDate) });
-
-// Khả dụng mỗi nơi cho các mẫu còn thiếu, cộng lại phần đơn này đang giữ ở nơi đó
-const availableForOrder = async (order, variantIds, session = null) => {
+// Khả dụng mỗi nơi cho các mẫu còn thiếu, cộng lại phần nguồn này đang giữ ở nơi đó
+const availableFor = async (source, doc, variantIds, session = null) => {
+  const deliveryId = idOf(source.deliveryLocationId(doc));
   const { stock, locations } = await loadSystemStock({
-    variantIds, deliveryLocationId: order.locationId, ...rentalPeriod(order),
+    variantIds, deliveryLocationId: deliveryId, ...source.period(doc),
   }, session);
-  const held = await heldForOrder(order._id, session);
-  const sources = locations.filter((place) => place.locationId !== idOf(order.locationId));
+  const held = await source.heldOf(doc, session);
+  const sources = locations.filter((place) => place.locationId !== deliveryId);
   const availableOf = (variantId, locationId) => (stock[variantId]?.[locationId] || 0)
     + (held.get(`${locationId}|${variantId}`) || 0);
   return { stock, locations, sources, availableOf };
@@ -84,8 +62,8 @@ const variantInfo = async (variantIds, session = null) => {
 };
 
 // Lý do giảm hoặc từ chối gần nhất của từng nơi cho từng mẫu, khóa là "nơi|biến thể"
-const latestReasons = async (orderId) => {
-  const transfers = await StockTransfer.find({ sourceOrderId: orderId, sourceDecidedAt: { $ne: null } })
+const latestReasons = async (filter) => {
+  const transfers = await StockTransfer.find({ ...filter, sourceDecidedAt: { $ne: null } })
     .select('_id fromLocationId status sourceDecisionReason sourceDecidedAt')
     .sort({ sourceDecidedAt: 1 })
     .lean();
@@ -109,34 +87,51 @@ const byPlace = (a, b) => {
   return String(a.name).localeCompare(String(b.name), 'vi');
 };
 
-// Danh sách đơn chờ điều phối, đơn chờ lâu nhất lên đầu
-export const getDispatchQueue = async (user, query = {}) => {
-  assertDispatcher(user);
-  const rows = [];
-  for (const [orderType, config] of Object.entries(TYPES)) {
-    const orders = await config.Model.find({
-      [config.statusField]: 'awaiting_stock',
-      'consolidation.dispatchStatus': 'pending',
-    })
-      .select('orderCode locationId consolidation createdAt startDate dueDate')
-      .populate('locationId', 'code name')
-      .lean();
-    for (const order of orders) {
-      const missing = await missingOfOrder(order);
-      rows.push({
-        orderType,
-        _id: order._id,
-        orderCode: order.orderCode,
-        location: order.locationId,
-        missingVariants: missing.size,
-        missingQuantity: [...missing.values()].reduce((total, value) => total + value, 0),
-        waitingSince: order.consolidation.dispatchRequestedAt || order.createdAt,
-        redispatch: Boolean(order.consolidation.redispatch),
-        startDate: order.startDate || null,
+// Đơn khách luôn ở trên, trong mỗi loại thì chờ lâu nhất lên đầu
+const byQueueOrder = (a, b) => {
+  if (a.group !== b.group) return a.group === 'order' ? -1 : 1;
+  return new Date(a.waitingSince) - new Date(b.waitingSince);
+};
+
+// Yêu cầu đã điều phối phần NCC mà chưa tạo đủ phiếu nhập, để nhắc quản lý kho tạo tiếp
+const receiptReminders = async () => {
+  const requests = await StockTransfer.find({
+    ...REQUEST_FILTER, status: 'dispatched', 'dispatch.supplierPlanned.0': { $exists: true },
+  })
+    .select('transferCode toLocationId dispatch')
+    .populate('toLocationId', 'code name')
+    .lean();
+  const reminders = [];
+  for (const request of requests) {
+    const progress = await supplierProgress(request);
+    if (progress.uncovered > 0) {
+      reminders.push({
+        _id: request._id, transferCode: request.transferCode, location: request.toLocationId,
+        uncovered: progress.uncovered,
       });
     }
   }
-  rows.sort((a, b) => new Date(a.waitingSince) - new Date(b.waitingSince));
+  return reminders;
+};
+
+// Danh sách chờ điều phối, kind là all, order (đơn khách) hoặc replenishment (bổ sung chi nhánh)
+export const getDispatchQueue = async (user, query = {}) => {
+  assertDispatcher(user);
+  const kind = KINDS.includes(query.kind) ? query.kind : 'all';
+  const rows = [];
+  for (const source of Object.values(DISPATCH_SOURCES)) {
+    if (kind !== 'all' && kind !== source.group) continue;
+    for (const doc of await source.listPending()) {
+      const missing = await source.missingOf(doc);
+      rows.push({
+        ...source.summary(doc),
+        group: source.group,
+        missingVariants: missing.size,
+        missingQuantity: [...missing.values()].reduce((total, value) => total + value, 0),
+      });
+    }
+  }
+  rows.sort(byQueueOrder);
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 20));
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   return {
@@ -144,17 +139,19 @@ export const getDispatchQueue = async (user, query = {}) => {
     total: rows.length,
     page,
     limit,
+    receiptReminders: kind === 'order' ? [] : await receiptReminders(),
   };
 };
 
-// Ma trận điều phối: hàng là mẫu còn thiếu, cột là nơi lấy, ô có gợi ý, số còn và lý do từ chối
+// Ma trận điều phối: hàng là mẫu còn thiếu, cột là nơi lấy (yêu cầu bổ sung có thêm cột nhập NCC)
+// Ô có gợi ý, số còn và lý do từ chối gần nhất
 export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
   assertDispatcher(user);
-  const config = readOrderRef(orderType, orderId);
-  const order = await loadPendingOrder(config, orderId);
-  const missing = await missingOfOrder(order);
+  const source = readSource(orderType, orderId);
+  const doc = await source.load(orderId);
+  const missing = await source.missingOf(doc);
   const variantIds = [...missing.keys()];
-  const { sources, availableOf } = await availableForOrder(order, variantIds);
+  const { sources, availableOf } = await availableFor(source, doc, variantIds);
   const places = await InventoryLocation.find({ _id: { $in: sources.map((place) => place.locationId) } })
     .select('code name type')
     .lean();
@@ -162,24 +159,15 @@ export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
   const columns = sources
     .map((place) => ({ locationId: place.locationId, type: place.type, ...placeById.get(place.locationId) }))
     .sort(byPlace);
-  const suggested = new Map();
-  for (const row of order.consolidation.plan || []) {
-    const key = `${idOf(row.fromLocationId)}|${idOf(row.variantId)}`;
-    suggested.set(key, (suggested.get(key) || 0) + row.quantity);
-  }
-  const reasons = await latestReasons(order._id);
+  const suggested = source.suggest({ doc, missing, columns, availableOf });
+  const reasons = await latestReasons(source.reasonFilter(doc));
   const info = await variantInfo(variantIds);
-  const delivery = await InventoryLocation.findById(order.locationId).select('code name').lean();
+  const delivery = await InventoryLocation.findById(source.deliveryLocationId(doc))
+    .select('code name')
+    .lean();
   return {
-    order: {
-      _id: order._id,
-      orderType,
-      orderCode: order.orderCode,
-      location: delivery,
-      redispatch: Boolean(order.consolidation.redispatch),
-      waitingSince: order.consolidation.dispatchRequestedAt || order.createdAt,
-      startDate: order.startDate || null,
-    },
+    order: { ...source.summary(doc), location: delivery, group: source.group },
+    hasSupplierColumn: source.hasSupplierColumn,
     columns: columns.map(({ locationId, code, name, type }) => ({ locationId, code, name, type })),
     rows: variantIds.map((variantId) => ({
       variantId,
@@ -194,16 +182,21 @@ export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
         available: availableOf(variantId, column.locationId),
         reason: reasons.get(`${column.locationId}|${variantId}`) || '',
       })),
+      supplierSuggested: source.hasSupplierColumn ? suggested.get(`${SUPPLIER}|${variantId}`) || 0 : 0,
     })),
   };
 };
 
-// Kiểm số quản lý kho gửi lên: nơi lấy hợp lệ, mẫu cần gom, tổng mỗi mẫu đúng bằng số còn thiếu
-const checkAllocations = ({ allocations, missing, sources, info }) => {
+// Kiểm số quản lý kho gửi lên: nơi lấy hợp lệ, mẫu cần lấy, tổng mỗi mẫu đúng bằng số còn thiếu
+// Dòng nhập NCC chỉ có ở yêu cầu bổ sung
+const checkAllocations = ({ allocations, missing, sources, info, allowSupplier }) => {
   const validPlaces = new Set(sources.map((place) => place.locationId));
   const totals = new Map();
   for (const row of allocations) {
-    if (!validPlaces.has(row.fromLocationId)) {
+    if (row.sourceType === SUPPLIER && !allowSupplier) {
+      throw fail(400, 'Đơn khách không nhập hàng từ nhà cung cấp.', 'INVALID_SOURCE');
+    }
+    if (row.sourceType !== SUPPLIER && !validPlaces.has(row.fromLocationId)) {
       throw fail(400, 'Nơi lấy hàng không hợp lệ hoặc đã ngừng hoạt động.', 'INVALID_SOURCE');
     }
     if (!missing.has(row.variantId)) throw fail(400, 'Có mẫu không cần gom thêm.', 'INVALID_VARIANT');
@@ -217,22 +210,37 @@ const checkAllocations = ({ allocations, missing, sources, info }) => {
   }
 };
 
-// Tạo một phiếu gom cho một nơi lấy và giữ hàng theo id phiếu
+// Kiểm từng nơi lấy còn đủ hàng thật lúc xác nhận
+const checkStockLeft = async ({ rows, stock, info }, session) => {
+  const places = await InventoryLocation.find({ _id: { $in: rows.map((row) => row.fromLocationId) } })
+    .select('name')
+    .session(session)
+    .lean();
+  const names = new Map(places.map((place) => [idOf(place._id), place.name]));
+  for (const row of rows) {
+    const left = stock[row.variantId]?.[row.fromLocationId] || 0;
+    if (left < row.quantity) {
+      const sku = info.get(row.variantId)?.sku || row.variantId;
+      const place = names.get(row.fromLocationId) || 'Nơi lấy';
+      throw fail(400, `${place} chỉ còn ${left} cho mẫu ${sku}.`, 'NOT_ENOUGH');
+    }
+  }
+};
+
+// Tạo một phiếu lấy hàng cho một nơi lấy và giữ hàng theo id phiếu
 // Kho tổng thì phiếu đã duyệt luôn, chi nhánh thì chờ chi nhánh lấy xác nhận
-const createSourceTransfer = async ({ order, config, fromLocationId, fromStore, items, user, session }) => {
+const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, items, user, session }) => {
   const now = new Date();
   const [transfer] = await StockTransfer.create([{
     transferCode: makeCode('DC'),
     direction: fromStore ? 'branch_to_branch' : 'central_to_branch',
     fromLocationId,
-    toLocationId: order.locationId,
+    toLocationId: source.deliveryLocationId(doc),
     createdBy: user._id,
     approvedBy: fromStore ? null : user._id,
     approvedAt: fromStore ? null : now,
     status: fromStore ? 'requested' : 'approved',
-    sourceOrderType: config.modelName,
-    sourceOrderId: order._id,
-    note: `Gom hàng cho đơn ${order.orderCode}.`,
+    ...source.linkFields(doc),
   }], { session });
   await StockTransferDetail.insertMany(items.map((item) => ({
     transferId: transfer._id,
@@ -248,47 +256,54 @@ const createSourceTransfer = async ({ order, config, fromLocationId, fromStore, 
   return transfer;
 };
 
+// Các mẫu còn chưa tạo phiếu nhập của yêu cầu, kèm tên mẫu để điền sẵn form tạo phiếu nhập
+export const supplierLinesOf = async (request) => {
+  const progress = await supplierProgress(request);
+  const lines = progress.lines.filter((line) => line.uncovered > 0);
+  const variants = await ProductVariant.find({ _id: { $in: lines.map((line) => line.variantId) } })
+    .select('sku color size productId')
+    .populate('productId', 'productCode name')
+    .lean();
+  const byId = new Map(variants.map((row) => [idOf(row._id), row]));
+  return lines.map((line) => ({
+    variantId: line.variantId, variant: byId.get(line.variantId) || null, quantityExpected: line.uncovered,
+  }));
+};
+
 // Quản lý kho xác nhận nơi lấy, mọi bước trong một transaction, backend kiểm lại toàn bộ
-// Nhả phần giữ theo id đơn, kiểm khả dụng thật rồi tạo phiếu và giữ hàng theo id phiếu
+// Nhả phần giữ theo id đơn (yêu cầu bổ sung không giữ), kiểm khả dụng thật rồi tạo phiếu và giữ theo id phiếu
+// Yêu cầu bổ sung trả thêm supplierLines để mở form tạo phiếu nhập NCC đã điền sẵn
 export const confirmDispatch = async ({ orderType, orderId, payload, user }) => {
   assertDispatcher(user);
-  const config = readOrderRef(orderType, orderId);
+  const source = readSource(orderType, orderId);
   const { allocations } = validateDispatchConfirm(payload);
   const session = await mongoose.startSession();
   let result;
   try {
     await session.withTransaction(async () => {
-      const order = await loadPendingOrder(config, orderId, session);
-      const missing = await missingOfOrder(order, session);
+      const doc = await source.load(orderId, session);
+      const deliveryId = idOf(source.deliveryLocationId(doc));
+      const missing = await source.missingOf(doc, session);
       const variantIds = [...missing.keys()];
       const info = await variantInfo(variantIds, session);
       const locations = await loadActiveLocations(session);
-      const sources = locations.filter((place) => place.locationId !== idOf(order.locationId));
-      checkAllocations({ allocations, missing, sources, info });
-      await releaseOrderHolds(order, session);
+      const sources = locations.filter((place) => place.locationId !== deliveryId);
+      checkAllocations({ allocations, missing, sources, info, allowSupplier: source.hasSupplierColumn });
+      await source.releaseHolds(doc, session);
       const { stock } = await loadSystemStock({
-        variantIds, deliveryLocationId: order.locationId, ...rentalPeriod(order),
+        variantIds, deliveryLocationId: deliveryId, ...source.period(doc),
       }, session);
-      const rows = allocations.filter((row) => row.quantity > 0);
-      const places = await InventoryLocation.find({ _id: { $in: rows.map((row) => row.fromLocationId) } })
-        .select('name')
-        .session(session)
-        .lean();
-      const names = new Map(places.map((place) => [idOf(place._id), place.name]));
-      for (const row of rows) {
-        const left = stock[row.variantId]?.[row.fromLocationId] || 0;
-        if (left < row.quantity) {
-          const sku = info.get(row.variantId)?.sku || row.variantId;
-          const place = names.get(row.fromLocationId) || 'Nơi lấy';
-          throw fail(400, `${place} chỉ còn ${left} cho mẫu ${sku}.`, 'NOT_ENOUGH');
-        }
-      }
+      const positive = allocations.filter((row) => row.quantity > 0);
+      const rows = positive.filter((row) => row.sourceType !== SUPPLIER)
+        .map(({ variantId, fromLocationId, quantity }) => ({ variantId, fromLocationId, quantity }));
+      const supplierRows = positive.filter((row) => row.sourceType === SUPPLIER);
+      await checkStockLeft({ rows, stock, info }, session);
       const typeOf = new Map(sources.map((place) => [place.locationId, place.type]));
       const transfers = [];
       for (const fromLocationId of [...new Set(rows.map((row) => row.fromLocationId))]) {
         transfers.push(await createSourceTransfer({
-          order,
-          config,
+          source,
+          doc,
           fromLocationId,
           fromStore: typeOf.get(fromLocationId) === 'store',
           items: rows.filter((row) => row.fromLocationId === fromLocationId),
@@ -296,57 +311,56 @@ export const confirmDispatch = async ({ orderType, orderId, payload, user }) => 
           session,
         }));
       }
-      order.consolidation.dispatchStatus = 'confirmed';
-      order.consolidation.dispatchedBy = user._id;
-      order.consolidation.dispatchedAt = new Date();
-      order.consolidation.redispatch = false;
-      order.consolidation.plan = rows;
-      // Không còn gì phải lấy thì xét luôn đơn đã đủ hàng chưa
-      if (!transfers.length) await evaluateOrderProgress(order, config.modelName, session);
-      await order.save({ session });
-      result = { order, transfers };
+      await source.onConfirmed(doc, { rows, supplierRows, transfers, typeOf, user }, session);
+      result = { doc, transfers, supplierQuantity: supplierRows.reduce((sum, row) => sum + row.quantity, 0) };
     });
   } finally {
     await session.endSession();
   }
-  await notifyDispatched(result.order, result.transfers);
-  return { orderId: result.order._id, transfers: result.transfers };
+  await notifyDispatched(source, result);
+  const supplierLines = source.hasSupplierColumn ? await supplierLinesOf(result.doc) : [];
+  return { orderId: result.doc._id, transfers: result.transfers, supplierLines };
 };
 
-// Báo chi nhánh lấy có phiếu chờ xác nhận và chi nhánh giao kho tổng đã điều phối
-const notifyDispatched = async (order, transfers) => {
+// Báo chi nhánh lấy có phiếu chờ xác nhận, báo chi nhánh nhận kho tổng đã điều phối
+const notifyDispatched = async (source, { doc, transfers, supplierQuantity }) => {
+  const request = source.group === 'replenishment';
+  const code = request ? doc.transferCode : doc.orderCode;
+  const target = request ? `yêu cầu bổ sung ${code}` : `đơn ${code}`;
   for (const transfer of transfers.filter((row) => row.direction === 'branch_to_branch')) {
     await notify({
       userId: await branchManagerOf(transfer.fromLocationId),
       title: 'Có phiếu gom hàng chờ xác nhận',
-      message: `Phiếu ${transfer.transferCode} lấy hàng cho đơn ${order.orderCode}, `
-        + 'vui lòng xác nhận số giao được.',
+      message: `Phiếu ${transfer.transferCode} lấy hàng cho ${target}, vui lòng xác nhận số giao được.`,
       link: '/branch/stock-requests?tab=outgoing',
       referenceType: 'StockTransfer',
       referenceId: transfer._id,
     });
   }
+  const supplierText = supplierQuantity ? `, nhập NCC ${supplierQuantity} món` : '';
   await notify({
-    userId: await branchManagerOf(order.locationId),
-    title: 'Kho tổng đã điều phối đơn gom hàng',
-    message: `Đơn ${order.orderCode} sẽ lấy hàng từ ${transfers.length} nơi, hàng đang về chi nhánh.`,
+    userId: await branchManagerOf(source.deliveryLocationId(doc)),
+    title: request ? 'Kho tổng đã điều phối yêu cầu bổ sung' : 'Kho tổng đã điều phối đơn gom hàng',
+    message: request
+      ? `Yêu cầu ${code} được chia thành ${transfers.length} phiếu chuyển${supplierText}.`
+      : `Đơn ${code} sẽ lấy hàng từ ${transfers.length} nơi, hàng đang về chi nhánh.`,
     link: '/branch/stock-requests',
-    referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
-    referenceId: order._id,
+    referenceType: request ? 'StockTransfer' : source.modelName,
+    referenceId: doc._id,
   });
 };
 
-// Quản lý kho báo không còn nguồn cho toàn bộ phần còn thiếu
+// Quản lý kho báo không còn nguồn cho toàn bộ phần còn thiếu của đơn khách
 // Ghi unsourced, nhả phần giữ theo id đơn; mọi phiếu đã nhận xong thì bật shortage ngay, không thì chờ
 export const markNoSource = async ({ orderType, orderId, user }) => {
   assertDispatcher(user);
-  const config = readOrderRef(orderType, orderId);
+  const source = readSource(orderType, orderId, ['order']);
   const session = await mongoose.startSession();
   let result;
   try {
     await session.withTransaction(async () => {
-      const order = await loadPendingOrder(config, orderId, session);
-      const missing = await missingOfOrder(order, session);
+      const order = await source.load(orderId, session);
+      const missing = await source.missingOf(order, session);
       const unsourced = new Map();
       for (const row of order.consolidation.unsourced || []) addTo(unsourced, row.variantId, row.quantity);
       for (const [variantId, quantity] of missing) addTo(unsourced, variantId, quantity);
@@ -358,7 +372,7 @@ export const markNoSource = async ({ orderType, orderId, user }) => {
       order.consolidation.dispatchedAt = new Date();
       order.consolidation.redispatch = false;
       order.consolidation.plan = [];
-      const outcome = await evaluateOrderProgress(order, config.modelName, session);
+      const outcome = await evaluateOrderProgress(order, source.modelName, session);
       await order.save({ session });
       result = { order, outcome };
     });
@@ -369,38 +383,79 @@ export const markNoSource = async ({ orderType, orderId, user }) => {
   return { orderId: result.order._id, outcome: result.outcome };
 };
 
-// Chi nhánh lấy giảm hoặc từ chối: đơn quay lại chờ điều phối cho phần còn thiếu
+// Quản lý kho bỏ toàn bộ phần còn thiếu của yêu cầu bổ sung đang chờ điều phối lại, bắt buộc có lý do
+// Phần bỏ ghi vào dropped, yêu cầu về đã điều phối rồi xét tự đóng, báo chi nhánh xin
+export const dropShortage = async ({ requestId, payload, user }) => {
+  assertDispatcher(user);
+  const source = readSource('replenishment', requestId, ['replenishment']);
+  if (payload?.reason != null && typeof payload.reason !== 'string') throw fail(400, 'Lý do không hợp lệ.');
+  const reason = String(payload?.reason || '').trim();
+  if (!reason) throw fail(400, 'Nhập lý do bỏ phần thiếu.', 'INVALID_INPUT');
+  if (reason.length > 500) throw fail(400, 'Lý do tối đa 500 ký tự.', 'INVALID_INPUT');
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const request = await source.load(requestId, session);
+      if (request.status !== 'dispatched') {
+        throw fail(409, 'Yêu cầu chưa điều phối lần nào, hãy dùng "Từ chối yêu cầu".', 'REQUEST_CHANGED');
+      }
+      const missing = await source.missingOf(request, session);
+      const now = new Date();
+      const dropped = [...missing].map(([variantId, quantity]) => ({
+        variantId, quantity, reason, droppedBy: user._id, droppedAt: now,
+      }));
+      request.dispatch.dropped = [...(request.dispatch.dropped || []), ...dropped];
+      request.dispatch.status = 'dispatched';
+      request.dispatch.redispatch = false;
+      request.dispatch.redispatchReason = '';
+      await request.save({ session });
+      await closeRequestIfDone(request, session);
+      result = { request, quantity: dropped.reduce((sum, row) => sum + row.quantity, 0) };
+    });
+  } finally {
+    await session.endSession();
+  }
+  await notifyRequester(result.request._id, {
+    title: 'Kho tổng bỏ phần thiếu của yêu cầu bổ sung',
+    message: `Yêu cầu ${result.request.transferCode}: ${result.quantity} món sẽ không được giao. `
+      + `Lý do: ${reason}.`,
+  });
+  return { requestId: result.request._id, dropped: result.quantity };
+};
+
+// Chi nhánh lấy giảm hoặc từ chối phiếu gom của đơn: đơn quay lại chờ điều phối cho phần còn thiếu
 // Lập lại gợi ý, bỏ chi nhánh giao và các nơi vừa từ chối mẫu đó, giữ hàng theo id đơn
 // excluded là Map biến thể → Set nơi đã từ chối
 export const reopenDispatch = async ({ orderType, orderId, excluded = new Map() }, session) => {
-  const config = Object.values(TYPES).find((row) => row.modelName === orderType);
-  const order = config ? await config.Model.findById(orderId).session(session) : null;
-  if (!order || order[config.statusField] !== 'awaiting_stock') return null;
-  await releaseOrderHolds(order, session);
-  const missing = await missingOfOrder(order, session);
+  const source = orderSourceByModel(orderType);
+  const target = source ? await source.Model.findById(orderId).session(session) : null;
+  if (!target || target[source.statusField] !== 'awaiting_stock') return null;
+  await releaseOrderHolds(target, session);
+  const missing = await source.missingOf(target, session);
   let rows = [];
   if (missing.size) {
     const variantIds = [...missing.keys()];
     const { stock, locations } = await loadSystemStock({
-      variantIds, deliveryLocationId: order.locationId, ...rentalPeriod(order),
+      variantIds, deliveryLocationId: target.locationId, ...source.period(target),
     }, session);
     for (const variantId of variantIds) {
       const row = stock[variantId] || {};
-      row[idOf(order.locationId)] = 0;
+      row[idOf(target.locationId)] = 0;
       for (const locationId of excluded.get(variantId) || []) row[locationId] = 0;
       stock[variantId] = row;
     }
     const lines = variantIds.map((variantId) => ({ variantId, quantity: missing.get(variantId) }));
-    const plan = buildConsolidationPlan({ lines, deliveryLocationId: order.locationId, stock, locations });
+    const plan = buildConsolidationPlan({ lines, deliveryLocationId: target.locationId, stock, locations });
     rows = planRows(plan);
-    await holdPlanForOrder({ order, rows, locations }, session);
+    await holdPlanForOrder({ order: target, rows, locations }, session);
   }
-  order.consolidation.dispatchStatus = 'pending';
-  order.consolidation.redispatch = true;
-  order.consolidation.plan = rows;
-  order.consolidation.dispatchRequestedAt = new Date();
-  await order.save({ session });
-  return order;
+  target.consolidation.dispatchStatus = 'pending';
+  target.consolidation.redispatch = true;
+  target.consolidation.plan = rows;
+  target.consolidation.dispatchRequestedAt = new Date();
+  await target.save({ session });
+  return target;
 };
 
 // Báo quản lý kho đơn cần điều phối lại kèm lý do của chi nhánh lấy

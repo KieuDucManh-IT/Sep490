@@ -12,10 +12,24 @@ export const lineName = (line) => formatVariantName(line?.variantId);
 /** Mã hiển thị của một món hàng. */
 export const itemCodeOf = (item) => item?.itemCode || item?.serialNumber || idOf(item).slice(-6);
 
-/** Nhãn trạng thái; phiếu gom từ chi nhánh đang chờ thì chờ chi nhánh lấy xác nhận, không phải kho tổng duyệt. */
+/** Yêu cầu bổ sung của chi nhánh (phiếu cha): kho tổng về chi nhánh, không phải phiếu con hay phiếu gom của đơn. */
+export const isReplenishmentRequest = (transfer) => transfer?.direction === 'central_to_branch'
+  && !transfer?.parentTransferId && !transfer?.sourceOrderId;
+
+/** Phiếu lấy hàng do kho tổng điều phối: phiếu gom của đơn hoặc phiếu con của yêu cầu bổ sung. */
+export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId) || transfer?.childKind === 'dispatch';
+
+/**
+ * Nhãn trạng thái; phiếu lấy hàng từ chi nhánh đang chờ thì chờ chi nhánh lấy xác nhận, không phải kho tổng duyệt.
+ * Yêu cầu bổ sung chờ kho tổng điều phối, bị giảm thì chờ điều phối lại.
+ */
 export const transferStatusLabel = (transfer) => {
-  if (transfer?.status === 'requested' && transfer?.direction === 'branch_to_branch' && transfer?.sourceOrderId) {
+  if (transfer?.status === 'requested' && transfer?.direction === 'branch_to_branch' && isDispatchedSource(transfer)) {
     return 'Chờ chi nhánh lấy xác nhận';
+  }
+  if (isReplenishmentRequest(transfer) && transfer?.status === 'requested') return 'Chờ kho tổng điều phối';
+  if (isReplenishmentRequest(transfer) && transfer?.status === 'dispatched' && transfer?.dispatch?.status === 'pending') {
+    return 'Chờ điều phối lại';
   }
   return labelOf(TRANSFER_STATUS_LABELS, transfer?.status, transfer?.status);
 };

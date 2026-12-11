@@ -323,9 +323,13 @@ export const releaseOrderHolds = async (order, session) => {
 const storeHeldQuantity = (transfer, detail) => (transfer.status === 'requested'
   ? detail.quantityRequested : detail.quantityApproved) || 0;
 
-// Nhả phần quantityReserved đã tăng ở chi nhánh lấy, dùng khi phiếu gom xuất kho hoặc bị hủy
+// Phiếu lấy hàng do quản lý kho điều phối: phiếu gom của đơn hoặc phiếu con của yêu cầu bổ sung
+export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId)
+  || transfer?.childKind === 'dispatch';
+
+// Nhả phần quantityReserved đã tăng ở chi nhánh lấy, dùng khi phiếu lấy hàng xuất kho hoặc bị hủy
 export const releaseSourceStoreHold = async (transfer, details, session) => {
-  if (!transfer.sourceOrderId || transfer.direction !== 'branch_to_branch') return;
+  if (!isDispatchedSource(transfer) || transfer.direction !== 'branch_to_branch') return;
   for (const detail of details) {
     const quantity = storeHeldQuantity(transfer, detail);
     if (quantity > 0) {

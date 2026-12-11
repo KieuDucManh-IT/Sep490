@@ -15,19 +15,22 @@ const integer = (value, label) => {
 };
 
 // Quản lý kho xác nhận: allocations là [{ variantId, fromLocationId, quantity }]
+// Dòng nhập NCC của yêu cầu bổ sung gửi sourceType 'supplier' và không có fromLocationId
 export const validateDispatchConfirm = (payload) => {
   if (!isObject(payload) || !Array.isArray(payload.allocations)) {
     throw badRequest('Dữ liệu điều phối không hợp lệ.');
   }
   const allocations = payload.allocations.map((row) => {
     if (!isObject(row)) throw badRequest('Dòng điều phối không hợp lệ.');
+    const supplier = row.sourceType === 'supplier';
     return {
       variantId: objectId(row.variantId, 'Biến thể'),
-      fromLocationId: objectId(row.fromLocationId, 'Nơi lấy hàng'),
+      fromLocationId: supplier ? null : objectId(row.fromLocationId, 'Nơi lấy hàng'),
+      sourceType: supplier ? 'supplier' : 'location',
       quantity: integer(row.quantity, 'Số lượng lấy'),
     };
   });
-  const keys = allocations.map((row) => `${row.fromLocationId}|${row.variantId}`);
+  const keys = allocations.map((row) => `${row.fromLocationId || 'supplier'}|${row.variantId}`);
   if (new Set(keys).size !== keys.length) throw badRequest('Mỗi nơi lấy chỉ được nhập một lần cho một mẫu.');
   return { allocations };
 };

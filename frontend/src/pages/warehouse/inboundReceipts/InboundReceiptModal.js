@@ -20,7 +20,7 @@ function modalTitle(mode, receipt) {
  * `receipt` phải là phiếu đầy đủ chi tiết (GET /:id), không phải dòng trong danh sách.
  */
 export default function InboundReceiptModal({
-  mode, role, receipt, centralLocation, suppliers, staff, shelves, hidden, error,
+  mode, role, receipt, centralLocation, suppliers, staff, shelves, hidden, error, prefill = null,
   onClose, onCreate, onReceive, onApprove, onRecount, onPutaway, onCancel,
 }) {
   const [activeMode, setActiveMode] = useState(mode);
@@ -47,6 +47,7 @@ export default function InboundReceiptModal({
           centralLocation={centralLocation}
           suppliers={suppliers}
           staff={staff}
+          prefill={prefill}
           onCreate={onCreate}
           onClose={onClose}
         />

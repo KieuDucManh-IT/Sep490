@@ -56,7 +56,7 @@ const MANAGER_NAV_GROUPS = [
     title: 'PHIẾU KHO',
     items: [
       { path: '/warehousemanager/inbound-receipts', label: 'Nhập kho', icon: ArrowDownToLine, desc: 'Phiếu nhập hàng vào kho tổng' },
-      { path: DISPATCH_PATH, label: 'Điều phối gom hàng', icon: Shuffle, desc: 'Chọn nơi lấy hàng cho đơn cần gom' },
+      { path: DISPATCH_PATH, label: 'Điều phối gom hàng', icon: Shuffle, desc: 'Chọn nơi lấy hàng cho đơn khách và yêu cầu bổ sung' },
       { path: '/warehousemanager/outbound', label: 'Xuất kho sang chi nhánh', icon: ArrowUpFromLine, desc: 'Duyệt và theo dõi phiếu xuất cho chi nhánh' },
       { path: '/warehousemanager/branch-returns', label: 'Hàng trả từ chi nhánh', icon: RotateCcw, desc: 'Phiếu chi nhánh trả hàng về kho tổng' },
       { path: DISCREPANCY_PATH, label: 'Chênh lệch điều chuyển', icon: AlertTriangle, desc: 'Hàng thiếu hoặc hỏng khi điều chuyển' },
@@ -130,7 +130,7 @@ async function loadOpenDiscrepancyCount(force) {
   return cachedDiscrepancyCount;
 }
 
-/** Đếm đơn chờ điều phối gom hàng, lỗi thì trả null để ẩn số. */
+/** Đếm đơn khách và yêu cầu bổ sung chờ điều phối, lỗi thì trả null để ẩn số. */
 async function loadDispatchCount(force) {
   const cacheIsFresh = Date.now() - cachedDispatchAt < COUNT_CACHE_MS;
   if (!force && cachedDispatchAt > 0 && cacheIsFresh) return cachedDispatchCount;
@@ -221,7 +221,7 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   const renderCount = (path) => {
     const counts = {
       [DISCREPANCY_PATH]: [openDiscrepancies, 'phiếu đang mở'],
-      [DISPATCH_PATH]: [pendingDispatch, 'đơn chờ điều phối'],
+      [DISPATCH_PATH]: [pendingDispatch, 'dòng chờ điều phối'],
     };
     const [count, unit] = counts[path] || [];
     if (!count || count <= 0) return null;

@@ -6,7 +6,7 @@ import { InventoryLocation } from '../../models/warehouse/location/InventoryLoca
 import { Shop } from '../../models/shop/Shop.js';
 import { settleConsolidationShortage } from '../../services/sale&rental/consolidationShortageService.js';
 import {
-  confirmDispatch, getDispatchMatrix, getDispatchQueue, markNoSource,
+  confirmDispatch, dropShortage, getDispatchMatrix, getDispatchQueue, markNoSource,
 } from '../../services/warehouse/consolidationDispatchService.js';
 import {
   findOrderTransfers, previewConsolidation, shortageOfOrder,
@@ -104,4 +104,9 @@ export const confirmDispatchHandler = handle((req) => confirmDispatch({
 // POST /orders/consolidation-dispatch/:orderType/:id/no-source
 export const markNoSourceHandler = handle((req) => markNoSource({
   orderType: req.params.orderType, orderId: req.params.id, user: req.user,
+}));
+
+// POST /orders/consolidation-dispatch/replenishment/:id/drop với body { reason }, bỏ phần thiếu của yêu cầu
+export const dropShortageHandler = handle((req) => dropShortage({
+  requestId: req.params.id, payload: req.body, user: req.user,
 }));

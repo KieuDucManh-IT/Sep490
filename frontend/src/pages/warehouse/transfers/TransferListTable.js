@@ -40,7 +40,8 @@ export default function TransferListTable({ rows, total, query, searchInput, loa
         {!loading && rows.map((row) => <tr key={row._id}>
           <td><strong>{row.transferCode}</strong><small className="wm-row-summary">{row.createdBy?.FullName || 'Người tạo chưa rõ'}</small></td>
           <td>{locationName(counterpart.location(row))}
-            {row.sourceOrderId && <small className="wm-row-summary">Gom cho đơn {row.sourceOrderId.orderCode || ''}</small>}</td>
+            {row.sourceOrderId && <small className="wm-row-summary">Gom cho đơn {row.sourceOrderId.orderCode || ''}</small>}
+            {row.parentTransferId && <small className="wm-row-summary">Thuộc yêu cầu {row.parentTransferId.transferCode || ''}</small>}</td>
           <td>{row.lineCount || 0} dòng<small className="wm-row-summary">Tổng {row.totalQuantity || 0} sản phẩm</small></td>
           <td><StatusBadge status={row.status} labels={{ ...TRANSFER_STATUS_LABELS, [row.status]: transferStatusLabel(row) }} fallback={row.status} />
             {row.hasDiscrepancy && <small className="wm-row-summary text-danger">Có chênh lệch</small>}</td>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Shuffle } from 'lucide-react';
 import WarehouseSidebar from '../../../components/WarehouseSidebar';
+import { dispatchConsolidationRequestApi } from '../../../services/rental-fulfillment-api';
 import { EmptyState, PageHeader, Pagination } from '../../../components/warehouse';
 import {
   DISPATCH_CHANGED_EVENT, confirmDispatchApi, dropShortageApi, getDispatchMatrixApi, getDispatchQueueApi,
@@ -70,6 +71,9 @@ export default function ConsolidationDispatchPage() {
     setModalError('');
     try {
       const res = await getDispatchMatrixApi(row.orderType, row._id);
+      if (row.consolidationRequestId && row.consolidationRequestId !== res?.data?.order?.consolidationRequestId) {
+        throw new Error('Đợt gom đã thay đổi. Vui lòng chọn lại yêu cầu.');
+      }
       setMatrix(res?.data || null);
     } catch (err) {
       setError(messageOf(err, 'Không mở được dòng chờ điều phối.'));
@@ -126,7 +130,9 @@ export default function ConsolidationDispatchPage() {
   const confirm = async (allocations) => {
     const { order } = matrix;
     const res = await run(
-      () => confirmDispatchApi(order.orderType, order._id, allocations),
+      () => order.consolidationRequestId
+        ? dispatchConsolidationRequestApi(order._id, order.consolidationRequestId, allocations)
+        : confirmDispatchApi(order.orderType, order._id, allocations),
       `Đã điều phối ${order.orderCode}.`,
     );
     const lines = res?.data?.supplierLines || [];

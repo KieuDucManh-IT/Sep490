@@ -1,4 +1,4 @@
-import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint, buildRequestPayload, pendingCheckout, retryPendingGroup, recoverPendingCheckout } from '../../services/cart/checkoutFlow';
+import { quoteCheckout, groupCheckoutItems, rentalAssessmentGroups, submitCheckoutGroups, checkoutFingerprint, buildRequestPayload, pendingCheckout, retryPendingGroup, recoverPendingCheckout } from '../../services/cart/checkoutFlow';
 import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
 /**
  * Checkout Page — Rental-only checkout flow
@@ -408,10 +408,7 @@ export default function CheckoutPage() {
       const position = getUserLocation();
       const customerPosition = position?.isExactGps && Number.isFinite(position.latitude) && Number.isFinite(position.longitude)
         ? { latitude: position.latitude, longitude: position.longitude } : undefined;
-      const assessment = await checkRentalRequestApi({ locationId: branchId, ...(customerPosition ? { customerPosition } : {}), groups: groupedItems.map(group => ({
-        startDate: group.startDate, dueDate: group.dueDate,
-        items: group.items.map(({ variantId, quantity }) => ({ variantId, quantity })),
-      })) });
+      const assessment = await checkRentalRequestApi({ locationId: branchId, ...(customerPosition ? { customerPosition } : {}), groups: rentalAssessmentGroups(groupedItems) });
       if (seq !== quoteRequestSequence.current) return;
       if (!assessment?.success || !Array.isArray(assessment.data?.groups) || assessment.data.groups.length !== groupedItems.length ||
           assessment.data.groups.some(group => typeof group.branchEnough !== 'boolean' || typeof group.systemEnough !== 'boolean' || typeof group.deliveryRisk !== 'boolean')) {
@@ -1042,6 +1039,7 @@ export default function CheckoutPage() {
             </h3>
             {hasSelectedItems ? (
               <CheckoutBranchPicker
+                key={itemsQuoteKey}
                 items={selectedItems}
                 selectedBranch={selectedBranch}
                 onBranchChange={handleBranchChange}

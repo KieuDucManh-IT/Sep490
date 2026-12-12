@@ -2,6 +2,7 @@
 // Mỗi loại cung cấp cùng một bộ hàm để màn điều phối dùng chung một luồng
 // File này chỉ dùng model và service kho cấp thấp, không import service điều chuyển hay nhập kho
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
+import { assessFulfillmentStock } from '../sale&rental/rental-fulfillment-assessment.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import {
@@ -21,8 +22,11 @@ const withSession = (query, session) => (session ? query.session(session) : quer
 
 // Bộ chuyển cho đơn mua hoặc đơn thuê đang chờ gom hàng
 const orderSource = ({ kind, Model, modelName, statusField }) => {
-  const isPending = (doc) => doc[statusField] === 'awaiting_stock'
-    && doc.consolidation?.dispatchStatus === 'pending';
+  const batchOf = doc => doc.fulfillment?.consolidationRequests?.find(row => row.requestStatus === 'requested');
+  const pending = { [statusField]: 'awaiting_stock', 'consolidation.dispatchStatus': 'pending' };
+  const isPending = doc => doc.fulfillment?.lockPhase
+    ? ['confirmed', 'awaiting_stock'].includes(doc[statusField]) && Boolean(batchOf(doc))
+    : doc[statusField] === 'awaiting_stock' && doc.consolidation?.dispatchStatus === 'pending';
   return {
     kind,
     group: 'order',
@@ -39,11 +43,17 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
       return order;
     },
     listPending: () => Model
-      .find({ [statusField]: 'awaiting_stock', 'consolidation.dispatchStatus': 'pending' })
-      .select('orderCode locationId consolidation createdAt startDate dueDate')
+      .find(kind === 'rental' ? { $or: [{ ...pending, 'fulfillment.lockPhase': null }, {
+        rentalStatus: { $in: ['confirmed', 'awaiting_stock'] }, 'fulfillment.consolidationRequests.requestStatus': 'requested',
+      }] } : pending)
+      .select('orderCode locationId consolidation createdAt startDate dueDate fulfillment.lockPhase fulfillment.lockDeadline fulfillment.consolidationRequests')
       .populate('locationId', 'code name')
       .lean(),
-    missingOf: (doc, session) => missingOfOrder(doc, session),
+    missingOf: async (doc, session) => {
+      if (!doc.fulfillment?.lockPhase) return missingOfOrder(doc, session);
+      const assessment = await assessFulfillmentStock(doc, session);
+      return new Map(assessment.lines.filter(line => line.collectQuantity > 0).map(line => [line.variantId, line.collectQuantity]));
+    },
     deliveryLocationId: (doc) => doc.locationId,
     // Đơn thuê tính khả dụng theo kỳ thuê như lúc đặt
     period: (doc) => (statusField === 'rentalStatus'
@@ -63,11 +73,12 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
     summary: (doc) => ({
       _id: doc._id,
       orderType: kind,
+      consolidationRequestId: batchOf(doc)?._id,
       orderCode: doc.orderCode,
       location: doc.locationId,
       redispatch: Boolean(doc.consolidation?.redispatch),
       redispatchReason: '',
-      waitingSince: doc.consolidation?.dispatchRequestedAt || doc.createdAt,
+      waitingSince: batchOf(doc)?.requestedAt || doc.consolidation?.dispatchRequestedAt || doc.createdAt,
       startDate: doc.startDate || null,
     }),
     releaseHolds: (doc, session) => releaseOrderHolds(doc, session),

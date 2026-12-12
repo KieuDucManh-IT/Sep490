@@ -37,7 +37,7 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
   const resQuery = InventoryReservation.find({
     locationId: { $in: locObjectIds },
     variantId: { $in: varObjectIds },
-    status: { $in: ['active', 'consumed'] },
+    status: { $in: ['active', 'consumed', 'committed'] },
   });
   withOptionalSession(resQuery, session);
   const reservations = typeof resQuery.lean === 'function' ? await resQuery.lean() : await resQuery;
@@ -71,9 +71,11 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
     }
     if (row.orderType !== 'rental') continue;
 
-    if (row.status === 'active') {
+    if (row.status === 'active' || row.status === 'committed') {
       if (!byPair.has(key)) byPair.set(key, []);
       byPair.get(key).push({
+        status: row.status,
+        holdMode: row.holdMode,
         orderId: row.orderId,
         variantId: row.variantId,
         locationId: row.locationId,
@@ -88,6 +90,7 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
       if (!order) continue;
       if (!byPair.has(key)) byPair.set(key, []);
       byPair.get(key).push({
+        holdMode: row.holdMode,
         orderId: row.orderId,
         variantId: row.variantId,
         locationId: row.locationId,

@@ -83,6 +83,12 @@ export function groupCheckoutItems(items, includeDates = true, options = {}) {
   return [...groups.values()];
 }
 
+export function rentalAssessmentGroups(groups) {
+  return groups.map(({ startDate, dueDate, items }) => ({
+    startDate, dueDate, items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
+  }));
+}
+
 export async function quoteCheckout(items, options = {}) {
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return { rows: [], valid: true, errors: [], changed: false, summary: null };

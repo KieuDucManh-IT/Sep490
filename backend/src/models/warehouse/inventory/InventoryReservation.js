@@ -12,7 +12,8 @@ const inventoryReservationSchema = new mongoose.Schema({
   turnaroundDays: { type: Number, default: 5, min: 0 },
   reservedAt: { type: Date, default: Date.now },
   expiresAt: { type: Date, default: null },
-  status: { type: String, default: 'active', enum: ['active', 'consumed', 'released', 'expired'] },
+  status: { type: String, default: 'active', enum: ['active', 'committed', 'consumed', 'released', 'expired'] },
+  holdMode: { type: String, enum: ['schedule', 'physical'], default: 'schedule' },
 }, { timestamps: true });
 
 inventoryReservationSchema.index({ locationId: 1, variantId: 1, orderType: 1, status: 1, startDate: 1, dueDate: 1 });

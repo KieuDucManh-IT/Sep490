@@ -490,10 +490,9 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
           }}
           orderId={selectedOrderId}
           isReadOnly={!isBranch}
-          onAction={(act, ord) => {
-            if (act === 'print') {
-              window.print();
-            }
+          onAction={act => {
+            if (act === 'print') window.print();
+            if (act === 'updated') refetch();
           }}
         />
       ) : (
@@ -505,10 +504,9 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
           }}
           orderId={selectedOrderId}
           isReadOnly={!isBranch}
-          onAction={(act, ord) => {
-            if (act === 'print') {
-              window.print();
-            }
+          onAction={act => {
+            if (act === 'print') window.print();
+            if (act === 'updated') refetch();
           }}
         />
       )}

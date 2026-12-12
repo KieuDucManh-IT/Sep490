@@ -21,6 +21,17 @@ export function workingMinutesBetween(start, end = new Date()) {
 export const calendarDaysFromToday = (startDate, now = new Date()) =>
   toCalendarDayIndex(startDate) - Math.floor((new Date(now).getTime() + VN_OFFSET) / DAY);
 
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-033 */
+export function rentalLockDeadline(startDate, lockDaysBefore = Number(process.env.RENTAL_LOCK_DAYS_BEFORE || 5)) {
+  if (!Number.isSafeInteger(lockDaysBefore) || lockDaysBefore < 0) throw new RangeError('Invalid lockDaysBefore');
+  // Rental dates can be stored as instants or supplied as calendar-only strings.
+  const calendarOnly = typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate);
+  const day = calendarOnly ? toCalendarDayIndex(startDate)
+    : Math.floor((new Date(startDate).getTime() + VN_OFFSET) / DAY);
+  if (startDate == null || !Number.isFinite(day)) throw new RangeError('Invalid rental start date');
+  return new Date((day - lockDaysBefore) * DAY - VN_OFFSET);
+}
+
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
 export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate, now = new Date() }) {
   const calendarBookings = bookings.map(booking => ({ ...booking, turnaroundDays: 0 }));

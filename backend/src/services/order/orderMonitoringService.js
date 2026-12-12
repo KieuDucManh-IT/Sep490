@@ -405,28 +405,42 @@ export const getRentalOrders = async (user, query = {}) => {
 
   const [totalItems, orders] = await Promise.all([
     RentalOrder.countDocuments(filter),
-    RentalOrder.find(filter)
-      .sort(activeStatus === 'requested' ? { createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate('fulfillment.cancelledBy', 'FullName Role')
-      .populate({
+    RentalOrder.aggregate([
+      { $match: filter },
+      { $addFields: {
+        closed: { $in: ['$rentalStatus', ['returned', 'cancelled']] },
+        daysFromToday: { $ifNull: [
+          { $abs: { $dateDiff: { startDate: '$$NOW', endDate: '$startDate', unit: 'day', timezone: 'Asia/Ho_Chi_Minh' } } },
+          Number.MAX_SAFE_INTEGER,
+        ] },
+      } },
+      { $sort: { closed: 1, daysFromToday: 1, createdAt: activeStatus === 'requested' ? 1 : -1, _id: 1 } },
+      { $skip: skip },
+      { $limit: limit },
+      { $unset: ['closed', 'daysFromToday'] },
+    ]),
+  ]);
+  await RentalOrder.populate(orders, [
+      { path: 'fulfillment.cancelledBy', select: 'FullName Role', options: { lean: true } },
+      {
         path: 'customerId',
         select: 'FullName Email AvatarUrl Information',
-      })
-      .populate({
+        options: { lean: true },
+      },
+      {
         path: 'createdBy',
         select: 'FullName Email Role',
-      })
-      .populate({
+        options: { lean: true },
+      },
+      {
         path: 'locationId',
         select: 'name code address type shopId',
+        options: { lean: true },
         populate: {
           path: 'shopId',
           select: 'name code address phone',
         },
-      })
-      .lean(),
+      },
   ]);
 
   const orderIds = orders.map((o) => o._id);

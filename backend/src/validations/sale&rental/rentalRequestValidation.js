@@ -71,6 +71,7 @@ export const rentalRequestPayloadSchema = createRentalRequestSchema;
 
 export const checkRentalRequestSchema = z.object({
   locationId: objectIdSchema,
+  includeAlternatives: z.boolean().optional(),
   groups: z.array(z.object({
     startDate: calendarDate,
     dueDate: calendarDate,

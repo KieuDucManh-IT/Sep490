@@ -27,6 +27,18 @@ const rentalOrderSchema = new mongoose.Schema({
     confirmedAt: { type: Date },
   },
   fulfillment: {
+    lockPhase: { type: String, enum: ['deferred', 'locked'] },
+    lockDeadline: Date,
+    autoLockShortfall: Boolean,
+    autoLockNotifiedAt: Date,
+    consolidationRequests: { type: [{
+      requestKey: { type: String, required: true },
+      requestStatus: { type: String, enum: ['requested', 'dispatched', 'cancelled'], required: true },
+      requestedAt: Date, createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      shortageSnapshot: [{ _id: false, variantId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductVariant' }, quantity: Number }],
+      dispatchedAt: Date, dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      transferIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer' }],
+    }], default: undefined },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     approvedAt: Date,
     priorityReason: { type: String, enum: ['vip', 'high_value', 'owner_commitment', 'other'] },

@@ -54,6 +54,7 @@ export default function SaleOrderDetailModal({
 
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
+    onAction('updated');
     return getSaleOrderDetailApi(orderId)
       .then((res) => {
         if (res.success && res.data) {
@@ -332,7 +333,7 @@ export default function SaleOrderDetailModal({
           <>
             <ConsolidationPanel orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
               required={order.consolidation?.required} allowSettle={!isReadOnly}
-              onSettled={() => { refetchOrder(); onAction(); }} />
+              onSettled={refetchOrder} />
             {(order.orderStatus === 'cancelled' || order.status === 'cancelled') && (
               <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
                 <AlertCircle size={18} className="flex-shrink-0 mt-1" />

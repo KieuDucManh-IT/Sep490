@@ -48,6 +48,7 @@ const stockTransferSchema = new mongoose.Schema({
   // Phiếu gom hàng cho đơn của khách, tạo khi quản lý kho điều phối, chỉ hủy theo đơn
   sourceOrderType: { type: String, enum: ['SalesOrder', 'RentalOrder', null], default: null },
   sourceOrderId: { type: mongoose.Schema.Types.ObjectId, refPath: 'sourceOrderType', default: null, index: true },
+  consolidationRequestId: { type: mongoose.Schema.Types.ObjectId, default: null },
   // Nơi lấy không đủ món tốt nên xuất ít hơn số cần
   shortShipReason: { type: String, trim: true, maxlength: 500, default: '' },
   // Chi nhánh lấy hàng xác nhận hoặc từ chối phiếu gom, lý do dùng chung cho mọi dòng bị giảm

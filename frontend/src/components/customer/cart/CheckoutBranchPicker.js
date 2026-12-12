@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import productService from '../../../services/productService';
 import { getShopsListApi } from '../../../services/shopApi';
-import { pendingCheckout, acknowledgeCheckoutHistory, uncertainMessage } from '../../../services/cart/checkoutFlow';
+import { pendingCheckout, acknowledgeCheckoutHistory, uncertainMessage, groupCheckoutItems, rentalAssessmentGroups } from '../../../services/cart/checkoutFlow';
+import { checkRentalRequestApi } from '../../../services/rentalRequestApi';
 import { ORDER_TYPES } from '../../../services/cart/cartTypes';
 import { variantStock } from '../../../services/cart/productSelection';
 import { useCartStore } from '../../../stores/useCartStore';
@@ -50,7 +51,22 @@ export const loadSaleCheckoutBranches = async (item) => {
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-025 */
 export const loadRentalSelectionBranches = async (items) => {
   const firstProductId = items.find(item => isRentalItem(item) && item?.productId)?.productId;
-  return loadRentalCheckoutBranches(firstProductId);
+  const branches = await loadRentalCheckoutBranches(firstProductId);
+  if (!branches.length) return branches;
+  const locationId = branches[0].locationId;
+  try {
+    const groups = rentalAssessmentGroups(groupCheckoutItems(items.filter(isRentalItem), true, { locationId }));
+    const response = await checkRentalRequestApi({ locationId, groups, includeAlternatives: true });
+    const data = response?.data;
+    if (!response?.success || !Array.isArray(data?.suggestions) || data.groups?.length !== groups.length ||
+        !data.groups.every(group => typeof group.branchEnough === 'boolean')) return branches;
+    const enough = new Set(data.suggestions.map(branch => branch.locationId));
+    if (data.groups.every(group => group.branchEnough)) enough.add(locationId);
+    return branches.map(branch => ({ ...branch, enough: enough.has(branch.locationId) }))
+      .sort((a, b) => Number(b.enough) - Number(a.enough));
+  } catch {
+    return branches;
+  }
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032 */
@@ -118,9 +134,11 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
       <button type="button" disabled={disabled} onClick={() => open(item)}>Chọn / đổi chi nhánh</button>
     </div>)}
     {selection && <div className="cart-branch-picker__selection">
-      {isRentalCheckout && <p className="cart-branch-picker__hint">{selection.branches?.some(branch => branch.distanceKm != null)
-        ? 'Ưu tiên chi nhánh gần bạn. Khoảng cách đường chim bay chỉ mang tính tham khảo; tồn kho được kiểm tra theo ngày thuê.'
-        : 'Chưa có khoảng cách. Cập nhật vị trí GPS ở thanh đầu trang rồi mở lại danh sách để xem chi nhánh gần bạn.'}</p>}
+      {isRentalCheckout && selection.branches?.length > 0 && <p className="cart-branch-picker__hint">{
+        selection.branches[0].enough === undefined ? 'Chưa kiểm tra được khả năng đáp ứng theo kỳ thuê.'
+          : selection.branches[0].enough ? 'Ưu tiên chi nhánh đủ toàn bộ đơn trong kỳ thuê.'
+            : 'Chưa có chi nhánh nào đủ toàn bộ đơn trong kỳ thuê. Bạn vẫn có thể chọn nơi tiếp nhận.'
+      }</p>}
       <label>Chi nhánh cho {isRentalCheckout ? 'đơn thuê' : selection.item.name}
         <select value="" disabled={disabled || !selection.branches} onChange={e => {
           const branch = selection.branches.find(b => String(b.locationId) === e.target.value);
@@ -129,7 +147,7 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
           <option value="">{selection.branches ? 'Chọn chi nhánh' : 'Đang tải chi nhánh...'}</option>
           {(selection.branches || []).map(b => (
             <option value={String(b.locationId)} key={String(b.locationId)}>
-              {b.name}{isRentalCheckout ? (b.distanceKm != null ? ` — khoảng ${formatDistanceLabel(b.distanceKm)}` : ' — chưa có khoảng cách') : ` — còn ${variantStock(b, selection.item.variantId)}`}
+              {b.name}{b.enough === true && ' — Đủ toàn bộ đơn'}{b.enough === false && ' — Chưa đủ tại chi nhánh'}{isRentalCheckout ? (b.distanceKm != null ? ` — khoảng ${formatDistanceLabel(b.distanceKm)}` : ' — chưa có khoảng cách') : ` — còn ${variantStock(b, selection.item.variantId)}`}
             </option>
           ))}
         </select>

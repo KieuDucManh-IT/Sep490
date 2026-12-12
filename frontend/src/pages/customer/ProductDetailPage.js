@@ -1644,12 +1644,7 @@ export default function ProductDetailPage() {
 
               {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
               {quantityError && <p className="pdetail-calculation-error" role="alert">{quantityError}</p>}
-              {isRental ? (
-                <div className="pdetail-stock-indicator">
-                  <span className="pdetail-stock-dot" />
-                  <span>Chi nhánh tiếp nhận sẽ chọn tại bước gửi yêu cầu.</span>
-                </div>
-              ) : isCheckingAvailability ? (
+              {!isRental && (isCheckingAvailability ? (
                 <div className="pdetail-checking-overlay" role="status" aria-live="polite">
                   <Loader2 size={14} />
                   <span>Đang kiểm tra lịch trống...</span>
@@ -1675,7 +1670,7 @@ export default function ProductDetailPage() {
                           : 'Hết hàng'}
                   </span>
                 </div>
-              )}
+              ))}
 
               {!isRental && (
                 <div className="pdetail-shipping-badge">

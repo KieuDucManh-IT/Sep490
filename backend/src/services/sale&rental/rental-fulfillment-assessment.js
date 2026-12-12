@@ -5,7 +5,10 @@ import { InventoryReservation } from '../../models/warehouse/inventory/Inventory
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { loadDateAvailabilityContext } from '../warehouse/rentalDateAvailabilityService.js';
-import { getBalances, sumAvailable } from '../warehouse/balanceQueryService.js';
+import { getBalances, sumAvailable, availableOf } from '../warehouse/balanceQueryService.js';
+import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
+import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
+import { rentalInbound } from '../warehouse/rental-deadline-stock.js';
 import { heldForTransfersByVariant } from '../warehouse/transferForwardService.js';
 import { aggregateLines, orderError } from '../warehouse/orderStockService.js';
 import { calculateDistanceKm } from '../shipping/storeGpsResolver.js';
@@ -13,10 +16,35 @@ import { assessPeriod, calendarDaysFromToday } from './rental-fulfillment-rules.
 
 const idOf = value => String(value?._id || value);
 
+export async function assessFulfillmentStock(order, session = null, now = new Date()) {
+  const assessment = await assessPendingOrder(order, session);
+  if (!order.fulfillment?.lockPhase) return assessment;
+  const variantIds = assessment.lines.map(line => line.variantId);
+  const ledger = await InventoryReservation.find({ orderId: order._id, orderType: 'rental', locationId: order.locationId,
+    status: { $in: ['active', 'committed'] } }).session(session).lean();
+  const balances = await InventoryBalance.find({ variantId: { $in: variantIds }, locationId: order.locationId, storageId: null }).session(session).lean();
+  const variants = await ProductVariant.find({ _id: { $in: variantIds } }).select('sku').session(session).lean();
+  const inbound = await rentalInbound(order, session);
+  for (const line of assessment.lines) {
+    const rows = ledger.filter(row => idOf(row.variantId) === line.variantId);
+    line.sku = variants.find(row => idOf(row) === line.variantId)?.sku || line.variantId;
+    line.lockedQuantity = rows.filter(row => row.status === 'active' && row.holdMode === 'physical').reduce((n, row) => n + row.quantity, 0);
+    line.committedQuantity = rows.filter(row => row.status === 'committed').reduce((n, row) => n + row.quantity, 0);
+    const balance = balances.find(row => idOf(row.variantId) === line.variantId);
+    const atBranch = now >= order.fulfillment.lockDeadline ? line.lockedQuantity + (balance ? availableOf(balance) : 0) : line.branchAvailable;
+    line.outstandingInbound = inbound.byVariant.get(line.variantId) || 0;
+    line.branchMissing = Math.max(0, line.quantity - atBranch);
+    line.collectQuantity = Math.max(0, line.branchMissing - line.outstandingInbound);
+  }
+  assessment.branchEnough = assessment.lines.every(line => !line.branchMissing);
+  return assessment;
+}
+
 /** Read-only assessment; pending orders never consume inventory.
  * @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010
  */
-export async function assessRentalRequest({ locationId, groups, customerPosition, excludeOrderId }, session = null) {
+export async function assessRentalRequest({ locationId, groups, customerPosition, excludeOrderId, includeOwnTransferHolds = true,
+  showRemainingStock = false, includeAlternatives = false }, session = null) {
   const locations = (await InventoryLocation.find({ status: 'active', type: { $in: ['store', 'warehouse'] } })
     .populate('shopId', 'name status isDeleted latitude longitude').session(session).lean())
     .filter(location => location.type === 'warehouse' || (location.shopId?.status === 'ACTIVE' && !location.shopId.isDeleted));
@@ -28,6 +56,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
   const locationIds = locations.map(location => location._id);
   const context = await loadDateAvailabilityContext({ locationIds, variantIds }, session);
   if (!context.ready) throw orderError(503, 'Chưa thể kiểm tra tồn kho.', 'ERR_ASSESSMENT_UNAVAILABLE');
+  const allBookings = new Map(context.bookingsByPair);
   if (excludeOrderId) {
     for (const [key, bookings] of context.bookingsByPair) {
       context.bookingsByPair.set(key, bookings.filter(booking => idOf(booking.orderId) !== idOf(excludeOrderId)));
@@ -39,9 +68,10 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
   const inTransitDetails = ownTransfers.length ? await StockTransferDetail.find({
     transferId: { $in: ownTransfers.filter(row => row.status === 'shipped').map(row => row._id) },
   }).session(session).lean() : [];
-  const ownHolds = excludeOrderId ? await InventoryReservation.find({ orderType: 'transfer', status: 'active',
+  const ownHolds = excludeOrderId && includeOwnTransferHolds ? await InventoryReservation.find({ orderType: 'transfer', status: 'active',
     orderId: { $in: [excludeOrderId, ...ownTransfers.map(row => row._id)] } }).session(session).lean() : [];
   const transferable = new Map();
+  const freeAtOtherLocations = new Map();
   for (const location of locations) {
     const holds = location.type === 'warehouse'
       ? await heldForTransfersByVariant({ locationId: location._id, variantIds }, session) : new Map();
@@ -49,6 +79,10 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
       const quantity = sumAvailable(balances.filter(row => idOf(row.locationId) === idOf(location) && idOf(row.variantId) === variantId));
       const owned = ownHolds.filter(row => idOf(row.variantId) === variantId && idOf(row.locationId) === idOf(location))
         .reduce((sum, row) => sum + row.quantity, 0);
+      if (showRemainingStock && idOf(location) !== deliveryId) {
+        const free = Math.max(0, quantity - (holds.get(variantId) || 0));
+        freeAtOtherLocations.set(variantId, (freeAtOtherLocations.get(variantId) || 0) + free);
+      }
       transferable.set(`${variantId}:${idOf(location)}`, Math.max(0, quantity - (holds.get(variantId) || 0) + owned));
     }
   }
@@ -79,7 +113,17 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
           missing -= used;
         }
         const physical = context.displayByPair.get(key);
+        let remainingStock;
+        if (showRemainingStock && target === deliveryId) {
+          const bookings = allBookings.get(key) || [];
+          const branch = assessPeriod({ pool: context.poolByPair.get(key) || 0, bookings,
+            quantity: item.quantity, startDate: group.startDate, dueDate: group.dueDate }).available;
+          const held = bookings.filter(row => row.status === 'active' && idOf(row.orderId) === idOf(excludeOrderId))
+            .reduce((sum, row) => sum + row.quantity, 0);
+          remainingStock = { branch, system: branch + (freeAtOtherLocations.get(variantId) || 0), held };
+        }
         return { variantId, quantity: item.quantity, branchAvailable: local.available, systemAvailable, inTransit,
+          ...(remainingStock && { remainingStock }),
           readyAtBranch: Math.min(item.quantity, Math.max(0, (physical?.onHand || 0) - (physical?.unavailable || 0))),
           branchMissing: Math.max(0, item.quantity - local.available), missing: Math.max(0, item.quantity - systemAvailable),
           dependencies: local.dependencies, sources };
@@ -92,7 +136,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
   };
   const result = assessAt(deliveryId);
   const suggestions = [];
-  if (result.some(group => !group.branchEnough)) {
+  if (includeAlternatives || result.some(group => !group.branchEnough)) {
     for (const location of locations.filter(location => location.type === 'store' && idOf(location) !== deliveryId)) {
       if (!assessAt(idOf(location)).every(group => group.branchEnough)) continue;
       const distanceKm = customerPosition ? calculateDistanceKm(customerPosition.latitude, customerPosition.longitude,
@@ -108,7 +152,10 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
 export async function assessPendingOrder(order, session = null) {
   const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).session(session).lean();
-  const assessment = await assessRentalRequest({ locationId: order.locationId, excludeOrderId: order._id, groups: [{
+  const assessment = await assessRentalRequest({ locationId: order.locationId, excludeOrderId: order._id,
+    showRemainingStock: Boolean(order.fulfillment?.approvedAt) && order.fulfillment?.lockPhase !== 'deferred'
+      && ['confirmed', 'awaiting_stock'].includes(order.rentalStatus),
+    includeOwnTransferHolds: !order.fulfillment?.lockPhase, groups: [{
     startDate: order.startDate, dueDate: order.dueDate,
     items: details.map(detail => ({ variantId: detail.variantId, quantity: detail.quantity })),
   }] }, session);

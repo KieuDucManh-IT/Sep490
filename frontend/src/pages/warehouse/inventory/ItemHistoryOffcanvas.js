@@ -7,8 +7,10 @@ import {
   MAINTENANCE_STATUS_LABELS, MAINTENANCE_TYPE_LABELS, MOVEMENT_TYPE_LABELS, formatVariantName, labelOf,
 } from '../../../constants/warehouseLabels';
 import { formatDateTime } from '../shared/slipHelpers';
+import RentalHistoryTab from './RentalHistoryTab';
 
 const PAGE_LIMIT = 10;
+const RENTAL_TAGS = ['rental', 'both'];
 
 const placeText = (place) => {
   if (!place) return '—';
@@ -120,15 +122,26 @@ function TabBody({ tabState, emptyTitle, children, footnote }) {
 }
 
 /**
- * Ngăn bên phải: chi tiết một mã hàng (một món) + 2 tab lịch sử (di chuyển, giặt / sửa / thanh lý).
+ * Ngăn bên phải: chi tiết một mã hàng (một món) + các tab lịch sử (di chuyển, giặt / sửa / thanh lý, thuê).
  * Lịch sử di chuyển chỉ có từ khi hệ thống ghi sổ theo mã hàng; dữ liệu cũ không suy ngược.
+ * Tab lịch sử thuê chỉ hiện với quản lý kho (có số tiền) và món của sản phẩm cho thuê.
+ * @param {object} props
+ * @param {string|null} props.itemId mã hàng đang mở, null thì đóng ngăn
+ * @param {() => void} props.onHide đóng ngăn
+ * @param {boolean} [props.canViewPerformance] quản lý kho / admin thì true
  */
-export default function ItemHistoryOffcanvas({ itemId, onHide }) {
+export default function ItemHistoryOffcanvas({ itemId, onHide, canViewPerformance = false }) {
   const [tab, setTab] = useState('movements');
   const movements = useHistoryTab(itemId, 'movements', tab === 'movements');
   const maintenance = useHistoryTab(itemId, 'maintenance', tab === 'maintenance');
   const item = movements.data?.item || maintenance.data?.item;
   const movementData = movements.data;
+  const showRental = canViewPerformance && RENTAL_TAGS.includes(item?.variantId?.productId?.tag);
+
+  // Món mới không có tab lịch sử thuê thì quay về tab đầu
+  useEffect(() => {
+    if (tab === 'rental' && item && !showRental) setTab('movements');
+  }, [tab, item, showRental]);
 
   const incompleteNote = movementData?.incomplete && (
     <p className="wm-stock-subline">
@@ -163,6 +176,11 @@ export default function ItemHistoryOffcanvas({ itemId, onHide }) {
               {(entries) => <MaintenanceTable entries={entries} />}
             </TabBody>
           </Tab>
+          {showRental && (
+            <Tab eventKey="rental" title="Lịch sử thuê">
+              <RentalHistoryTab itemId={itemId} active={tab === 'rental'} />
+            </Tab>
+          )}
         </Tabs>
       </Offcanvas.Body>
     </Offcanvas>

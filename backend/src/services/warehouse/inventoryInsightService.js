@@ -59,7 +59,8 @@ const loadItem = async (itemId) => {
     .populate({
       path: 'variantId',
       select: 'sku size color productId',
-      populate: { path: 'productId', select: 'productCode name' },
+      // tag để giao diện biết món có phải hàng cho thuê (hiện tab lịch sử thuê)
+      populate: { path: 'productId', select: 'productCode name tag' },
     })
     .populate('locationId', 'code name type')
     .populate('storageId', 'code name type')

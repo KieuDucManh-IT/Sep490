@@ -173,7 +173,7 @@ export default function InventoryReportPage({ mode = 'manager' }) {
           onItemClick={(serial) => setHistoryItemId(serial._id)}
         />
       )}
-      <ItemHistoryOffcanvas itemId={historyItemId} onHide={() => setHistoryItemId(null)} />
+      <ItemHistoryOffcanvas itemId={historyItemId} onHide={() => setHistoryItemId(null)} canViewPerformance={!isStaff} />
     </WarehousePageLayout>
   );
 }

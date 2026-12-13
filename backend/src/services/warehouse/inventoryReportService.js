@@ -63,10 +63,10 @@ export const getInventoryReport = async ({
     .populate('managerId', 'FullName Email')
     .sort({ name: 1 })
     .lean();
-  // Không chọn kho thì chỉ xem kho tổng đang hoạt động, không gộp kho cửa hàng
+  // Không chọn kho thì xem tất cả kho tổng và kho cửa hàng
   const selectedLocations = locationId
     ? locations.filter((location) => String(location._id) === String(locationId))
-    : locations.filter((location) => location.type === 'warehouse' && location.status === 'active');
+    : locations;
   const locationIds = selectedLocations.map((location) => location._id);
   const storageLocations = await StorageLocation.find({ locationId: { $in: locationIds } })
     .select('_id code name type parentStorageId')

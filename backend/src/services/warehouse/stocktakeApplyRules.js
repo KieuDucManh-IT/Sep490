@@ -168,12 +168,10 @@ const addToChain = (totals, storageById, storageId, quantity) => {
   }
 };
 
-// Tìm kệ hoặc kho bị vượt sức chứa, chỉ xét nơi có thêm hàng
+// Tìm kệ bị vượt sức chứa (tính cả cấp cha), chỉ xét nơi có thêm hàng
 export const capacityViolations = (snapshot, deltas) => {
   const changeByStorage = new Map();
-  let total = 0;
   for (const row of deltas) {
-    total += row.quantity;
     if (row.storageId) addToChain(changeByStorage, snapshot.storageById, row.storageId, row.quantity);
   }
   const violations = [];
@@ -184,10 +182,6 @@ export const capacityViolations = (snapshot, deltas) => {
     if (projected > storage.maxCapacity) {
       violations.push({ code: storage.code || storageId, projected, maxCapacity: storage.maxCapacity });
     }
-  }
-  const maxCapacity = snapshot.location?.maxCapacity;
-  if (total > 0 && maxCapacity != null && snapshot.used + total > maxCapacity) {
-    violations.push({ code: snapshot.location.code || 'kho', projected: snapshot.used + total, maxCapacity });
   }
   return violations;
 };

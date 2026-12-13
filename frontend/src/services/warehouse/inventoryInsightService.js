@@ -6,7 +6,7 @@ const inventoryInsightService = {
   getItemHistory: async (itemId, { tab = 'movements', page = 1, limit = 10 } = {}) => (
     await api.get(`/warehouse/items/${itemId}/history`, { params: { tab, page, limit } })
   ).data,
-  /** → { summary: { used, maxCapacity, percent, tone, committed }, tree: [{ code, used, maxCapacity, percent, tone, children }] } */
+  /** → { summary: { locationId, code, name, used }, tree: [{ code, used, maxCapacity, percent, tone, children }] } */
   getCapacity: async () => (await api.get('/warehouse/capacity')).data,
 };
 

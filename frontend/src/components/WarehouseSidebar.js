@@ -13,6 +13,7 @@ import {
   MoveRight,
   Package,
   RotateCcw,
+  Shuffle,
   SlidersHorizontal,
   Tags,
   Truck,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import stockDiscrepancyService, { DISCREPANCY_CHANGED_EVENT } from '../services/warehouse/stockDiscrepancyService';
+import { DISPATCH_CHANGED_EVENT, getDispatchQueueApi } from '../services/orderApi';
 import '../styles/ShopDashboard.css';
 import '../styles/WarehouseManager.css';
 import '../styles/WarehouseUx.css';
@@ -28,11 +30,14 @@ import '../styles/WarehouseShared.css';
 
 const COLLAPSED_KEY = 'vestora_warehouse_sidebar_collapsed';
 const DISCREPANCY_PATH = '/warehousemanager/discrepancies';
+const DISPATCH_PATH = '/warehousemanager/consolidation-dispatch';
 // Mỗi trang kho tự gắn sidebar nên sidebar được mount lại khi đổi trang.
 // Giữ số đếm trong bộ nhớ một lúc để không gọi API ở mỗi lần đổi trang.
 const COUNT_CACHE_MS = 60 * 1000;
 let cachedDiscrepancyCount = null;
 let cachedDiscrepancyAt = 0;
+let cachedDispatchCount = null;
+let cachedDispatchAt = 0;
 
 const MANAGER_NAV_GROUPS = [
   {
@@ -51,6 +56,7 @@ const MANAGER_NAV_GROUPS = [
     title: 'PHIẾU KHO',
     items: [
       { path: '/warehousemanager/inbound-receipts', label: 'Nhập kho', icon: ArrowDownToLine, desc: 'Phiếu nhập hàng vào kho tổng' },
+      { path: DISPATCH_PATH, label: 'Điều phối gom hàng', icon: Shuffle, desc: 'Chọn nơi lấy hàng cho đơn khách và yêu cầu bổ sung' },
       { path: '/warehousemanager/outbound', label: 'Xuất kho sang chi nhánh', icon: ArrowUpFromLine, desc: 'Duyệt và theo dõi phiếu xuất cho chi nhánh' },
       { path: '/warehousemanager/branch-returns', label: 'Hàng trả từ chi nhánh', icon: RotateCcw, desc: 'Phiếu chi nhánh trả hàng về kho tổng' },
       { path: DISCREPANCY_PATH, label: 'Chênh lệch điều chuyển', icon: AlertTriangle, desc: 'Hàng thiếu hoặc hỏng khi điều chuyển' },
@@ -124,26 +130,40 @@ async function loadOpenDiscrepancyCount(force) {
   return cachedDiscrepancyCount;
 }
 
-/** Viên đếm phiếu chênh lệch đang mở (chỉ có ở sidebar Quản lý kho). */
-function useOpenDiscrepancyCount(enabled) {
-  const [count, setCount] = useState(enabled ? cachedDiscrepancyCount : null);
+/** Đếm đơn khách và yêu cầu bổ sung chờ điều phối, lỗi thì trả null để ẩn số. */
+async function loadDispatchCount(force) {
+  const cacheIsFresh = Date.now() - cachedDispatchAt < COUNT_CACHE_MS;
+  if (!force && cachedDispatchAt > 0 && cacheIsFresh) return cachedDispatchCount;
+  try {
+    const res = await getDispatchQueueApi({ page: 1, limit: 1 });
+    cachedDispatchCount = Number(res?.data?.total || 0);
+  } catch {
+    cachedDispatchCount = null;
+  }
+  cachedDispatchAt = Date.now();
+  return cachedDispatchCount;
+}
+
+/** Số đếm trên sidebar (chỉ có ở sidebar Quản lý kho), tải lại khi nhận event tương ứng. */
+function useSidebarCount(enabled, loader, eventName, initial) {
+  const [count, setCount] = useState(enabled ? initial : null);
 
   useEffect(() => {
     if (!enabled) return undefined;
     let active = true;
     const refresh = async (force) => {
-      const value = await loadOpenDiscrepancyCount(force);
+      const value = await loader(force);
       if (active) setCount(value);
     };
     const handleChanged = () => refresh(true);
 
     refresh(false);
-    window.addEventListener(DISCREPANCY_CHANGED_EVENT, handleChanged);
+    window.addEventListener(eventName, handleChanged);
     return () => {
       active = false;
-      window.removeEventListener(DISCREPANCY_CHANGED_EVENT, handleChanged);
+      window.removeEventListener(eventName, handleChanged);
     };
-  }, [enabled]);
+  }, [enabled, loader, eventName]);
 
   if (!enabled) return null;
   return count;
@@ -165,7 +185,8 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   const { logout, user } = useAuth();
   const isManager = mode !== 'staff';
   const [isCollapsed, setIsCollapsed] = useState(readCollapsed);
-  const openDiscrepancies = useOpenDiscrepancyCount(isManager);
+  const openDiscrepancies = useSidebarCount(isManager, loadOpenDiscrepancyCount, DISCREPANCY_CHANGED_EVENT, cachedDiscrepancyCount);
+  const pendingDispatch = useSidebarCount(isManager, loadDispatchCount, DISPATCH_CHANGED_EVENT, cachedDispatchCount);
 
   const navGroups = isManager ? MANAGER_NAV_GROUPS : STAFF_NAV_GROUPS;
   const homePath = isManager ? '/warehousemanager' : '/warehousestaff/inbound-receipts';
@@ -198,10 +219,14 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   };
 
   const renderCount = (path) => {
-    if (path !== DISCREPANCY_PATH) return null;
-    if (!openDiscrepancies || openDiscrepancies <= 0) return null;
+    const counts = {
+      [DISCREPANCY_PATH]: [openDiscrepancies, 'phiếu đang mở'],
+      [DISPATCH_PATH]: [pendingDispatch, 'dòng chờ điều phối'],
+    };
+    const [count, unit] = counts[path] || [];
+    if (!count || count <= 0) return null;
     if (isCollapsed) return <span className="wh-sidebar-count-dot" aria-hidden="true" />;
-    return <span className="wh-sidebar-count" aria-label={`${openDiscrepancies} phiếu đang mở`}>{formatCount(openDiscrepancies)}</span>;
+    return <span className="wh-sidebar-count" aria-label={`${count} ${unit}`}>{formatCount(count)}</span>;
   };
 
   const renderItem = (item) => {

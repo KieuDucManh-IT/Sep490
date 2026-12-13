@@ -58,6 +58,7 @@ export const INBOUND_STATUS_DETAIL_LABELS = {
 /** Phiếu xuất kho tổng → chi nhánh (WarehouseTransfersPage). */
 export const TRANSFER_STATUS_LABELS = {
   requested: 'Chờ kho tổng duyệt',
+  dispatched: 'Đã điều phối',
   approved: 'Đã duyệt, chờ nhân viên soạn',
   rejected: 'Bị từ chối',
   preparing: 'Đang soạn hàng',

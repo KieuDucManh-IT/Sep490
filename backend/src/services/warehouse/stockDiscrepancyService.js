@@ -17,7 +17,7 @@ import { makeCode } from './shared/codes.js';
 import { appError } from './shared/errors.js';
 import { isBranchManager, isWarehouseManagerOrAdmin } from './shared/roles.js';
 import { getCentralWarehouse } from './shared/locations.js';
-import { assertBranchCapacity, capacitySnapshot } from './shared/capacity.js';
+import { capacitySnapshot } from './shared/capacity.js';
 import { parsePaging } from './shared/pagination.js';
 import { andFilter, buildSearchFilter, listSlips } from './shared/listing.js';
 
@@ -263,10 +263,6 @@ const assertCentralShelfCapacity = async (location, storageId, quantity, session
     }
     cursor = cursor.parentStorageId ? snapshot.storageById.get(String(cursor.parentStorageId)) : null;
   }
-  const maxCapacity = snapshot.location?.maxCapacity;
-  if (maxCapacity != null && snapshot.used + snapshot.committed + quantity > maxCapacity) {
-    throw appError('Kho tổng không đủ sức chứa cho hàng tìm thấy và các phiếu nhập đang mở.', 409);
-  }
 };
 
 // Nhập lại món tìm thấy
@@ -283,11 +279,6 @@ const restockFoundGoods = async ({ discrepancy, data, picked, user, session }) =
   const { location, central } = await resolveTarget(discrepancy, data, session);
   const storageId = central ? data.targetStorageId : null;
   if (central) await assertCentralShelfCapacity(location, storageId, picked.quantity, session);
-  else await assertBranchCapacity(
-    location,
-    [{ variantId: discrepancy.variantId, quantity: picked.quantity }],
-    session,
-  );
 
   const movementBase = {
     variantId: discrepancy.variantId,

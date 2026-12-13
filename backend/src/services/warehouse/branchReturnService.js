@@ -240,7 +240,7 @@ export const createBranchReturn = async (payload, user) => {
   const [branch, central, variants] = await Promise.all([
     branchLocationFor(payload.branchId, user),
     getCentralWarehouse(null, {
-      select: '_id code name maxCapacity',
+      select: '_id code name',
       message: 'Hệ thống cần có đúng một kho tổng đang hoạt động.',
     }),
     ProductVariant.find({ _id: { $in: lines.map((line) => line.variantId) }, status: 'active' })
@@ -735,17 +735,14 @@ const planPutawayLine = ({ detail, line, sku, snapshot, storageAdds }) => {
   }));
 };
 
-const assertPutawayCapacity = (snapshot, storageAdds, totalAdded) => {
+// Kệ và các cấp cha còn đủ chỗ cho hàng trả về
+const assertPutawayCapacity = (snapshot, storageAdds) => {
   for (const [storageId, added] of storageAdds) {
     const storage = snapshot.storageById.get(storageId);
     const used = snapshot.usedWithAncestors.get(storageId) || 0;
     if (storage?.maxCapacity != null && used + added > storage.maxCapacity) {
       throw appError(`Không đủ sức chứa tại ${storage.code}.`, 409);
     }
-  }
-  const maxCapacity = snapshot.location.maxCapacity;
-  if (maxCapacity != null && snapshot.used + snapshot.committed + totalAdded > maxCapacity) {
-    throw appError('Kho tổng không đủ sức chứa cho hàng trả về và các phiếu nhập đang mở.', 409);
   }
 };
 
@@ -821,13 +818,11 @@ export const putawayBranchReturn = async (id, payload, user) => {
         .lean();
       const skuById = new Map(variants.map((variant) => [String(variant._id), variant.sku]));
       const storageAdds = new Map();
-      let totalAdded = 0;
       for (const detail of details) {
         const line = byId.get(String(detail._id));
         planPutawayLine({ detail, line, sku: skuById.get(String(detail.variantId)), snapshot, storageAdds });
-        totalAdded += detail.quantityReceived;
       }
-      assertPutawayCapacity(snapshot, storageAdds, totalAdded);
+      assertPutawayCapacity(snapshot, storageAdds);
       for (const detail of details) {
         await putawayReturnItems({ transfer, detail, line: byId.get(String(detail._id)), user, session });
         await detail.save({ session });

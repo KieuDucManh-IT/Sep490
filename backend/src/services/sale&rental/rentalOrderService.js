@@ -45,7 +45,7 @@ import {
 import {
   cancelOrderConsolidation,
   holdConsolidationSources,
-  notifyConsolidationCreated,
+  notifyDispatchPending,
   planOrderStock,
 } from '../warehouse/orderConsolidationService.js';
 import {
@@ -60,6 +60,7 @@ import { createNotification, notifyRoles } from '../system/notificationService.j
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
+import { cancelRequestedRental } from './rental-fulfillment-service.js';
 
 /**
  * Phát thông báo bất đồng bộ khi đơn thuê mới được tạo thành công
@@ -736,7 +737,7 @@ export const createRentalOrder = async ({
 
     const createdDetails = await RentalOrderDetail.insertMany(detailDocs, { session });
     if (reservationDocs.length) await InventoryReservation.insertMany(reservationDocs, { session });
-    const consolidationTransfers = plan.needsConsolidation
+    const dispatchHolds = plan.needsConsolidation
       ? await holdConsolidationSources({ plan, locations, order, orderType: 'RentalOrder', session })
       : [];
 
@@ -748,8 +749,8 @@ export const createRentalOrder = async ({
 
     // Phát thông báo real-time tới Khách hàng, Quản lý chi nhánh (Branch Manager) và Chủ shop
     notifyNewRentalOrder(order, customerId);
-    if (consolidationTransfers.length) {
-      await notifyConsolidationCreated(order, consolidationTransfers);
+    if (dispatchHolds.length) {
+      await notifyDispatchPending(order);
     }
 
     return {
@@ -970,6 +971,7 @@ export const handoverRentalOrder = async ({
       `Chỉ đơn thuê đã xác nhận (confirmed) mới có thể bàn giao đồ (hiện tại: ${order.rentalStatus})`
     );
   }
+  if (order.fulfillment?.lockPhase === 'deferred') throw new ServiceError(409, 'Đơn thuê chưa khóa đủ hàng để bàn giao.');
 
   const details = await RentalOrderDetail.find({ rentalOrderId: order._id });
   const detailIds = details.map((d) => d._id);
@@ -1117,6 +1119,14 @@ export const cancelRentalOrder = async ({
   }
 
   // Khách hủy được cả đơn đang gom hàng nếu chưa có phiếu gom nào xuất kho
+  if (order.rentalStatus === 'requested' || (order.rentalStatus === 'cancelled'
+      && order.requestConfirmation?.paymentConfirmed && !order.fulfillment?.cancellationSource
+      && String(order.fulfillment?.cancelledBy) === String(userId))) {
+    const cancelled = await cancelRequestedRental(rentalOrderId, validation.data.cancelReason, userId);
+    return { success: true, message: 'Hủy đơn thuê thành công', order: cancelled,
+      refundSummary: { totalDepositRefunded: cancelled.refundedDepositAmount,
+        rentalFeeRefunded: cancelled.paidAmount - cancelled.refundedDepositAmount, cancellationFee: 0 } };
+  }
   if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) {
     throw new ServiceError(
       400,
@@ -1198,7 +1208,13 @@ export const cancelRentalOrder = async ({
       { session }
     );
     if (claimed.matchedCount !== 1) throw new ServiceError(409, 'Đơn thuê vừa được cập nhật bởi người khác, vui lòng tải lại.');
-    if (order.rentalStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
+    if (['confirmed', 'awaiting_stock'].includes(order.rentalStatus)
+        && (order.fulfillment?.requestStatus || order.fulfillment?.consolidationRequests?.some(row => row.requestStatus === 'requested'))) {
+      await cancelOrderConsolidation(order, session);
+      order.fulfillment.consolidationRequests?.forEach(row => {
+        if (row.requestStatus === 'requested') row.requestStatus = 'cancelled';
+      });
+    }
 
     // 1. Hoàn tiền và giải phóng tiền cọc trong Ví nếu đã thanh toán
     if (totalRefund > 0) {

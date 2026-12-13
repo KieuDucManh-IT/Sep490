@@ -47,6 +47,34 @@ export const settleConsolidationApi = async (orderType, id, decision) => {
   return await api.post(`/orders/consolidation/${orderType}/${id}/settle`, { decision });
 };
 
+// Báo sidebar cập nhật số đơn chờ điều phối sau khi điều phối
+export const DISPATCH_CHANGED_EVENT = 'vestora:consolidation-dispatch-changed';
+
+// Quản lý kho: danh sách đơn chờ điều phối gom hàng
+export const getDispatchQueueApi = async (params = {}) => {
+  return await api.get('/orders/consolidation-dispatch', { params });
+};
+
+// Ma trận nơi lấy của một đơn chờ điều phối
+export const getDispatchMatrixApi = async (orderType, id) => {
+  return await api.get(`/orders/consolidation-dispatch/${orderType}/${id}`);
+};
+
+// Xác nhận nơi lấy, allocations là [{ variantId, fromLocationId, quantity }]
+export const confirmDispatchApi = async (orderType, id, allocations) => {
+  return await api.post(`/orders/consolidation-dispatch/${orderType}/${id}/confirm`, { allocations });
+};
+
+// Báo không còn nguồn cho phần còn thiếu
+export const markNoSourceApi = async (orderType, id) => {
+  return await api.post(`/orders/consolidation-dispatch/${orderType}/${id}/no-source`);
+};
+
+// Bỏ phần còn thiếu của yêu cầu bổ sung đang chờ điều phối lại, bắt buộc lý do
+export const dropShortageApi = async (id, reason) => {
+  return await api.post(`/orders/consolidation-dispatch/replenishment/${id}/drop`, { reason });
+};
+
 const orderApi = {
   getRentalOrdersApi,
   getRentalOrderDetailApi,
@@ -59,6 +87,11 @@ const orderApi = {
   previewConsolidationApi,
   getOrderConsolidationApi,
   settleConsolidationApi,
+  getDispatchQueueApi,
+  getDispatchMatrixApi,
+  confirmDispatchApi,
+  markNoSourceApi,
+  dropShortageApi,
 };
 
 export default orderApi;

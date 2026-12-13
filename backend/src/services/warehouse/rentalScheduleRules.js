@@ -144,10 +144,20 @@ export const computeRentalHoldOnHand = ({
   turnaroundDays = RENTAL_TURNAROUND_DAYS,
   now = new Date(),
 } = {}) => {
-  const activeOnly = (bookings || []).filter((b) => !b.isInFlight);
-  if (!activeOnly.length) return 0;
-  const peakTotal = peakConcurrentDemand(bookings, { turnaroundDays, now });
-  const neededFromOnHand = Math.max(0, peakTotal - Math.max(0, Number(rentingCount) || 0));
+  const schedule = [];
+  let physical = 0;
+  let physicalRenting = 0;
+  for (const booking of bookings || []) {
+    if (booking.status === 'committed') continue;
+    if (booking.holdMode !== 'physical') schedule.push(booking);
+    else if (booking.isInFlight) physicalRenting += booking.quantity;
+    else physical += booking.quantity;
+  }
+  // Each locked unit is already on hand. Only legacy schedule holds share a peak.
+  const peak = schedule.some(booking => !booking.isInFlight)
+    ? peakConcurrentDemand(schedule, { turnaroundDays, now }) : 0;
+  const scheduleRenting = Math.max(0, Number(rentingCount) - physicalRenting);
+  const neededFromOnHand = physical + Math.max(0, peak - scheduleRenting);
   const cap = Number.isFinite(Number(maxOnHandAvailable)) ? Math.max(0, Number(maxOnHandAvailable)) : Infinity;
   return Math.min(neededFromOnHand, cap);
 };

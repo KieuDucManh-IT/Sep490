@@ -20,10 +20,14 @@ const statusLabel = request => {
 const moneyLabel = request => request.paymentStatus === 'refunded' ? 'Đã hoàn tiền về ví' :
   request.paymentStatus === 'paid' ? `Đã thanh toán ${formatCurrencyVND(request.paidAmount)}` : 'Chưa thanh toán';
 
-export default function RentalRequestCard({ request }) {
+export default function RentalRequestCard({ request, onOpenDetail }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const openDetail = async () => {
+    if (onOpenDetail) {
+      onOpenDetail(request);
+      return;
+    }
     setError('');
     try {
       const response = await getRentalRequestByIdApi(request._id);

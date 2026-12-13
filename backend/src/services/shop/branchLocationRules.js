@@ -38,7 +38,6 @@ export const toLocationStatus = (shopOrStatus) => {
 
 /**
  * Tạo payload khởi tạo InventoryLocation loại 'store' từ document Shop mới tạo.
- * - maxCapacity: null (chi nhánh không giới hạn sức chứa / không chia StorageLocation).
  * - managerId: null (luồng kho kiểm soát quản lý kho tổng; quyền chi nhánh tra qua Shop.managerId).
  */
 export const buildBranchLocation = (shop) => ({
@@ -46,7 +45,6 @@ export const buildBranchLocation = (shop) => ({
   name: branchLocationName(shop.name),
   type: 'store',
   address: branchLocationAddress(shop),
-  maxCapacity: null,
   managerId: null,
   status: toLocationStatus(shop),
   shopId: shop._id,

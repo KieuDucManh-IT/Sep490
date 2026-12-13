@@ -18,7 +18,7 @@ import {
   REQUEST_FILTER, closeRequestIfDone, notifyRequester, supplierProgress,
 } from './transferForwardService.js';
 import { makeCode } from './shared/codes.js';
-import { isWarehouseManagerOrAdmin } from './shared/roles.js';
+import { isWarehouseManagerOrAdmin, normalizeRole } from './shared/roles.js';
 
 const KINDS = ['all', 'order', 'replenishment'];
 const idOf = (value) => String(value?._id ?? value ?? '');
@@ -122,6 +122,7 @@ export const getDispatchQueue = async (user, query = {}) => {
   for (const source of Object.values(DISPATCH_SOURCES)) {
     if (kind !== 'all' && kind !== source.group) continue;
     for (const doc of await source.listPending()) {
+      if (doc.fulfillment?.lockPhase && normalizeRole(user) !== 'warehousemanager') continue;
       const missing = await source.missingOf(doc);
       rows.push({
         ...source.summary(doc),
@@ -229,7 +230,7 @@ const checkStockLeft = async ({ rows, stock, info }, session) => {
 
 // Tạo một phiếu lấy hàng cho một nơi lấy và giữ hàng theo id phiếu
 // Kho tổng thì phiếu đã duyệt luôn, chi nhánh thì chờ chi nhánh lấy xác nhận
-const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, items, user, session }) => {
+const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, items, user, session, consolidationRequestId, skipHold = false }) => {
   const now = new Date();
   const [transfer] = await StockTransfer.create([{
     transferCode: makeCode('DC'),
@@ -241,6 +242,7 @@ const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, it
     approvedAt: fromStore ? null : now,
     status: fromStore ? 'requested' : 'approved',
     ...source.linkFields(doc),
+    consolidationRequestId,
   }], { session });
   await StockTransferDetail.insertMany(items.map((item) => ({
     transferId: transfer._id,
@@ -248,13 +250,14 @@ const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, it
     quantityRequested: item.quantity,
     quantityApproved: fromStore ? 0 : item.quantity,
   })), { session });
-  for (const item of items) {
-    await holdSource({
-      orderId: transfer._id, fromLocationId, variantId: item.variantId, quantity: item.quantity, fromStore,
-    }, session);
+  if (!skipHold) for (const item of items) {
+    await holdSource({ orderId: transfer._id, fromLocationId, variantId: item.variantId, quantity: item.quantity, fromStore }, session);
   }
   return transfer;
 };
+
+export const createRentalSourceTransfer = (order, allocation, user, session, consolidationRequestId, skipHold = false) =>
+  createSourceTransfer({ source: orderSourceByModel('RentalOrder'), doc: order, ...allocation, user, session, consolidationRequestId, skipHold });
 
 // Các mẫu còn chưa tạo phiếu nhập của yêu cầu, kèm tên mẫu để điền sẵn form tạo phiếu nhập
 export const supplierLinesOf = async (request) => {
@@ -282,6 +285,7 @@ export const confirmDispatch = async ({ orderType, orderId, payload, user }) => 
   try {
     await session.withTransaction(async () => {
       const doc = await source.load(orderId, session);
+      if (doc.fulfillment?.lockPhase) throw fail(409, 'Cần duyệt theo mã đợt gom đang chờ.', 'ERR_REQUEST_ID');
       const deliveryId = idOf(source.deliveryLocationId(doc));
       const missing = await source.missingOf(doc, session);
       const variantIds = [...missing.keys()];
@@ -360,6 +364,7 @@ export const markNoSource = async ({ orderType, orderId, user }) => {
   try {
     await session.withTransaction(async () => {
       const order = await source.load(orderId, session);
+      if (order.fulfillment?.lockPhase) throw fail(409, 'Đợt gom còn thiếu nguồn phải tiếp tục chờ.', 'ERR_REQUEST_STATE');
       const missing = await source.missingOf(order, session);
       const unsourced = new Map();
       for (const row of order.consolidation.unsourced || []) addTo(unsourced, row.variantId, row.quantity);

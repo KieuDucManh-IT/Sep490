@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateDispatchConfirm } from '../../validations/warehouse/consolidationDispatchValidation.js';
 import * as service from '../../services/sale&rental/rental-fulfillment-service.js';
 
 const approvalSchema = z.object({
@@ -23,6 +24,7 @@ export const approveFulfillment = handle(req => {
 });
 export const rejectFulfillment = handle(req => service.rejectFulfillment(req.params.id, req.body?.reason, req.user));
 export const listConsolidationRequests = handle(req => service.listConsolidationRequests(req.user));
-export const dispatchConsolidationRequest = handle(req => service.dispatchConsolidationRequest(req.params.id, req.user));
-export const sendConsolidationRequest = handle(req => service.sendConsolidationRequest(req.params.id, req.user));
+export const dispatchConsolidationRequest = handle(req => service.dispatchConsolidationRequest(req.params.id, req.user,
+  req.body?.consolidationRequestId, req.body?.allocations === undefined ? undefined : validateDispatchConfirm(req.body).allocations));
+export const sendConsolidationRequest = handle(req => service.sendConsolidationRequest(req.params.id, req.user, req.body?.requestKey));
 export const listPriorityAudit = handle(req => service.listPriorityAudit(req.user, req.query));

@@ -198,6 +198,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
       rentalBookingsByPair.get(key).bookings.push({
         quantity: Number(r.quantity || 0),
         startDate: r.startDate,
+        holdMode: r.holdMode,
         dueDate: r.dueDate,
         turnaroundDays: r.turnaroundDays,
         isInFlight: false,
@@ -211,6 +212,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
       rentalBookingsByPair.get(key).bookings.push({
         quantity: Number(r.quantity || 0),
         startDate: r.startDate || ord.startDate,
+        holdMode: r.holdMode,
         dueDate: r.dueDate || ord.dueDate,
         turnaroundDays: r.turnaroundDays,
         isInFlight: true,

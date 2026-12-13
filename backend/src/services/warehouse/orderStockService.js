@@ -109,7 +109,7 @@ export const createOrderStockService = ({
       ? await lean(withSession(InventoryReservation.find({
           locationId,
           variantId,
-          status: { $in: ['active', 'consumed'] },
+          status: { $in: ['active', 'consumed', 'committed'] },
         }), session))
       : [];
 
@@ -139,8 +139,10 @@ export const createOrderStockService = ({
       if (['sale', 'transfer'].includes(row.orderType) && row.status === 'active') {
         activeSaleQty += num(row.quantity);
       } else if (row.orderType === 'rental') {
-        if (row.status === 'active') {
+        if (row.status === 'active' || row.status === 'committed') {
           rentalBookings.push({
+            status: row.status,
+            holdMode: row.holdMode,
             _id: row._id,
             orderId: row.orderId,
             variantId: row.variantId,
@@ -155,6 +157,7 @@ export const createOrderStockService = ({
           const ord = inFlightOrders.get(idOf(row.orderId));
           if (ord) {
             rentalBookings.push({
+              holdMode: row.holdMode,
               _id: row._id,
               orderId: row.orderId,
               variantId: row.variantId,
@@ -396,15 +399,20 @@ export const createOrderStockService = ({
   // Chỗ này chưa trừ tồn, nơi gọi phải tự xử lý
   const closeReservations = async ({ orderId, orderType }, nextStatus, session) => {
     requireSession(session);
-    const filter = { orderId, status: 'active', ...(orderType ? { orderType } : {}) };
-    const active = await lean(withSession(InventoryReservation.find(filter), session));
+    const status = orderType === 'rental' && nextStatus === 'released'
+      ? { $in: ['active', 'committed'] }
+      : 'active';
+    const filter = { orderId, status, ...(orderType ? { orderType } : {}) };
+    const reservations = await lean(withSession(InventoryReservation.find(filter), session));
     const byVariant = new Map();
     const datedBookings = [];
-    for (const row of active || []) {
+    for (const row of reservations || []) {
+      if (row.status === 'committed') continue;
       const key = idOf(row.variantId);
       byVariant.set(key, (byVariant.get(key) || 0) + num(row.quantity));
       if (row.startDate && row.dueDate) {
         datedBookings.push({
+          holdMode: row.holdMode,
           variantId: row.variantId,
           locationId: row.locationId,
           quantity: num(row.quantity),
@@ -415,9 +423,9 @@ export const createOrderStockService = ({
         });
       }
     }
-    if (active?.length) {
+    if (reservations?.length) {
       await InventoryReservation.updateMany(
-        { _id: { $in: active.map((row) => row._id) }, status: 'active' },
+        { _id: { $in: reservations.map((row) => row._id) }, status },
         { $set: { status: nextStatus } },
         { session },
       );

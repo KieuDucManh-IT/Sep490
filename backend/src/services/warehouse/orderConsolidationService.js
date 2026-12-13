@@ -27,6 +27,8 @@ export const CONSOLIDATION_RENTAL_LEAD_DAYS = 3;
 const ORDER_MODELS = { SalesOrder, RentalOrder };
 const DONE_TRANSFER_STATUSES = ['shipped', 'completed'];
 // Phiếu đã hủy hoặc bị chi nhánh lấy từ chối thì không còn tính cho đơn
+import { applyDueRentalLock } from './rental-deadline-stock.js';
+
 const LIVE_TRANSFER = { status: { $nin: ['cancelled', 'rejected'] } };
 const ORDER_HOLD = { orderType: 'transfer', status: 'active' };
 const WAREHOUSE_MANAGER_ROLE_PATTERN = /^warehouse[\s_-]?manager$/i;
@@ -327,6 +329,9 @@ export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId)
 
 // Hủy các phiếu gom của đơn và nhả hàng đã giữ (cả phần giữ theo id đơn), đã có phiếu xuất thì không cho hủy
 export const cancelOrderConsolidation = async (order, session) => {
+  for (const request of order.fulfillment?.consolidationRequests || []) {
+    if (request.requestStatus === 'requested') request.requestStatus = 'cancelled';
+  }
   if (order.fulfillment?.requestStatus === 'requested' ||
       (!order.fulfillment?.requestStatus && order.fulfillment?.approvedAt && order.fulfillment?.sources?.length)) {
     const held = await InventoryReservation.find({ orderId: order._id, orderType: 'transfer', status: 'active' }).session(session);
@@ -420,6 +425,17 @@ export const releaseArrivedRentalHold = async (transfer, session) => {
   const quantities = new Map();
   for (const row of held) quantities.set(idOf(row.variantId), (quantities.get(idOf(row.variantId)) || 0) + row.quantity);
   quantities.datedBookings = held;
+  const physical = held.filter(row => row.holdMode === 'physical');
+  if (physical.length) {
+    const order = await RentalOrder.findById(transfer.sourceOrderId).session(session);
+    if (!order || !['confirmed', 'awaiting_stock'].includes(order.rentalStatus))
+      throw orderError(409, 'Đơn đã đóng hoặc đã bàn giao, không thể sửa lượng giữ.');
+    await InventoryReservation.insertMany(physical.map(row => ({ locationId: row.locationId, variantId: row.variantId,
+      orderId: row.orderId, orderType: 'rental', quantity: row.quantity, startDate: row.startDate, dueDate: row.dueDate,
+      status: 'committed', turnaroundDays: 0 })), { session });
+    order.fulfillment.lockPhase = 'deferred';
+    await order.save({ session });
+  }
   await InventoryReservation.updateMany({ _id: { $in: held.map(row => row._id) } }, { $set: { status: 'released' } }, { session });
   await releaseReserved({ locationId: transfer.toLocationId, reservedByVariant: quantities }, session);
 };
@@ -430,6 +446,17 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
   const Model = ORDER_MODELS[transfer.sourceOrderType];
   if (!Model) return null;
   const order = await Model.findById(transfer.sourceOrderId).session(session);
+  if (order?.fulfillment?.lockPhase) {
+    if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) return null;
+    const quantities = new Map(details.map(line => [idOf(line.variantId),
+      Math.max(0, (line.quantityReceived || 0) - (line.quantityDamaged || 0))]));
+    const held = await InventoryReservation.find({ orderId: order._id, sourceTransferId: transfer._id, status: 'active',
+      orderType: 'rental', holdMode: 'physical' }).session(session).lean();
+    for (const row of held) quantities.set(idOf(row.variantId), Math.max(0, (quantities.get(idOf(row.variantId)) || 0) - row.quantity));
+    const phase = order.fulfillment.lockPhase;
+    await applyDueRentalLock(order, session, new Date(), { id: transfer._id, quantities });
+    return { order, outcome: phase !== 'locked' && order.fulfillment.lockPhase === 'locked' ? 'ready' : 'waiting' };
+  }
   const statusField = transfer.sourceOrderType === 'RentalOrder' ? 'rentalStatus' : 'orderStatus';
   if (!order || order[statusField] !== 'awaiting_stock') return null;
   for (const detail of details) {
@@ -451,6 +478,10 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
 // Đơn cũ không có dispatchStatus coi như đã điều phối
 // Nhận thiếu hoặc có phần không còn nguồn thì bật shortage, đủ thì đơn về confirmed
 export const evaluateOrderProgress = async (order, orderType, session) => {
+  if (order.fulfillment?.lockPhase) {
+    await applyDueRentalLock(order, session);
+    return order.fulfillment.lockPhase === 'locked' ? 'ready' : 'waiting';
+  }
   if (order.consolidation?.dispatchStatus === 'pending') return 'waiting';
   const transfers = await StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER })
     .select('_id status')

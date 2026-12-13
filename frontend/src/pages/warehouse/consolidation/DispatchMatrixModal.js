@@ -148,7 +148,7 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
       {ask === 'drop' && <ConfirmStep busy={busy} needReason button="Bỏ phần thiếu" onBack={() => setAsk('')}
         text="Toàn bộ phần còn thiếu sẽ không được giao, chi nhánh xin sẽ được báo." onConfirm={onDrop} />}
       <div className="wm-stock-actions">
-        {!isRequest && <button type="button" className="danger" disabled={busy}
+        {!isRequest && !matrix.order.consolidationRequestId && <button type="button" className="danger" disabled={busy}
           onClick={() => setAsk('noSource')}>Không còn nguồn</button>}
         {canReject && <button type="button" className="danger" disabled={busy}
           onClick={() => setAsk('reject')}>Từ chối yêu cầu</button>}

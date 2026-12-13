@@ -34,6 +34,7 @@ import '../../styles/OrderMonitoring.css';
 import ConsolidationPanel from '../../components/order/ConsolidationPanel';
 import RentalFulfillmentPanel from '../../components/order/rental-fulfillment-panel';
 import RentalCancellationSummary from '../../components/order/rental-cancellation-summary';
+import RentalConsolidationHistory from '../../components/order/rental-consolidation-history';
 import {
   RentalReturnWorkflow,
   RentalDeliveryVideos,
@@ -58,6 +59,7 @@ export default function RentalOrderDetailModal({
 
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
+    onAction('updated');
     return getRentalOrderDetailApi(orderId)
       .then((res) => {
         if (res.success && res.data) {
@@ -262,11 +264,12 @@ export default function RentalOrderDetailModal({
         ) : (
           <>
             {order.requestConfirmation?.paymentConfirmed && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus) &&
-              <RentalFulfillmentPanel order={order} items={items} readOnly={isReadOnly} onUpdated={async () => { await refetchOrder(); onAction(); }} />}
+              <RentalFulfillmentPanel order={order} items={items} readOnly={isReadOnly} onUpdated={refetchOrder} />}
             <ConsolidationPanel orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
               fulfillment={order.fulfillment}
               required={order.consolidation?.required} allowSettle={!isReadOnly}
-              onSettled={() => { refetchOrder(); onAction(); }} />
+              onSettled={refetchOrder} />
+            <RentalConsolidationHistory fulfillment={order.fulfillment} />
             <RentalCancellationSummary order={order} />
 
             {/* Section 1: Khách hàng & Lịch trình thuê */}

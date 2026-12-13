@@ -971,6 +971,7 @@ export const handoverRentalOrder = async ({
       `Chỉ đơn thuê đã xác nhận (confirmed) mới có thể bàn giao đồ (hiện tại: ${order.rentalStatus})`
     );
   }
+  if (order.fulfillment?.lockPhase === 'deferred') throw new ServiceError(409, 'Đơn thuê chưa khóa đủ hàng để bàn giao.');
 
   const details = await RentalOrderDetail.find({ rentalOrderId: order._id });
   const detailIds = details.map((d) => d._id);
@@ -1207,7 +1208,13 @@ export const cancelRentalOrder = async ({
       { session }
     );
     if (claimed.matchedCount !== 1) throw new ServiceError(409, 'Đơn thuê vừa được cập nhật bởi người khác, vui lòng tải lại.');
-    if (order.rentalStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
+    if (['confirmed', 'awaiting_stock'].includes(order.rentalStatus)
+        && (order.fulfillment?.requestStatus || order.fulfillment?.consolidationRequests?.some(row => row.requestStatus === 'requested'))) {
+      await cancelOrderConsolidation(order, session);
+      order.fulfillment.consolidationRequests?.forEach(row => {
+        if (row.requestStatus === 'requested') row.requestStatus = 'cancelled';
+      });
+    }
 
     // 1. Hoàn tiền và giải phóng tiền cọc trong Ví nếu đã thanh toán
     if (totalRefund > 0) {

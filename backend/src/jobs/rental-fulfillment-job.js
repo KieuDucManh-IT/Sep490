@@ -1,15 +1,16 @@
 import { RentalOrder } from '../models/sale&rental/RentalOrder.js';
-import { processFulfillmentSla, refreshFulfillmentAvailability } from '../services/sale&rental/rental-fulfillment-service.js';
+import { lockDueCommitments, processFulfillmentSla, refreshFulfillmentAvailability } from '../services/sale&rental/rental-fulfillment-service.js';
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015 */
 export async function runRentalFulfillmentJob(now = new Date()) {
   const cursor = RentalOrder.find({ 'requestConfirmation.paymentConfirmed': true,
-    rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] } }).select('_id rentalStatus')
-    .sort({ createdAt: 1, _id: 1 }).lean().cursor({ batchSize: 50 });
+    rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] } }).select('_id rentalStatus fulfillment.lockPhase fulfillment.lockDeadline')
+    .sort({ 'fulfillment.lockDeadline': 1, createdAt: 1, _id: 1 }).lean().cursor({ batchSize: 50 });
   for await (const order of cursor) {
     try {
       if (order.rentalStatus === 'requested') await processFulfillmentSla(order._id, now);
-      await refreshFulfillmentAvailability(order._id);
+      if (order.fulfillment?.lockPhase === 'deferred' && order.fulfillment.lockDeadline <= now) await lockDueCommitments(order._id, now);
+      await refreshFulfillmentAvailability(order._id, now);
     } catch (error) {
       console.error('[RentalFulfillmentJob]', String(order._id), error.message);
     }

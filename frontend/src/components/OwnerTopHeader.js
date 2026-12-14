@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Menu,
@@ -16,6 +16,11 @@ export default function OwnerTopHeader({
 }) {
   const location = useLocation();
   const { user } = useAuth();
+  const branchRequestGeneration = useRef(0);
+  const accountKey = `${user?._id || user?.id || ''}:${user?.Role || user?.role || ''}`;
+  useEffect(() => () => {
+    branchRequestGeneration.current += 1;
+  }, [accountKey]);
 
   const isBranchManager = useMemo(() => {
     const raw = user?.roleName || user?.Role || user?.role;
@@ -43,8 +48,10 @@ export default function OwnerTopHeader({
   });
 
   const loadBranchData = useCallback(async (targetBranchId) => {
+    const generation = branchRequestGeneration.current;
     try {
       const res = await getAssignedBranchApi(targetBranchId);
+      if (generation !== branchRequestGeneration.current) return;
       if (res?.success) {
         if (res.data) {
           setAssignedBranch(res.data);
@@ -88,7 +95,7 @@ export default function OwnerTopHeader({
       const activeId = localStorage.getItem('vestora_active_branch_id');
       loadBranchData(activeId);
     }
-  }, [isBranchManager, loadBranchData]);
+  }, [isBranchManager, loadBranchData, accountKey]);
 
   // Synchronize branch updates across components and window storage events
   useEffect(() => {

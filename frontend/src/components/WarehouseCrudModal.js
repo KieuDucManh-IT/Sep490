@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, X } from 'lucide-react';
 import MultiSelect from './MultiSelect';
 import productService from '../services/masterdata/productService';
-import { hasChildCategories, productCategoryOptions, selectableParents } from '../utils/categoryTree';
+import { categoryOptions } from '../utils/categoryOptions';
 import {
   changeImageColor, colorKey, ensureOnePrimary, imageGroups, moveImageInGroup, setPrimary, sortByDisplayOrder, toImagePayload,
 } from '../utils/productImageGroups';
@@ -40,13 +40,10 @@ const variantColors = (variants, productId) => {
   return colors;
 };
 
-/** Lựa chọn cho ô select / relation; danh mục: loại cha chỉ là loại cấp 1, sản phẩm chỉ gắn loại cấp cuối. */
-const optionsFor = ({ key, type, optionOrResource, displayKey, choices, record, form }) => {
-  if (key === 'parentCategoryId') {
-    return selectableParents(choices.categories || [], record?._id).map((item) => ({ value: item._id, label: item.name }));
-  }
+// Lựa chọn cho ô select / relation; ô loại của sản phẩm lấy mọi loại đang hoạt động
+const optionsFor = ({ key, type, optionOrResource, displayKey, choices, form }) => {
   if (key === 'categoryId' && optionOrResource === 'categories') {
-    return productCategoryOptions(choices.categories || [], form.categoryId || []);
+    return categoryOptions(choices.categories || [], form.categoryId || []);
   }
   const items = type === 'relation'
     ? choices[optionOrResource] || []
@@ -63,7 +60,6 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
   const readOnly = mode === 'view';
   const isProduct = config.service === 'products';
   const colorOptions = isProduct ? variantColors(choices.variants || [], record?._id) : [];
-  const parentLocked = config.service === 'categories' && record?._id && hasChildCategories(choices.categories || [], record._id);
 
   /** Tải các ảnh mới chọn lên Cloudinary lúc lưu; ảnh đã tải xong được ghi lại để bấm Lưu lần nữa không tải trùng. */
   const uploadNewImages = async () => {
@@ -84,7 +80,7 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
     setSaving(true); setError('');
     const payload = {};
     config.fields.forEach(([key, , type, required]) => {
-      const fieldRequired = required || (config.service === 'inventoryLocations' && key === 'shopId' && form.type === 'store');
+      const fieldRequired = required;
       if (config.multipleFields?.includes(key)) {
         if (form[key]?.length) payload[key] = form[key];
       } else if (form[key] !== '') payload[key] = type === 'number' ? Number(form[key]) : key === 'aiTryOn' ? form[key] === 'true' : form[key];
@@ -101,23 +97,18 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
 
   const renderField = ([key, label, type, required, optionOrResource, displayKey]) => {
     const multiple = config.multipleFields?.includes(key);
-    const fieldRequired = required || (config.service === 'inventoryLocations' && key === 'shopId' && form.type === 'store');
-    const selectItems = type === 'select' || type === 'relation' ? optionsFor({ key, type, optionOrResource, displayKey, choices, record, form }) : [];
+    const fieldRequired = required;
+    const selectItems = type === 'select' || type === 'relation' ? optionsFor({ key, type, optionOrResource, displayKey, choices, form }) : [];
     if (multiple) {
       return <div className="wm-form-field" key={key}><span>{label}</span>
         <MultiSelect options={selectItems} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} placeholder="Chọn loại sản phẩm..." />
-        {key === 'categoryId' && <small>Chỉ chọn được loại cấp cuối (loại không có loại con).</small>}
       </div>;
     }
-    const locked = key === 'parentCategoryId' && parentLocked;
-    return <label key={key}>{label}{config.service === 'inventoryLocations' && key === 'shopId' && form.type !== 'warehouse' ? ' (bắt buộc với cửa hàng)' : ''}
-      {type === 'select' || type === 'relation' ? <select required={fieldRequired} disabled={locked} value={form[key]} onChange={(event) => setForm(key === 'type' ? { ...form, type: event.target.value, parentCategoryId: '' } : { ...form, [key]: event.target.value })}>
-        <option value="">{fieldRequired ? 'Chọn...' : key === 'parentCategoryId' ? 'Không chọn (loại cấp 1)' : 'Không chọn'}</option>
+    return <label key={key}>{label}
+      {type === 'select' || type === 'relation' ? <select required={fieldRequired} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })}>
+        <option value="">{fieldRequired ? 'Chọn...' : 'Không chọn'}</option>
         {selectItems.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        {locked && form[key] && !selectItems.some((item) => item.value === form[key]) && <option value={form[key]}>{display(record?.[key])}</option>}
       </select> : <input required={required} type={type} min={type === 'number' ? '0' : undefined} max={key === 'rating' ? '5' : key === 'discount' ? '100' : undefined} step={type === 'number' ? 'any' : undefined} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />}
-      {locked && <small>Loại đang có loại con nên không chọn được loại cha (tối đa 2 cấp).</small>}
-      {key === 'parentCategoryId' && !locked && <small>Chỉ chọn được loại cấp 1. Bỏ trống để tạo loại cấp 1.</small>}
     </label>;
   };
 

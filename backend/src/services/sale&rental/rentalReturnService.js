@@ -47,6 +47,7 @@ import {
   ServiceError,
   generateWalletTxCode,
   ensureRentalInventory,
+  assertRentalInventoryReady,
 } from './rentalOrderService.js';
 import { resolveProductPricing } from '../masterdata/productPricing.js';
 
@@ -675,9 +676,16 @@ export async function getReturnFlow(user, id) {
     },
   ]);
 
-  const [progress, { shipment }] = await Promise.all([
+  const [progress, { shipment }, outboundShipment] = await Promise.all([
     getRentalReturnProgress(id),
     findCurrentReturnShipment(id, order.rentalStatus),
+    OrderShipment.findOne({
+      orderId: id,
+      orderType: 'rental',
+      shipmentType: 'outbound',
+    })
+      .sort({ createdAt: -1 })
+      .lean(),
   ]);
 
   const videoPermissions = await evidencePermissions(
@@ -789,9 +797,22 @@ export async function getReturnFlow(user, id) {
       sku:
         detail.variantId?.sku ||
         String(detail.rawVariantId),
+      name: detail.variantId?.productId?.name || 'Trang phục',
       quantity: detail.quantity,
     }))
     : [];
+
+  let inventoryReady = false;
+  let inventoryError = '';
+  if (['draft', 'confirmed'].includes(order.rentalStatus)) {
+    try {
+      await assertRentalInventoryReady(order);
+      inventoryReady = true;
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      inventoryError = error.message;
+    }
+  }
 
   const readEvidenceField = (field) => {
     if (
@@ -849,6 +870,11 @@ export async function getReturnFlow(user, id) {
     items: displayItems,
     physicalItems,
     physicalDetails,
+    inventoryReady,
+    inventoryError,
+    canSelectInventory: isBM &&
+      ['draft', 'confirmed'].includes(order.rentalStatus) &&
+      !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus),
     totalRemainingQuantity:
       progress.totalRemainingQuantity,
 

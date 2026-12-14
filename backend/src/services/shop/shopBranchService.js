@@ -9,6 +9,64 @@ import { getRentalDateAvailability } from '../warehouse/rentalDateAvailabilitySe
 import { RENTAL_TURNAROUND_DAYS } from '../warehouse/rentalScheduleRules.js';
 import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { validationError, validateObjectId } from '../../validations/shop/shopValidation.js';
+import { clearStoreLocationCache } from '../warehouse/productStockStatusService.js';
+import {
+  branchLocationAddress,
+  buildBranchLocation,
+  buildBranchLocationSyncFields,
+  toLocationStatus,
+} from './branchLocationRules.js';
+
+const isLiveMongoConnection = () => mongoose.connection?.readyState === 1;
+
+const isOverriddenMethod = (target, methodName, baseMethod) =>
+  typeof target?.[methodName] === 'function' && target[methodName] !== baseMethod;
+
+const canUseBranchTransaction = () =>
+  isLiveMongoConnection() ||
+  isOverriddenMethod(mongoose, 'startSession', mongoose.Mongoose?.prototype?.startSession);
+
+const canRunLocationOp = (methodName) =>
+  isLiveMongoConnection() ||
+  InventoryLocation?.db?.readyState === 1 ||
+  isOverriddenMethod(InventoryLocation, methodName, mongoose.Model?.[methodName]);
+
+const runInBranchTransaction = async (work) => {
+  if (!canUseBranchTransaction()) {
+    return work(null);
+  }
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
+
+const syncBranchStoreLocations = async (shopId, patch, session = null) => {
+  if (!patch || !canRunLocationOp('updateMany')) return;
+  const options = session ? { session } : {};
+  await InventoryLocation.updateMany(
+    { shopId, type: 'store' },
+    { $set: patch },
+    options
+  );
+};
+
+const saveShopAndSyncLocations = async (shop, patch, { clearCacheOnStatus = false } = {}) => {
+  await runInBranchTransaction(async (session) => {
+    await shop.save(session ? { session } : undefined);
+    await syncBranchStoreLocations(shop._id, patch, session);
+  });
+  if (typeof shop?.$session === 'function') shop.$session(null);
+  if (clearCacheOnStatus || (patch && 'status' in patch)) {
+    clearStoreLocationCache();
+  }
+};
 
 // Chuẩn hóa chuỗi role của user (chữ thường, bỏ khoảng trắng / '_' / '-') để so sánh phân quyền đồng nhất.
 const cleanUserRole = (u) => String(u?.Role || u?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -393,7 +451,11 @@ export const toggleShopSuspension = async (shopId, currentUser) => {
   }
 
   shop.status = shop.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-  await shop.save();
+  await saveShopAndSyncLocations(
+    shop,
+    { status: toLocationStatus(shop) },
+    { clearCacheOnStatus: true }
+  );
 
   return {
     shopId: shop._id,
@@ -632,6 +694,11 @@ export const updateBranchAddress = async (shopId, validatedData, currentUser) =>
     throw validationError('Bạn không có quyền chỉnh sửa địa chỉ chi nhánh này.', 403);
   }
 
+  const addressChanged =
+    validatedData.address !== shop.address ||
+    validatedData.city !== shop.city ||
+    validatedData.ward !== shop.ward;
+
   shop.address = validatedData.address;
   shop.city = validatedData.city;
   shop.ward = validatedData.ward;
@@ -643,7 +710,11 @@ export const updateBranchAddress = async (shopId, validatedData, currentUser) =>
     shop.phone = validatedData.phone;
   }
 
-  await shop.save();
+  if (addressChanged) {
+    await saveShopAndSyncLocations(shop, { address: branchLocationAddress(shop) });
+  } else {
+    await shop.save();
+  }
   await shop.populate('ownerId', 'FullName Email Role Status phone');
 
   return shop;
@@ -688,6 +759,9 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
       : null;
   }
 
+  const prevName = shop.name;
+  const prevStatus = shop.status;
+
   if (validated.name !== undefined && validated.name !== shop.name) {
     await checkDuplicateBranchName(validated.name, shop._id);
     shop.name = validated.name;
@@ -720,7 +794,20 @@ export const updateBranchInfo = async (shopId, validated, currentUser) => {
     shop.status = validated.status;
   }
 
-  await shop.save();
+  const nameChanged = shop.name !== prevName;
+  const statusChanged = shop.status !== prevStatus;
+  const locationSyncPatch = buildBranchLocationSyncFields({
+    shop,
+    nameChanged,
+    addressChanged,
+    statusChanged,
+  });
+
+  if (locationSyncPatch) {
+    await saveShopAndSyncLocations(shop, locationSyncPatch, { clearCacheOnStatus: statusChanged });
+  } else {
+    await shop.save();
+  }
 
   await shop.populate('ownerId', 'FullName Email Role Status phone');
   await shop.populate('managerId', 'FullName Email Role Status Information Avatar phone');
@@ -758,7 +845,7 @@ export const assignBranchManager = async (shopId, managerId, currentUser) => {
 };
 
 /**
- * [UC-13] Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng (CHỈ Shop Owner, KHÔNG tạo kho).
+ * [UC-13] Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng và tự động tạo kho cửa hàng liên kết (type: 'store') trong cùng transaction.
  * - Được gọi từ: shopController.createBranch (POST /api/shops) sau khi validateCreateBranchInput().
  */
 export const createNewBranch = async (validated, currentUser) => {
@@ -803,9 +890,22 @@ export const createNewBranch = async (validated, currentUser) => {
     status: 'ACTIVE',
   };
 
-  const newBranch = new Shop(branchData);
-  applyShopGhnLocationFields(newBranch, validated, true);
-  await newBranch.save();
+  let newBranch;
+  await runInBranchTransaction(async (session) => {
+    const branch = new Shop(branchData);
+    applyShopGhnLocationFields(branch, validated, true);
+    await branch.save(session ? { session } : undefined);
+    if (canRunLocationOp('create')) {
+      await InventoryLocation.create(
+        [buildBranchLocation(branch)],
+        session ? { session } : undefined
+      );
+    }
+    newBranch = branch;
+  });
+
+  if (typeof newBranch?.$session === 'function') newBranch.$session(null);
+  clearStoreLocationCache();
 
   await newBranch.populate('ownerId', 'FullName Email Role Status phone');
   await newBranch.populate('managerId', 'FullName Email Role Status Information Avatar phone');
@@ -814,7 +914,7 @@ export const createNewBranch = async (validated, currentUser) => {
 };
 
 /**
- * [UC-13] Xóa mềm chi nhánh đã bị khóa theo chính sách phân quyền.
+ * [UC-13] Xóa mềm chi nhánh đã bị khóa theo chính sách phân quyền và ngừng kích hoạt kho cửa hàng liên kết.
  */
 export const removeBranch = async (shopId, currentUser) => {
   validateObjectId(shopId, 'chi nhánh');
@@ -840,7 +940,8 @@ export const removeBranch = async (shopId, currentUser) => {
   shop.deletedAt = new Date();
   shop.status = 'SUSPENDED';
   shop.managerId = null;
-  await shop.save();
+
+  await saveShopAndSyncLocations(shop, { status: 'inactive' }, { clearCacheOnStatus: true });
 
   return {
     deletedId: shop._id,

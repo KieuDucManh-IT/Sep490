@@ -1,0 +1,31 @@
+.rental-cancellation {
+  --cancellation-border: #e5e0d8;
+  --cancellation-surface: #f8f7f4;
+  --cancellation-text: #171717;
+  --cancellation-muted: #625e57;
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--cancellation-border);
+  border-radius: 8px;
+  background: var(--cancellation-surface);
+  color: var(--cancellation-text);
+  font-family: var(--font-sans, 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rental-cancellation__title { margin: 0 0 8px; font-size: inherit; font-weight: 700; }
+.rental-cancellation__details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+.rental-cancellation__details dt { color: var(--cancellation-muted); font-weight: 500; }
+.rental-cancellation__details dd { margin: 0; font-weight: 600; }
+.rental-cancellation__reason { grid-column: 1 / -1; }
+.rental-cancellation__reason dd { white-space: pre-wrap; font-weight: 400; }
+.rental-cancellation--compact { max-width: 280px; padding: 8px; font-size: 12px; }
+.rental-cancellation--compact .rental-cancellation__details { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+@media (max-width: 600px) {
+  .rental-cancellation__details { grid-template-columns: minmax(0, 1fr); }
+}

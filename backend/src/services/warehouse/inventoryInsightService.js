@@ -59,7 +59,8 @@ const loadItem = async (itemId) => {
     .populate({
       path: 'variantId',
       select: 'sku size color productId',
-      populate: { path: 'productId', select: 'productCode name' },
+      // tag để giao diện biết món có phải hàng cho thuê (hiện tab lịch sử thuê)
+      populate: { path: 'productId', select: 'productCode name tag' },
     })
     .populate('locationId', 'code name type')
     .populate('storageId', 'code name type')
@@ -143,13 +144,13 @@ export const getItemHistory = async (itemId, query = {}) => {
   return { item, tab: paging.tab, page: paging.page, limit: paging.limit, ...result };
 };
 
-// Sức chứa kho tổng, gồm số tổng và cây vị trí
+// Sức chứa kho tổng: số đang chứa của cả kho và cây vị trí có % theo từng khu, dãy, kệ
 export const getCentralCapacity = async () => {
   const central = await getCentralWarehouse(null, { message: 'Cần có đúng một kho tổng đang hoạt động.' });
   const snapshot = await capacitySnapshot(central._id, null, null);
   const storages = snapshot.storages.filter((storage) => storage.isDeleted !== true);
   return {
-    summary: capacitySummary(snapshot.location, snapshot.used, snapshot.committed),
+    summary: capacitySummary(snapshot.location, snapshot.used),
     tree: buildCapacityTree(storages, snapshot.usedWithAncestors),
   };
 };

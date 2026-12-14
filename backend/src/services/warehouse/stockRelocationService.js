@@ -131,7 +131,7 @@ const addMoveDeltas = (delta, byId, lines) => {
 // Kiểm tra kệ còn đủ chỗ không, tính cả các phiếu khác đang mở
 const checkCapacity = async (locationId, lines, session) => {
   const storages = await StorageLocation.find({ locationId })
-    .select('_id parentStorageId maxCapacity')
+    .select('_id code parentStorageId maxCapacity')
     .session(session || null)
     .lean();
   const byId = new Map(storages.map((x) => [String(x._id), x]));
@@ -160,7 +160,7 @@ const checkCapacity = async (locationId, lines, session) => {
     const projected = (used.get(String(storage._id)) || 0) + (delta.get(String(storage._id)) || 0);
     if (projected > storage.maxCapacity) {
       throw appError(
-        `Kệ hoặc khu vực ${storage._id} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`,
+        `Kệ hoặc khu vực ${storage.code} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`,
         409,
       );
     }

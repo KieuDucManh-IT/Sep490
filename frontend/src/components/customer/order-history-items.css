@@ -1,0 +1,7 @@
+.order-history-items { list-style: none; padding: 0; margin: 0; width: 100%; min-width: 0; }
+.order-history-items li { padding: 8px 0; overflow-wrap: anywhere; }
+.order-history-items li + li { border-top: 1px solid #e5e0d8; }
+.order-history-items strong { display: block; font: inherit; font-weight: 600; color: #171717; }
+.order-history-items__attributes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; color: #66615b; font-size: 13px; line-height: 1.6; }
+.order-history-items__attributes b { color: #171717; font-variant-numeric: tabular-nums; }
+.order-history-items__empty { color: #66615b; font-size: 13px; }

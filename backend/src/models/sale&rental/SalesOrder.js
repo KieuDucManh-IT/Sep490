@@ -48,7 +48,35 @@ const salesOrderSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  orderStatus: { type: String, default: 'draft', enum: ['draft', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
+  orderStatus: { type: String, default: 'draft', enum: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
+  // Đơn phải gom hàng từ nơi khác về chi nhánh giao
+  consolidation: {
+    required: { type: Boolean, default: false },
+    shortage: { type: Boolean, default: false },
+    shortageResolvedAt: { type: Date, default: null },
+    shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
+    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay lúc đặt
+    dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
+    // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
+    needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    // Gợi ý nơi lấy đang giữ hàng, sau khi xác nhận là số quản lý kho đã chọn
+    plan: {
+      type: [{
+        _id: false,
+        variantId: mongoose.Schema.Types.ObjectId,
+        fromLocationId: mongoose.Schema.Types.ObjectId,
+        quantity: Number,
+      }],
+      default: [],
+    },
+    // Phần quản lý kho báo không còn nguồn
+    unsourced: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    dispatchRequestedAt: { type: Date, default: null },
+    dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    dispatchedAt: { type: Date, default: null },
+    // Đơn quay lại chờ điều phối vì chi nhánh lấy từ chối hoặc giảm số
+    redispatch: { type: Boolean, default: false },
+  },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   paymentMethod: { type: String, default: 'cod', enum: ['wallet', 'cod'] },
   subtotal: { type: Number, min: 0, required: true, default: 0 },

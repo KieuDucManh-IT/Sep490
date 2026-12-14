@@ -2,6 +2,29 @@ import Notification from '../../models/system/Notification.js';
 import User from '../../models/system/User.js';
 import { getIO } from '../../socket/index.js';
 
+/** Persist with the business transaction; emit only after its commit.
+ * @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015
+ */
+export async function saveTransactionalNotifications(payloads, session) {
+  if (!session) throw new Error('Notification transaction is required');
+  if (!payloads.length) return [];
+  const users = await User.find({ _id: { $in: payloads.map(payload => payload.userId) } })
+    .select('_id Role role').session(session).lean();
+  const allowed = new Set(users.filter(user => String(user.Role || user.role || '').toLowerCase().replace(/[\s_-]/g, '') !== 'admin')
+    .map(user => String(user._id)));
+  const deliverable = payloads.filter(payload => allowed.has(String(payload.userId)));
+  if (!deliverable.length) throw new Error('No eligible notification recipients');
+  return Notification.insertMany(deliverable, { session });
+}
+
+export function emitCommittedNotifications(notifications) {
+  const io = getIO();
+  for (const notification of notifications) {
+    try { io?.to(`user:${String(notification.userId)}`).emit('notification:new', notification); }
+    catch (error) { console.error('[NotificationService] Socket delivery failed:', error.message); }
+  }
+}
+
 /**
  * Kiểm tra xem thông báo có liên quan đến Đơn hàng / Đơn thuê / Đổi trả không
  */

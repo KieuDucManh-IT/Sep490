@@ -18,7 +18,74 @@ const rentalOrderSchema = new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  rentalStatus: { type: String, default: 'draft', enum: ['draft', 'requested', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  requestKey: { type: String, default: null },
+  requestFingerprint: { type: String, default: null },
+  requestConfirmation: {
+    paymentConfirmed: { type: Boolean },
+    deliveryRiskAccepted: { type: Boolean },
+    confirmedAt: { type: Date },
+  },
+  fulfillment: {
+    lockPhase: { type: String, enum: ['deferred', 'locked'] },
+    lockDeadline: Date,
+    autoLockShortfall: Boolean,
+    autoLockNotifiedAt: Date,
+    consolidationRequests: { type: [{
+      requestKey: { type: String, required: true },
+      requestStatus: { type: String, enum: ['requested', 'dispatched', 'cancelled'], required: true },
+      requestedAt: Date, createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      shortageSnapshot: [{ _id: false, variantId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductVariant' }, quantity: Number }],
+      dispatchedAt: Date, dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      transferIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer' }],
+    }], default: undefined },
+    approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    approvedAt: Date,
+    priorityReason: { type: String, enum: ['vip', 'high_value', 'owner_commitment', 'other'] },
+    priorityNote: { type: String, maxlength: 500 },
+    skippedOrderIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'RentalOrder' }],
+    riskAcceptedAt: Date,
+    dependencies: [{ _id: false, orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'RentalOrder' },
+      variantId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductVariant' }, quantity: Number, startDate: Date, dueDate: Date }],
+    requestStatus: { type: String, enum: ['requested', 'dispatched', 'cancelled'] },
+    requestedAt: Date,
+    dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    dispatchedAt: Date,
+    sources: [{ _id: false, locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation' },
+      variantId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductVariant' }, quantity: Number }],
+    remindedAt: Date,
+    escalatedAt: Date,
+    cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    cancellationSource: { type: String, enum: ['manager', 'sla'] },
+    availabilityFingerprint: String,
+  },
+  consolidation: {
+    required: { type: Boolean, default: false },
+    shortage: { type: Boolean, default: false },
+    shortageResolvedAt: { type: Date, default: null },
+    shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
+    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay lúc đặt
+    dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
+    // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
+    needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    // Gợi ý nơi lấy đang giữ hàng, sau khi xác nhận là số quản lý kho đã chọn
+    plan: {
+      type: [{
+        _id: false,
+        variantId: mongoose.Schema.Types.ObjectId,
+        fromLocationId: mongoose.Schema.Types.ObjectId,
+        quantity: Number,
+      }],
+      default: [],
+    },
+    // Phần quản lý kho báo không còn nguồn
+    unsourced: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
+    dispatchRequestedAt: { type: Date, default: null },
+    dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    dispatchedAt: { type: Date, default: null },
+    // Đơn quay lại chờ điều phối vì chi nhánh lấy từ chối hoặc giảm số
+    redispatch: { type: Boolean, default: false },
+  },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   startDate: { type: Date, required: true },
   dueDate: { type: Date, required: true },
@@ -81,5 +148,12 @@ const rentalOrderSchema = new mongoose.Schema({
     default: 0,
   },
 }, { timestamps: true });
+
+rentalOrderSchema.index(
+  { customerId: 1, requestKey: 1 },
+  { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } }
+);
+rentalOrderSchema.index({ customerId: 1, rentalStatus: 1, createdAt: -1 });
+rentalOrderSchema.index({ rentalStatus: 1, locationId: 1, createdAt: 1, _id: 1 });
 
 export const RentalOrder = mongoose.models.RentalOrder || mongoose.model('RentalOrder', rentalOrderSchema);

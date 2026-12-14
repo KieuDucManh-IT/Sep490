@@ -8,14 +8,16 @@ import { idOf, itemCodeOf } from './transferHelpers';
 import usePickSuggestion from './usePickSuggestion';
 import PickSuggestionList from './PickSuggestionList';
 
-const initialAllocations = (transfer) => Object.fromEntries((transfer.items || []).map((line) => [
-  line._id,
-  (line.pickAllocations || []).map((allocation) => ({
-    storageId: idOf(allocation.storageId),
+// Cửa hàng không có kệ nên mỗi dòng có sẵn một ô lấy đủ số được duyệt
+const initialAllocations = (transfer, fromStore) => Object.fromEntries((transfer.items || []).map((line) => {
+  const saved = (line.pickAllocations || []).map((allocation) => ({
+    storageId: allocation.storageId ? idOf(allocation.storageId) : '',
     quantity: String(allocation.quantity),
     itemIds: (allocation.itemIds || []).map(idOf),
-  })),
-]));
+  }));
+  if (saved.length || !fromStore || !(Number(line.quantityApproved) > 0)) return [line._id, saved];
+  return [line._id, [{ storageId: '', quantity: String(line.quantityApproved), itemIds: [] }]];
+}));
 
 /** Ghi nhớ mã hàng theo id để hiển thị gọn danh sách món đã chọn. */
 const codesFromItems = (items = []) => Object.fromEntries(items.map((item) => [idOf(item), itemCodeOf(item)]));
@@ -28,8 +30,13 @@ const candidateKey = (lineId, storageId) => `${lineId}:${storageId}`;
  * - tự sửa kệ / số lượng thì khi lưu hệ thống tự chọn món sớm nhất tại kệ cho đủ số;
  * - muốn chọn món cụ thể thì bấm "Đổi món".
  */
-export default function PickPanel({ transfer, storages, busy, onAction, onError, cancelButton }) {
-  const [allocations, setAllocations] = useState(() => initialAllocations(transfer));
+// fromStore: phiếu chi nhánh sang chi nhánh, quản lý chi nhánh lấy hàng tại cửa hàng, không chọn kệ
+// Phiếu gom hàng của đơn được xuất phần đang có kèm lý do
+export default function PickPanel({ transfer, storages = [], fromStore = false, busy, onAction, onError, cancelButton }) {
+  const [allocations, setAllocations] = useState(() => initialAllocations(transfer, fromStore));
+  const [partial, setPartial] = useState(false);
+  const [reason, setReason] = useState('');
+  const canShipPartial = Boolean(transfer.sourceOrderId);
   const [candidates, setCandidates] = useState({});
   const [codes, setCodes] = useState({});
   const [picker, setPicker] = useState(null);
@@ -57,7 +64,7 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
   };
 
   const openPicker = async (line, row, index) => {
-    if (!row.storageId) { onError('Chọn kệ trước khi đổi món.'); return; }
+    if (!fromStore && !row.storageId) { onError('Chọn kệ trước khi đổi món.'); return; }
     try {
       await loadCandidates(line._id, row.storageId);
       setPicker({ lineId: line._id, index });
@@ -95,7 +102,9 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
       next[line._id] = [];
       const rows = allocations[line._id] || [];
       for (const [index, row] of rows.entries()) {
-        if (!row.storageId) throw new Error(`Dòng "${line.variantId?.sku || ''}": chọn kệ lấy hàng.`);
+        // Xuất phần đang có thì bỏ qua ô để 0 món
+        if (partial && !(Number(row.quantity) > 0)) continue;
+        if (!fromStore && !row.storageId) throw new Error(`Dòng "${line.variantId?.sku || ''}": chọn kệ lấy hàng.`);
         let itemIds = row.itemIds || [];
         if (itemIds.length !== Number(row.quantity)) {
           // Không lấy trùng món đã dùng ở các kệ khác của cùng dòng.
@@ -106,7 +115,8 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
           const items = (await loadCandidates(line._id, row.storageId)).filter((item) => !usedElsewhere.has(idOf(item)));
           itemIds = fillItemIds(itemIds, items, Number(row.quantity));
           if (itemIds.length < Number(row.quantity)) {
-            throw new Error(`Kệ ${shelfCode(row.storageId) || ''} chỉ còn ${itemIds.length} món sẵn sàng cho dòng "${line.variantId?.sku || ''}".`);
+            const place = fromStore ? 'Cửa hàng' : `Kệ ${shelfCode(row.storageId) || ''}`;
+            throw new Error(`${place} chỉ còn ${itemIds.length} món sẵn sàng cho dòng "${line.variantId?.sku || ''}".`);
           }
         }
         next[line._id].push({ ...row, itemIds });
@@ -117,21 +127,32 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
   };
 
   const save = () => onAction(async () => {
+    if (partial && !reason.trim()) throw new Error('Nhập lý do xuất thiếu hàng.');
     const filled = await completeAllocations();
-    return stockTransferService.savePick(transfer._id, {
-      items: Object.entries(filled).map(([detailId, rows]) => ({
+    const items = Object.entries(filled)
+      .filter(([, rows]) => rows.length)
+      .map(([detailId, rows]) => ({
         detailId,
-        allocations: rows.map((row) => ({ storageId: row.storageId, quantity: Number(row.quantity), itemIds: row.itemIds })),
-      })),
+        allocations: rows.map((row) => ({
+          storageId: fromStore ? null : row.storageId,
+          quantity: Number(row.quantity),
+          itemIds: row.itemIds,
+        })),
+      }));
+    if (!items.length) throw new Error('Chưa có món nào để xuất.');
+    return stockTransferService.savePick(transfer._id, {
+      items,
+      ...(partial ? { partial: true, reason: reason.trim() } : {}),
     });
-  }, 'Đã lưu phân bổ hàng theo vị trí.');
+  }, partial ? 'Đã lưu phần hàng đang có để xuất.' : 'Đã lưu phân bổ hàng theo vị trí.');
 
   const renderRowItems = (row) => {
-    const label = row.storageId ? `Kệ ${shelfCode(row.storageId) || '—'}` : 'Chưa chọn kệ';
+    const shelfLabel = row.storageId ? `Kệ ${shelfCode(row.storageId) || '—'}` : 'Chưa chọn kệ';
+    const label = fromStore ? 'Tại cửa hàng' : shelfLabel;
     if (row.itemIds.length === Number(row.quantity)) {
       return <ItemCodeGroup label={label} items={row.itemIds} codeOf={(itemId) => codes[itemId] || itemId.slice(-6)} />;
     }
-    return <small>{label}: {row.itemIds.length}/{row.quantity || 0} món — khi lưu sẽ tự chọn món sớm nhất tại kệ.</small>;
+    return <small>{label}: {row.itemIds.length}/{row.quantity || 0} món, khi lưu sẽ tự chọn món sớm nhất{fromStore ? '' : ' tại kệ'}.</small>;
   };
 
   const renderAllocations = (line) => {
@@ -141,16 +162,16 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
     return <div className="wm-pick-allocation-list">
       {suggested && <PickSuggestionList line={suggested} />}
       {rows.map((row, index) => <div className="wm-pick-allocation" key={index}>
-        <select aria-label="Kệ lấy hàng" value={row.storageId} onChange={(event) => updateRow(line._id, index, { storageId: event.target.value, itemIds: [] })}>
+        {!fromStore && <select aria-label="Kệ lấy hàng" value={row.storageId} onChange={(event) => updateRow(line._id, index, { storageId: event.target.value, itemIds: [] })}>
           <option value="">Chọn kệ</option>
           {shelves.map((storage) => <option key={storage._id} value={storage._id}>{storage.code} · {storage.name}</option>)}
-        </select>
-        <input aria-label="Số món tại kệ" type="number" min="1" value={row.quantity} onChange={(event) => updateRow(line._id, index, { quantity: event.target.value })} />
+        </select>}
+        <input aria-label="Số món lấy" type="number" min={partial ? '0' : '1'} value={row.quantity} onChange={(event) => updateRow(line._id, index, { quantity: event.target.value })} />
         <button className="secondary" type="button" onClick={() => openPicker(line, row, index)}>Đổi món</button>
         {rows.length > 1 && <button className="danger" type="button" onClick={() => removeRow(line._id, index)}>Xóa</button>}
         <div style={{ gridColumn: '1 / -1' }}>{renderRowItems(row)}</div>
       </div>)}
-      <button className="secondary" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>
+      {!fromStore && <button className="secondary" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>}
       <small>Đã phân bổ: {allocated}/{line.quantityApproved} món</small>
     </div>;
   };
@@ -172,8 +193,21 @@ export default function PickPanel({ transfer, storages, busy, onAction, onError,
     </div>
     {applied && <Alert variant={shortLines.length ? 'warning' : 'info'} className="py-2">
       Đã điền kệ và món theo gợi ý: ít kệ nhất, đi theo thứ tự mã vị trí. Có thể sửa trước khi lưu; khi lưu, hệ thống kiểm lại tồn thực tế.
-      {shortLines.length > 0 && ` ${shortLines.length} dòng không đủ hàng tại kho tổng — xem cảnh báo ở từng dòng.`}
+      {shortLines.length > 0 && ` ${shortLines.length} dòng không đủ hàng${fromStore ? '' : ' tại kho tổng'}, xem cảnh báo ở từng dòng.`}
     </Alert>}
+    {canShipPartial && <div className="wm-panel p-3 mb-2">
+      <label className="d-flex align-items-center gap-2 mb-0">
+        <input type="checkbox" checked={partial} onChange={(event) => setPartial(event.target.checked)} />
+        Không đủ hàng, xuất phần đang có
+      </label>
+      {partial && <>
+        <small className="d-block my-2">
+          Sửa số món từng dòng theo số thực có (để 0 nếu không có). Phần thiếu sẽ được báo cho chi nhánh giao đơn xử lý.
+        </small>
+        <textarea aria-label="Lý do xuất thiếu" rows={2} maxLength={500} className="w-100" value={reason}
+          placeholder="Lý do xuất thiếu, ví dụ: hàng lỗi, không tìm thấy món" onChange={(event) => setReason(event.target.value)} />
+      </>}
+    </div>}
     <TransferLinesTable
       transfer={transfer}
       className="wm-transfer-picking-table"

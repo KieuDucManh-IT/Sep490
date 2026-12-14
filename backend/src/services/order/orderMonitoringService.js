@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
@@ -362,24 +363,29 @@ export const getRentalOrders = async (user, query = {}) => {
   const skip = (page - 1) * limit;
 
   const scope = await resolveLocationScope(user, branchId, { allowAdmin: false });
-  const filter = {};
+  const monitoringStatuses = [...operationalRentalFilter().$in, 'requested'];
+  const filter = { rentalStatus: { $in: monitoringStatuses } };
 
   if (scope.locationFilter) {
     filter.locationId = scope.locationFilter;
   }
 
   const orGroups = [];
-  const activeStatus = (status || rentalStatus || '').trim();
-  if (activeStatus && activeStatus !== 'all') {
+  const selected = status || rentalStatus || '';
+  const selectedList = String(selected).split(',').map(value => value.trim()).filter(value => monitoringStatuses.includes(value));
+  const activeStatus = String(selected).trim();
+  if (activeStatus && activeStatus.toLowerCase() !== 'all') {
     if (activeStatus === 'overdue') {
       orGroups.push([
         { rentalStatus: 'overdue' },
         { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: new Date() } },
       ]);
+    } else if (activeStatus.includes(',')) {
+      filter.rentalStatus = { $in: selectedList };
     } else if (activeStatus === 'confirmed') {
       filter.rentalStatus = { $in: ['confirmed', 'draft'] };
     } else {
-      filter.rentalStatus = activeStatus;
+      filter.rentalStatus = selectedList.includes(activeStatus) ? activeStatus : { $in: [] };
     }
   }
 
@@ -399,27 +405,42 @@ export const getRentalOrders = async (user, query = {}) => {
 
   const [totalItems, orders] = await Promise.all([
     RentalOrder.countDocuments(filter),
-    RentalOrder.find(filter)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate({
+    RentalOrder.aggregate([
+      { $match: filter },
+      { $addFields: {
+        closed: { $in: ['$rentalStatus', ['returned', 'cancelled']] },
+        daysFromToday: { $ifNull: [
+          { $abs: { $dateDiff: { startDate: '$$NOW', endDate: '$startDate', unit: 'day', timezone: 'Asia/Ho_Chi_Minh' } } },
+          Number.MAX_SAFE_INTEGER,
+        ] },
+      } },
+      { $sort: { closed: 1, daysFromToday: 1, createdAt: activeStatus === 'requested' ? 1 : -1, _id: 1 } },
+      { $skip: skip },
+      { $limit: limit },
+      { $unset: ['closed', 'daysFromToday'] },
+    ]),
+  ]);
+  await RentalOrder.populate(orders, [
+      { path: 'fulfillment.cancelledBy', select: 'FullName Role', options: { lean: true } },
+      {
         path: 'customerId',
         select: 'FullName Email AvatarUrl Information',
-      })
-      .populate({
+        options: { lean: true },
+      },
+      {
         path: 'createdBy',
         select: 'FullName Email Role',
-      })
-      .populate({
+        options: { lean: true },
+      },
+      {
         path: 'locationId',
         select: 'name code address type shopId',
+        options: { lean: true },
         populate: {
           path: 'shopId',
           select: 'name code address phone',
         },
-      })
-      .lean(),
+      },
   ]);
 
   const orderIds = orders.map((o) => o._id);
@@ -506,6 +527,7 @@ export const getRentalOrderById = async (user, id) => {
   }
 
   let order = await RentalOrder.findById(id)
+    .populate('fulfillment.cancelledBy', 'FullName Role')
     .populate({
       path: 'customerId',
       select: 'FullName Email AvatarUrl Information',
@@ -566,6 +588,7 @@ export const getRentalOrderById = async (user, id) => {
     });
 
     const freshOrder = await RentalOrder.findById(order._id)
+      .populate('fulfillment.cancelledBy', 'FullName Role')
       .populate({ path: 'customerId', select: 'FullName Email AvatarUrl Information' })
       .populate({
         path: 'locationId',
@@ -863,7 +886,7 @@ export const getSalesOrderById = async (user, id) => {
  */
 export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
   const scope = await resolveLocationScope(user, branchId, { allowAdmin: false });
-  const matchRental = scope.locationFilter ? { locationId: scope.locationFilter } : {};
+  const matchRental = { ...(scope.locationFilter ? { locationId: scope.locationFilter } : {}), rentalStatus: operationalRentalFilter() };
   const matchSales = scope.locationFilter ? { locationId: scope.locationFilter } : {};
 
   const [rentalAgg, salesAgg] = await Promise.all([
@@ -1019,7 +1042,7 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
 export const getCustomerRentalOrders = async (user, query = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để xem đơn thuê.', 401);
 
-  const filter = { customerId: user._id };
+  const filter = { customerId: user._id, rentalStatus: operationalRentalFilter() };
   if (query.status && query.status !== 'all') {
     if (query.status === 'overdue') {
       filter.$or = [
@@ -1031,7 +1054,7 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
     } else if (query.status === 'returned') {
       filter.rentalStatus = { $in: ['returned', 'partially_returned'] };
     } else {
-      filter.rentalStatus = query.status;
+      filter.rentalStatus = operationalRentalFilter(query.status);
     }
   }
   if (query.search && String(query.search).trim()) {
@@ -1106,6 +1129,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     deliveryMethod = 'delivery',
     paymentMethod,
     note,
+    acceptConsolidation = false,
   } = data;
   if (!Array.isArray(items) || !items.length) {
     throw fail('Không có sản phẩm nào được chọn để thanh toán.', 400);
@@ -1113,6 +1137,12 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
 
   const rentalItems = items.filter((it) => it.isRental !== false);
   const saleItems = items.filter((it) => it.isRental === false);
+
+  if (rentalItems.length && normalizeRole(user.Role || user.role) === 'customer') {
+    const error = fail('Vui lòng gửi yêu cầu thuê qua /api/rental-requests để cửa hàng xác nhận.', 409);
+    error.code = 'ERR_RENTAL_REQUEST_REQUIRED';
+    throw error;
+  }
 
   // Đơn thuê chỉ chấp nhận thanh toán qua ví nội bộ Vestora (REQ-RENT-005).
   if (rentalItems.length > 0 && paymentMethod && paymentMethod !== 'wallet') {
@@ -1215,6 +1245,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
         note: note || '',
         paymentMethod: 'wallet',
         shippingAddress,
+        acceptConsolidation: acceptConsolidation === true,
         session,
       });
       createdRentalOrder = rentalResult.order;
@@ -1229,6 +1260,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
         paymentMethod: salePaymentMethod,
         shippingAddress,
         note: note || '',
+        acceptConsolidation: acceptConsolidation === true,
         session,
       });
       createdSalesOrder = saleResult.order;

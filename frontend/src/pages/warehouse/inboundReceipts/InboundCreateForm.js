@@ -33,16 +33,23 @@ function LineRow({ line, index, onChange, onRemove }) {
   );
 }
 
+// Dòng điền sẵn từ phần nhập NCC của yêu cầu bổ sung
+const lineFromPrefill = (line) => ({
+  variantId: line.variantId, variant: line.variant, quantityExpected: line.quantityExpected, unitCost: '',
+});
+
 /**
  * Form tạo phiếu nhập từ nhà cung cấp (chủ kho). Kho nhận luôn là kho tổng duy nhất;
  * chọn sản phẩm một lần rồi nhập số lượng cho nhiều biến thể (VariantQuantityPicker, TASK-014 B);
- * biến thể đã có trong phiếu được cộng dồn. Payload tạo phiếu giữ nguyên.
+ * biến thể đã có trong phiếu được cộng dồn.
+ * prefill { forTransferId, transferCode, lines } là phiếu nhập cho yêu cầu bổ sung: không đổi được yêu cầu,
+ * được tăng số và thêm mẫu, phần thêm chỉ thành tồn kho tổng.
  */
-export default function InboundCreateForm({ centralLocation, suppliers, staff, onCreate, onClose }) {
+export default function InboundCreateForm({ centralLocation, suppliers, staff, prefill = null, onCreate, onClose }) {
   const [supplierId, setSupplierId] = useState('');
   const [assignedStaffId, setAssignedStaffId] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState([]);
+  const [lines, setLines] = useState(() => (prefill?.lines || []).map(lineFromPrefill));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -54,7 +61,7 @@ export default function InboundCreateForm({ centralLocation, suppliers, staff, o
 
   const submit = async (event) => {
     event.preventDefault();
-    const form = { centralLocation, supplierId, assignedStaffId, note, lines };
+    const form = { centralLocation, supplierId, assignedStaffId, note, lines, forTransferId: prefill?.forTransferId };
     const message = lines.length ? validateCreate(form) : 'Hãy thêm ít nhất một mặt hàng vào phiếu.';
     if (message) {
       setError(message);
@@ -81,6 +88,12 @@ export default function InboundCreateForm({ centralLocation, suppliers, staff, o
             <small>Kho nhận hàng (kho tổng)</small>
             <strong>{centralLocation ? codeAndName(centralLocation) : 'Chưa xác định duy nhất kho tổng'}</strong>
           </div>
+          {prefill?.forTransferId && <div className="wm-central-warehouse">
+            <small>Nhập cho yêu cầu</small>
+            <strong>{prefill.transferCode || prefill.forTransferId}</strong>
+            <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh xin theo số đã điều phối.
+              Số tăng thêm hoặc mẫu thêm vào chỉ thành tồn kho tổng.</small>
+          </div>}
           <label>
             Nhà cung cấp
             <select required value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>

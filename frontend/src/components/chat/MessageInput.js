@@ -148,6 +148,7 @@ export default function MessageInput({
           onChange={handleTextChange}
           onKeyDown={handleKeyDown}
           rows={1}
+          maxLength={4000}
           disabled={disabled || isSending}
         />
 

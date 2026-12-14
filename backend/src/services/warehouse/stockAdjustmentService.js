@@ -106,10 +106,16 @@ export const createAdjustmentFromStocktake = async (stocktake, lines, user, sess
   return adjustment;
 };
 
+// Id phiếu sai định dạng thì báo 400 thay vì để CastError thành 500
+const assertAdjustmentId = (adjustmentId) => {
+  if (!mongoose.isValidObjectId(adjustmentId)) throw appError('Mã phiếu điều chỉnh không hợp lệ.');
+};
+
 // Quản lý kho duyệt hoặc từ chối, chưa thay đổi tồn
 export const decideStockAdjustment = async (adjustmentId, user, decision, note = '') => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được duyệt điều chỉnh.', 403);
   if (!['approve', 'reject'].includes(decision)) throw appError('Quyết định không hợp lệ.');
+  assertAdjustmentId(adjustmentId);
   const adjustment = await StockAdjustment.findOne({
     _id: adjustmentId,
     status: ADJUSTMENT_STATUS.REQUESTED,
@@ -205,13 +211,11 @@ const refreshStockStatusForVariants = async (variantIds) => {
   }
 };
 
-// Kiểm tra kho và kệ có đủ chỗ sau khi điều chỉnh không
+// Kiểm tra kệ có đủ chỗ sau khi điều chỉnh không
 const assertAdjustmentCapacity = async (adjustment, details, session) => {
   const snapshot = await capacitySnapshot(adjustment.locationId, session, null);
   const violations = capacityViolations(snapshot, adjustmentCapacityDeltas(details));
   if (!violations.length) return;
-  const overLocation = violations.find((row) => row.code === (snapshot.location?.code || 'kho'));
-  if (overLocation) throw appError('Điều chỉnh vượt sức chứa tối đa của kho.', 409);
   throw appError(`Điều chỉnh vượt sức chứa vị trí ${violations.map((row) => row.code).join(', ')}.`, 409);
 };
 
@@ -324,6 +328,7 @@ const applyAdjustmentLine = async ({ adjustment, detail, user, session }) => {
 // Áp dụng phiếu đã duyệt, có một dòng lỗi thì không áp dụng dòng nào
 export const applyStockAdjustment = async (adjustmentId, user) => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được áp dụng điều chỉnh.', 403);
+  assertAdjustmentId(adjustmentId);
   const session = await mongoose.startSession();
   let releases = [];
   let adjustmentCode = '';

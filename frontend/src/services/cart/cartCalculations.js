@@ -110,98 +110,75 @@ export function validateRentalDates(startDate, dueDate) {
   };
 }
 
-/**
- * Tính toán thành tiền và tiền cọc của một mục thuê
- * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-004
- */
+const isSafeNonNegativeInteger = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const calculationSuccess = (values) => ({ ...values, ok: true, errorCode: null, errorMessage: null });
+const calculationFailure = (fields, errorCode, errorMessage) => ({
+  ...Object.fromEntries(fields.map((field) => [field, null])),
+  ok: false,
+  errorCode,
+  errorMessage,
+});
+const lineFields = ['lineRentalFee', 'lineDeposit', 'lineTotal'];
+const subtotalFields = ['rentalFeeSubtotal', 'depositSubtotal', 'saleSubtotal', 'grandTotal', 'totalItemCount'];
+const invalidQuantity = (fields) => calculationFailure(fields, CART_ERROR_CODES.ERR_INVALID_QUANTITY, CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_QUANTITY]);
+const invalidAmount = (fields) => calculationFailure(fields, 'ERR_INVALID_AMOUNT', 'Giá hoặc số tiền không hợp lệ.');
+const unsafeTotal = (fields) => calculationFailure(fields, 'ERR_UNSAFE_TOTAL', 'Tổng tiền vượt giới hạn an toàn.');
+
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-004 */
 export function calculateRentalLineTotals(rentalPricePerDay = 0, depositAmount = 0, rentalDays = 1, quantity = 1) {
-  const safeDays = Math.max(MIN_RENTAL_DAYS, Number(rentalDays) || 1);
-  const safeQty = Math.max(1, Number(quantity) || 1);
-  const safePrice = Math.max(0, Number(rentalPricePerDay) || 0);
-  const safeDeposit = Math.max(0, Number(depositAmount) || 0);
-
-  const lineRentalFee = safePrice * safeDays * safeQty;
-  const lineDeposit = safeDeposit * safeQty;
-
-  return {
-    lineRentalFee,
-    lineDeposit,
-    lineTotal: lineRentalFee,
-  };
+  if (!isSafeNonNegativeInteger(quantity) || quantity < 1) return invalidQuantity(lineFields);
+  if (!isSafeNonNegativeInteger(rentalDays) || rentalDays < MIN_RENTAL_DAYS || rentalDays > MAX_RENTAL_DAYS) {
+    return calculationFailure(lineFields, CART_ERROR_CODES.ERR_INVALID_DATES, CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_DATES]);
+  }
+  if (!isSafeNonNegativeInteger(rentalPricePerDay) || !isSafeNonNegativeInteger(depositAmount)) return invalidAmount(lineFields);
+  const periodFee = rentalPricePerDay * rentalDays;
+  if (!isSafeNonNegativeInteger(periodFee)) return unsafeTotal(lineFields);
+  const lineRentalFee = periodFee * quantity;
+  const lineDeposit = depositAmount * quantity;
+  if (![lineRentalFee, lineDeposit, lineRentalFee + lineDeposit].every(isSafeNonNegativeInteger)) return unsafeTotal(lineFields);
+  return calculationSuccess({ lineRentalFee, lineDeposit, lineTotal: lineRentalFee });
 }
 
-/**
- * Tính toán thành tiền của một mục mua
- * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-002
- */
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-002 */
 export function calculateSaleLineTotals(salePrice = 0, quantity = 1) {
-  const safeQty = Math.max(1, Number(quantity) || 1);
-  const safePrice = Math.max(0, Number(salePrice) || 0);
-
-  const lineTotal = safePrice * safeQty;
-
-  return {
-    lineTotal,
-    lineRentalFee: 0,
-    lineDeposit: 0,
-  };
+  if (!isSafeNonNegativeInteger(quantity) || quantity < 1 || quantity > 99) return invalidQuantity(lineFields);
+  if (!isSafeNonNegativeInteger(salePrice)) return invalidAmount(lineFields);
+  const lineTotal = salePrice * quantity;
+  if (!isSafeNonNegativeInteger(lineTotal)) return unsafeTotal(lineFields);
+  return calculationSuccess({ lineTotal, lineRentalFee: 0, lineDeposit: 0 });
 }
 
-/**
- * Tính toán bảng tổng kết chi phí giỏ hàng
- * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-012
- */
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-012 */
 export function calculateCartSubtotals(items = []) {
-  if (!Array.isArray(items) || items.length === 0) {
-    return {
-      rentalFeeSubtotal: 0,
-      depositSubtotal: 0,
-      saleSubtotal: 0,
-      grandTotal: 0,
-      totalItemCount: 0,
-    };
-  }
-
-  let rentalFeeSubtotal = 0;
-  let depositSubtotal = 0;
-  let saleSubtotal = 0;
-  let totalItemCount = 0;
-
+  if (!Array.isArray(items)) return invalidQuantity(subtotalFields);
+  const totals = { rentalFeeSubtotal: 0, depositSubtotal: 0, saleSubtotal: 0, grandTotal: 0, totalItemCount: 0 };
   for (const item of items) {
-    const qty = Math.max(1, Number(item.quantity) || 1);
-    totalItemCount += qty;
-
-    if (item.orderType === ORDER_TYPES.RENTAL) {
-      const days = item.rentalDays || calculateRentalDays(item.startDate, item.dueDate) || 1;
-      const lineTotals = calculateRentalLineTotals(
-        item.rentalPricePerDay,
-        item.depositAmount,
-        days,
-        qty
-      );
-      rentalFeeSubtotal += lineTotals.lineRentalFee;
-      depositSubtotal += lineTotals.lineDeposit;
-    } else {
-      const lineTotals = calculateSaleLineTotals(item.salePrice, qty);
-      saleSubtotal += lineTotals.lineTotal;
-    }
+    if (!item || typeof item !== 'object' || !isSafeNonNegativeInteger(item.quantity) || item.quantity < 1) return invalidQuantity(subtotalFields);
+    const rental = item.orderType === ORDER_TYPES.RENTAL;
+    if (!rental && item.orderType !== ORDER_TYPES.SALE) return invalidQuantity(subtotalFields);
+    const days = item.rentalDays === undefined ? calculateRentalDays(item.startDate, item.dueDate) : item.rentalDays;
+    const line = rental
+      ? calculateRentalLineTotals(item.rentalPricePerDay, item.depositAmount, days, item.quantity)
+      : calculateSaleLineTotals(item.salePrice, item.quantity);
+    if (!line.ok) return calculationFailure(subtotalFields, line.errorCode, line.errorMessage);
+    totals.totalItemCount += item.quantity;
+    totals.rentalFeeSubtotal += line.lineRentalFee;
+    totals.depositSubtotal += line.lineDeposit;
+    if (!rental) totals.saleSubtotal += line.lineTotal;
+    const rentalTotal = totals.rentalFeeSubtotal + totals.depositSubtotal;
+    if (![totals.totalItemCount, totals.rentalFeeSubtotal, totals.depositSubtotal, totals.saleSubtotal, rentalTotal].every(isSafeNonNegativeInteger)) return unsafeTotal(subtotalFields);
+    totals.grandTotal = rentalTotal + totals.saleSubtotal;
+    if (!isSafeNonNegativeInteger(totals.grandTotal)) return unsafeTotal(subtotalFields);
   }
-
-  const grandTotal = rentalFeeSubtotal + depositSubtotal + saleSubtotal;
-
-  return {
-    rentalFeeSubtotal,
-    depositSubtotal,
-    saleSubtotal,
-    grandTotal,
-    totalItemCount,
-  };
+  return calculationSuccess(totals);
 }
 
-/**
- * Định dạng tiền tệ VND chuẩn Haute Couture
- */
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-012 */
 export function formatCurrencyVND(amount = 0) {
-  const num = Number(amount) || 0;
-  return new Intl.NumberFormat('vi-VN').format(num) + 'đ';
+  if (amount === null) return 'Không hợp lệ';
+  const numericAmount = typeof amount === 'number'
+    ? amount
+    : (typeof amount === 'string' && amount.trim() !== '' ? Number(amount.trim()) : NaN);
+  if (!isSafeNonNegativeInteger(numericAmount)) return 'Không hợp lệ';
+  return new Intl.NumberFormat('vi-VN').format(numericAmount) + 'đ';
 }

@@ -23,7 +23,8 @@ import {
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 
 const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'];
-const ORDER_RESERVATION_TYPES = ['sale', 'rental'];
+// transfer là hàng chi nhánh giữ cho phiếu gom hàng của đơn, tính như đơn bán
+const ORDER_RESERVATION_TYPES = ['sale', 'rental', 'transfer'];
 const toObjectIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
 const withSession = (query, session) => (session ? query.session(session) : query);
 
@@ -39,10 +40,10 @@ const variantIdsToReconcile = async ({ variantIds } = {}, session) => {
   return withSession(ProductVariant.find(filter).distinct('_id'), session);
 };
 
-// Tìm các món đang bị phiếu kho giữ
+// Tìm các món đang bị phiếu kho giữ: phiếu di chuyển kệ, phiếu trả đã duyệt, phiếu chuyển kho đang soạn
 // Món giữ cho đơn khách thì không tính vì đã có InventoryReservation
 export const warehouseHeldItemIds = async (session) => {
-  const [relocationIds, returnIds] = await Promise.all([
+  const [relocationIds, returnIds, pickingIds] = await Promise.all([
     withSession(
       StockRelocation.find({ status: { $in: ['assigned', 'in_progress'] } }).distinct('_id'),
       session,
@@ -51,8 +52,12 @@ export const warehouseHeldItemIds = async (session) => {
       StockTransfer.find({ direction: 'branch_to_central', status: 'approved' }).distinct('_id'),
       session,
     ),
+    withSession(
+      StockTransfer.find({ direction: { $ne: 'branch_to_central' }, status: 'preparing' }).distinct('_id'),
+      session,
+    ),
   ]);
-  const [relocationLines, returnLines] = await Promise.all([
+  const [relocationLines, returnLines, pickingLines] = await Promise.all([
     relocationIds.length
       ? withSession(
         StockRelocationDetail.find({ relocationId: { $in: relocationIds } }).select('itemIds').lean(),
@@ -65,8 +70,18 @@ export const warehouseHeldItemIds = async (session) => {
         session,
       )
       : [],
+    pickingIds.length
+      ? withSession(
+        StockTransferDetail.find({ transferId: { $in: pickingIds } }).select('pickAllocations').lean(),
+        session,
+      )
+      : [],
   ]);
-  return new Set([...relocationLines, ...returnLines].flatMap((line) => (line.itemIds || []).map(String)));
+  const picked = pickingLines.flatMap((line) => (line.pickAllocations || []).flatMap((row) => row.itemIds || []));
+  return new Set([
+    ...[...relocationLines, ...returnLines].flatMap((line) => (line.itemIds || []).map(String)),
+    ...picked.map(String),
+  ]);
 };
 
 // Tính tồn đúng ra phải có dựa theo các món
@@ -129,7 +144,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const activeSaleIds = saleLines.length
     ? await withSession(SalesOrder.find({
       _id: { $in: saleLines.map(line => line.salesOrderId) },
-      orderStatus: { $in: ['draft', 'confirmed', 'processing', 'shipped'] },
+      orderStatus: { $in: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped'] },
     }).distinct('_id'), session)
     : [];
   const activeSales = new Set(activeSaleIds.map(String));
@@ -171,7 +186,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   const rentalBookingsByPair = new Map();
   for (const r of activeReservations) {
     const key = `${r.locationId}|${r.variantId}`;
-    if (r.orderType === 'sale' && r.status === 'active') {
+    if (['sale', 'transfer'].includes(r.orderType) && r.status === 'active') {
       saleTotals.set(key, (saleTotals.get(key) || 0) + Number(r.quantity || 0));
       continue;
     }
@@ -183,6 +198,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
       rentalBookingsByPair.get(key).bookings.push({
         quantity: Number(r.quantity || 0),
         startDate: r.startDate,
+        holdMode: r.holdMode,
         dueDate: r.dueDate,
         turnaroundDays: r.turnaroundDays,
         isInFlight: false,
@@ -196,6 +212,7 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
       rentalBookingsByPair.get(key).bookings.push({
         quantity: Number(r.quantity || 0),
         startDate: r.startDate || ord.startDate,
+        holdMode: r.holdMode,
         dueDate: r.dueDate || ord.dueDate,
         turnaroundDays: r.turnaroundDays,
         isInFlight: true,

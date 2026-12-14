@@ -18,11 +18,33 @@ import { useWishlistStore } from "../stores/useWishlistStore";
 
 export const AuthContext = createContext(null);
 
+function syncBranchCacheSession(user) {
+  const id = user?._id || user?.id;
+  const role = String(user?.Role || user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
+  const sessionKey = id ? `${id}:${role}` : '';
+  try {
+    // Clear legacy/unowned cache before authenticated pages read their initial state.
+    if (!sessionKey || localStorage.getItem('vestora_branch_cache_session') !== sessionKey) {
+      for (const key of ['vestora_active_branch_id', 'vestora_branch_cache', 'vestora_managed_branches_cache']) {
+        localStorage.removeItem(key);
+      }
+    }
+    if (sessionKey) localStorage.setItem('vestora_branch_cache_session', sessionKey);
+    else localStorage.removeItem('vestora_branch_cache_session');
+  } catch {
+    // Authentication still works when browser storage is unavailable.
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const sessionUserId = user?._id || user?.id || null;
+  const setSessionUser = useCallback((nextUser) => {
+    syncBranchCacheSession(nextUser);
+    setUser(nextUser);
+  }, []);
 
   useEffect(() => {
     if (!loading) useWishlistStore.getState().setSession(sessionUserId);
@@ -33,11 +55,11 @@ export function AuthProvider({ children }) {
     try {
       const data = await getMeApi();
 
-      setUser(data.user);
+      setSessionUser(data.user);
       setAuthError("");
     } catch (error) {
       if (error.status === 401 || error.status === 403) {
-        setUser(null);
+        setSessionUser(null);
         setAuthError("");
       } else {
         setAuthError(
@@ -47,7 +69,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setSessionUser]);
 
   useEffect(() => {
     refreshUser();
@@ -57,7 +79,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const data = await loginApi(email, password);
 
-    setUser(data.user);
+    setSessionUser(data.user);
     setAuthError("");
 
     return data.user;
@@ -73,7 +95,7 @@ export function AuthProvider({ children }) {
 
     const data = await loginGoogleApi(credential);
 
-    setUser(data.user);
+    setSessionUser(data.user);
     setAuthError("");
 
     return data.user;
@@ -87,7 +109,7 @@ export function AuthProvider({ children }) {
 
     const data = await updateAvatarApi(file);
 
-    setUser(data.user);
+    setSessionUser(data.user);
     setAuthError("");
 
     return data;
@@ -98,7 +120,7 @@ export function AuthProvider({ children }) {
   const updateProfile = async (payload) => {
     const data = await updateProfileApi(payload);
 
-    setUser(data.user);
+    setSessionUser(data.user);
     setAuthError("");
 
     // UserProfilePage cần cả data.user và data.message.
@@ -109,7 +131,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     await logoutApi();
 
-    setUser(null);
+    setSessionUser(null);
     setAuthError("");
   };
 

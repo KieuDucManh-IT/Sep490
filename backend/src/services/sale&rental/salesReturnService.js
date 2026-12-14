@@ -15,12 +15,12 @@ import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { moveItems, recordItemMovements } from '../warehouse/itemStateService.js';
-import { assertBranchCapacity } from '../warehouse/shared/capacity.js';
 import { isAdmin, isBranchManager } from '../warehouse/shared/roles.js';
 import {
   checkReturnLines, parseSalesReturnPayload, returnableItemsOf, returnedItemStatus, totalRefundAmount,
 } from './salesReturnRules.js';
-import { BusinessPolicy } from '../../models/shop/BusinessPolicy.js'; // Nhớ thêm dòng import này ở đầu file nếu chưa có
+import { BusinessPolicy } from '../../models/shop/BusinessPolicy.js';
+import { DEFAULT_RETURN_WINDOW_DAYS } from './salesReturnRules.js';
 
 
 /** Phiếu trả ở các trạng thái này không còn giữ món (món có thể được trả lại ở phiếu khác). */
@@ -167,8 +167,6 @@ export const createSalesReturn = async (orderId, payload, user) => {
         returnedItemIds: previous.returnedItemIds,
         itemById,
       });
-      const location = await InventoryLocation.findById(order.locationId).session(session).lean();
-      await assertBranchCapacity(location, data.items.map((line) => ({ quantity: line.quantityReturned })), session);
 
       const now = new Date();
       const [salesReturn] = await SalesReturn.create([{
@@ -198,3 +196,18 @@ export const createSalesReturn = async (orderId, payload, user) => {
   const items = await SalesReturnDetail.find({ salesReturnId: returnId }).populate('itemIds', 'itemCode serialNumber status').lean();
   return { ...salesReturn, items };
 };
+
+const checkReturnEligibility = async (order) => {
+  // Lấy policy từ DB (Giả sử bạn có 1 policy chung hoặc theo shop)
+  const policy = await BusinessPolicy.findOne({ isActive: true });
+
+  // Lấy số ngày từ DB, nếu null/undefined thì dùng hằng số 1 ngày
+  const windowDays = policy?.returnPolicy?.returnWindowDays ?? DEFAULT_RETURN_WINDOW_DAYS;
+
+  const completedDate = new Date(order.completedAt || order.updatedAt);
+  const deadline = new Date(completedDate.getTime() + windowDays * 24 * 60 * 60 * 1000);
+
+  if (new Date() > deadline) {
+    throw new Error(`Đã quá hạn đổi trả. Thời gian cho phép là ${windowDays} ngày (24h).`);
+  }
+}

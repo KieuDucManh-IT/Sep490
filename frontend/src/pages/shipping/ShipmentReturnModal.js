@@ -1677,10 +1677,24 @@ export function RentalDeliveryVideos({
   );
 }
 
-function rentalInspectionSlots(data, drafts) {
+const DEFAULT_INSPECTION_DRAFT = {
+  damagedIds: [],
+  damagedMode: 'percentage',
+  damagedValue: '0',
+  damagedNote: '',
+  missingIds: [],
+  missingMode: 'percentage',
+  missingValue: '100',
+  missingNote: '',
+};
+
+function rentalInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
   const shipmentId = String(data?.shipment?._id || '');
+  const damagedSet = new Set((draft?.damagedIds || []).map(String));
+  const missingSet = new Set((draft?.missingIds || []).map(String));
 
   return (data?.items || []).flatMap(detail => {
+    const qty = Math.max(0, Number(detail.quantity || 0));
     const candidates = (data.physicalItems || []).filter(
       item =>
         item.status === 'handed_over' &&
@@ -1688,25 +1702,60 @@ function rentalInspectionSlots(data, drafts) {
         String(item.detailId) === String(detail.detailId)
     );
 
-    return Array.from(
-      { length: Number(detail.quantity) },
-      (_, index) => {
-        const key = `${shipmentId}:${detail.detailId}:${index}`;
-
-        return {
-          key,
-          detail,
-          candidates,
-          index,
-          itemId: '',
-          inspectionResult: '',
-          damageMode: 'fixed',
-          damageValue: '0',
-          note: '',
-          ...(drafts[key] || {}),
-        };
-      }
+    const damagedItems = candidates.filter(item =>
+      damagedSet.has(String(item.itemId))
     );
+    const missingItems = candidates.filter(
+      item =>
+        !damagedSet.has(String(item.itemId)) &&
+        missingSet.has(String(item.itemId))
+    );
+    const okPool = candidates.filter(
+      item =>
+        !damagedSet.has(String(item.itemId)) &&
+        !missingSet.has(String(item.itemId))
+    );
+    const okCount = Math.max(0, qty - damagedItems.length - missingItems.length);
+    const chosen = [
+      ...damagedItems.map(item => ({
+        item,
+        inspectionResult: 'needs_service',
+        damageMode: draft?.damagedMode || 'percentage',
+        damageValue: draft?.damagedValue ?? '0',
+        note: draft?.damagedNote || '',
+      })),
+      ...missingItems.map(item => ({
+        item,
+        inspectionResult: 'missing',
+        damageMode: draft?.missingMode || 'percentage',
+        damageValue: draft?.missingValue ?? '100',
+        note: draft?.missingNote || '',
+      })),
+      ...okPool.slice(0, okCount).map(item => ({
+        item,
+        inspectionResult: 'ok',
+        damageMode: 'fixed',
+        damageValue: '0',
+        note: '',
+      })),
+    ];
+
+    return Array.from({ length: qty }, (_, index) => {
+      const picked = chosen[index];
+      const itemId = picked ? String(picked.item.itemId) : '';
+
+      return {
+        key: `${shipmentId}:${detail.detailId}:${index}`,
+        detail,
+        candidates,
+        index,
+        itemId,
+        inspectionResult: picked?.inspectionResult || 'ok',
+        damageMode: picked?.damageMode || 'fixed',
+        damageValue: picked?.damageValue ?? '0',
+        note: picked?.note || '',
+      };
+    });
   });
 }
 
@@ -1720,11 +1769,10 @@ function rentalDamageLimit(slot) {
     : null;
 }
 
-function boundInspectionValue(raw, slot) {
+function boundBatchInputValue(raw, mode, limit) {
   if (raw === '') return '';
 
   const value = Number(raw);
-  const limit = rentalDamageLimit(slot);
 
   if (!Number.isFinite(value) || limit == null) return '';
 
@@ -1732,7 +1780,7 @@ function boundInspectionValue(raw, slot) {
   if (value > limit) return String(limit);
 
   // Tiền VND chỉ nhận số nguyên.
-  if (slot.damageMode === 'fixed') {
+  if (mode === 'fixed') {
     return String(Math.floor(value));
   }
 
@@ -1780,234 +1828,479 @@ function inspectionAmount(slot) {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+function InspectionCategoryBox({
+  title,
+  entries,
+  selectedIds,
+  otherSelectedSet,
+  otherLabel,
+  onToggleItem,
+  damageMode,
+  onDamageModeChange,
+  damageValue,
+  onDamageValueChange,
+  onDamageValueBlur,
+  limit,
+  allowPercentage,
+  percentageLabel,
+  fixedLabel,
+  percentageHint,
+  fixedHint,
+  basisWarning,
+  note,
+  onNoteChange,
+  notePlaceholder,
+  summaryText,
+  summaryInvalid,
+  busy,
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(true);
+
+  const selectedSet = new Set(selectedIds.map(String));
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredEntries = normalizedQuery
+    ? entries.filter(entry =>
+        entry.searchText.includes(normalizedQuery)
+      )
+    : entries;
+
+  const selectedEntries = entries.filter(entry =>
+    selectedSet.has(entry.itemId)
+  );
+
+  return (
+    <section
+      className="border rounded p-3 mb-3 rr-inspection-item rr-cat-box"
+      aria-label={title}
+    >
+      <div className="rr-cat-grid">
+        <div className="rr-cat-left">
+          <div className="rr-cat-heading-row">
+            <h6 className="mb-0">{title}</h6>
+            <span className="rr-cat-count">
+              Đã chọn: {selectedIds.length}
+            </span>
+          </div>
+
+          <div className="rr-cat-select-shell">
+            <div className="rr-cat-select-bar">
+              <input
+                type="search"
+                className="form-control rr-cat-search-input"
+                aria-label={`Tìm mã sản phẩm cho ${title}`}
+                placeholder="Mã sản phẩm (nhập ID / SKU để lọc)..."
+                value={query}
+                disabled={busy}
+                onFocus={() => setOpen(true)}
+                onChange={event => {
+                  setQuery(event.target.value);
+                  setOpen(true);
+                }}
+              />
+
+              <button
+                type="button"
+                className="rr-cat-toggle-btn"
+                aria-expanded={open}
+                aria-label={open ? `Thu gọn danh sách ${title}` : `Mở danh sách ${title}`}
+                onClick={() => setOpen(prev => !prev)}
+              >
+                {open ? '▲' : '▼'}
+              </button>
+            </div>
+
+            {selectedEntries.length > 0 && (
+              <div className="rr-cat-selected-tags">
+                {selectedEntries.map(entry => (
+                  <span key={entry.itemId} className="rr-cat-tag">
+                    <span>{entry.itemCode}</span>
+                    <button
+                      type="button"
+                      className="rr-cat-tag-remove"
+                      aria-label={`Bỏ chọn ${entry.itemCode}`}
+                      disabled={busy}
+                      onClick={() => onToggleItem(entry.itemId, false)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {open && (
+              <div className="rr-cat-checkbox-list" role="group" aria-label={`Danh sách ${title}`}>
+                {filteredEntries.length > 0 ? (
+                  filteredEntries.map(entry => {
+                    const checked = selectedSet.has(entry.itemId);
+                    const inOther = otherSelectedSet.has(entry.itemId);
+                    const quotaFull =
+                      !checked &&
+                      entry.currentIssueCountForDetail >= entry.maxForDetail;
+                    const disabled = busy || inOther || quotaFull;
+
+                    return (
+                      <label
+                        key={entry.itemId}
+                        className={`rr-cat-checkbox-row ${
+                          checked ? 'is-checked' : ''
+                        } ${disabled ? 'is-disabled' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          onChange={event =>
+                            onToggleItem(entry.itemId, event.target.checked)
+                          }
+                        />
+                        <span className="rr-cat-item-main">
+                          <span className="rr-cat-item-code">{entry.itemCode}</span>
+                          <span className="rr-cat-item-sub">
+                            {entry.productName}
+                            {entry.sku ? ` · ${entry.sku}` : ''}
+                            {entry.amountLabel ? ` · ${entry.amountLabel}` : ''}
+                          </span>
+                        </span>
+                        {inOther ? (
+                          <span className="rr-cat-item-badge">{otherLabel}</span>
+                        ) : quotaFull ? (
+                          <span className="rr-cat-item-badge">
+                            Đủ SL trả ({entry.maxForDetail})
+                          </span>
+                        ) : null}
+                      </label>
+                    );
+                  })
+                ) : (
+                  <div className="small text-muted p-2">
+                    {entries.length === 0
+                      ? 'Không có mã sản phẩm khả dụng.'
+                      : 'Không tìm thấy mã sản phẩm phù hợp.'}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="rr-cat-right">
+          <label className="d-block mb-2">
+            <span className="rr-cat-field-label">Ghi chú</span>
+
+            <textarea
+              className="form-control mt-1"
+              rows={3}
+              maxLength={500}
+              placeholder={notePlaceholder}
+              value={note}
+              disabled={busy}
+              onChange={event => onNoteChange(event.target.value)}
+            />
+          </label>
+
+          <div className="row g-2">
+            <label className="col-sm-6">
+              <span className="small fw-semibold d-block mb-1">Cách tính</span>
+
+              <select
+                className="form-select"
+                value={damageMode}
+                disabled={busy}
+                onChange={event => onDamageModeChange(event.target.value)}
+              >
+                <option value="percentage" disabled={!allowPercentage}>
+                  Phần trăm (%)
+                </option>
+                <option value="fixed">Số tiền cố định (VND)</option>
+              </select>
+            </label>
+
+            <label className="col-sm-6">
+              <span className="small fw-semibold d-block mb-1">
+                {damageMode === 'percentage' ? percentageLabel : fixedLabel}
+              </span>
+
+              <div className="rr-amount-input">
+                <input
+                  className="form-control"
+                  type="number"
+                  min="0"
+                  max={limit ?? 0}
+                  step={damageMode === 'percentage' ? '0.01' : '1'}
+                  inputMode={damageMode === 'percentage' ? 'decimal' : 'numeric'}
+                  value={damageValue}
+                  disabled={busy || (selectedIds.length > 0 && limit == null)}
+                  onKeyDown={event => {
+                    if (['e', 'E', '+', '-'].includes(event.key)) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onChange={event =>
+                    onDamageValueChange(
+                      boundBatchInputValue(event.target.value, damageMode, limit)
+                    )
+                  }
+                  onBlur={event => {
+                    if (event.target.value === '') {
+                      onDamageValueBlur?.();
+                    }
+                  }}
+                />
+                <span aria-hidden="true">
+                  {damageMode === 'percentage' ? '%' : 'đ'}
+                </span>
+              </div>
+            </label>
+          </div>
+
+          <small className="rr-field-hint">
+            {damageMode === 'percentage' ? percentageHint : fixedHint}
+          </small>
+
+          {basisWarning && (
+            <p className="small text-warning mb-0 mt-1">{basisWarning}</p>
+          )}
+
+          {summaryText && (
+            <div className={`small mt-2 ${summaryInvalid ? 'text-danger' : 'fw-semibold'}`}>
+              {summaryText}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function RentalBatchInspectionFields({
+  data,
   slots,
+  draft,
   busy,
   onChange,
 }) {
-  const selected = new Set(
-    slots.map(slot => slot.itemId).filter(Boolean)
-  );
-
   const money = value =>
     Number(value || 0).toLocaleString('vi-VN') + 'đ';
 
-  return slots.map(slot => {
-    const amount = inspectionAmount(slot);
-    const limit = rentalDamageLimit(slot);
+  const damagedSet = new Set((draft?.damagedIds || []).map(String));
+  const missingSet = new Set((draft?.missingIds || []).map(String));
 
-    const isDamaged = ['needs_service', 'missing'].includes(
-      slot.inspectionResult
-    );
+  const issueCountByDetail = new Map();
+  for (const detail of data?.items || []) {
+    const detailId = String(detail.detailId);
+    const count = (data?.physicalItems || []).filter(
+      item =>
+        item.status === 'handed_over' &&
+        item.itemId &&
+        String(item.detailId) === detailId &&
+        (damagedSet.has(String(item.itemId)) ||
+          missingSet.has(String(item.itemId)))
+    ).length;
+    issueCountByDetail.set(detailId, count);
+  }
 
+  const entries = (data?.items || []).flatMap(detail => {
+    const detailId = String(detail.detailId);
+    const maxForDetail = Math.max(0, Number(detail.quantity || 0));
+    const currentIssueCountForDetail = issueCountByDetail.get(detailId) || 0;
     const hasBasis =
-      Number.isSafeInteger(slot.detail.compensationValuePerUnit) &&
-      slot.detail.compensationValuePerUnit > 0;
+      Number.isSafeInteger(detail.compensationValuePerUnit) &&
+      detail.compensationValuePerUnit > 0;
 
-    return (
-      <section
-        key={slot.key}
-        className="border rounded p-3 mb-3 rr-inspection-item"
-      >
-        <h6>
-          {slot.detail.name} — món {slot.index + 1}/{slot.detail.quantity}
-        </h6>
-
-        <div className="small text-muted mb-2">
-          {slot.detail.sku}
-        </div>
-
-        <label className="d-block mb-3">
-          Mã hiện vật trả đợt này
-
-          <select
-            className="form-select"
-            disabled={busy}
-            value={slot.itemId}
-            onChange={event =>
-              onChange(slot.key, {
-                itemId: event.target.value,
-                inspectionResult: '',
-                damageMode: 'fixed',
-                damageValue: '0',
-                note: '',
-              })
-            }
-          >
-            <option value="">
-              Chọn đúng hiện vật của đợt trả
-            </option>
-
-            {slot.candidates.map(item => (
-              <option
-                key={item.itemId}
-                value={String(item.itemId)}
-                disabled={
-                  selected.has(String(item.itemId)) &&
-                  slot.itemId !== String(item.itemId)
-                }
-              >
-                {item.itemCode}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="d-block mb-3">
-          Tình trạng hiện vật
-
-          <select
-            className="form-select"
-            value={slot.inspectionResult}
-            disabled={busy || !slot.itemId}
-            onChange={event =>
-              onChange(slot.key, {
-                inspectionResult: event.target.value,
-                damageMode: 'fixed',
-                damageValue: '0',
-              })
-            }
-          >
-            <option value="">Chọn kết quả kiểm tra</option>
-            <option value="ok">Nguyên vẹn</option>
-            <option value="needs_service">
-              Hư hỏng — cần xử lý
-            </option>
-            <option value="missing">
-              Mất hiện vật thuộc đợt trả này
-            </option>
-          </select>
-        </label>
-
-        {isDamaged && (
-          <>
-            <div className="row g-3">
-              <label className="col-md-6">
-                Cách tính bồi thường cho món này
-
-                <select
-                  className="form-select"
-                  value={slot.damageMode}
-                  disabled={busy}
-                  onChange={event =>
-                    onChange(slot.key, {
-                      damageMode: event.target.value,
-                      damageValue: '0',
-                    })
-                  }
-                >
-                  <option value="fixed">Số tiền cố định</option>
-                  <option value="percentage" disabled={!hasBasis}>
-                    Phần trăm giá trị hiện vật
-                  </option>
-                </select>
-              </label>
-
-              <label className="col-md-6">
-                {slot.damageMode === 'percentage'
-                  ? 'Mức hư hỏng (%)'
-                  : 'Bồi thường đánh giá (VND)'}
-
-                <div className="rr-amount-input">
-                  <input
-                    className="form-control"
-                    type="number"
-                    min="0"
-                    max={limit ?? 0}
-                    step={slot.damageMode === 'percentage' ? '0.01' : '1'}
-                    inputMode={
-                      slot.damageMode === 'percentage' ? 'decimal' : 'numeric'
-                    }
-                    value={slot.damageValue}
-                    disabled={busy || limit == null}
-                    aria-describedby={`rr-limit-${slot.key}`}
-                    onKeyDown={event => {
-                      if (['e', 'E', '+', '-'].includes(event.key)) {
-                        event.preventDefault();
-                      }
-                    }}
-                    onChange={event =>
-                      onChange(slot.key, {
-                        damageValue: boundInspectionValue(
-                          event.target.value,
-                          slot
-                        ),
-                      })
-                    }
-                    onBlur={event => {
-                      if (event.target.value === '') {
-                        onChange(slot.key, { damageValue: '0' });
-                      }
-                    }}
-                  />
-
-                  <span aria-hidden="true">
-                    {slot.damageMode === 'percentage' ? '%' : 'đ'}
-                  </span>
-                </div>
-
-                <small
-                  className="rr-field-hint"
-                  id={`rr-limit-${slot.key}`}
-                >
-                  {slot.damageMode === 'percentage'
-                    ? 'Từ 0 đến 100%. Giá trị vượt giới hạn được đưa về 100%.'
-                    : limit == null
-                      ? 'Thiếu tiền cọc của hiện vật. Cần kiểm tra chi tiết đơn thuê.'
-                      : `Từ 0 đến ${money(limit)} — tiền cọc của một hiện vật.`}
-                </small>
-              </label>
-            </div>
-
-            {slot.damageMode === 'percentage' && (
-              <p className="small mt-2 mb-0">
-                Căn cứ: {money(slot.detail.compensationValuePerUnit)}
-                {' '}/ hiện vật
-                {slot.detail.compensationValueSource === 'catalog' &&
-                  ' (giá sản phẩm hiện tại; đơn cũ chưa lưu giá lúc đặt)'}.
-              </p>
-            )}
-
-            {!hasBasis && (
-              <p className="small text-muted mt-2 mb-0">
-                Chưa có giá trị sản phẩm để tính %.
-                Nhập số tiền bồi thường riêng cho món này.
-              </p>
-            )}
-
-            <label className="d-block mt-3">
-              Ghi chú cho hiện vật này
-
-              <textarea
-                className="form-control"
-                rows={2}
-                maxLength={500}
-                value={slot.note}
-                disabled={busy}
-                onChange={event =>
-                  onChange(slot.key, {
-                    note: event.target.value,
-                  })
-                }
-              />
-            </label>
-          </>
-        )}
-
-        {slot.inspectionResult && (
-          <div
-            className={
-              amount == null ? 'text-danger mt-2' : 'mt-2'
-            }
-          >
-            {amount == null
-              ? 'Nhập mức bồi thường hợp lệ.'
-              : `Bồi thường đánh giá cho món này: ${money(amount)}`}
-          </div>
-        )}
-      </section>
-    );
+    return (data?.physicalItems || [])
+      .filter(
+        item =>
+          item.status === 'handed_over' &&
+          item.itemId &&
+          String(item.detailId) === detailId
+      )
+      .map(item => ({
+        itemId: String(item.itemId),
+        itemCode: item.itemCode || String(item.itemId),
+        detailId,
+        productName: detail.name || 'Trang phục',
+        sku: detail.sku || '',
+        maxForDetail,
+        currentIssueCountForDetail,
+        hasBasis,
+        depositPerUnit: detail.depositPerUnit,
+        amountLabel:
+          detail.compensationValuePerUnit > 0
+            ? `Giá trị: ${money(detail.compensationValuePerUnit)}`
+            : detail.depositPerUnit != null
+              ? `Cọc: ${money(detail.depositPerUnit)}`
+              : '',
+        searchText: [item.itemCode, detail.name, detail.sku]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase(),
+      }));
   });
+
+  const allHaveBasis =
+    entries.length === 0 || entries.every(entry => entry.hasBasis);
+
+  const calcFixedLimit = ids => {
+    if (!ids.length) return null;
+    const deposits = ids
+      .map(id => entries.find(e => e.itemId === id)?.depositPerUnit)
+      .filter(d => Number.isSafeInteger(d) && d >= 0);
+    if (deposits.length !== ids.length) return null;
+    return Math.min(...deposits);
+  };
+
+  const damagedSlots = slots.filter(
+    slot => slot.inspectionResult === 'needs_service'
+  );
+  const missingSlots = slots.filter(
+    slot => slot.inspectionResult === 'missing'
+  );
+
+  const damagedAmounts = damagedSlots.map(inspectionAmount);
+  const damagedValid = damagedAmounts.every(val => val != null);
+  const damagedTotal = damagedValid
+    ? damagedAmounts.reduce((sum, val) => sum + val, 0)
+    : 0;
+
+  const missingAmounts = missingSlots.map(inspectionAmount);
+  const missingValid = missingAmounts.every(val => val != null);
+  const missingTotal = missingValid
+    ? missingAmounts.reduce((sum, val) => sum + val, 0)
+    : 0;
+
+  const damagedLimit =
+    draft.damagedMode === 'percentage'
+      ? 100
+      : calcFixedLimit(draft.damagedIds);
+  const missingLimit =
+    draft.missingMode === 'percentage'
+      ? 100
+      : calcFixedLimit(draft.missingIds);
+
+  const toggleIn = (field, otherField, itemId, checked) => {
+    const current = new Set((draft[field] || []).map(String));
+    const other = new Set((draft[otherField] || []).map(String));
+
+    if (checked) {
+      if (other.has(itemId)) return;
+      current.add(itemId);
+    } else {
+      current.delete(itemId);
+    }
+
+    onChange({ [field]: [...current] });
+  };
+
+  return (
+    <>
+      <InspectionCategoryBox
+        title="Sản phẩm hỏng/ cần xử lý"
+        entries={entries}
+        selectedIds={draft.damagedIds}
+        otherSelectedSet={missingSet}
+        otherLabel="Đã chọn Mất"
+        onToggleItem={(itemId, checked) =>
+          toggleIn('damagedIds', 'missingIds', itemId, checked)
+        }
+        damageMode={draft.damagedMode}
+        onDamageModeChange={mode =>
+          onChange({
+            damagedMode: mode,
+            damagedValue: '0',
+          })
+        }
+        damageValue={draft.damagedValue}
+        onDamageValueChange={value => onChange({ damagedValue: value })}
+        onDamageValueBlur={() => onChange({ damagedValue: '0' })}
+        limit={damagedLimit}
+        allowPercentage={allHaveBasis}
+        percentageLabel="Mức độ hư hỏng TB (%)"
+        fixedLabel="Bồi thường / món (VND)"
+        percentageHint="Đánh giá % hư hỏng trung bình (0–100%) áp dụng cho các sản phẩm hỏng đã tích."
+        fixedHint={
+          draft.damagedIds.length === 0
+            ? 'Tích chọn sản phẩm hỏng bên trái để áp dụng mức bồi thường.'
+            : damagedLimit == null
+              ? 'Thiếu tiền cọc của hiện vật. Cần kiểm tra chi tiết đơn thuê.'
+              : `Từ 0 đến ${money(damagedLimit)} mỗi hiện vật (theo tiền cọc nhỏ nhất trong nhóm đã chọn).`
+        }
+        basisWarning={
+          !allHaveBasis && draft.damagedMode === 'percentage'
+            ? 'Có sản phẩm chưa có giá trị để tính %. Vui lòng chuyển sang Số tiền cố định.'
+            : ''
+        }
+        note={draft.damagedNote}
+        onNoteChange={note => onChange({ damagedNote: note })}
+        notePlaceholder="Ghi chú tình trạng hỏng / cần xử lý..."
+        summaryInvalid={draft.damagedIds.length > 0 && !damagedValid}
+        summaryText={
+          draft.damagedIds.length === 0
+            ? 'Chưa tích sản phẩm hỏng (tất cả sản phẩm chưa chọn mặc định Nguyên vẹn).'
+            : !damagedValid
+              ? 'Nhập mức bồi thường hợp lệ cho nhóm sản phẩm hỏng.'
+              : `Bồi thường nhóm hỏng (${draft.damagedIds.length} món): ${money(damagedTotal)}`
+        }
+        busy={busy}
+      />
+
+      <InspectionCategoryBox
+        title="Sản phẩm Mất"
+        entries={entries}
+        selectedIds={draft.missingIds}
+        otherSelectedSet={damagedSet}
+        otherLabel="Đã chọn Hỏng"
+        onToggleItem={(itemId, checked) =>
+          toggleIn('missingIds', 'damagedIds', itemId, checked)
+        }
+        damageMode={draft.missingMode}
+        onDamageModeChange={mode =>
+          onChange({
+            missingMode: mode,
+            missingValue: mode === 'percentage' ? '100' : '0',
+          })
+        }
+        damageValue={draft.missingValue}
+        onDamageValueChange={value => onChange({ missingValue: value })}
+        onDamageValueBlur={() =>
+          onChange({
+            missingValue: draft.missingMode === 'percentage' ? '100' : '0',
+          })
+        }
+        limit={missingLimit}
+        allowPercentage={allHaveBasis}
+        percentageLabel="Mức bồi thường (%)"
+        fixedLabel="Bồi thường / món (VND)"
+        percentageHint="Phần trăm giá trị sản phẩm (0–100%) áp dụng cho các sản phẩm mất đã tích."
+        fixedHint={
+          draft.missingIds.length === 0
+            ? 'Tích chọn sản phẩm mất bên trái để tính bồi thường.'
+            : missingLimit == null
+              ? 'Thiếu tiền cọc của hiện vật. Cần kiểm tra chi tiết đơn thuê.'
+              : `Từ 0 đến ${money(missingLimit)} mỗi hiện vật (theo tiền cọc nhỏ nhất trong nhóm đã chọn).`
+        }
+        basisWarning={
+          !allHaveBasis && draft.missingMode === 'percentage'
+            ? 'Có sản phẩm chưa có giá trị để tính %. Vui lòng chuyển sang Số tiền cố định.'
+            : ''
+        }
+        note={draft.missingNote}
+        onNoteChange={note => onChange({ missingNote: note })}
+        notePlaceholder="Ghi chú sản phẩm bị mất..."
+        summaryInvalid={draft.missingIds.length > 0 && !missingValid}
+        summaryText={
+          draft.missingIds.length === 0
+            ? 'Chưa tích sản phẩm mất.'
+            : !missingValid
+              ? 'Nhập mức bồi thường hợp lệ cho nhóm sản phẩm mất.'
+              : `Bồi thường nhóm mất (${draft.missingIds.length} món): ${money(missingTotal)}`
+        }
+        busy={busy}
+      />
+    </>
+  );
 }
 
 function RentalInventoryFields({
@@ -2290,30 +2583,53 @@ function RentalDeliveryVideosBody({
     </section>
   );
 }
-function saleInspectionSlots(data, values) {
-  return (data?.salesInspection?.lines || []).flatMap(line =>
-    Array.from({ length: line.quantity }, (_, index) => {
-      const key = `sale:${line.detailId}:${index}`;
-      const value = values[key] || {};
-      const itemId = value.itemId || '';
+function saleInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
+  const damagedSet = new Set((draft?.damagedIds || []).map(String));
+
+  return (data?.salesInspection?.lines || []).flatMap(line => {
+    const qty = Math.max(0, Number(line.quantity || 0));
+    const candidates = line.candidates || [];
+    const damagedItems = candidates.filter(item =>
+      damagedSet.has(String(item.itemId))
+    );
+    const okPool = candidates.filter(
+      item => !damagedSet.has(String(item.itemId))
+    );
+    const okCount = Math.max(0, qty - damagedItems.length);
+    const chosen = [
+      ...damagedItems.map(candidate => ({
+        candidate,
+        inspectionResult: 'needs_service',
+        damageMode: draft?.damagedMode || 'percentage',
+        damageValue: draft?.damagedValue ?? '0',
+        note: draft?.damagedNote || '',
+      })),
+      ...okPool.slice(0, okCount).map(candidate => ({
+        candidate,
+        inspectionResult: 'ok',
+        damageMode: 'fixed',
+        damageValue: '0',
+        note: '',
+      })),
+    ];
+
+    return Array.from({ length: qty }, (_, index) => {
+      const picked = chosen[index];
+      const itemId = picked?.candidate ? String(picked.candidate.itemId) : '';
 
       return {
-        key,
+        key: `sale:${line.detailId}:${index}`,
         line,
         index,
         itemId,
-
-        inspectionResult: value.inspectionResult || '',
-        damageMode: value.damageMode || 'percentage',
-        damageValue: value.damageValue ?? '',
-        note: value.note || '',
-
-        candidate: line.candidates.find(
-          item => item.itemId === itemId
-        ),
+        inspectionResult: picked?.inspectionResult || 'ok',
+        damageMode: picked?.damageMode || 'percentage',
+        damageValue: picked?.damageValue ?? '0',
+        note: picked?.note || '',
+        candidate: picked?.candidate,
       };
-    })
-  );
+    });
+  });
 }
 
 function salePreviewFee(slot) {
@@ -2356,198 +2672,119 @@ function salePreviewFee(slot) {
 }
 
 function SalesInspectionFields({
+  data,
   slots,
+  draft,
   busy,
   onChange,
 }) {
-  const selected = new Set(slots.map(slot => slot.itemId).filter(Boolean));
   const money = value => Number(value || 0).toLocaleString('vi-VN') + 'đ';
+  const damagedSet = new Set((draft?.damagedIds || []).map(String));
+  const emptySet = new Set();
 
-  return slots.map(slot => {
-    const fee = salePreviewFee(slot);
-    const base = slot.candidate?.baseAmount;
-    const isDamaged = slot.inspectionResult === 'needs_service';
+  const lines = data?.salesInspection?.lines || [];
+  const entries = lines.flatMap(line => {
+    const detailId = String(line.detailId);
+    const maxForDetail = Math.max(0, Number(line.quantity || 0));
+    const candidates = line.candidates || [];
+    const currentIssueCountForDetail = candidates.filter(c =>
+      damagedSet.has(String(c.itemId))
+    ).length;
 
-    return (
-      <section
-        className="border rounded p-3 mb-3 rr-inspection-item"
-        key={slot.key}
-        aria-label={`${slot.line.name} — món ${slot.index + 1}`}
-      >
-        <h6>
-          {slot.line.name} — món {slot.index + 1}/{slot.line.quantity}
-        </h6>
-
-        <div className="small text-muted mb-2">
-          {slot.candidate?.itemCode || 'Chưa chọn hiện vật hợp lệ'}
-          {base != null && ` · Tiền hàng: ${money(base)}`}
-        </div>
-
-        <label className="d-block mb-3">
-          Mã hiện vật đã bán trong đơn
-
-          <select
-            className="form-select"
-            value={slot.itemId}
-            disabled={busy}
-            onChange={event =>
-              onChange(slot.key, {
-                itemId: event.target.value,
-                inspectionResult: '',
-                damageMode: 'percentage',
-                damageValue: '',
-                note: '',
-              })
-            }
-          >
-            <option value="">Chọn mã hiện vật trả về</option>
-            {slot.line.candidates.map(item => (
-              <option
-                key={item.itemId}
-                value={item.itemId}
-                disabled={selected.has(item.itemId) && slot.itemId !== item.itemId}
-              >
-                {item.itemCode}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="d-block mb-3">
-          Tình trạng hiện vật
-
-          <select
-            className="form-select"
-            aria-label="Tình trạng hiện vật"
-            value={slot.inspectionResult}
-            disabled={busy || !slot.candidate}
-            onChange={event =>
-              onChange(slot.key, {
-                inspectionResult: event.target.value,
-                damageValue:
-                  event.target.value === 'ok' ? '0' : '',
-              })
-            }
-          >
-            <option value="">Chọn kết quả kiểm tra</option>
-            <option value="ok">Nguyên vẹn</option>
-            <option value="needs_service">
-              Hư hỏng / cần xử lý
-            </option>
-          </select>
-        </label>
-
-        {isDamaged && (
-          <>
-            <div className="row g-3">
-              <label className="col-md-6">
-                Cách tính khấu trừ cho món này
-
-                <select
-                  className="form-select"
-                  aria-label="Cách tính khấu trừ"
-                  value={slot.damageMode}
-                  disabled={busy}
-                  onChange={event =>
-                    onChange(slot.key, {
-                      damageMode: event.target.value,
-                      damageValue: '',
-                    })
-                  }
-                >
-                  <option value="percentage">
-                    Phần trăm giá trị sản phẩm
-                  </option>
-
-                  <option value="fixed">
-                    Số tiền cố định
-                  </option>
-                </select>
-              </label>
-
-              <label className="col-md-6">
-                {slot.damageMode === 'percentage'
-                  ? 'Mức hư hỏng (%)'
-                  : 'Bồi thường đánh giá (VND)'}
-
-                <div className="rr-amount-input">
-                  <input
-                    className="form-control"
-                    aria-label={slot.damageMode === 'percentage' ? 'Mức khấu trừ (%)' : 'Mức khấu trừ (VND)'}
-                    type="number"
-                    min="0"
-                    max={
-                      slot.damageMode === 'percentage'
-                        ? 100
-                        : base ?? 0
-                    }
-                    step={
-                      slot.damageMode === 'percentage'
-                        ? '0.01'
-                        : '1'
-                    }
-                    inputMode={
-                      slot.damageMode === 'percentage' ? 'decimal' : 'numeric'
-                    }
-                    disabled={busy || base == null}
-                    value={slot.damageValue}
-                    onKeyDown={event => {
-                      if (['e', 'E', '+', '-'].includes(event.key)) {
-                        event.preventDefault();
-                      }
-                    }}
-                    onChange={event =>
-                      onChange(slot.key, {
-                        damageValue: event.target.value,
-                      })
-                    }
-                  />
-
-                  <span aria-hidden="true">
-                    {slot.damageMode === 'percentage' ? '%' : 'đ'}
-                  </span>
-                </div>
-
-                <small className="rr-field-hint">
-                  {slot.damageMode === 'percentage'
-                    ? 'Từ 0 đến 100% giá trị tiền hàng của món này.'
-                    : base == null
-                      ? 'Chọn mã hiện vật để xác định mức khấu trừ tối đa.'
-                      : `Từ 0 đến ${money(base)} — tiền hàng của một hiện vật.`}
-                </small>
-              </label>
-            </div>
-
-            <label className="d-block mt-3">
-              Ghi chú cho hiện vật này
-
-              <textarea
-                className="form-control"
-                rows={2}
-                maxLength={500}
-                placeholder="Ghi chú kiểm định"
-                disabled={busy}
-                value={slot.note}
-                onChange={event =>
-                  onChange(slot.key, {
-                    note: event.target.value,
-                  })
-                }
-              />
-            </label>
-          </>
-        )}
-
-        {slot.inspectionResult && (
-          <div className={fee == null ? 'text-danger mt-2' : 'mt-2'}>
-            {fee == null
-              ? 'Chọn mã, tình trạng và mức bồi thường hợp lệ.'
-              : `Khấu trừ: ${money(fee)} · Hoàn: ${money((base || 0) - fee)}`}
-          </div>
-        )}
-      </section>
-    );
+    return candidates.map(item => ({
+      itemId: String(item.itemId),
+      itemCode: item.itemCode || String(item.itemId),
+      detailId,
+      productName: line.name || 'Trang phục',
+      sku: '',
+      maxForDetail,
+      currentIssueCountForDetail,
+      baseAmount: item.baseAmount,
+      amountLabel: item.baseAmount != null ? `Tiền hàng: ${money(item.baseAmount)}` : '',
+      searchText: [item.itemCode, line.name]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase(),
+    }));
   });
+
+  const damagedSlots = slots.filter(
+    slot => slot.inspectionResult === 'needs_service'
+  );
+  const damagedFees = damagedSlots.map(salePreviewFee);
+  const damagedValid = damagedFees.every(val => val != null);
+  const damagedTotal = damagedValid
+    ? damagedFees.reduce((sum, val) => sum + val, 0)
+    : 0;
+
+  const calcFixedLimit = () => {
+    if (!draft.damagedIds.length) return null;
+    const bases = draft.damagedIds
+      .map(id => entries.find(e => e.itemId === id)?.baseAmount)
+      .filter(b => Number.isSafeInteger(b) && b >= 0);
+    if (bases.length !== draft.damagedIds.length) return null;
+    return Math.min(...bases);
+  };
+
+  const damagedLimit =
+    draft.damagedMode === 'percentage' ? 100 : calcFixedLimit();
+
+  return (
+    <>
+      <InspectionCategoryBox
+        title="Sản phẩm hỏng/ cần xử lý"
+        entries={entries}
+        selectedIds={draft.damagedIds}
+        otherSelectedSet={emptySet}
+        otherLabel=""
+        onToggleItem={(itemId, checked) => {
+          const next = new Set((draft.damagedIds || []).map(String));
+          if (checked) next.add(itemId);
+          else next.delete(itemId);
+          onChange({ damagedIds: [...next] });
+        }}
+        damageMode={draft.damagedMode}
+        onDamageModeChange={mode =>
+          onChange({
+            damagedMode: mode,
+            damagedValue: '0',
+          })
+        }
+        damageValue={draft.damagedValue}
+        onDamageValueChange={value => onChange({ damagedValue: value })}
+        onDamageValueBlur={() => onChange({ damagedValue: '0' })}
+        limit={damagedLimit}
+        allowPercentage
+        percentageLabel="Mức độ hư hỏng TB (%)"
+        fixedLabel="Khấu trừ / món (VND)"
+        percentageHint="Đánh giá % hư hỏng trung bình (0–100%) áp dụng cho các sản phẩm hỏng đã tích."
+        fixedHint={
+          draft.damagedIds.length === 0
+            ? 'Tích chọn sản phẩm hỏng bên trái để áp dụng mức khấu trừ.'
+            : damagedLimit == null
+              ? 'Không xác định được tiền hàng tối đa.'
+              : `Từ 0 đến ${money(damagedLimit)} mỗi hiện vật.`
+        }
+        basisWarning=""
+        note={draft.damagedNote}
+        onNoteChange={note => onChange({ damagedNote: note })}
+        notePlaceholder="Ghi chú kiểm định sản phẩm hỏng..."
+        summaryInvalid={draft.damagedIds.length > 0 && !damagedValid}
+        summaryText={
+          draft.damagedIds.length === 0
+            ? 'Chưa tích sản phẩm hỏng (tất cả sản phẩm chưa chọn mặc định Nguyên vẹn).'
+            : !damagedValid
+              ? 'Nhập mức khấu trừ hợp lệ cho nhóm sản phẩm hỏng.'
+              : `Tổng khấu trừ nhóm hỏng (${draft.damagedIds.length} món): ${money(damagedTotal)}`
+        }
+        busy={busy}
+      />
+
+      <p className="small text-muted mb-3">
+        Lưu ý: Trả hàng mua chỉ ghi nhận sản phẩm hỏng/cần xử lý (không áp dụng trạng thái mất); các mã không tích được mặc định là nguyên vẹn.
+      </p>
+    </>
+  );
 }
 function RentalReturnWorkflowBody({
   orderId,
@@ -2568,11 +2805,16 @@ function RentalReturnWorkflowBody({
   const isSale = orderType === 'sale';
 
   const [confirmed, setConfirmed] = useState(false);
-  const [inspections, setInspections] = useState({});
+  const [inspectionDraft, setInspectionDraft] = useState(
+    DEFAULT_INSPECTION_DRAFT
+  );
   const [inspectionNote, setInspectionNote] = useState('');
 
-  const slots = rentalInspectionSlots(data, inspections);
-  const saleSlots = saleInspectionSlots(data, inspections);
+  const slots = rentalInspectionSlots(data, inspectionDraft);
+  const saleSlots = saleInspectionSlots(data, inspectionDraft);
+  const hasRentalIssue =
+    inspectionDraft.damagedIds.length > 0 ||
+    inspectionDraft.missingIds.length > 0;
 
   const saleErrors = [];
 
@@ -2752,20 +2994,17 @@ function RentalReturnWorkflowBody({
     note: slot.note.trim(),
   }));
 
-  function handleSlotChange(key, patch) {
-    setInspections(previous => ({
+  function handleDraftChange(patch) {
+    setInspectionDraft(previous => ({
       ...previous,
-      [key]: {
-        ...previous[key],
-        ...patch,
-      },
+      ...patch,
     }));
 
     setConfirmed(false);
   }
 
   useEffect(() => {
-    setInspections({});
+    setInspectionDraft(DEFAULT_INSPECTION_DRAFT);
     setConfirmed(false);
     setInspectionNote('');
   }, [data?.shipment?._id]);
@@ -3121,8 +3360,7 @@ function RentalReturnWorkflowBody({
                           </h6>
 
                           <p className="small text-muted">
-                            Chọn đúng mã của món khách trả đợt này.
-                            Món chưa trả tiếp tục được giữ trong đơn thuê.
+                            Tích chọn các mã sản phẩm hỏng hoặc mất (mỗi sản phẩm chỉ thuộc 1 trạng thái). Các sản phẩm không tích mặc định là nguyên vẹn.
                           </p>
 
                           {needsInventoryLink ? (
@@ -3135,9 +3373,11 @@ function RentalReturnWorkflowBody({
                             />
                           ) : (
                             <RentalBatchInspectionFields
+                              data={data}
                               slots={slots}
+                              draft={inspectionDraft}
                               busy={busy}
-                              onChange={handleSlotChange}
+                              onChange={handleDraftChange}
                             />
                           )}
 
@@ -3152,21 +3392,23 @@ function RentalReturnWorkflowBody({
                             vẫn được giữ.
                           </p>
 
-                          <label className="d-block mt-3">
-                            Ghi chú chung của đợt trả (không bắt buộc)
+                          {hasRentalIssue && (
+                            <label className="d-block mt-3">
+                              Ghi chú chung của đợt trả (không bắt buộc)
 
-                            <textarea
-                              className="form-control"
-                              rows={2}
-                              maxLength={500}
-                              value={inspectionNote}
-                              disabled={busy}
-                              onChange={event => {
-                                setInspectionNote(event.target.value);
-                                setConfirmed(false);
-                              }}
-                            />
-                          </label>
+                              <textarea
+                                className="form-control"
+                                rows={2}
+                                maxLength={500}
+                                value={inspectionNote}
+                                disabled={busy}
+                                onChange={event => {
+                                  setInspectionNote(event.target.value);
+                                  setConfirmed(false);
+                                }}
+                              />
+                            </label>
+                          )}
                         </div>
                       )}
 
@@ -3174,14 +3416,16 @@ function RentalReturnWorkflowBody({
                         <section className="border rounded p-3 mb-3">
                           <h6>Nghiệm thu {saleSlots.length} hiện vật trả hàng mua</h6>
                           <p className="small text-muted">
-                            Chọn đúng mã hiện vật khách trả và ghi nhận tình trạng từng món.
-                            Tiền khấu trừ được tính trên tiền hàng thực trả của món đó.
+                            Tích chọn các mã sản phẩm hỏng/cần xử lý và đánh giá % hư hỏng trung bình.
+                            Tiền khấu trừ được tính trên tiền hàng thực trả của từng món.
                           </p>
 
                           <SalesInspectionFields
+                            data={data}
                             slots={saleSlots}
+                            draft={inspectionDraft}
                             busy={busy}
-                            onChange={handleSlotChange}
+                            onChange={handleDraftChange}
                           />
 
                           {saleErrors.length === 0 && (
@@ -3273,7 +3517,7 @@ function RentalReturnWorkflowBody({
                               : api.complete(orderId, {
                                 shipmentId: data.shipment._id,
                                 inspections: inspectionRows,
-                                note: inspectionNote.trim(),
+                                note: hasRentalIssue ? inspectionNote.trim() : '',
                               })
                           );
 
@@ -3284,7 +3528,7 @@ function RentalReturnWorkflowBody({
                             payload?.status === 'partially_returned'
                           ) {
                             setConfirmed(false);
-                            setInspections({});
+                            setInspectionDraft(DEFAULT_INSPECTION_DRAFT);
                             setInspectionNote('');
 
                             setBatchNotice(

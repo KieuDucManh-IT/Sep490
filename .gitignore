@@ -69,5 +69,6 @@ frontend/dist/
 Report-3_Software Requirement Specification (3).docx
 backend/src/jobs/cleanupAuditLogJob.js
 backend/src/jobs/unlockExpiredAccountsJob.js
+backend/tests/security/
 scratch/
 

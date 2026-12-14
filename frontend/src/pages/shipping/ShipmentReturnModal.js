@@ -2019,7 +2019,13 @@ function RentalInventoryFields({
   setInspections,
   embedded = false,
 }) {
-  const [codes, setCodes] = useState({});
+  const [selectedByDetail, setSelectedByDetail] = useState({});
+  const [filters, setFilters] = useState({});
+
+  useEffect(() => {
+    setSelectedByDetail({});
+    setFilters({});
+  }, [orderId]);
 
   if (!data?.canManage || data.completed) return null;
 
@@ -2043,23 +2049,92 @@ function RentalInventoryFields({
     ) &&
     items.some(item => item.status === 'assigned');
 
-  const codesFor = detail =>
-    codes[detail.detailId] ??
-    itemsFor(detail.detailId)
-      .map(item => item.itemCode)
-      .join(', ');
-
   const canEditSelection =
     ['renting', 'overdue', 'partially_returned'].includes(data.rentalStatus) ||
     data.canSelectInventory !== false;
   const showSelectionForm = canEditSelection && (needsLink || needsHandover);
 
+  const getLockedCodes = detailId =>
+    itemsFor(detailId)
+      .map(item => item.itemCode)
+      .filter(Boolean);
+
+  const getSelected = detailId => {
+    const locked = getLockedCodes(detailId);
+    const chosen = selectedByDetail[detailId] || [];
+    return [...new Set([...locked, ...chosen])];
+  };
+
+  const setDetailCodes = (detailId, nextCodes) => {
+    const locked = getLockedCodes(detailId);
+    const lockedSet = new Set(locked);
+    const selectable = nextCodes
+      .map(c => c.trim())
+      .filter(c => c && !lockedSet.has(c));
+    setSelectedByDetail(prev => ({
+      ...prev,
+      [detailId]: [...new Set(selectable)],
+    }));
+  };
+
+  const toggleCode = (detailId, code) => {
+    if (getLockedCodes(detailId).includes(code)) return;
+    const current = getSelected(detailId);
+    if (current.includes(code)) {
+      setDetailCodes(detailId, current.filter(item => item !== code));
+    } else {
+      setDetailCodes(detailId, [...current, code]);
+    }
+  };
+
+  const getPoolForDetail = detail => {
+    const currentAssigned = itemsFor(detail.detailId)
+      .map(item => ({ itemId: item.itemId, itemCode: item.itemCode }));
+    const available = detail.availableItems || [];
+    const seen = new Set();
+    const pool = [];
+    for (const entry of [...currentAssigned, ...available]) {
+      if (entry?.itemCode && !seen.has(entry.itemCode)) {
+        seen.add(entry.itemCode);
+        pool.push(entry);
+      }
+    }
+    return pool;
+  };
+
+  const handleQuickSelect = detail => {
+    const current = getSelected(detail.detailId);
+    const locked = getLockedCodes(detail.detailId);
+    const pool = getPoolForDetail(detail);
+    if (current.length >= detail.quantity) {
+      const keep = [
+        ...locked,
+        ...current.filter(c => !locked.includes(c)).slice(0, Math.max(0, detail.quantity - locked.length)),
+      ];
+      setDetailCodes(detail.detailId, keep);
+      return;
+    }
+    const existingSet = new Set(current);
+    const needed = detail.quantity - current.length;
+    const additions = pool
+      .filter(item => !existingSet.has(item.itemCode))
+      .slice(0, needed)
+      .map(item => item.itemCode);
+    setDetailCodes(detail.detailId, [...current, ...additions]);
+  };
+
+  const handleSelectAllAvailable = detail => {
+    const pool = getPoolForDetail(detail);
+    setDetailCodes(detail.detailId, pool.map(item => item.itemCode));
+  };
+
+  const handleClearDetail = detailId => {
+    setDetailCodes(detailId, []);
+  };
+
   const assignments = details.map(detail => ({
     detailId: detail.detailId,
-    itemCodes: codesFor(detail)
-      .split(',')
-      .map(code => code.trim())
-      .filter(Boolean),
+    itemCodes: getSelected(detail.detailId),
   }));
   const allCodes = assignments.flatMap(row => row.itemCodes);
   const duplicate = new Set(allCodes).size !== allCodes.length;
@@ -2078,50 +2153,166 @@ function RentalInventoryFields({
     <section
       className={
         embedded
-          ? ''
-          : 'border rounded p-3 mb-3'
+          ? 'rr-inv-section'
+          : 'border rounded p-3 mb-3 rr-inv-section'
       }
     >
       {!embedded && (
-        <h6>Hiện vật của đơn thuê</h6>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h6 className="mb-0">Hiện vật của đơn thuê</h6>
+        </div>
       )}
 
       {showSelectionForm ? (
         <>
-          <p>
-            Nhập mã từng hiện vật thực tế đã đóng/giao cho
-            khách. Dùng mã hiện vật trong kho, không dùng
-            SKU; ngăn cách các mã bằng dấu phẩy.
+          <p className="text-muted small mb-3">
+            Chọn đúng itemCode hiện vật đã đóng/giao cho khách (bấm chọn nhanh hoặc tích từng mã bên dưới).
           </p>
 
-          {details.map(detail => (
-            <label
-              key={detail.detailId}
-              className="d-block mb-2"
-            >
-              {detail.name ? `${detail.name} · ` : ''}{detail.sku} — {detail.quantity} hiện vật
+          {details.map(detail => {
+            const locked = getLockedCodes(detail.detailId);
+            const lockedSet = new Set(locked);
+            const selected = getSelected(detail.detailId);
+            const selectableCount = selected.filter(code => !lockedSet.has(code)).length;
+            const pool = getPoolForDetail(detail);
+            const query = (filters[detail.detailId] || '').trim().toLowerCase();
+            const filteredPool = query
+              ? pool.filter(item => item.itemCode.toLowerCase().includes(query))
+              : pool;
+            const selectedSet = new Set(selected);
+            const countExact = selected.length === detail.quantity;
+            const countOver = selected.length > detail.quantity;
 
-              <input
-                className="form-control"
-                value={codesFor(detail)}
-                placeholder="Nhập itemCode"
-                disabled={busy}
-                onChange={event =>
-                  setCodes(previous => ({
-                    ...previous,
-                    [detail.detailId]: event.target.value,
-                  }))
-                }
-              />
-            </label>
-          ))}
+            return (
+              <div key={detail.detailId} className="rr-inv-card mb-3">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div>
+                    <strong>{detail.name || 'Trang phục'}</strong>
+                    {detail.sku ? <span className="text-muted"> · {detail.sku}</span> : null}
+                  </div>
+                  <span
+                    className={`rr-inv-count ${
+                      countExact ? 'is-ready' : countOver ? 'is-over' : ''
+                    }`}
+                  >
+                    Đã chọn: {selected.length} / {detail.quantity}
+                  </span>
+                </div>
+
+                {selected.length > 0 && (
+                  <div className="rr-inv-selected-box" aria-label="Danh sách mã đang chọn">
+                    {selected.map(code => {
+                      const isLocked = lockedSet.has(code);
+                      return (
+                        <span key={code} className="rr-inv-selected-tag">
+                          <span>{code}</span>
+                          {!isLocked && (
+                            <button
+                              type="button"
+                              className="rr-inv-remove"
+                              aria-label={`Xóa mã ${code}`}
+                              title={`Xóa ${code}`}
+                              disabled={busy}
+                              onClick={() => toggleCode(detail.detailId, code)}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {pool.length > 0 ? (
+                  <>
+                    <div className="rr-inv-toolbar">
+                      <button
+                        type="button"
+                        className="rr-inv-btn rr-inv-btn-primary"
+                        disabled={busy}
+                        onClick={() => handleQuickSelect(detail)}
+                      >
+                        Chọn nhanh đủ {detail.quantity} mã
+                      </button>
+                      {pool.length <= detail.quantity && (
+                        <button
+                          type="button"
+                          className="rr-inv-btn"
+                          disabled={busy}
+                          onClick={() => handleSelectAllAvailable(detail)}
+                        >
+                          Tích hết ({pool.length})
+                        </button>
+                      )}
+                      {selectableCount > 0 && (
+                        <button
+                          type="button"
+                          className="rr-inv-btn"
+                          disabled={busy}
+                          onClick={() => handleClearDetail(detail.detailId)}
+                        >
+                          Bỏ chọn tất cả
+                        </button>
+                      )}
+                      <input
+                        type="search"
+                        className="form-control rr-inv-search"
+                        placeholder="Lọc nhanh itemCode..."
+                        disabled={busy}
+                        value={filters[detail.detailId] || ''}
+                        onChange={event =>
+                          setFilters(prev => ({ ...prev, [detail.detailId]: event.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="rr-inv-grid">
+                      {filteredPool.length > 0 ? (
+                        filteredPool.map(item => {
+                          const checked = selectedSet.has(item.itemCode);
+                          const isLocked = lockedSet.has(item.itemCode);
+                          return (
+                            <label
+                              key={item.itemId || item.itemCode}
+                              className={`rr-inv-chip ${checked ? 'is-checked' : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={busy || isLocked}
+                                onChange={() => toggleCode(detail.detailId, item.itemCode)}
+                              />
+                              <span title={item.itemCode}>{item.itemCode}</span>
+                            </label>
+                          );
+                        })
+                      ) : (
+                        <span className="small text-muted">Không có mã nào khớp từ khóa lọc.</span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="small text-muted mb-0">
+                    Không có hiện vật khả dụng trong kho chi nhánh cho sản phẩm này.
+                  </p>
+                )}
+
+                {countOver && (
+                  <p className="small text-danger mt-1 mb-0">
+                    Đang chọn thừa {selected.length - detail.quantity} mã, vui lòng bấm × để bỏ bớt.
+                  </p>
+                )}
+              </div>
+            );
+          })}
 
           {duplicate && <p role="alert" className="text-danger">Mã hiện vật bị trùng trong đơn.</p>}
-          {!complete && <p className="small text-muted">Nhập đủ số lượng hiện vật cho từng dòng sản phẩm.</p>}
+          {!complete && <p className="small text-muted">Chọn đủ số lượng hiện vật cho từng dòng sản phẩm.</p>}
 
           <button
             type="button"
-            className="btn btn-outline-primary"
+            className="rr-inv-btn rr-inv-btn-submit"
             disabled={busy || duplicate || !complete}
             onClick={() =>
               run(() =>

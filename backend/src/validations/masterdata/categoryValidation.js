@@ -8,13 +8,5 @@ const rules = {
   isDeleted: { label: 'Đã xóa', type: 'boolean' },
 };
 
-// Danh mục phẳng nên loại cha và cấp không còn dùng, client cũ gửi lên thì bỏ qua
-const IGNORED_FIELDS = ['parentCategoryId', 'type'];
-
-const withoutIgnored = (payload) => {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
-  return Object.fromEntries(Object.entries(payload).filter(([key]) => !IGNORED_FIELDS.includes(key)));
-};
-
 // Kiểm dữ liệu tạo hoặc sửa loại sản phẩm
-export const validateCategory = (payload, current) => validateInput(withoutIgnored(payload), current, fields, rules);
+export const validateCategory = (payload, current) => validateInput(payload, current, fields, rules);

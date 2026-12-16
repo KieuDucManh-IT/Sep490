@@ -10,9 +10,12 @@ import './slipCreateModal.css';
  * @param {string} props.branchName chi nhánh đang chọn trên thanh điều hướng ('' nếu chưa có)
  * @param {React.ReactNode} props.summary tổng kết ở chân modal
  * @param {string} [props.error] lỗi của lần gửi gần nhất
+ * @param {React.ComponentType} [props.icon] icon của dải nơi nhận (mặc định Store)
+ * @param {string} [props.missingText] chữ hiện khi chưa có nơi nhận
  */
 export default function SlipCreateModal({
   show, title, description, branchName, branchLabel, error, summary, submitText, canSubmit, busy, onSubmit, onHide, children,
+  icon: Icon = Store, missingText = 'chưa chọn chi nhánh trên thanh điều hướng',
 }) {
   return (
     <Modal show={show} onHide={onHide} size="xl" centered scrollable backdrop="static" keyboard={false} aria-labelledby="slip-create-title">
@@ -24,8 +27,8 @@ export default function SlipCreateModal({
       </Modal.Header>
       <Modal.Body className="slip-create-body">
         <div className={`slip-create-branch ${branchName ? '' : 'is-missing'}`}>
-          <Store size={18} aria-hidden="true" />
-          <span>{branchLabel}: <strong>{branchName || 'chưa chọn chi nhánh trên thanh điều hướng'}</strong></span>
+          <Icon size={18} aria-hidden="true" />
+          <span>{branchLabel}: <strong>{branchName || missingText}</strong></span>
         </div>
         {error && <div className="wm-error" role="alert">{error}</div>}
         {children}

@@ -7,7 +7,9 @@ import usePagedList from '../shared/usePagedList';
 import SlipListToolbar, { statusOptionsFrom } from '../shared/SlipListToolbar';
 import { codeAndName, formatDateTime, isConflict } from '../shared/slipHelpers';
 import stockAdjustmentService from '../../../services/warehouse/stockAdjustmentService';
-import { ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { ADJUSTMENT_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import AdjustmentDetailModal, { formatChange } from './AdjustmentDetailModal';
 
@@ -122,10 +124,10 @@ export default function WarehouseAdjustmentPage() {
             </thead>
             <tbody>
               {list.loading && (
-                <tr className="wm-loading-row"><td colSpan="8">Đang tải phiếu điều chỉnh...</td></tr>
+                <TableLoadingRows colSpan={8} />
               )}
               {!list.loading && list.items.map((row) => (
-                <tr key={row._id}>
+                <tr key={row._id} {...clickableRow(() => open(row._id))}>
                   <td><strong>{row.adjustmentCode}</strong></td>
                   <td>{codeAndName(row.locationId)}</td>
                   <td>{row.reason}</td>
@@ -134,7 +136,7 @@ export default function WarehouseAdjustmentPage() {
                   <td><StatusBadge status={row.status} labels={ADJUSTMENT_STATUS_LABELS} /></td>
                   <td>{formatDateTime(row.createdAt)}</td>
                   <td>
-                    <Button size="sm" variant="outline-secondary" onClick={() => open(row._id)}>Chi tiết</Button>
+                    <Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => open(row._id))}>Mở phiếu</Button>
                   </td>
                 </tr>
               ))}

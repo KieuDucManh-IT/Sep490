@@ -32,19 +32,6 @@
   border: 1.5px solid #1c1917;
 }
 
-/* Sidebar mới (shop-sidebar) đặt trong layout cũ wm-layout: trên mobile wm-layout xếp dọc,
-   nên sidebar không được cao 100vh và dính đầu trang. */
-@media (max-width: 760px) {
-  .wm-layout > .shop-sidebar {
-    position: relative;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: auto;
-    max-height: 60vh;
-  }
-}
-
 /* ---------- PageHeader ---------- */
 .wh-page-header {
   display: flex;
@@ -377,4 +364,160 @@
   min-height: 0;
   max-height: 100%;
   overflow: hidden;
+}
+
+/* ---------- Nút dùng chung của phân hệ kho ---------- */
+/* index.css bỏ viền và nền của mọi button, nên vùng kho đặt lại kiểu nút ở đây.
+   :where giữ độ ưu tiên thấp để các nút có kiểu riêng (tab, phân trang, icon...) vẫn giữ kiểu của chúng. */
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor)
+  button:where(:not(.btn, .btn-close, .wm-icon-button, .slip-create-remove, .wm-tree-toggle, .wm-logout-button,
+    .wm-inventory-receipt-heading, .wh-discrepancy-badge-button, .wm-toggle-button, .wm-modal-close, .wm-tab-button)),
+.wm-primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #202020;
+  border-radius: 8px;
+  background: #202020;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button.secondary {
+  border-color: #d0d5dd;
+  background: #fff;
+  color: #333;
+}
+
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button.secondary:hover:not(:disabled) {
+  border-color: #b9b4a8;
+  background: #f6f5f1;
+}
+
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button.danger:not(.wm-icon-button) {
+  border-color: #e7b4b0;
+  background: #fff;
+  color: #a12620;
+}
+
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button.danger:not(.wm-icon-button):hover:not(:disabled) {
+  background: #fdf1f0;
+}
+
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Nút nhỏ trong ô bảng */
+:where(.wh-scope, body.wh-body .modal, .wm-crud-modal, .wm-variant-editor) button.wm-button-sm {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.wm-button-sm svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* Nút icon vuông thu / mở */
+.wm-toggle-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+}
+
+.wm-toggle-button:hover {
+  background: #f6f5f1;
+}
+
+/* Mã món dạng liên kết mở lịch sử món */
+.wm-code-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5d4b1e;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wm-code-link:hover {
+  text-decoration: underline;
+}
+
+/* Dòng bảng bấm được để mở phiếu */
+.wm-clickable-row {
+  cursor: pointer;
+}
+
+.wm-clickable-row:hover > td {
+  background: #fbf9f2;
+}
+
+.wm-clickable-row:focus-visible {
+  outline: 2px solid #9b8244;
+  outline-offset: -2px;
+}
+
+/* Dòng giữ chỗ khi bảng đang tải */
+.wm-skeleton-row > td {
+  height: 44px;
+  padding: 0 12px;
+}
+
+.wm-skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eeece6 0%, #f7f6f2 50%, #eeece6 100%);
+  background-size: 200% 100%;
+  animation: wm-skeleton-shine 1.4s ease-in-out infinite;
+}
+
+@keyframes wm-skeleton-shine {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-skeleton {
+    animation: none;
+  }
+}
+
+/* Ô không xuống dòng: số, ngày, mã phiếu, nút */
+.wm-table-wrap td.wm-nowrap,
+.wm-table-wrap th.wm-nowrap,
+.wm-table-wrap td:has(> button) {
+  white-space: nowrap;
+}
+
+/* Ghi chú cách đọc số tồn trên bảng tồn kho */
+.wm-stock-legend {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #e8e1cd;
+  border-radius: 8px;
+  background: #fbf9f2;
+  color: #554b32;
+  font-size: 12px;
+  line-height: 1.5;
 }

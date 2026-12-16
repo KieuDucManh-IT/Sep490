@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Form, Modal, Nav } from 'react-bootstrap';
+import { Button, Form, Modal } from 'react-bootstrap';
+import { RefreshCw } from 'lucide-react';
 import WarehouseSidebar from '../../components/WarehouseSidebar';
 import {
   DISPOSAL_METHOD_LABELS as METHOD_LABELS,
@@ -16,6 +17,8 @@ import '../../styles/ShopDashboard.css';
 import '../../styles/WarehouseManager.css';
 import '../../styles/WarehouseShared.css';
 import '../../styles/WarehouseUx.css';
+import useWarehouseScope from './shared/useWarehouseScope';
+import { PageHeader, StatusBadge, TableLoadingRows } from '../../components/warehouse';
 
 
 const idOf = (value) => String(value?._id || value || '');
@@ -39,10 +42,6 @@ function ItemCell({ item }) {
       {(variant?.size || variant?.color) && <span>{[variant.size, variant.color].filter(Boolean).join(' / ')}</span>}
     </div>
   </div>;
-}
-
-function StatusBadge({ status, map }) {
-  return <span className={`wm-status-badge status-${status}`}>{label(map, status)}</span>;
 }
 
 function ModalError({ message }) {
@@ -334,6 +333,7 @@ function DetailModal({ record, onHide }) {
 }
 
 export default function WarehouseMaintenancePage({ mode = 'manager' }) {
+  useWarehouseScope();
   const manager = mode === 'manager';
   const [tab, setTab] = useState(manager ? 'candidates' : 'records');
   const [candidates, setCandidates] = useState([]);
@@ -403,7 +403,7 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
     done('Đã hủy phiếu giặt/sửa. Món hàng quay về trạng thái trước đó.');
   };
 
-  const loadingRow = (span) => <tr className="wm-loading-row"><td colSpan={span}>Đang tải dữ liệu...</td></tr>;
+  const loadingRow = (span) => <TableLoadingRows colSpan={span} />;
   const emptyRow = (span, text) => <tr><td colSpan={span} className="wm-empty-state">{text}</td></tr>;
 
   const candidateTable = <>
@@ -445,7 +445,7 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
           <td>{label(TYPE_LABELS, row.maintenanceType)}</td>
           <td>{row.issueDescription}</td>
           {manager && <td>{row.assignedTo?.FullName || row.assignedTo?.Email || '—'}</td>}
-          <td><StatusBadge status={row.status} map={RECORD_STATUS_LABELS} /></td>
+          <td><StatusBadge status={row.status} labels={RECORD_STATUS_LABELS} fallback="Không xác định" /></td>
           <td>{row.repairResult ? label(RESULT_LABELS, row.repairResult) : '—'}{row.status === 'completed' && <div className="wm-row-summary"><span>Chi phí: {money(row.cost)}</span></div>}</td>
           <td><div className="wm-actions">
             <button type="button" className="secondary" onClick={() => setDialog({ kind: 'detail', row })}>Chi tiết</button>
@@ -479,24 +479,25 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
 
   return <div className="shop-dashboard-layout wh-layout">
     <WarehouseSidebar mode={mode} />
-    <main className="shop-main-content wh-main">
-      <header className="wm-header">
-        <div>
-          <span>KHO TỔNG</span>
-          <h1>{manager ? 'Giặt / sửa / thanh lý' : 'Giặt / sửa được giao'}</h1>
-        </div>
-        <button type="button" className="wm-refresh-button" disabled={loading} onClick={load}>Tải lại</button>
-      </header>
+    <main className="shop-main-content wh-main wh-scope">
+      <PageHeader
+        eyebrow="KHO TỔNG / GIẶT SỬA"
+        title={manager ? 'Giặt / sửa / thanh lý' : 'Giặt / sửa được giao'}
+        actions={<button type="button" className="secondary" disabled={loading} onClick={load}><RefreshCw size={16} />Tải lại</button>}
+      />
 
       {error && <div className="wm-error">{error}</div>}
       {notice && <div className="alert alert-success py-2">{notice}</div>}
 
       <section className="wm-panel">
-        {manager && <Nav variant="tabs" activeKey={tab} onSelect={(key) => setTab(key)} className="mb-3">
-          <Nav.Item><Nav.Link eventKey="candidates">Cần xử lý ({candidates.length})</Nav.Link></Nav.Item>
-          <Nav.Item><Nav.Link eventKey="records">Phiếu giặt/sửa</Nav.Link></Nav.Item>
-          <Nav.Item><Nav.Link eventKey="disposals">Chờ duyệt thanh lý ({disposals.length})</Nav.Link></Nav.Item>
-        </Nav>}
+        {manager && <div className="wm-stock-tabs" role="tablist">
+          {[
+            ['candidates', `Cần xử lý (${candidates.length})`],
+            ['records', 'Phiếu giặt/sửa'],
+            ['disposals', `Chờ duyệt thanh lý (${disposals.length})`],
+          ].map(([key, text]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
+            className={`wm-tab-button ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{text}</button>)}
+        </div>}
         {manager && tab === 'candidates' && candidateTable}
         {(!manager || tab === 'records') && recordTable}
         {manager && tab === 'disposals' && disposalTable}

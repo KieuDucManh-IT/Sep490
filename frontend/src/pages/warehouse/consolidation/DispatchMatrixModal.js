@@ -64,9 +64,9 @@ function ConfirmStep({ text, button, needReason, busy, onConfirm, onBack }) {
     {needReason && <textarea className="form-control mb-2" rows="2" maxLength={500} value={reason}
       placeholder="Lý do (bắt buộc)" aria-label="Lý do" onChange={(event) => setReason(event.target.value)} />}
     <div className="d-flex flex-wrap gap-2">
-      <button type="button" className="danger" disabled={busy || (needReason && !reason.trim())}
+      <button type="button" className="danger wm-button-sm" disabled={busy || (needReason && !reason.trim())}
         onClick={() => onConfirm(reason.trim())}>{button}</button>
-      <button type="button" className="secondary" disabled={busy} onClick={onBack}>Quay lại</button>
+      <button type="button" className="secondary wm-button-sm" disabled={busy} onClick={onBack}>Quay lại</button>
     </div>
   </Alert>;
 }

@@ -190,11 +190,11 @@ function PickEditor({ transfer, storages = [], fromStore = false, busy, onAction
           {shelves.map((storage) => <option key={storage._id} value={storage._id}>{storage.code} · {storage.name}</option>)}
         </select>}
         <input aria-label="Số món lấy" type="number" min={partial ? '0' : '1'} value={row.quantity} onChange={(event) => updateRow(line._id, index, { quantity: event.target.value })} />
-        <button className="secondary" type="button" onClick={() => openPicker(line, row, index)}>Đổi món</button>
-        {rows.length > 1 && <button className="danger" type="button" onClick={() => removeRow(line._id, index)}>Xóa</button>}
+        <button className="secondary wm-button-sm" type="button" onClick={() => openPicker(line, row, index)}>Đổi món</button>
+        {rows.length > 1 && <button className="danger wm-button-sm" type="button" onClick={() => removeRow(line._id, index)}>Xóa</button>}
         <div style={{ gridColumn: '1 / -1' }}>{renderRowItems(row)}</div>
       </div>)}
-      {!fromStore && <button className="secondary" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>}
+      {!fromStore && <button className="secondary wm-button-sm" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>}
       <small>Đã phân bổ: {allocated}/{line.quantityApproved} món</small>
     </div>;
   };

@@ -158,7 +158,9 @@ export const getIndividualItemDetails = async ({
   locationId, storageId, variantId, productId, itemLevel = 'variant', availableOnly = false, statuses,
 }) => {
   if (!mongoose.isValidObjectId(locationId)) throw invalid('Kho/cửa hàng không hợp lệ.');
-  if (storageId && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) {
+  // storageId = 'all': mọi vị trí trong kho / cửa hàng (xem món theo biến thể)
+  const allStorages = storageId === 'all';
+  if (storageId && !allStorages && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) {
     throw invalid('Vị trí lưu trữ không hợp lệ.');
   }
   if (!['product', 'variant'].includes(itemLevel)) throw invalid('Cấp mặt hàng không hợp lệ.');
@@ -180,7 +182,9 @@ export const getIndividualItemDetails = async ({
   if (wanted.length) status = { $in: wanted };
   if (onlyAvailable) status = 'available';
   const query = { locationId, variantId: { $in: variantIds }, status };
-  if (storageId === 'none' || !storageId) query.storageId = null;
+  if (allStorages) {
+    // không lọc theo vị trí
+  } else if (storageId === 'none' || !storageId) query.storageId = null;
   else {
     const storageLocations = await StorageLocation.find({ locationId }).select('_id parentStorageId').lean();
     const storageById = new Map(storageLocations.map((storage) => [String(storage._id), storage]));

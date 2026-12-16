@@ -93,7 +93,7 @@ export default function PickChecklist({ transfer, fromStore = false, busy, onAct
               {!fromStore && <td>{row.shelfCode || '—'}</td>}
               <td><strong>{row.itemCode}</strong></td>
               <td>{lineName(row.line)}</td>
-              <td><button type="button" className="secondary" disabled={busy} onClick={() => openSwap(row)}>Đổi món</button></td>
+              <td><button type="button" className="secondary wm-button-sm" disabled={busy} onClick={() => openSwap(row)}>Đổi món</button></td>
             </tr>
             {swapping?.itemId === row.itemId && <tr>
               <td colSpan={fromStore ? 4 : 5}>
@@ -104,8 +104,8 @@ export default function PickChecklist({ transfer, fromStore = false, busy, onAct
                   </select>
                   <input aria-label="Ghi chú đổi món" maxLength={500} placeholder="Ghi chú (không bắt buộc)"
                     value={note} onChange={(event) => setNote(event.target.value)} />
-                  <button type="button" disabled={busy} onClick={swap}>Xác nhận đổi</button>
-                  <button type="button" className="secondary" onClick={() => setSwapping(null)}>Thôi</button>
+                  <button type="button" className="wm-button-sm" disabled={busy} onClick={swap}>Xác nhận đổi</button>
+                  <button type="button" className="secondary wm-button-sm" onClick={() => setSwapping(null)}>Thôi</button>
                 </div>
               </td>
             </tr>}

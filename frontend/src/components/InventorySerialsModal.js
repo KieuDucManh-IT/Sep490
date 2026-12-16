@@ -24,6 +24,9 @@ function loadDetails(item, statuses) {
   });
 }
 
+// Vị trí của món: mã kệ, chi nhánh không chia kệ thì để trống
+const storageText = (serial) => serial.storageId?.code || '—';
+
 /** Gom các món hàng theo dòng phiếu nhập đã nhập chúng vào kho. */
 function groupByReceipt(serials) {
   return Object.values(serials.reduce((grouped, serial) => {
@@ -56,7 +59,7 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) 
         <div className="wm-table-wrap">
           <table>
             <thead>
-              <tr><th>Biến thể</th><th>Mã hàng</th><th>Serial</th><th>Trạng thái</th></tr>
+              <tr><th>Biến thể</th><th>Mã hàng</th><th>Vị trí</th><th>Trạng thái</th></tr>
             </thead>
             <tbody>
               {items.map((serial) => (
@@ -64,14 +67,14 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) 
                   <td>{[serial.variantId?.sku, serial.variantId?.size, serial.variantId?.color].filter(Boolean).join(' · ')}</td>
                   <td>
                     {onItemClick ? (
-                      <button type="button" className="wm-text-button" onClick={() => onItemClick(serial)}>{serial.itemCode}</button>
+                      <button type="button" className="wm-code-link" onClick={() => onItemClick(serial)}>{serial.itemCode}</button>
                     ) : serial.itemCode}
                   </td>
-                  <td>{serial.serialNumber || 'Chưa ghi serial'}</td>
+                  <td>{storageText(serial)}</td>
                   <td>
                     {labelOf(ITEM_STATUS_LABELS, serial.status, serial.status)}
                     {onNeedsService && serial.status === 'available' && (
-                      <button type="button" className="wm-text-button d-block" onClick={() => onNeedsService(serial)}>Báo cần xử lý</button>
+                      <button type="button" className="danger wm-button-sm mt-1" onClick={() => onNeedsService(serial)}>Báo cần xử lý</button>
                     )}
                     {serial.soldOrder?.orderCode && <small className="d-block text-muted">Đơn bán {serial.soldOrder.orderCode}</small>}
                     {serial.status === 'reserved' && serial.heldBy && (
@@ -89,7 +92,7 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) 
 }
 
 /**
- * Danh sách món hàng (mã hàng / serial) tại một dòng báo cáo tồn, gom theo dòng phiếu nhập.
+ * Danh sách mã hàng tại một dòng báo cáo tồn, gom theo dòng phiếu nhập.
  * Dùng chung cho báo cáo tồn kho tổng và tồn chi nhánh (`item.branchId`).
  * `onItemClick` (tùy chọn): mã hàng thành nút để mở chi tiết / lịch sử mã hàng.
  * `onNeedsService` (tùy chọn, phía chi nhánh): món đang sẵn sàng có nút "Báo cần xử lý".

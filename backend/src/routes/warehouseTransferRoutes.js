@@ -12,6 +12,7 @@ import {
   getTransferPickCandidates,
   getTransferPickSuggestion,
   saveTransferPick,
+  swapTransferItem,
   receiveTransfer,
   shipTransfer,
   cancelTransfer,
@@ -46,6 +47,11 @@ router.post(
   '/:id/pick',
   requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
   saveTransferPick,
+);
+router.post(
+  '/:id/pick-swap',
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
+  swapTransferItem,
 );
 router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequest);
 router.post('/:id/source-decision', requireRoles('branch_manager'), decideSourceTransfer);

@@ -13,6 +13,7 @@ import {
 } from '../../validations/warehouse/stockDiscrepancyValidation.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
 import { moveItem, moveItems } from './itemStateService.js';
+import { refillOrderHolds } from './orderStockService.js';
 import { makeCode } from './shared/codes.js';
 import { appError } from './shared/errors.js';
 import { isBranchManager, isWarehouseManagerOrAdmin } from './shared/roles.js';
@@ -290,6 +291,8 @@ const restockFoundGoods = async ({ discrepancy, data, picked, user, session }) =
     createdBy: user._id,
   };
   await restoreFoundItems({ itemIds: picked.itemIds, location, storageId, movementBase, session });
+  // Món tìm thấy nhập về chi nhánh thì giữ cho đơn thuê đang chờ (TASK-032 B5)
+  if (!central) await refillOrderHolds({ locationId: location._id, variantIds: [discrepancy.variantId] }, session);
 };
 
 // Quản lý kho kết luận hàng thiếu, có thể kết luận nhiều lần

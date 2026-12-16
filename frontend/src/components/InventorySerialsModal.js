@@ -7,10 +7,10 @@ import '../styles/WarehouseManager.css';
 const NO_RECEIPT_KEY = 'no-receipt';
 const receiptKeyOf = (serial) => String(serial.inboundReceiptDetail?._id || NO_RECEIPT_KEY);
 
-/** Bộ lọc trạng thái: mặc định chỉ món đang trong kho; các trạng thái đã rời kho xem riêng (TASK-016 C4). */
+// Mặc định chỉ món đang trong kho; món đang thuê, đang chuyển và đã rời kho thì xem riêng
 const STATUS_FILTERS = [
   { value: '', label: 'Đang trong kho' },
-  ...HIDDEN_ITEM_STATUSES.map((status) => ({ value: status, label: ITEM_STATUS_LABELS[status] })),
+  ...['renting', 'in_transit', ...HIDDEN_ITEM_STATUSES].map((status) => ({ value: status, label: ITEM_STATUS_LABELS[status] })),
 ];
 
 function loadDetails(item, statuses) {
@@ -74,6 +74,9 @@ function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) 
                       <button type="button" className="wm-text-button d-block" onClick={() => onNeedsService(serial)}>Báo cần xử lý</button>
                     )}
                     {serial.soldOrder?.orderCode && <small className="d-block text-muted">Đơn bán {serial.soldOrder.orderCode}</small>}
+                    {serial.status === 'reserved' && serial.heldBy && (
+                      <small className="d-block text-muted">Giữ cho: {serial.heldBy.label} {serial.heldBy.code || ''}</small>
+                    )}
                   </td>
                 </tr>
               ))}

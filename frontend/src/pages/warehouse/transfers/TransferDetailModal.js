@@ -37,12 +37,12 @@ const waitingDispatch = (transfer) => isReplenishmentRequest(transfer)
 function guidanceFor(mode, transfer, outgoing) {
   const { status } = transfer;
   if (outgoing && status === 'requested') return 'Kiểm hàng tại cửa hàng, nhập số giao được từng dòng rồi xác nhận. Giao ít hơn hoặc từ chối thì ghi lý do để kho tổng điều phối lại.';
-  if (outgoing && status === 'approved') return 'Lấy hàng tại cửa hàng cho chi nhánh nhận, lưu phân bổ rồi xác nhận xuất.';
+  if (outgoing && status === 'approved') return 'Món đã được giữ sẵn khi duyệt: lấy theo danh sách, tích đủ rồi xác nhận, sau đó xuất.';
   if (outgoing && status === 'preparing') return 'Kiểm lại hàng đã soạn rồi xác nhận xuất sang chi nhánh nhận.';
   if (outgoing) return '';
   if (mode === 'warehouse' && waitingDispatch(transfer)) return 'Bấm "Điều phối" để chia yêu cầu cho kho tổng, chi nhánh khác hoặc nhập NCC.';
   if (mode === 'branch' && waitingDispatch(transfer)) return 'Yêu cầu đang chờ kho tổng điều phối nơi lấy hàng.';
-  if (mode === 'staff' && status === 'approved') return 'Bấm "Lấy theo gợi ý" để điền sẵn kệ và món, sửa nếu cần rồi lưu phân bổ.';
+  if (mode === 'staff' && status === 'approved') return 'Món đã được giữ sẵn theo kệ: đi lấy theo danh sách, tích đủ rồi xác nhận. Dòng còn thiếu thì soạn bù bằng "Lấy theo gợi ý".';
   if (mode === 'staff' && status === 'preparing') return 'Rà soát phân bổ trước khi xác nhận xuất hàng khỏi kho tổng.';
   if (mode === 'branch' && RECEIVING_STATUSES.includes(status)) return 'Mặc định mọi món đã xuất là Đạt; chỉ đánh dấu món cần xử lý hoặc mất rồi xác nhận.';
   return '';

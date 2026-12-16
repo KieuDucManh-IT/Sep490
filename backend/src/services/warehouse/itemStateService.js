@@ -8,6 +8,7 @@ import { StockMovement as StockMovementModel } from '../../models/warehouse/inve
 import {
   assertBalanceInvariant, bucketOf, computeBalanceDeltas, idOf, mergeBalanceDeltas,
 } from './itemBalanceRules.js';
+import { HELD_BY_TYPES } from '../../models/warehouse/inventory/InventoryItem.js';
 import { itemCodePattern, nextItemCodesFrom } from './itemCodeRules.js';
 import { appError } from './shared/errors.js';
 
@@ -21,6 +22,13 @@ const stateOf = (item) => ({
 });
 
 const sameId = (a, b) => idOf(a) === idOf(b);
+
+// Chuẩn hóa người giữ món, thiếu loại hoặc id thì coi như không truyền
+const heldByOf = (value) => {
+  if (!value?.type || !value?.id) return null;
+  if (!HELD_BY_TYPES.includes(value.type)) throw new Error(`heldBy.type không hợp lệ: ${value.type}.`);
+  return { type: value.type, id: value.id?._id ?? value.id };
+};
 
 // Truyền model vào để lúc test thay được bằng model giả
 export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRentingColumn } = {}) => {
@@ -55,8 +63,9 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
 
   // Đổi trạng thái hoặc vị trí của nhiều món một lúc
   // Món phải được đọc trong cùng session, vừa bị người khác đổi thì báo lỗi
-  // warehouseHold là 1 khi phiếu kho bắt đầu giữ món, là -1 khi nhả ra
-  // Hàng khách đặt không dùng warehouseHold, có thể cộng trừ thêm bằng adjustments
+  // hold (tên cũ warehouseHold) là 1 khi bắt đầu giữ món, là -1 khi nhả ra, dùng cho cả phiếu kho lẫn đơn
+  // Chuyển món sang reserved phải truyền heldBy để biết giữ cho ai, rời reserved thì tự bỏ heldBy
+  // Các thay đổi không gắn với món nào (giữ theo số của đơn) thì cộng trừ thêm bằng adjustments
   const moveItems = async (items, changes = {}, session, { adjustments = [] } = {}) => {
     requireSession(session);
     const list = (items || []).filter(Boolean);
@@ -73,18 +82,32 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
       if (change.storageId !== undefined) after.storageId = change.storageId || null;
       bucketOf(after.status);
       const $set = {};
+      const $unset = {};
       if (after.status !== before.status) $set.status = after.status;
       if (!sameId(after.locationId, before.locationId)) $set.locationId = after.locationId;
       if (!sameId(after.storageId, before.storageId)) $set.storageId = after.storageId;
+      const heldBy = heldByOf(change.heldBy);
+      if (after.status === 'reserved') {
+        // Lỗi lập trình chứ không phải lỗi người dùng nên ném Error thường
+        if (before.status !== 'reserved' && !heldBy) {
+          throw new Error(`moveItems: chuyển món ${item.itemCode || item._id} sang reserved phải truyền heldBy.`);
+        }
+        if (heldBy) $set.heldBy = heldBy;
+      } else if (before.status === 'reserved' || item.heldBy) {
+        $unset.heldBy = '';
+      }
       befores.push(before);
       afters.push(after);
-      holds.push(change.warehouseHold || 0);
-      writes.push({ item, before, $set });
+      holds.push(change.hold ?? change.warehouseHold ?? 0);
+      writes.push({ item, before, $set, $unset });
     }
     const deltas = mergeBalanceDeltas(computeBalanceDeltas(befores, afters, holds), adjustments);
 
-    for (const { item, before, $set } of writes) {
-      if (!Object.keys($set).length) continue;
+    for (const { item, before, $set, $unset } of writes) {
+      if (!Object.keys($set).length && !Object.keys($unset).length) continue;
+      const update = {};
+      if (Object.keys($set).length) update.$set = $set;
+      if (Object.keys($unset).length) update.$unset = $unset;
       const result = await InventoryItem.updateOne(
         {
           _id: item._id,
@@ -92,7 +115,7 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
           locationId: before.locationId,
           storageId: before.storageId ?? null,
         },
-        { $set },
+        update,
         { session, runValidators: true },
       );
       if ((result?.matchedCount ?? result?.n ?? 0) !== 1) {
@@ -102,6 +125,8 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
         );
       }
       for (const field of STATE_FIELDS) if (field in $set) item[field] = $set[field];
+      if ('heldBy' in $set) item.heldBy = $set.heldBy;
+      if ('heldBy' in $unset) item.heldBy = null;
     }
     await applyDeltas(deltas, session);
     return list;

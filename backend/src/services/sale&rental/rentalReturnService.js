@@ -23,6 +23,7 @@ import {
 } from '../shipping/shipmentHelpers.js';
 import {
   returnItems,
+  refillOrderHolds,
   closeReservations,
   releaseReserved,
   aggregateLines,
@@ -1757,6 +1758,14 @@ export async function completeSimulatedReturn(
       })),
       session
     );
+
+    // Món trả tốt về available: giữ ngay cho đơn thuê đang chờ ở chi nhánh để không bị bán mất (TASK-032 B5)
+    await refillOrderHolds({
+      locationId: order.locationId,
+      variantIds: entries
+        .filter(entry => entry.inspectionResult === 'ok')
+        .map(entry => entry.item.variantId),
+    }, session);
 
     await RentalReturnDetail.insertMany(
       entries.map(entry => ({

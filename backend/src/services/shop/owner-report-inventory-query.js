@@ -33,6 +33,9 @@ export function ownerInventoryPipeline(scope, kind) {
       ...Object.fromEntries(FIELDS.map((field) => [field, { $sum: { $cond: [{ $and: [{ $eq: ['$documents', 1] }, { $eq: ['$invalid', 0] }] }, `$${field}`, 0] } }])) } }];
 }
 
+// Món đã rời hệ thống (bán, thanh lý, mất) không tính vào tồn, cũng không phải dữ liệu lỗi
+const LEFT_STOCK_STATUSES = ['sold', 'disposed', 'lost'];
+
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
 function itemCounts(rows) {
   const counts = Object.fromEntries(['available', 'reserved', 'renting', 'maintenance', 'unavailable', 'in_transit'].map((field) => [field, 0]));
@@ -41,7 +44,7 @@ function itemCounts(rows) {
     if (!safe(row.count) || !safe(row.invalid)) throw failure();
     if (row.invalid) bad = true;
     if (Object.hasOwn(counts, row._id.status)) counts[row._id.status] += row.count;
-    else if (!['sold', 'disposed'].includes(row._id.status)) bad = true;
+    else if (!LEFT_STOCK_STATUSES.includes(row._id.status)) bad = true;
   }
   return { counts, bad };
 }

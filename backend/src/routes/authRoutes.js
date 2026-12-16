@@ -19,7 +19,7 @@ import multer from "multer";
 
 import { authMiddleware } from "../middlewares/errorMiddleware.js";
 
-import authRequestMiddleware from "../middlewares/authRequestMiddleware.js";
+import authRequestMiddleware, { isOriginAllowed } from "../middlewares/authRequestMiddleware.js";
 
 const router = express.Router();
 
@@ -97,10 +97,8 @@ const avatarUpload = multer({
 });
 
 function avatarRequestMiddleware(req, res, next) {
-  const allowedOrigin =
-    process.env.FRONTEND_URL || "http://localhost:3000";
-
-  if (req.get("Origin") !== allowedOrigin) {
+  const origin = req.get("Origin");
+  if (!isOriginAllowed(origin)) {
     return res.status(403).json({
       message: "Nguồn yêu cầu không được phép",
     });

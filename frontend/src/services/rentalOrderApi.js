@@ -6,8 +6,8 @@
  */
 
 const getApiBaseUrl = () => {
-  const envUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
-  return envUrl.replace(/\/+$/, '');
+  const raw = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
 const getAuthHeaders = () => {
@@ -148,7 +148,7 @@ export async function cancelRentalOrder(orderId, cancelReason) {
  * @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-009
  */
 export async function submitRentalDispute(orderId, { reason, description, evidenceImages = [] }) {
-  const API_BASE = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').replace(/\/+$/, '');
+  const API_BASE = getApiBaseUrl();
   const url = `${API_BASE}/rental-disputes/orders/${orderId}/claim`;
 
   const headers = { 'Content-Type': 'application/json' };

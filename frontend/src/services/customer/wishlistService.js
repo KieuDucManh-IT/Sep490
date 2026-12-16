@@ -14,10 +14,9 @@
 
 export const GUEST_WISHLIST_KEY = 'vestora_guest_wishlist';
 
-// Helper lấy API base URL chuẩn
+// Helper lấy API base URL chuẩn (truy cập trực tiếp process.env.REACT_APP_API_URL để Webpack DefinePlugin thay thế khi build)
 export const getApiBase = () => {
-  const envUrl = typeof process !== 'undefined' && process.env && process.env.REACT_APP_API_URL;
-  const rawBase = (envUrl || 'http://localhost:5000').trim();
+  const rawBase = (process.env.REACT_APP_API_URL || 'http://localhost:5000').trim();
   return rawBase.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 };
 

@@ -111,13 +111,16 @@ function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady 
       headers: connectHeaders,
     });
 
-    connectReq.on("error", finishError);
+    connectReq.on("error", (err) => {
+      err.message = `[Proxy CONNECT] ${err.message}`;
+      finishError(err);
+    });
 
     connectReq.on("connect", (res, socket, head) => {
       tunnelSocket = socket;
       if (res.statusCode !== 200) {
         finishError(
-          new Error(`Proxy CONNECT thất bại với mã ${res.statusCode}`)
+          new Error(`[Proxy CONNECT] thất bại với mã ${res.statusCode}`)
         );
         return;
       }
@@ -167,7 +170,10 @@ function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady 
         }
       );
 
-      targetReq.on("error", finishError);
+      targetReq.on("error", (err) => {
+        err.message = `[Proxy Target] ${err.message}`;
+        finishError(err);
+      });
       if (body !== undefined) {
         targetReq.write(body);
       }
@@ -280,6 +286,7 @@ async function payoutRequest(path, body, idempotencyKey, deadline) {
       error.payoutNotCreated = true;
     }
 
+    error.viaProxy = Boolean(getPayoutProxyUrl());
     error.operation = creating ? "CREATE" : "LOOKUP";
     throw error;
   }

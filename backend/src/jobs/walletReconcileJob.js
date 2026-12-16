@@ -14,6 +14,41 @@ const ACTIVE = [
   "review",
 ];
 
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/**
+ * Tính khoảng giãn cách (ms) cho lần đối soát nền tiếp theo để tránh lặp vô hạn làm cạn quota proxy.
+ * Trả về `null` nếu giao dịch `review` đã quá 24 giờ (ngừng poll tự động, vẫn cho phép user sync thủ công).
+ */
+export function nextReconcileDelayMs(transaction, result, now = Date.now()) {
+  const effective = result || transaction;
+  const status = effective?.status;
+
+  if (status === "queued" || status === "submitting") {
+    return 30 * 1000;
+  }
+
+  const anchor = effective?.submittedAt || effective?.createdAt || transaction?.createdAt;
+  const anchorMs = anchor ? new Date(anchor).getTime() : now;
+  const ageMs = Number.isFinite(anchorMs) ? Math.max(0, now - anchorMs) : 0;
+
+  // Giao dịch review hoặc lỗi tra cứu (!result): giãn dần theo tuổi giao dịch.
+  if (!result || status === "review") {
+    if (ageMs < 5 * MINUTE_MS) return MINUTE_MS;
+    if (ageMs < 30 * MINUTE_MS) return 5 * MINUTE_MS;
+    if (ageMs < 2 * HOUR_MS) return 15 * MINUTE_MS;
+    if (ageMs < 24 * HOUR_MS) return HOUR_MS;
+    return null;
+  }
+
+  // Giao dịch pending / processing bình thường: ưu tiên 30s đầu, sau 10 phút giãn dần.
+  if (ageMs < 10 * MINUTE_MS) return 30 * 1000;
+  if (ageMs < HOUR_MS) return 5 * MINUTE_MS;
+  if (ageMs < 24 * HOUR_MS) return 15 * MINUTE_MS;
+  return HOUR_MS;
+}
+
 export function startWalletReconcileJob() {
   let running = false;
   let expiring = false;
@@ -41,7 +76,7 @@ export function startWalletReconcileJob() {
         {
           transactionType: { $in: ["top_up", "withdraw"] },
           status: { $in: ACTIVE },
-          nextCheckAt: { $lte: new Date() },
+          nextCheckAt: { $ne: null, $lte: new Date() },
         },
         {
           $set: {
@@ -70,11 +105,8 @@ export function startWalletReconcileJob() {
           );
         }
       } finally {
-        const delay = !result || result.status === "review"
-          ? 60000
-          : transaction.transactionType === "top_up"
-            ? 30000
-            : 30000;
+        const delay = nextReconcileDelayMs(transaction, result);
+        const nextCheckAt = delay === null ? null : new Date(Date.now() + delay);
 
         await WalletTransaction.updateOne(
           {
@@ -84,7 +116,7 @@ export function startWalletReconcileJob() {
           },
           {
             $set: {
-              nextCheckAt: new Date(Date.now() + delay),
+              nextCheckAt,
             },
           }
         );

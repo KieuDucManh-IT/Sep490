@@ -5,8 +5,8 @@ import apiClient from './api';
  */
 
 const getApiBaseUrl = () => {
-  const envUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
-  return envUrl.replace(/\/+$/, '');
+  const raw = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
 const getAuthHeaders = () => {

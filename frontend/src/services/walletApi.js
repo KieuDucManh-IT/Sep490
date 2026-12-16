@@ -1,6 +1,20 @@
-const API_URL = (
+const rawApiUrl = (
   process.env.REACT_APP_API_URL || "http://localhost:5001/api"
-).replace(/\/$/, "");
+).trim().replace(/\/+$/, "");
+const API_URL = rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`;
+
+function getWalletHeaders(method) {
+  const headers = method === "GET" ? {} : { "Content-Type": "application/json" };
+  try {
+    const token = localStorage.getItem("token");
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return headers;
+}
 
 export async function walletRequest(path = "", options = {}) {
   const { method = "GET", body } = options;
@@ -15,9 +29,7 @@ export async function walletRequest(path = "", options = {}) {
       credentials: "include",
       cache: "no-store",
       signal: controller.signal,
-      headers: method === "GET"
-        ? {}
-        : { "Content-Type": "application/json" },
+      headers: getWalletHeaders(method),
       ...(method === "GET"
         ? {}
         : { body: JSON.stringify(body || {}) }),

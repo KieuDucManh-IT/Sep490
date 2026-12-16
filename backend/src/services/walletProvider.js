@@ -106,6 +106,7 @@ function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady 
     connectReq = proxyTransport.request({
       hostname: parsed.hostname,
       port: proxyPort,
+      ...(isHttpsProxy ? { servername: parsed.hostname } : {}),
       method: "CONNECT",
       path: `${PAYOS_PAYOUT_HOST}:443`,
       headers: connectHeaders,

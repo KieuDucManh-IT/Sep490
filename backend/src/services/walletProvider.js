@@ -1,4 +1,9 @@
+import http from "node:http";
+import https from "node:https";
 import { PayOS } from "@payos/node";
+
+const PAYOS_PAYOUT_HOST = "api-merchant.payos.vn";
+const PAYOUT_TIMEOUT_MS = 15000;
 
 let collectClient;
 let payoutClient;
@@ -40,6 +45,139 @@ export function checkPayoutConfig() {
   getPayoutClient();
 }
 
+function getPayoutProxyUrl() {
+  return (
+    process.env.PAYOS_PAYOUT_PROXY_URL ||
+    process.env.FIXIE_URL ||
+    ""
+  ).trim();
+}
+
+/**
+ * Gửi HTTPS request tới api-merchant.payos.vn thông qua HTTP/HTTPS CONNECT proxy (như Fixie)
+ * để giữ cố định địa chỉ IP gọi ra mà không cần thêm dependency ngoài.
+ */
+function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady }) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let connectReq = null;
+    let targetReq = null;
+    let tunnelSocket = null;
+
+    const finishError = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      connectReq?.destroy();
+      targetReq?.destroy();
+      tunnelSocket?.destroy();
+      reject(err);
+    };
+
+    const timer = setTimeout(() => {
+      finishError(
+        Object.assign(new Error("Yêu cầu qua proxy bị quá thời gian chờ"), {
+          name: "TimeoutError",
+        })
+      );
+    }, PAYOUT_TIMEOUT_MS);
+
+    let parsed;
+    try {
+      parsed = new URL(proxyUrl);
+    } catch {
+      finishError(new Error("PAYOS_PAYOUT_PROXY_URL / FIXIE_URL không hợp lệ"));
+      return;
+    }
+
+    const isHttpsProxy = parsed.protocol === "https:";
+    const proxyTransport = isHttpsProxy ? https : http;
+    const proxyPort = parsed.port ? Number(parsed.port) : (isHttpsProxy ? 443 : 80);
+
+    const connectHeaders = {
+      Host: `${PAYOS_PAYOUT_HOST}:443`,
+    };
+    if (parsed.username || parsed.password) {
+      const user = decodeURIComponent(parsed.username);
+      const pass = decodeURIComponent(parsed.password);
+      connectHeaders["Proxy-Authorization"] = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
+    }
+
+    connectReq = proxyTransport.request({
+      hostname: parsed.hostname,
+      port: proxyPort,
+      method: "CONNECT",
+      path: `${PAYOS_PAYOUT_HOST}:443`,
+      headers: connectHeaders,
+    });
+
+    connectReq.on("error", finishError);
+
+    connectReq.on("connect", (res, socket, head) => {
+      tunnelSocket = socket;
+      if (res.statusCode !== 200) {
+        finishError(
+          new Error(`Proxy CONNECT thất bại với mã ${res.statusCode}`)
+        );
+        return;
+      }
+
+      if (head?.length) {
+        socket.unshift(head);
+      }
+
+      onTunnelReady?.();
+
+      const requestHeaders = { ...headers };
+      if (body !== undefined) {
+        requestHeaders["Content-Length"] = Buffer.byteLength(body, "utf8");
+      }
+
+      targetReq = https.request(
+        {
+          hostname: PAYOS_PAYOUT_HOST,
+          port: 443,
+          servername: PAYOS_PAYOUT_HOST,
+          path,
+          method,
+          headers: requestHeaders,
+          socket,
+          agent: false,
+        },
+        (targetRes) => {
+          const chunks = [];
+          targetRes.on("data", (chunk) => chunks.push(chunk));
+          targetRes.on("end", () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            const rawText = Buffer.concat(chunks).toString("utf8");
+            let data = null;
+            try {
+              data = rawText ? JSON.parse(rawText) : null;
+            } catch {
+              data = null;
+            }
+            resolve({
+              ok: targetRes.statusCode >= 200 && targetRes.statusCode < 300,
+              status: targetRes.statusCode,
+              data,
+            });
+          });
+        }
+      );
+
+      targetReq.on("error", finishError);
+      if (body !== undefined) {
+        targetReq.write(body);
+      }
+      targetReq.end();
+    });
+
+    connectReq.end();
+  });
+}
+
 async function payoutRequest(path, body, idempotencyKey, deadline) {
   const creating = Boolean(body);
   let requestStarted = false;
@@ -79,36 +217,57 @@ async function payoutRequest(path, body, idempotencyKey, deadline) {
       }
     }
 
-    requestStarted = true;
+    const proxyUrl = getPayoutProxyUrl();
+    let status;
+    let ok;
+    let data;
 
-    const response = await fetch(
-      `https://api-merchant.payos.vn${path}`,
-      {
+    if (proxyUrl) {
+      const proxied = await requestViaProxy({
+        proxyUrl,
+        path,
         method: creating ? "POST" : "GET",
         headers,
-        ...(creating ? { body: payload } : {}),
-        signal: AbortSignal.timeout(15000),
-      }
-    );
+        body: payload,
+        onTunnelReady: () => {
+          requestStarted = true;
+        },
+      });
+      ok = proxied.ok;
+      status = proxied.status;
+      data = proxied.data;
+    } else {
+      requestStarted = true;
+      const response = await fetch(
+        `https://${PAYOS_PAYOUT_HOST}${path}`,
+        {
+          method: creating ? "POST" : "GET",
+          headers,
+          ...(creating ? { body: payload } : {}),
+          signal: AbortSignal.timeout(PAYOUT_TIMEOUT_MS),
+        }
+      );
+      ok = response.ok;
+      status = response.status;
+      data = await response.json().catch(() => null);
+    }
 
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok || data?.code !== "00") {
+    if (!ok || data?.code !== "00") {
       const error = new Error(
         data?.desc || "Phản hồi payOS không hợp lệ"
       );
 
-      error.httpStatus = response.status;
+      error.httpStatus = status;
       error.providerCode = data?.code;
 
-      error.publicMessage = [401, 403].includes(response.status)
+      error.publicMessage = [401, 403].includes(status)
         ? "Dịch vụ chuyển tiền từ chối kết nối của hệ thống."
         : "Chưa xác minh được kết quả từ dịch vụ chuyển tiền.";
 
       // GET bị 403 không được coi là tạo lệnh thất bại.
       error.payoutNotCreated =
         creating &&
-        [401, 403].includes(response.status) &&
+        [401, 403].includes(status) &&
         data?.code !== "00";
 
       throw error;

@@ -77,6 +77,7 @@ export const splitReturnItemIds = (detail) => {
 // Món thay đổi thế nào khi chi nhánh gửi hàng đi
 export const dispatchChangeOf = (item) => ({
   status: 'in_transit',
+  storageId: null,
   warehouseHold: item.status === 'reserved' ? -1 : 0,
 });
 

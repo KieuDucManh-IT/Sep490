@@ -4,7 +4,9 @@ import inventoryLocationService from '../../../services/warehouse/inventoryLocat
 import storageLocationService from '../../../services/warehouse/storageLocationService';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 import stockRelocationService from '../../../services/warehouse/stockRelocationService';
-import { ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { RELOCATION_STATUS_LABELS, RELOCATION_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
 import usePagedList from '../shared/usePagedList';
@@ -79,9 +81,9 @@ function RelocationTable({ list, onOpen }) {
           </tr>
         </thead>
         <tbody>
-          {list.loading && <tr className="wm-loading-row"><td colSpan="8">Đang tải phiếu di chuyển hàng...</td></tr>}
+          {list.loading && <TableLoadingRows colSpan={8} />}
           {!list.loading && list.items.map((row) => (
-            <tr key={row._id}>
+            <tr key={row._id} {...clickableRow(() => onOpen(row._id))}>
               <td><strong>{row.relocationCode}</strong></td>
               <td>{labelOf(RELOCATION_TYPE_LABELS, row.operationType, 'Di chuyển hàng')}</td>
               <td>{row.assignedStaffId?.FullName || '—'}</td>
@@ -89,7 +91,7 @@ function RelocationTable({ list, onOpen }) {
               <td>{row.totalQuantity ?? 0}</td>
               <td><StatusBadge status={row.status} labels={RELOCATION_STATUS_LABELS} fallback={row.status} /></td>
               <td>{formatDateTime(row.createdAt)}</td>
-              <td><Button size="sm" variant="outline-secondary" onClick={() => onOpen(row._id)}>Chi tiết</Button></td>
+              <td><Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => onOpen(row._id))}>Mở phiếu</Button></td>
             </tr>
           ))}
         </tbody>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PackageCheck } from 'lucide-react';
+import { AlertTriangle, PackageCheck } from 'lucide-react';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import { DISCREPANCY_CHANGED_EVENT } from '../../../services/warehouse/stockDiscrepancyService';
 import { ItemReceiptModal, defaultReceipt, receiptCounts } from '../../../components/warehouse';
@@ -49,8 +49,8 @@ export default function ReceivePanel({ transfer, busy, onAction, cancelButton })
     const counts = receiptCounts(receipt[line._id], (line.itemIds || []).length);
     return <div>
       <small className="wm-stock-subline mt-0">Đạt {counts.good} · Cần xử lý {counts.damaged} · Mất {counts.missing}</small>
-      <button type="button" className="wm-text-button p-0" onClick={() => setPickerLineId(line._id)}>
-        Đánh dấu món cần xử lý / mất
+      <button type="button" className="secondary wm-button-sm mt-1" onClick={() => setPickerLineId(line._id)}>
+        <AlertTriangle /> Đánh dấu món cần xử lý / mất
       </button>
     </div>;
   };

@@ -32,6 +32,11 @@ const idOf = (value) => String(value?._id ?? value ?? '');
 const sameId = (left, right) => idOf(left) === idOf(right);
 const skip = (reason) => ({ outcome: OUTCOMES.SKIPPED, skippedReason: reason });
 
+// Món giữ cho đơn khách thì kiểm kê không tự nhả, phải đổi món ở đơn trước
+const ORDER_HOLDS = Object.freeze(['sale', 'rental']);
+const heldForOrder = (item) => item.status === 'reserved' && ORDER_HOLDS.includes(item.heldBy?.type);
+const ORDER_HOLD_REASON = 'Món đang giữ cho đơn khách (bán / thuê); đổi món ở đơn trước rồi mới xử lý.';
+
 // Lưu lại thông tin món lúc bắt đầu kiểm
 export const snapshotOf = (item) => ({
   statusAtStart: item.status,
@@ -58,6 +63,7 @@ const planPresent = ({ result, item, from, target }) => {
   const moved = !sameId(target, from);
   const base = { fromStorageId: from, toStorageId: target, moved };
   if (result === 'needs_service') {
+    if (heldForOrder(item)) return skip(ORDER_HOLD_REASON);
     if (item.status === 'available') {
       return {
         ...base,
@@ -78,7 +84,7 @@ const planPresent = ({ result, item, from, target }) => {
   }
   if (!moved) return { ...base, outcome: OUTCOMES.UNCHANGED, change: null };
   if (item.status === 'reserved') {
-    return skip('Món đang được giữ cho phiếu di chuyển kệ nên không chuyển kệ được; xử lý phiếu đó trước.');
+    return skip('Món đang được giữ cho phiếu kho hoặc đơn hàng nên không chuyển kệ được; xử lý phiếu / đơn đó trước.');
   }
   return { ...base, outcome: OUTCOMES.RELOCATED, change: { storageId: target } };
 };
@@ -87,8 +93,10 @@ const planNotFound = (item, from) => {
   if (item.status === 'maintenance') {
     return skip('Món đang có phiếu giặt/sửa; hủy hoặc hoàn tất phiếu đó trước khi ghi mất.');
   }
+  if (heldForOrder(item)) return skip(ORDER_HOLD_REASON);
   const base = { outcome: OUTCOMES.LOST, fromStorageId: from, toStorageId: null, moved: false, movement: -1 };
   if (item.status === 'reserved') {
+
     return { ...base, releaseHold: true, change: { status: 'lost', warehouseHold: -1 } };
   }
   return { ...base, change: { status: 'lost' } };

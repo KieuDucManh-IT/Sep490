@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import productVariantService from '../services/masterdata/productVariantService';
+import { TableLoadingRows } from './warehouse';
 import '../styles/WarehouseManager.css';
 
 const idOf = (value) => String(value?._id || value || '');
@@ -63,7 +64,7 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
       {error && <div className="wm-error">{error}</div>}
       <div className="wm-variant-toolbar"><p>{variants.length} biến thể</p>{!readOnly && <button type="button" className="wm-primary-button" onClick={() => openEditor('create')}>+ Thêm biến thể</button>}</div>
       <div className="wm-table-wrap"><table><thead><tr><th>SKU</th><th>Màu</th><th>Kích thước</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-        {loading ? <tr><td colSpan="5">Đang tải...</td></tr> : variants.length ? variants.map((variant) => <tr key={variant._id}><td><strong>{variant.sku}</strong></td><td>{variant.color || '—'}</td><td>{variant.size || '—'}</td><td>{variant.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</td><td className="wm-actions"><button type="button" className="secondary" onClick={() => openEditor('view', variant)}>Xem</button>{!readOnly && <><button type="button" className="secondary" onClick={() => openEditor('edit', variant)}>Sửa</button><button type="button" className="danger" onClick={() => setConfirmDelete(variant)}>Xóa</button></>}</td></tr>) : <tr><td colSpan="5">Sản phẩm chưa có biến thể.</td></tr>}
+        {loading ? <TableLoadingRows colSpan={5} /> : variants.length ? variants.map((variant) => <tr key={variant._id}><td><strong>{variant.sku}</strong></td><td>{variant.color || '—'}</td><td>{variant.size || '—'}</td><td>{variant.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</td><td className="wm-actions"><button type="button" className="secondary" onClick={() => openEditor('view', variant)}>Xem</button>{!readOnly && <><button type="button" className="secondary" onClick={() => openEditor('edit', variant)}>Sửa</button><button type="button" className="danger" onClick={() => setConfirmDelete(variant)}>Xóa</button></>}</td></tr>) : <tr><td colSpan="5">Sản phẩm chưa có biến thể.</td></tr>}
       </tbody></table></div>
       <footer className="wm-modal-footer"><button type="button" className="secondary" onClick={onClose}>Đóng</button></footer>
     </section>

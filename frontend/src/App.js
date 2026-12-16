@@ -43,7 +43,6 @@ import BranchSettingsPage from './pages/branch/BranchSettingsPage';
 import BranchInventoryPage from './pages/branch/BranchInventoryPage.js';
 
 // 4. Role Warehouse Manager (UC-15..UC-28)
-import WarehouseModerationPage from './pages/warehouse/WarehouseModerationPage';
 import WarehouseManagerPage from './pages/warehouse/WarehouseManagerPage';
 import WarehousePlaceholderPage from './pages/warehouse/WarehousePlaceholderPage';
 import ForceChangePasswordModal from './components/ForceChangePasswordModal';
@@ -305,14 +304,6 @@ function App() {
           }
         />
         <Route
-          path="/warehouse/moderation"
-          element={
-            <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN']}>
-              <WarehouseModerationPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/warehousestaff"
           element={<Navigate to="/warehousestaff/inbound-receipts" replace />}
         />
@@ -443,14 +434,6 @@ function App() {
           element={<Navigate to="/admin/accounts" replace />}
         />
         <Route
-          path="/admin/moderation"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN', 'WAREHOUSE_MANAGER']}>
-              <WarehouseModerationPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/admin/disputes"
           element={
             <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -498,7 +481,6 @@ function App() {
 
         <Route path="/ops/shops" element={<Navigate to="/owner/branches" replace />} />
         <Route path="/ops/manage-shops" element={<Navigate to="/owner/branches" replace />} />
-        <Route path="/ops/moderation" element={<Navigate to="/warehouse/moderation" replace />} />
         <Route path="/ops/disputes" element={<Navigate to="/owner/disputes" replace />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />

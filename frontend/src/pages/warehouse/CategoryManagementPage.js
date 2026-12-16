@@ -6,6 +6,8 @@ import categoryService from '../../services/masterdata/categoryService';
 import '../../styles/ShopDashboard.css';
 import '../../styles/WarehouseManager.css';
 import '../../styles/WarehouseShared.css';
+import useWarehouseScope from './shared/useWarehouseScope';
+import { ConfirmModal, PageHeader, TableLoadingRows } from '../../components/warehouse';
 
 // Danh mục phẳng: mỗi loại một dòng, sản phẩm gắn được nhiều loại bất kỳ
 const config = { service: 'categories', title: 'Loại sản phẩm', defaults: { status: 'active' }, fields: [
@@ -15,6 +17,7 @@ const config = { service: 'categories', title: 'Loại sản phẩm', defaults: 
 ] };
 
 export default function CategoryManagementPage() {
+  useWarehouseScope();
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
@@ -45,22 +48,22 @@ export default function CategoryManagementPage() {
     setModal(null);
     await load();
   };
-  const remove = async (row) => {
-    if (!window.confirm(`Xóa loại “${row.name}”?`)) return;
-    try { await categoryService.remove(row._id); await load(); }
-    catch (removeError) { setError(removeError.message); }
+  const [confirmRemove, setConfirmRemove] = useState(null);
+  // Lỗi ném ra để ConfirmModal giữ mở và hiện lỗi
+  const remove = async () => {
+    await categoryService.remove(confirmRemove._id);
+    setConfirmRemove(null);
+    await load();
   };
 
-  return <div className="shop-dashboard-layout wh-layout"><WarehouseSidebar /><main className="shop-main-content wh-main">
-    <header className="wm-header">
-      <div>
-        <span>KHO TỔNG / DANH MỤC DÙNG CHUNG</span>
-        <h1>Loại sản phẩm</h1>
-        <p>Danh sách loại sản phẩm. Một sản phẩm có thể gắn nhiều loại.</p>
-      </div>
-      <button type="button" className="wm-primary-button"
-        onClick={() => setModal({ mode: 'create', record: { status: 'active' } })}>+ Thêm loại</button>
-    </header>
+  return <div className="shop-dashboard-layout wh-layout"><WarehouseSidebar /><main className="shop-main-content wh-main wh-scope">
+    <PageHeader
+      eyebrow="KHO TỔNG / DANH MỤC"
+      title="Loại sản phẩm"
+      description="Danh sách loại sản phẩm. Một sản phẩm có thể gắn nhiều loại."
+      actions={<button type="button" className="wm-primary-button"
+        onClick={() => setModal({ mode: 'create', record: { status: 'active' } })}>+ Thêm loại</button>}
+    />
     {error && <div className="wm-error">{error}</div>}
     <section className="wm-panel wm-list-panel">
       <div className="wm-list-toolbar">
@@ -72,7 +75,7 @@ export default function CategoryManagementPage() {
       <div className="wm-table-wrap"><table>
         <thead><tr><th>Tên loại</th><th>Mô tả</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>
-          {loading && <tr className="wm-loading-row"><td colSpan="4">Đang tải danh mục...</td></tr>}
+          {loading && <TableLoadingRows colSpan={4} />}
           {!loading && !visibleRows.length && <tr><td colSpan="4">Chưa có loại phù hợp.</td></tr>}
           {!loading && visibleRows.map((row) => <tr key={row._id}>
             <td><strong>{row.name}</strong></td>
@@ -83,7 +86,7 @@ export default function CategoryManagementPage() {
                 <Eye size={14} />Xem</button>
               <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>
                 <Pencil size={14} />Sửa</button>
-              <button type="button" className="danger" onClick={() => remove(row)}><Trash2 size={14} />Xóa</button>
+              <button type="button" className="danger" onClick={() => setConfirmRemove(row)}><Trash2 size={14} />Xóa</button>
             </div></td>
           </tr>)}
         </tbody>
@@ -91,5 +94,7 @@ export default function CategoryManagementPage() {
     </section>
     {modal && <WarehouseCrudModal key={`${modal.mode}-${modal.record?._id || 'new'}`} config={config} mode={modal.mode}
       record={modal.record} choices={{ categories: rows }} onClose={() => setModal(null)} onSave={save} />}
+    {confirmRemove && <ConfirmModal title="Xóa loại sản phẩm" body={`Xóa “${confirmRemove.name}”?`} confirmText="Xóa"
+      variant="danger" onHide={() => setConfirmRemove(null)} onConfirm={remove} />}
   </main></div>;
 }

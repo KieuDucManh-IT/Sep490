@@ -8,7 +8,9 @@ import { StockMovement } from '../../models/warehouse/inventory/StockMovement.js
 import { Shop } from '../../models/shop/Shop.js';
 import { idOf } from '../warehouse/itemBalanceRules.js';
 import { moveItems } from '../warehouse/itemStateService.js';
-import { aggregateLines, closeReservations, orderError } from '../warehouse/orderStockService.js';
+import {
+  aggregateLines, assignItemsToOrder, closeReservations, orderError, refillOrderHolds, reopenOrderHold, takeOrderHold,
+} from '../warehouse/orderStockService.js';
 
 export const isSalesBranchManager = user =>
   String(user?.Role || user?.role || '').toLowerCase()
@@ -32,13 +34,17 @@ function assertDetails(details) {
   }
 }
 
+// Mỗi mẫu của đơn: phần giữ theo số còn active cộng số món đã gán phải bằng số lượng đặt
 export async function assertSalesReservations(order, details, session = null) {
   assertDetails(details);
   const reservations = await InventoryReservation.find({
     orderId: order._id, orderType: 'sale', status: 'active',
   }).session(session);
   const expected = aggregateLines(details);
-  const actual = aggregateLines(reservations);
+  const actual = aggregateLines([
+    ...reservations,
+    ...details.map(detail => ({ variantId: detail.variantId, quantity: detail.reservedItemIds?.length || 0 })),
+  ]);
   if (reservations.some(row => idOf(row.locationId) !== idOf(order.locationId) ||
       !Number.isSafeInteger(row.quantity) || row.quantity < 1) ||
       actual.length !== expected.length || expected.some(line =>
@@ -161,16 +167,48 @@ export async function selectSalesInventory(user, order, assignments, session) {
   }, { $inc: { inventorySelectionVersion: 1 } }, { session });
   if (claim.matchedCount !== 1) throw orderError(409, 'Đơn vừa thay đổi, vui lòng tải lại.');
 
+  // Mỗi món giữ cộng 1 vào quantityReserved; đổi món thì món cũ trừ 1, món mới cộng 1
+  // Chọn thêm món so với trước thì phần giữ theo số tương ứng chuyển sang món nên tổng không đổi
+  const countByVariant = (list) => list.reduce((map, item) => {
+    map.set(idOf(item.variantId), (map.get(idOf(item.variantId)) || 0) + 1);
+    return map;
+  }, new Map());
+  const hold = { orderType: 'sale', orderId: order._id, locationId: order.locationId };
+  const balanceRow = (variantId, quantityReserved) => ({
+    locationId: order.locationId, storageId: null, variantId, quantityReserved,
+  });
+  let removedItems = [];
   if (removedIds.length) {
-    const removedItems = await InventoryItem.find({ _id: { $in: removedIds } }).session(session);
+    removedItems = await InventoryItem.find({ _id: { $in: removedIds } }).session(session);
     if (removedItems.length !== removedIds.length || removedItems.some(item => item.status !== 'reserved')) {
       throw orderError(409, 'Có hiện vật cũ không còn ở trạng thái giữ chỗ; cần đối soát.');
     }
-    await moveItems(removedItems, { status: 'available' }, session);
+  }
+  const removedCount = countByVariant(removedItems);
+  const addedCount = countByVariant(addedItems);
+  const reopen = [];
+  for (const [variantId, removed] of removedCount) {
+    const extra = removed - (addedCount.get(variantId) || 0);
+    if (extra > 0) {
+      const reopened = await reopenOrderHold({ ...hold, variantId, quantity: extra }, session);
+      if (reopened) reopen.push(balanceRow(variantId, reopened));
+    }
+  }
+  if (removedItems.length) {
+    await moveItems(removedItems, { status: 'available', hold: -1 }, session, { adjustments: reopen });
   }
   if (addedItems.length) {
-    // available -> reserved không đổi quantityReserved: số lượng đã giữ lúc tạo đơn.
-    await moveItems(addedItems, { status: 'reserved' }, session);
+    const taken = [];
+    for (const [variantId, added] of addedCount) {
+      const extra = added - (removedCount.get(variantId) || 0);
+      if (extra > 0) {
+        const count = await takeOrderHold({ ...hold, variantId, quantity: extra }, session);
+        if (count) taken.push(balanceRow(variantId, -count));
+      }
+    }
+    await moveItems(addedItems, {
+      status: 'reserved', hold: 1, heldBy: { type: 'sale', id: order._id },
+    }, session, { adjustments: taken });
   }
   for (const { detail, codes } of rows) {
     await SalesOrderDetail.updateOne({ _id: detail._id }, {
@@ -189,7 +227,7 @@ export async function commitSalesStock(order, actorId, session) {
     throw orderError(409, 'Đơn đã có dữ liệu xuất kho; cần đối soát trước.');
   }
   const reserved = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'consumed', session);
-  await moveItems(items, { status: 'sold' }, session, {
+  await moveItems(items, { status: 'sold', hold: -1 }, session, {
     adjustments: [...reserved].map(([variantId, quantity]) => ({
       locationId: order.locationId, storageId: null, variantId, quantityReserved: -quantity,
     })),
@@ -206,15 +244,51 @@ export async function commitSalesStock(order, actorId, session) {
   }
 }
 
-export async function releaseSalesInventory(order, session) {
+// Đơn đang gom hàng thì phần chưa về chưa có giữ ở chi nhánh giao nên không so số giữ (strict = false)
+export async function releaseSalesInventory(order, session, { strict = true } = {}) {
   if (!session) throw new Error('Nhả hiện vật phải chạy trong transaction.');
   const { details, items } = await getSelectedSalesInventory(order, { session, requireComplete: false });
-  await assertSalesReservations(order, details, session);
+  if (strict) await assertSalesReservations(order, details, session);
   if (details.some(detail => detail.itemIds?.length)) {
     throw orderError(409, 'Đơn đã có dữ liệu xuất kho, không thể nhả hiện vật.');
   }
-  await moveItems(items, { status: 'available' }, session);
+  // Món về available và trừ phần giữ của từng món; phần giữ theo số đã chuyển sang món thì đóng lại
+  await moveItems(items, { status: 'available', hold: -1 }, session);
+  await InventoryReservation.updateMany(
+    { orderId: order._id, orderType: 'sale', status: 'consumed' },
+    { $set: { status: 'released' } },
+    { session },
+  );
   await SalesOrderDetail.updateMany({ salesOrderId: order._id }, {
     $set: { reservedItemIds: [] },
   }, { session });
+  await refillOrderHolds({
+    locationId: order.locationId, variantIds: [...new Set(items.map(item => idOf(item.variantId)))],
+  }, session);
+}
+
+// Gán món cho đơn bán theo từng mẫu (Map variantId → số lượng), chia lần lượt vào các dòng còn thiếu hiện vật
+// Dùng khi tạo đơn (phần có sẵn ở chi nhánh) và khi hàng gom về tới chi nhánh
+export async function assignSalesItems(order, quantities, session) {
+  if (!session) throw new Error('Gán hiện vật phải chạy trong transaction.');
+  const details = await SalesOrderDetail.find({ salesOrderId: order._id }).sort({ _id: 1 }).session(session);
+  for (const [variantId, quantity] of quantities) {
+    if (!(quantity > 0)) continue;
+    const items = await assignItemsToOrder({
+      orderType: 'sale', orderId: order._id, locationId: order.locationId, variantId, quantity,
+    }, session);
+    const queue = [...items];
+    for (const detail of details.filter(row => idOf(row.variantId) === idOf(variantId))) {
+      const room = detail.quantity - (detail.reservedItemIds?.length || 0) - (detail.itemIds?.length || 0);
+      const take = queue.splice(0, Math.max(0, room));
+      if (!take.length) continue;
+      await SalesOrderDetail.updateOne(
+        { _id: detail._id },
+        { $push: { reservedItemIds: { $each: take.map(item => item._id) } } },
+        { session },
+      );
+      detail.reservedItemIds = [...(detail.reservedItemIds || []), ...take.map(item => item._id)];
+    }
+    if (queue.length) throw orderError(409, 'Số hiện vật gán vượt số lượng của đơn bán; cần đối soát.');
+  }
 }

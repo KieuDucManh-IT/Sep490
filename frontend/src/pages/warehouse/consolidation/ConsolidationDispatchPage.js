@@ -124,14 +124,20 @@ export default function ConsolidationDispatchPage() {
     setQuery({ ...query, page: 1 });
   };
 
-  // Sang màn nhập kho với form tạo phiếu nhập đã điền sẵn cho yêu cầu
+  // Sang màn nhập kho với form tạo phiếu nhập đã điền sẵn cho yêu cầu, hoặc cho phần NCC của đơn khách
   const openInboundForm = (request, lines) => navigate(INBOUND_PREFILL_PATH, {
-    state: { inboundPrefill: { forTransferId: request._id, transferCode: request.transferCode, lines } },
+    state: { inboundPrefill: {
+      forTransferId: request._id, transferCode: request.transferCode, orderCode: request.orderCode || '',
+      locationName: request.locationName || '', lines,
+    } },
   });
   const continueReceipt = async (reminder) => {
     try {
       const transfer = await stockTransferService.get(reminder._id);
-      openInboundForm({ _id: reminder._id, transferCode: reminder.transferCode }, transfer.supplierLines || []);
+      openInboundForm({
+        _id: reminder._id, transferCode: reminder.transferCode, orderCode: reminder.orderCode,
+        locationName: reminder.location?.name || reminder.location?.code,
+      }, transfer.supplierLines || []);
     } catch (err) {
       setError(messageOf(err, 'Không mở được yêu cầu.'));
     }
@@ -169,9 +175,17 @@ export default function ConsolidationDispatchPage() {
         ? `Đã đóng yêu cầu gom của ${order.orderCode}. Không cần tạo phiếu chuyển.`
         : `Đã điều phối ${order.orderCode}.`,
     );
+    // Có phần NCC thì mở form phiếu nhập gắn vào phiếu cha (yêu cầu bổ sung hoặc phiếu NCC của đơn)
     const lines = res?.data?.supplierLines || [];
-    if (order.orderType === 'replenishment' && lines.length) {
-      openInboundForm({ _id: order._id, transferCode: order.orderCode }, lines);
+    const requestId = res?.data?.supplierRequestId;
+    if (lines.length && requestId) {
+      const isOrder = order.orderType !== 'replenishment';
+      openInboundForm({
+        _id: requestId,
+        transferCode: isOrder ? '' : order.orderCode,
+        orderCode: isOrder ? order.orderCode : '',
+        locationName: order.location?.name || order.location?.code,
+      }, lines);
     }
   };
   const noSource = () => run(
@@ -206,7 +220,7 @@ export default function ConsolidationDispatchPage() {
       {opening && <div role="status">Đang tải nguồn hàng…</div>}
       {!queueError && list.reminders.map((reminder) => <div key={reminder._id} className="wm-action-guidance">
         <div>
-          <strong>Yêu cầu {reminder.transferCode}</strong>
+          <strong>{reminder.orderCode ? `Đơn ${reminder.orderCode}` : `Yêu cầu ${reminder.transferCode}`}</strong>
           Chưa tạo phiếu nhập cho {reminder.uncovered} món.
           <button type="button" className="secondary ms-2" onClick={() => continueReceipt(reminder)}>Tạo tiếp</button>
         </div>

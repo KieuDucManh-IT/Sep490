@@ -87,7 +87,10 @@ const salesOrderSchema = new mongoose.Schema({
       type: [{
         _id: false,
         variantId: mongoose.Schema.Types.ObjectId,
-        fromLocationId: mongoose.Schema.Types.ObjectId,
+        // null khi dòng là phần nhập NCC (sourceType supplier)
+        fromLocationId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        // Dữ liệu cũ không có sourceType coi là location
+        sourceType: { type: String, enum: ['location', 'supplier'], default: 'location' },
         quantity: Number,
       }],
       default: [],

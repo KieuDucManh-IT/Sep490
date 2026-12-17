@@ -12,7 +12,7 @@ import {
   confirmDispatch, dropShortage, getDispatchMatrix, getDispatchQueue, markNoSource,
 } from '../../services/warehouse/consolidationDispatchService.js';
 import {
-  findOrderTransfers, previewConsolidation, shortageOfOrder,
+  findOrderTransfers, previewConsolidation, shortageOfOrder, supplierWaitingOfOrder,
 } from '../../services/warehouse/orderConsolidationService.js';
 import { isWarehouseManagerOrAdmin } from '../../services/warehouse/shared/roles.js';
 
@@ -87,6 +87,8 @@ export const getOrderConsolidationHandler = handle(async (req) => {
     transfers,
     items: details.map(row => ({ variantId: row.variantId, quantity: row.quantity })),
     shortage: [...short].map(([variantId, missing]) => ({ variantId, missing })),
+    // Phần kho tổng đã đặt NCC cho đơn, chưa về kho tổng
+    supplierWaiting: await supplierWaitingOfOrder(order._id),
   };
 });
 

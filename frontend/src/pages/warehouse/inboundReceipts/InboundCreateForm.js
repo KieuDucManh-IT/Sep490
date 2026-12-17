@@ -61,7 +61,8 @@ function InboundLine({ line, busy, onChange, onRemove }) {
 /**
  * Form tạo phiếu nhập từ nhà cung cấp (chủ kho), cùng kiểu modal với "Tạo yêu cầu bổ sung hàng":
  * trái chọn sản phẩm, phải là các dòng nhập. Kho nhận luôn là kho tổng duy nhất.
- * prefill { forTransferId, transferCode, lines } là phiếu nhập cho yêu cầu bổ sung.
+ * prefill { forTransferId, transferCode, orderCode, locationName, lines } là phiếu nhập cho yêu cầu bổ sung,
+ * hoặc cho phần NCC của đơn khách khi có orderCode.
  */
 export default function InboundCreateForm({ show = true, centralLocation, suppliers, staff, prefill = null, onCreate, onClose }) {
   const [supplierId, setSupplierId] = useState('');
@@ -123,9 +124,13 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
     >
       {prefill?.forTransferId && <div className="slip-create-branch">
         <ClipboardList size={18} aria-hidden="true" />
-        <span>Nhập cho yêu cầu <strong>{prefill.transferCode || prefill.forTransferId}</strong>
-          <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh xin theo số đã điều phối.
-            Số tăng thêm hoặc mẫu thêm vào chỉ thành tồn kho tổng.</small></span>
+        {prefill.orderCode
+          ? <span>Nhập cho đơn <strong>{prefill.orderCode}</strong>
+            <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh {prefill.locationName || 'giao'} và giữ cho đơn.
+              Số tăng thêm hoặc mẫu thêm vào chỉ thành tồn kho tổng.</small></span>
+          : <span>Nhập cho yêu cầu <strong>{prefill.transferCode || prefill.forTransferId}</strong>
+            <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh xin theo số đã điều phối.
+              Số tăng thêm hoặc mẫu thêm vào chỉ thành tồn kho tổng.</small></span>}
       </div>}
       <Row className="g-3 mb-3">
         <Col md={6}>

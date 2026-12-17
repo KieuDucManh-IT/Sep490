@@ -89,9 +89,11 @@ router.post(
 );
 
 // 1. Tạo đơn mua mới (Khách hàng)
-router.post('/', salesOrderController.createOrder);
+router.post('/preview', requireRole('customer'), salesOrderController.previewCheckout);
+router.post('/', requireRole('customer'), salesOrderController.createOrder);
 
 // 2. Danh sách đơn mua của chính khách hàng
+router.get('/by-request-key', requireRole('customer'), salesOrderController.getByRequestKey);
 router.get('/my-orders', requireRole('customer'), salesOrderController.getMyOrders);
 router.post('/:id/cancel', requireRole('customer'), salesOrderController.cancelOrder);
 
@@ -101,6 +103,9 @@ router.get(
   requireRole('branchstaff', 'branchmanager', 'warehouse_staff', 'staff', 'admin'),
   salesOrderController.getBranchOrders
 );
+router.get('/:id/fulfillment', requireRole('branchmanager'), salesOrderController.getSalesFulfillment);
+router.post('/:id/approve', requireRole('branchmanager'), salesOrderController.approveSalesOrder);
+router.post('/:id/reject', requireRole('branchmanager'), salesOrderController.rejectSalesOrder);
 
 // TASK-015/016: trả hàng bán theo món (quản lý chi nhánh của đơn / admin; service kiểm chi nhánh).
 router.get('/:id/returns', requireRole('branchmanager', 'admin'), salesReturnController.listReturns);

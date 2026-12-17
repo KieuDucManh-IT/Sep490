@@ -10,7 +10,7 @@ import {
 } from '../../../services/orderApi';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import { INBOUND_PREFILL_PATH } from '../inboundReceipts/inboundHelpers';
-import DispatchMatrixModal from './DispatchMatrixModal';
+import DispatchMatrixModal, { dispatchLabel, rentalPeriod } from './DispatchMatrixModal';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
 import '../../../styles/WarehouseUx.css';
@@ -22,7 +22,7 @@ const TABS = [
   { kind: 'order', label: 'Đơn khách' },
   { kind: 'replenishment', label: 'Bổ sung chi nhánh' },
 ];
-const KIND_LABELS = { sale: 'Đơn mua', rental: 'Đơn thuê', replenishment: 'Bổ sung' };
+const reloadQueue = (current) => ({ ...current });
 
 const messageOf = (err, fallback) => err?.response?.data?.message || err?.message || fallback;
 
@@ -42,55 +42,79 @@ export default function ConsolidationDispatchPage() {
   const [loading, setLoading] = useState(false);
   const [matrix, setMatrix] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [queueError, setQueueError] = useState('');
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [notice, setNotice] = useState('');
-  const openedFromLink = useRef(false);
+  const [opening, setOpening] = useState(false);
+  const matrixRequest = useRef(0);
+  const submitting = useRef(false);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
-    try {
-      const res = await getDispatchQueueApi({ ...query, kind });
-      setList({
-        items: res?.data?.items || [],
-        total: Number(res?.data?.total || 0),
-        reminders: res?.data?.receiptReminders || [],
-      });
-      setError('');
-    } catch (err) {
-      setError(messageOf(err, 'Không tải được danh sách chờ điều phối.'));
-    } finally {
-      setLoading(false);
-    }
+    setQueueError('');
+    getDispatchQueueApi({ ...query, kind }).then(({ data }) => {
+      if (!active) return;
+      const total = Number(data.total || 0);
+      const lastPage = Math.max(1, Math.ceil(total / query.limit));
+      if (query.page > lastPage) {
+        setQuery({ ...query, page: lastPage });
+        return;
+      }
+      setList({ items: data.items || [], total, reminders: data.receiptReminders || [] });
+    }).catch((err) => {
+      if (active) setQueueError(messageOf(err, 'Không tải được danh sách chờ điều phối.'));
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [query, kind]);
 
-  useEffect(() => { load(); }, [load]);
-
   const open = useCallback(async (row) => {
+    const request = ++matrixRequest.current;
+    setOpening(true);
+    setMatrix(null);
     setNotice('');
+    setError('');
     setModalError('');
     try {
-      const res = await getDispatchMatrixApi(row.orderType, row._id);
-      if (row.consolidationRequestId && row.consolidationRequestId !== res?.data?.order?.consolidationRequestId) {
+      const { data } = await getDispatchMatrixApi(row.orderType, row._id);
+      if (request !== matrixRequest.current) return;
+      if (data?.order?._id !== row._id || data.order.orderType !== row.orderType) {
+        throw new Error('Đơn chờ điều phối đã thay đổi. Vui lòng chọn lại.');
+      }
+      if (row.consolidationRequestId && row.consolidationRequestId !== data.order.consolidationRequestId) {
         throw new Error('Đợt gom đã thay đổi. Vui lòng chọn lại yêu cầu.');
       }
-      setMatrix(res?.data || null);
+      setMatrix(data);
     } catch (err) {
+      if (request !== matrixRequest.current) return;
       setError(messageOf(err, 'Không mở được dòng chờ điều phối.'));
-      load();
+      setQuery(reloadQueue);
+    } finally {
+      if (request === matrixRequest.current) setOpening(false);
     }
-  }, [load]);
+  }, []);
 
-  // Mở thẳng ma trận khi đi từ chi tiết phiếu, đường dẫn dạng ?open=replenishment:<id>
+  // Bỏ tham số đã dùng để có thể mở tiếp thông báo khác trên cùng màn hình.
   useEffect(() => {
     const target = params.get('open');
-    if (!target || openedFromLink.current) return;
-    openedFromLink.current = true;
-    const [orderType, id] = target.split(':');
-    if (orderType && id) open({ orderType, _id: id });
-  }, [params, open]);
+    if (!target || busy) return;
+    const remaining = new URLSearchParams(params);
+    remaining.delete('open');
+    remaining.delete('consolidationRequestId');
+    setParams(remaining, { replace: true });
+    const match = /^(sale|rental|replenishment):([a-zA-Z0-9_-]+)$/.exec(target);
+    if (match) open({ orderType: match[1], _id: match[2], consolidationRequestId: params.get('consolidationRequestId') });
+    else setError('Liên kết điều phối không hợp lệ.');
+  }, [params, setParams, open, busy]);
 
   const changeTab = (next) => {
+    matrixRequest.current += 1;
+    setOpening(false);
+    setError('');
+    setNotice('');
     setParams(next === 'all' ? {} : { kind: next });
     setQuery({ ...query, page: 1 });
   };
@@ -110,6 +134,8 @@ export default function ConsolidationDispatchPage() {
 
   // Chạy một thao tác trên dòng đang mở, xong thì đóng modal và tải lại danh sách
   const run = async (work, done) => {
+    if (submitting.current) return null;
+    submitting.current = true;
     setBusy(true);
     setModalError('');
     try {
@@ -117,12 +143,13 @@ export default function ConsolidationDispatchPage() {
       setNotice(done);
       setMatrix(null);
       window.dispatchEvent(new Event(DISPATCH_CHANGED_EVENT));
-      load();
+      setQuery(reloadQueue);
       return result;
     } catch (err) {
       setModalError(messageOf(err, 'Không lưu được điều phối.'));
       return null;
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -130,10 +157,12 @@ export default function ConsolidationDispatchPage() {
   const confirm = async (allocations) => {
     const { order } = matrix;
     const res = await run(
-      () => order.consolidationRequestId
+      () => order.orderType === 'rental' && order.consolidationRequestId
         ? dispatchConsolidationRequestApi(order._id, order.consolidationRequestId, allocations)
         : confirmDispatchApi(order.orderType, order._id, allocations),
-      `Đã điều phối ${order.orderCode}.`,
+      order.orderType === 'rental' && !matrix.rows.length
+        ? `Đã đóng yêu cầu gom của ${order.orderCode}. Không cần tạo phiếu chuyển.`
+        : `Đã điều phối ${order.orderCode}.`,
     );
     const lines = res?.data?.supplierLines || [];
     if (order.orderType === 'replenishment' && lines.length) {
@@ -164,19 +193,23 @@ export default function ConsolidationDispatchPage() {
           <Shuffle size={16} />{tab.label}
         </Link>)}
       </div>
-      {error && <div className="wm-error">{error}</div>}
-      {notice && <div className="wm-success">{notice}</div>}
-      {list.reminders.map((reminder) => <div key={reminder._id} className="wm-action-guidance">
+      {error && <div className="wm-error" role="alert">{error}</div>}
+      {queueError && <div className="wm-error" role="alert">{queueError}
+        <button type="button" className="secondary ms-2" onClick={() => setQuery(reloadQueue)}>Thử lại</button>
+      </div>}
+      {notice && <div className="wm-success" role="status">{notice}</div>}
+      {opening && <div role="status">Đang tải nguồn hàng…</div>}
+      {!queueError && list.reminders.map((reminder) => <div key={reminder._id} className="wm-action-guidance">
         <div>
           <strong>Yêu cầu {reminder.transferCode}</strong>
           Chưa tạo phiếu nhập cho {reminder.uncovered} món.
           <button type="button" className="secondary ms-2" onClick={() => continueReceipt(reminder)}>Tạo tiếp</button>
         </div>
       </div>)}
-      <section className="wm-panel wm-list-panel">
+      {!queueError && <section className="wm-panel wm-list-panel">
         <div className="wm-table-wrap"><table>
           <thead><tr>
-            <th>Mã</th><th>Chi nhánh nhận</th><th>Còn thiếu</th><th>Thời điểm chờ</th><th>Ngày bắt đầu thuê</th><th />
+            <th>Mã</th><th>Chi nhánh nhận</th><th>Còn thiếu</th><th>Thời điểm chờ</th><th>Kỳ thuê</th><th />
           </tr></thead>
           <tbody>
             {loading && <tr className="wm-loading-row"><td colSpan="6">Đang tải danh sách chờ điều phối...</td></tr>}
@@ -185,28 +218,34 @@ export default function ConsolidationDispatchPage() {
             </td></tr>}
             {!loading && list.items.map((row) => <tr key={`${row.orderType}-${row._id}`}>
               <td><strong>{row.orderCode}</strong>
-                <small className="wm-row-summary">{KIND_LABELS[row.orderType] || row.orderType}</small>
-                {row.redispatch && <span className="wm-status-badge status-cancelled">
-                  Điều phối lại{row.redispatchReason ? ` · ${row.redispatchReason}` : ''}
-                </span>}</td>
+                <small className="wm-row-summary">{dispatchLabel(row)}</small>
+                {row.redispatch && <>
+                  <span className="wm-status-badge status-cancelled">Điều phối lại</span>
+                  {row.redispatchReason && <small className="wm-row-summary text-danger">{row.redispatchReason}</small>}
+                </>}</td>
               <td>{row.location?.name || row.location?.code || '—'}</td>
-              <td>{row.missingQuantity} sản phẩm<small className="wm-row-summary">{row.missingVariants} mẫu</small></td>
+              <td>{row.assessmentError
+                ? <small className="wm-field-error">{row.assessmentError.message}</small>
+                : <>{row.missingQuantity} {row.orderType === 'rental' ? 'bộ' : 'sản phẩm'}
+                  <small className="wm-row-summary">{row.missingVariants} mẫu</small></>}</td>
               <td>{new Date(row.waitingSince).toLocaleString('vi-VN')}
                 <small className="wm-row-summary">{waitedText(row.waitingSince)}</small></td>
-              <td>{row.startDate ? new Date(row.startDate).toLocaleDateString('vi-VN') : '—'}</td>
-              <td><button type="button" className="secondary" onClick={() => open(row)}>Điều phối</button></td>
+              <td>{rentalPeriod(row) || '—'}</td>
+              <td><button type="button" className="secondary" disabled={opening || Boolean(row.assessmentError)}
+                onClick={() => open(row)}>Điều phối</button></td>
             </tr>)}
           </tbody>
         </table></div>
         <Pagination page={query.page} limit={query.limit} total={list.total} limitOptions={LIMIT_OPTIONS}
           disabled={loading} onChange={(page) => setQuery({ ...query, page })}
           onLimitChange={(limit) => setQuery({ page: 1, limit })} />
-      </section>
+      </section>}
       {matrix && <DispatchMatrixModal
-        key={`${matrix.order._id}`}
+        key={matrix.order.consolidationRequestId || matrix.order._id}
         matrix={matrix}
         busy={busy}
         error={modalError}
+        onReload={() => open(matrix.order)}
         onConfirm={confirm}
         onNoSource={noSource}
         onReject={reject}

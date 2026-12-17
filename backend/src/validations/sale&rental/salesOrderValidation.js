@@ -35,7 +35,9 @@ export const shippingAddressSchema = z.object({
   isNewAddress: z.boolean().optional().default(false),
 });
 
-export const createSalesOrderSchema = z.object({
+export const salesRequestKeySchema = z.string().trim().min(1).max(128);
+
+export const legacySalesOrderSchema = z.object({
   locationId: objectIdSchema,
   items: z
     .array(salesOrderItemInputSchema)
@@ -46,6 +48,28 @@ export const createSalesOrderSchema = z.object({
   shippingAddress: shippingAddressSchema,
   note: z.string().max(500, 'Ghi chú tối đa 500 ký tự').nullish(),
 });
+
+const onlineId = z.string().trim().regex(/^[\da-f]{24}$/i).toLowerCase();
+export const createSalesOrderSchema = legacySalesOrderSchema.extend({
+  requestKey: salesRequestKeySchema,
+  expectedTotalAmount: z.number().int().positive().refine(Number.isSafeInteger),
+  locationId: onlineId,
+  items: z.array(salesOrderItemInputSchema.extend({
+    variantId: onlineId,
+    note: z.string().trim().max(500).optional(),
+  })).min(1).max(50).refine(lines => lines.reduce((n, line) => n + line.quantity, 0) <= 500,
+    'Tổng số lượng mua không được vượt quá 500 sản phẩm.'),
+  shippingAddress: shippingAddressSchema.extend({
+    phone: z.string().trim().regex(/^[0-9]{10}$/, 'Số điện thoại phải gồm 10 chữ số.'),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+  }),
+  waitConsent: z.enum(['none', 'consolidation', 'replenishment']).default('none'),
+  note: z.string().trim().max(500).nullish(),
+});
+
+export const salePreviewSchema = createSalesOrderSchema.omit({ requestKey: true, waitConsent: true })
+  .extend({ locationId: onlineId.optional() });
 
 export const updateSalesOrderStatusSchema = z.object({
   salesOrderId: objectIdSchema.optional(),

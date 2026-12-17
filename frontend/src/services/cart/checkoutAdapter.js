@@ -8,10 +8,15 @@
  * Adapter to package client cart state into standardized CheckoutPayload and frozen rental-request payloads
  */
 
-import { ORDER_TYPES } from './cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, CART_ERROR_CODES } from './cartTypes';
 import { calculateCartSubtotals } from './cartCalculations';
 
 const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+
+const exceedsSaleLimit = rows => rows.reduce((sum, row) => sum + row.quantity, 0) > MAX_SALE_UNITS;
+const checkoutTotals = (items, saleItems) => exceedsSaleLimit(saleItems)
+  ? { ok: false, errorCode: CART_ERROR_CODES.ERR_INVALID_QUANTITY, errorMessage: SALE_LIMIT_MESSAGE }
+  : calculateCartSubtotals(items);
 
 /**
  * Tạo CheckoutPayload chuẩn hóa từ trạng thái giỏ hàng
@@ -44,8 +49,6 @@ export function createCheckoutPayload(cartState = {}) {
     .filter((item) => item.orderType === ORDER_TYPES.SALE)
     .map((item) => ({
       cartItemId: item.cartItemId,
-      selectedBranch: item.selectedBranch || null,
-      locationId: item.selectedBranch?.locationId || null,
       productId: String(item.productId || ''),
       variantId: String(item.variantId || ''),
       sku: String(item.sku || ''),
@@ -57,7 +60,7 @@ export function createCheckoutPayload(cartState = {}) {
       salePrice: item.salePrice,
     }));
 
-  const calculatedSubtotals = calculateCartSubtotals(items);
+  const calculatedSubtotals = checkoutTotals(items, saleItems);
 
   return {
     ok: calculatedSubtotals.ok,
@@ -117,10 +120,11 @@ export function validateCheckoutPayload(payload) {
     if (!isSafeNonNegativeInt(it.quantity) || it.quantity < 1) errors.push(`Mục thuê thứ ${i + 1} có số lượng nhỏ hơn 1.`);
   }
 
+  if (exceedsSaleLimit(saleItems)) errors.push(SALE_LIMIT_MESSAGE);
   for (let i = 0; i < saleItems.length; i++) {
     const it = saleItems[i];
     if (!it.variantId) errors.push(`Mục mua thứ ${i + 1} thiếu thông tin biến thể sản phẩm (variantId).`);
-    if (!isSafeNonNegativeInt(it.quantity) || it.quantity < 1 || it.quantity > 99) errors.push(`Mục mua thứ ${i + 1} có số lượng không hợp lệ.`);
+    if (!isSafeNonNegativeInt(it.quantity) || it.quantity < 1) errors.push(`Mục mua thứ ${i + 1} có số lượng không hợp lệ.`);
     if (!isSafeNonNegativeInt(it.salePrice)) errors.push(`Mục mua thứ ${i + 1} có đơn giá không hợp lệ.`);
   }
 
@@ -149,12 +153,10 @@ export function createSaleCheckoutPayload(cartState = {}) {
     thumbnailImage: String(item.thumbnailImage || ''),
     quantity: item.quantity,
     salePrice: item.salePrice,
-    selectedBranch: item.selectedBranch || null,
-    locationId: item.selectedBranch?.locationId ? String(item.selectedBranch.locationId) : null,
     note: item.note || '',
   }));
 
-  const calculatedSubtotals = calculateCartSubtotals(saleSourceItems);
+  const calculatedSubtotals = checkoutTotals(saleSourceItems, saleItems);
 
   return {
     ok: calculatedSubtotals.ok,

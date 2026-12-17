@@ -1,3 +1,4 @@
+import { assertPreparationReady } from './order-readiness.js';
 import { resolveProductPricing, isActiveProduct, isActiveVariant } from '../masterdata/productPricing.js';
 import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.js';
 /**
@@ -792,23 +793,18 @@ export const assignPhysicalItems = async ({
     throw new ServiceError(400, `Dữ liệu gán hiện vật không hợp lệ: ${errorMsg}`);
   }
 
-  const order = await RentalOrder.findById(rentalOrderId);
-  if (!order) {
-    throw new ServiceError(404, 'Không tìm thấy đơn thuê');
-  }
-
-  if (!['confirmed', 'draft'].includes(order.rentalStatus)) {
-    throw new ServiceError(
-      422,
-      `Không thể gán hiện vật khi đơn thuê đang ở trạng thái [${order.rentalStatus}]`
-    );
-  }
-
   const session = externalSession || (await mongoose.startSession());
   const isInternal = !externalSession;
   if (isInternal) session.startTransaction();
 
   try {
+    const order = await RentalOrder.findById(rentalOrderId).session(session);
+    if (!order) throw new ServiceError(404, 'Không tìm thấy đơn thuê');
+    if (!['confirmed', 'draft'].includes(order.rentalStatus)) {
+      throw new ServiceError(422, `Không thể gán hiện vật khi đơn thuê đang ở trạng thái [${order.rentalStatus}]`);
+    }
+    await assertPreparationReady(order, session);
+    await RentalOrder.updateOne({ _id: order._id }, { $inc: { returnFlowVersion: 1 } }, { session });
     const assignedResults = [];
 
     for (const assign of assignments) {
@@ -1209,7 +1205,8 @@ export const cancelRentalOrder = async ({
     );
     if (claimed.matchedCount !== 1) throw new ServiceError(409, 'Đơn thuê vừa được cập nhật bởi người khác, vui lòng tải lại.');
     if (['confirmed', 'awaiting_stock'].includes(order.rentalStatus)
-        && (order.fulfillment?.requestStatus || order.fulfillment?.consolidationRequests?.some(row => row.requestStatus === 'requested'))) {
+        && (order.fulfillment?.requestStatus || order.fulfillment?.consolidationRequests?.some(row => row.requestStatus === 'requested')
+          || order.fulfillment?.sources?.some(row => Number(row.quantity) > 0))) {
       await cancelOrderConsolidation(order, session);
       order.fulfillment.consolidationRequests?.forEach(row => {
         if (row.requestStatus === 'requested') row.requestStatus = 'cancelled';
@@ -1464,6 +1461,7 @@ export const listRentalOrders = async ({
   };
 };
 
+/** @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-007 */
 export async function ensureRentalInventory(
   id,
   options = {},
@@ -1495,6 +1493,9 @@ export async function ensureRentalInventory(
       );
     }
 
+    if (options.assignments && ['confirmed', 'draft'].includes(order.rentalStatus)) {
+      await assertPreparationReady(order, session);
+    }
     // Khóa thay đổi của đơn trong transaction.
     await RentalOrder.updateOne(
       { _id: id },
@@ -1838,8 +1839,10 @@ export async function ensureRentalInventory(
 
 /**
  * Kiểm tra đơn thuê đã được gán đủ hiện vật kho hợp lệ ở trạng thái giữ chỗ trước khi tạo vận đơn GHN.
+ * @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-006
  */
 export async function assertRentalInventoryReady(order, session = null) {
+  await assertPreparationReady(order, session);
   const withSession = (query) => (session && typeof query?.session === 'function' ? query.session(session) : query);
   const runLean = (query) => (typeof query?.lean === 'function' ? query.lean() : query);
 

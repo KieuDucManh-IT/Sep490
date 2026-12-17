@@ -1,3 +1,4 @@
+import OrderFulfillmentPanel from '../../components/order/rental-fulfillment-panel';
 import React, { useState, useEffect } from 'react';
 import { Modal } from 'react-bootstrap';
 import {
@@ -16,6 +17,8 @@ import {
 } from 'lucide-react';
 import { getSaleOrderDetailApi } from '../../services/orderApi';
 import {
+  canPrepareOrder,
+  printCheckedOrder,
   formatCurrency,
   formatDate,
   PAYMENT_STATUS_MAP,
@@ -123,6 +126,9 @@ export default function SaleOrderDetailModal({
 
   const order = detailData?.order || detailData || initialOrder || {};
 
+  const canPrepare = canPrepareOrder(order);
+  const showEvidence = canPrepare || ['shipped', 'completed'].includes(order.orderStatus);
+  const printOrder = () => printCheckedOrder({ order, orderId, load: getSaleOrderDetailApi, onAction, setDetailData, setError });
   const customer =
     order.customerId ||
     order.customerInfo ||
@@ -331,8 +337,11 @@ export default function SaleOrderDetailModal({
           </div>
         ) : (
           <>
+            {!isReadOnly && ['requested', 'awaiting_stock', 'confirmed'].includes(order.orderStatus) && order.approvalDecision && (
+              <OrderFulfillmentPanel key={order._id} sale order={order} items={items} onUpdated={refetchOrder} onWait={onClose} />
+            )}
             <ConsolidationPanel orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
-              required={order.consolidation?.required} allowSettle={!isReadOnly}
+              required={order.orderStatus !== 'requested' && order.consolidation?.required} allowSettle={!isReadOnly}
               onSettled={refetchOrder} />
             {(order.orderStatus === 'cancelled' || order.status === 'cancelled') && (
               <div role="alert" className="alert alert-danger d-flex align-items-start gap-2 mb-3">
@@ -708,7 +717,7 @@ export default function SaleOrderDetailModal({
               );
 
               const canCreateOutbound =
-                !isReadOnly &&
+                canPrepare && !isReadOnly &&
                 !isPickup &&
                 !hasActiveOutbound &&
                 ['draft', 'confirmed', 'processing'].includes(
@@ -787,7 +796,7 @@ export default function SaleOrderDetailModal({
                       {shipments.map((s, idx) => {
                         const canRetryThis = s.shipmentType === 'return'
                           ? (!hasActiveReturn && within24h && order.returnStatus !== 'completed')
-                          : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
+                          : (canPrepare && !hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && ['draft', 'confirmed', 'processing'].includes(order.orderStatus || order.status));
                         return (
                           <ShipmentTrackingTimeline
                             key={s._id}
@@ -826,11 +835,11 @@ export default function SaleOrderDetailModal({
             })()}
 
             {/* Section 5: Video giao hàng và nhận hàng */}
-            <SalesDeliveryVideos
+            {showEvidence && <SalesDeliveryVideos
               orderId={orderId}
               readOnly={isReadOnly}
               onChange={setDeliveryEvidence}
-            />
+            />}
           </>
         )}
       </div>
@@ -865,7 +874,8 @@ export default function SaleOrderDetailModal({
               <button
                 type="button"
                 className="btn-modal-secondary d-flex align-items-center gap-1"
-                onClick={() => onAction('print', order)}
+                disabled={loading || !!error || !showEvidence}
+                onClick={printOrder}
               >
                 <Printer size={15} />
                 <span>In Hóa Đơn</span>

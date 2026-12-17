@@ -5,6 +5,7 @@ import { getCustomerStock } from '../warehouse/customer-stock-query.js';
 import { isActiveStoreLocation, formatLocationAddress } from '../warehouse/productInventoryHelper.js';
 import { resolveProductPricing, isActiveProduct, isActiveVariant } from '../masterdata/productPricing.js';
 import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
+import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
 const idOf = (v) => String(v?._id || v || '');
 const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
@@ -24,15 +25,26 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
   const activeLocations = locations.filter(isActiveStoreLocation);
   const selected = locations.find(loc => idOf(loc) === String(locationId));
   const location = locationId ? { locationId: String(locationId), name: selected?.name || '', address: formatLocationAddress(selected), type: selected?.type || '', active: isActiveStoreLocation(selected) } : null;
-  const siblings = saleItems.length ? await ProductVariant.find({ productId: { $in: variants.filter(v => saleItems.some(item => String(item.variantId) === idOf(v))).map(v => v.productId?._id).filter(Boolean) }, status: 'active', isDeleted: { $ne: true } }).lean() : [];
-  const ids = [...new Set([...variants, ...siblings].map(v => idOf(v)))];
+  const ids = [...new Set(saleItems.map(item => String(item.variantId)))];
   // Shared customer snapshot, scoped to active stores; Balance existence wins even at zero.
   const balances = saleItems.length ? await getCustomerStock({ locationIds: activeLocations.map(loc => loc._id), variantIds: ids }) : [];
-  const stock = (vid, lid) => sumAvailable(balances.filter(row => idOf(row.variantId) === vid && idOf(row.locationId) === lid));
+  const protection = saleItems.length
+    ? await loadCommittedRentalProtection({ locationIds: activeLocations.map(loc => loc._id), variantIds: ids })
+    : new Map();
+  const stock = (vid, lid) => sellableQuantity(
+    sumAvailable(balances.filter(row => idOf(row.variantId) === vid && idOf(row.locationId) === lid)),
+    protection, vid, lid,
+  );
 
   const saleTotals = new Map();
   for (const row of saleItems) saleTotals.set(String(row.variantId), (saleTotals.get(String(row.variantId)) || 0) + row.quantity);
-  const stockForItem = (_item, vid, lid) => stock(vid, lid);
+  // Only the address preview chooses the receiving store. A quote never reserves stock.
+  const waitLevels = new Map();
+  for (const [variantId, quantity] of saleTotals) {
+    const network = activeLocations.reduce((sum, loc) => sum + stock(variantId, idOf(loc)), 0);
+    const needsTransfer = location?.active && stock(variantId, String(locationId)) < quantity;
+    waitLevels.set(variantId, network < quantity ? 'replenishment' : needsTransfer ? 'consolidation' : 'none');
+  }
 
   const summary = { rentalFeeSubtotal: 0, depositSubtotal: 0, saleSubtotal: 0, grandTotal: 0 };
   let summaryOverflow = false;
@@ -43,14 +55,11 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
     const addItemError = (code, message) => errors.push({ code, message });
     const isRental = it.orderType === 'rental';
     const total = isRental ? it.quantity : (saleTotals.get(String(it.variantId)) || it.quantity);
-    const availableQty = isRental ? null : locationId ? (location?.active ? stockForItem(it, String(it.variantId), String(locationId)) : 0)
-      : activeLocations.reduce((sum, loc) => sum + stockForItem(it, String(it.variantId), idOf(loc)), 0);
     if (!variant || !product?._id) addItemError('ERR_ITEM_NOT_FOUND', 'Sản phẩm không còn tồn tại.');
     else if (!isActiveVariant(variant) || !isActiveProduct(product)) addItemError('ERR_ITEM_INACTIVE', 'Sản phẩm đã ngừng kinh doanh.');
     else if (product.isSetPrice !== true) addItemError('ERR_ITEM_NOT_PRICED', `Sản phẩm [${product.name || variant.sku}] chưa được mở bán.`);
     if (product && (isRental ? String(product.tag).toLowerCase() === 'sale' : String(product.tag).toLowerCase() === 'rental')) addItemError('ERR_ITEM_TYPE_MISMATCH', 'Sản phẩm không hỗ trợ hình thức giao dịch này.');
     if (location && !location.active) addItemError('ERR_BRANCH_UNAVAILABLE', 'Chi nhánh không khả dụng.');
-    if (!isRental && availableQty < total) addItemError('ERR_INSUFFICIENT_STOCK', `Chỉ còn ${availableQty} sản phẩm, giỏ đang yêu cầu ${total}.`);
     const prices = resolveProductPricing(product, variant);
     let authoritative = null;
     let priceChanged = false;
@@ -104,19 +113,11 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
       }
     }
     if (priceChanged) warnings.push({ code: 'ERR_INVALID_PRICE', message: 'Giá đã thay đổi. Vui lòng xác nhận tổng tiền mới.' });
-    const alternativeBranches = !isRental
-      ? activeLocations.filter(loc => idOf(loc) !== String(locationId) && stockForItem(it, String(it.variantId), idOf(loc)) >= total)
-        .map(loc => ({ locationId: idOf(loc), name: loc.name, address: formatLocationAddress(loc), availableQty: stockForItem(it, String(it.variantId), idOf(loc)) }))
-      : [];
-    const alternativeVariants = (!isRental && errors.length)
-      ? siblings.filter(v => idOf(v) !== String(it.variantId) && idOf(v.productId) === idOf(product) && isActiveVariant(v))
-        .flatMap(v => activeLocations.filter(loc => (!locationId || idOf(loc) === String(locationId)) && stockForItem(it, idOf(v), idOf(loc)) >= total)
-          .map(loc => ({ variantId: idOf(v), sku: v.sku, size: v.size, color: v.color, availableQty: stockForItem(it, idOf(v), idOf(loc)), locationId: idOf(loc), locationName: loc.name })))
-      : [];
     return { cartItemId: it.cartItemId, orderType: it.orderType, productId: product?._id ? idOf(product) : null,
       variantId: String(it.variantId), sku: variant?.sku || null, name: product?.name || null, size: variant?.size || null, color: variant?.color || null,
-      requestedQuantity: it.quantity, aggregatedRequestedQuantity: total, availableQty, valid: !errors.length, priceChanged,
-      errors, warnings, authoritative, alternativeBranches, alternativeVariants };
+      requestedQuantity: it.quantity, aggregatedRequestedQuantity: total, availableQty: null, valid: !errors.length, priceChanged,
+      ...(!isRental && location?.active && !errors.length ? { waitLevel: waitLevels.get(String(it.variantId)) } : {}),
+      errors, warnings, authoritative, alternativeBranches: [], alternativeVariants: [] };
   });
   if (summaryOverflow) {
     summary.rentalFeeSubtotal = null;

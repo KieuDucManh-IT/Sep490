@@ -40,6 +40,10 @@ export default function CartItemCard({ item }) {
   const totals = calculateCartSubtotals([item]);
   const applyQuantity = (quantity) => {
     const result = updateQuantity(item.cartItemId, quantity);
+    if (!isRental && result?.success === false) {
+      const saved = useCartStore.getState().items.find(row => row.cartItemId === item.cartItemId);
+      setQuantityDraft(String(saved?.quantity ?? item.quantity));
+    }
     setActionError(result?.success === false ? result.errorMessage : '');
     return result;
   };
@@ -66,9 +70,7 @@ export default function CartItemCard({ item }) {
   };
 
   const handleIncrement = () => {
-    if (isRental || item.quantity < 99) {
-      applyQuantity(item.quantity + 1);
-    }
+    applyQuantity(item.quantity + 1);
   };
 
   const handleConfirmRemove = () => {
@@ -188,27 +190,25 @@ export default function CartItemCard({ item }) {
                 >
                   <Minus size={13} />
                 </button>
-                {isRental ? (
-                  <input
-                    className="vestora-cart-stepper-value"
-                    data-testid="item-quantity"
-                    type="text"
-                    inputMode="numeric"
-                    aria-label="Số lượng thuê"
-                    value={quantityDraft}
-                    disabled={hasCorruptStorage}
-                    onChange={(event) => setQuantityDraft(event.target.value)}
-                    onBlur={saveQuantityDraft}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') { event.preventDefault(); saveQuantityDraft(); }
-                    }}
-                  />
-                ) : <span className="vestora-cart-stepper-value" data-testid="item-quantity">{item.quantity}</span>}
+                <input
+                  className="vestora-cart-stepper-value"
+                  data-testid="item-quantity"
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={isRental ? 'Số lượng thuê' : 'Số lượng mua'}
+                  value={quantityDraft}
+                  disabled={hasCorruptStorage}
+                  onChange={(event) => setQuantityDraft(event.target.value)}
+                  onBlur={saveQuantityDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); saveQuantityDraft(); }
+                  }}
+                />
                 <button
                   type="button"
                   className="vestora-cart-stepper-btn"
                   onClick={handleIncrement}
-                  disabled={hasCorruptStorage || (!isRental && item.quantity >= 99)}
+                  disabled={hasCorruptStorage}
                   aria-label="Tăng số lượng"
                 >
                   <Plus size={13} />

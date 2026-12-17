@@ -43,8 +43,8 @@ export const getOrderConsolidationApi = async (orderType, id) => {
 };
 
 // Quản lý chi nhánh giao chọn giao phần đang có (partial) hoặc hủy đơn (cancel)
-export const settleConsolidationApi = async (orderType, id, decision) => {
-  return await api.post(`/orders/consolidation/${orderType}/${id}/settle`, { decision });
+export const settleConsolidationApi = async (orderType, id, decision, consent = {}) => {
+  return await api.post(`/orders/consolidation/${orderType}/${id}/settle`, { decision, ...consent });
 };
 
 // Báo sidebar cập nhật số đơn chờ điều phối sau khi điều phối

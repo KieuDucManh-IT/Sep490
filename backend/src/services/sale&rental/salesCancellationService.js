@@ -2,19 +2,29 @@ import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
+import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
+import { Shop } from '../../models/shop/Shop.js';
 import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
 import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
 import { readyWallet, changeFunds } from '../walletService.js';
 import { closeReservations, releaseReserved } from '../warehouse/orderStockService.js';
 import { releaseSalesInventory } from './salesInventoryService.js';
 import { cancelOrderConsolidation } from '../warehouse/orderConsolidationService.js';
+import { assessSaleStock, saleAssessmentFingerprint } from './sale-stock.js';
+import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 
 const cancellableStatuses = ['draft', 'confirmed', 'processing'];
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const hasOutbound = (shipments) => shipments.some((shipment) => shipment.shipmentType === 'outbound');
+const isBranchManager = user => String(user?.Role || user?.role || '').toLowerCase().replace(/[\s_-]/g, '') === 'branchmanager';
+
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+export async function cancelSalesOrderByManager({ orderId, user, cancelReason, assessmentFingerprint = null }) {
+  return cancelSalesOrder({ orderId, user, cancelReason, managerReject: true, assessmentFingerprint });
+};
 
 // Khách hủy được cả đơn đang gom hàng; danh sách trên vẫn dùng riêng cho bước tạo vận đơn
-const customerCancellableStatuses = [...cancellableStatuses, 'awaiting_stock'];
+const customerCancellableStatuses = [...cancellableStatuses, 'requested', 'awaiting_stock'];
 
 export const canCancelSalesOrder = (order, shipments = []) =>
   customerCancellableStatuses.includes(order.orderStatus) &&
@@ -75,10 +85,11 @@ export async function withSalesShipmentCreation(orderId, operation, validate = a
 }
 
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-001 */
-export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} }) {
+export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {}, managerReject = false, assessmentFingerprint = null }) {
   if (!user?._id) throw fail(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập để hủy đơn mua.');
   const role = String(user.Role || user.role || '').trim().toLowerCase();
-  if (role !== 'customer') throw fail(403, 'FORBIDDEN', 'Chỉ khách hàng sở hữu đơn được hủy đơn mua.');
+  if (!managerReject && role !== 'customer') throw fail(403, 'FORBIDDEN', 'Chỉ khách hàng sở hữu đơn được hủy đơn mua.');
+  if (managerReject && !isBranchManager(user)) throw fail(403, 'FORBIDDEN', 'Chỉ quản lý chi nhánh được từ chối đơn mua.');
   const input = cancelSalesOrderSchema.safeParse({ orderId: String(orderId), cancelReason });
   if (!input.success) throw fail(400, 'INVALID_INPUT', input.error.issues.map((issue) => issue.message).join('; '));
 
@@ -87,7 +98,16 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
   try {
     const order = await SalesOrder.findById(input.data.orderId).session(session);
     if (!order) throw fail(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn mua.');
-    if (String(order.customerId?._id || order.customerId) !== String(user._id)) {
+    if (managerReject) {
+      const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
+      if (String(location?.shopId?.managerId) !== String(user._id)) throw fail(403, 'FORBIDDEN', 'Bạn không có quyền xử lý đơn mua này.');
+      if (order.approvalDecision !== 'pending' || order.orderStatus !== 'requested') throw fail(409, 'ORDER_CHANGED', 'Đơn mua không còn chờ duyệt.');
+      const details = await SalesOrderDetail.find({ salesOrderId: order._id }).select('variantId quantity').session(session).lean();
+      const assessment = await assessSaleStock({ locationId: order.locationId, items: details }, session);
+      if (assessmentFingerprint !== saleAssessmentFingerprint({ locationId: order.locationId, plan: assessment.plan, stock: assessment.stock })) {
+        throw fail(409, 'ERR_ASSESSMENT_STALE', 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại trước khi quyết định.');
+      }
+    } else if (String(order.customerId?._id || order.customerId) !== String(user._id)) {
       throw fail(403, 'FORBIDDEN', 'Bạn không có quyền hủy đơn mua này.');
     }
     if (!canCancelSalesOrder(order)) {
@@ -98,32 +118,41 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
     }).session(session);
     if (shipment) throw fail(409, 'SHIPMENT_EXISTS', 'Đơn mua đã có vận đơn, không thể hủy.');
 
-    const paidWallet = order.paymentMethod === 'wallet' && order.paymentStatus === 'paid';
+    const paidWallet = order.paymentMethod === 'wallet' && ['paid', 'partially_refunded'].includes(order.paymentStatus);
     const unpaidCod = order.paymentMethod === 'cod' && order.paymentStatus === 'unpaid' && order.paidAmount === 0;
+    const originalPaid = Number(order.paidAmount || 0);
+    const alreadyRefunded = Number(order.refundedAmount || 0);
+    const refundRemaining = paidWallet ? originalPaid - alreadyRefunded : 0;
     if ((!paidWallet && !unpaidCod) || (paidWallet &&
-        (!Number.isSafeInteger(order.paidAmount) || order.paidAmount < 0 || order.paidAmount !== order.totalAmount)) ||
-        (order.refundedAmount || 0) !== 0) {
+        (!Number.isSafeInteger(originalPaid) || originalPaid < 0 || !Number.isSafeInteger(alreadyRefunded) || alreadyRefunded < 0 || refundRemaining < 0
+          || (order.paymentStatus === 'paid' && (alreadyRefunded !== 0 || originalPaid !== order.totalAmount))))) {
       throw fail(409, 'PAYMENT_STATE_CONFLICT', 'Thông tin thanh toán cần được kiểm tra trước khi hủy.');
     }
 
     const now = new Date();
-    const totalRefunded = paidWallet ? order.paidAmount : 0;
+    const totalRefunded = refundRemaining;
     const fields = {
       orderStatus: 'cancelled', cancelledAt: now, cancelReason: input.data.cancelReason,
-      ...(paidWallet ? { paymentStatus: 'refunded', refundedAmount: totalRefunded } : {}),
+      ...(managerReject ? {
+        approvalDecision: 'rejected', availabilityFingerprint: assessmentFingerprint, rejectedBy: user._id, rejectedAt: now, rejectionReason: input.data.cancelReason,
+      } : {}),
+      ...(paidWallet ? { paymentStatus: 'refunded', refundedAmount: originalPaid } : {}),
     };
     // This write conflicts with both another cancellation and the shipment creation claim.
     const claim = await SalesOrder.updateOne({
-      _id: order._id, customerId: user._id, orderStatus: order.orderStatus,
-      paymentStatus: order.paymentStatus, paidAmount: order.paidAmount,
+      _id: order._id, customerId: managerReject ? order.customerId : user._id, orderStatus: order.orderStatus,
+      ...(managerReject && { approvalDecision: 'pending' }),
+      paymentStatus: order.paymentStatus, paidAmount: order.paidAmount, refundedAmount: order.refundedAmount || 0,
       outboundCreationPending: { $ne: true },
     }, { $set: fields }, { session });
     if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
 
     // Đơn đang gom hàng thì hủy các phiếu gom và nhả hàng giữ ở nơi lấy
     // Đơn này chưa chọn hiện vật được và chỉ giữ một phần ở chi nhánh giao, nên bỏ qua bước nhả hiện vật
-    if (order.orderStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
-    else await releaseSalesInventory(order, session);
+    if (order.orderStatus === 'awaiting_stock' || (order.approvalDecision === 'accepted' && order.consolidation?.dispatchStatus)) {
+      await cancelOrderConsolidation(order, session);
+    }
+    if (!['requested', 'awaiting_stock'].includes(order.orderStatus)) await releaseSalesInventory(order, session);
     const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
     await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
     if (totalRefunded > 0) {

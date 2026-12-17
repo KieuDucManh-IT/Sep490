@@ -10,7 +10,8 @@ import React, { useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { useCartStore } from '../../../stores/useCartStore';
-import { ORDER_TYPES } from '../../../services/cart/cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, saleUnitCount } from '../../../services/cart/cartTypes';
+import { pendingCheckout } from '../../../services/cart/checkoutFlow';
 import { formatCurrencyVND } from '../../../services/cart/cartCalculations';
 import { AuthContext } from '../../../context/AuthContext';
 import './CartDrawer.css';
@@ -39,7 +40,9 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
     || !Number.isSafeInteger(grandTotal) || grandTotal < 0;
 
   const hasRentalItems = (items || []).some((it) => it.orderType === ORDER_TYPES.RENTAL);
-  const hasSaleItems = (items || []).some((it) => it.orderType === ORDER_TYPES.SALE);
+  const saleItems = (items || []).filter(it => it.orderType === ORDER_TYPES.SALE);
+  const hasSaleItems = saleItems.length > 0;
+  const saleOverLimit = saleUnitCount(saleItems) > MAX_SALE_UNITS && !pendingCheckout(saleItems);
 
   const navigateToCheckout = (targetUrl) => {
     if (checkoutBlocked) return;
@@ -68,6 +71,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
     <div className="vestora-cart-summary">
       {(cartError || storageError) && <p role="alert">{cartError || storageError}</p>}
       {hasRentalItems && <p>Phí thuê và cọc là dự tính. Kiểm tra đơn rồi xác nhận thanh toán qua ví; cửa hàng duyệt mới giữ hàng.</p>}
+      {saleOverLimit && <p className="vestora-cart-action-error" role="alert">{SALE_LIMIT_MESSAGE} Vui lòng sửa số lượng mua.</p>}
       {/* 4 financial lines */}
       <div className="vestora-cart-summary-line">
         <span>Phí thuê trang phục</span>
@@ -116,7 +120,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
                 border: '1px solid #C5A880',
               }}
               onClick={handleSaleCheckout}
-              disabled={checkoutBlocked}
+              disabled={checkoutBlocked || saleOverLimit}
               aria-label="Thanh toán đơn mua"
             >
               <span>Thanh toán đơn mua</span>
@@ -128,7 +132,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
             type="button"
             className="vestora-cart-btn-checkout"
             onClick={handleSaleCheckout}
-            disabled={checkoutBlocked}
+            disabled={checkoutBlocked || saleOverLimit}
             aria-label="Tiến hành đặt mua"
           >
             <span>Tiến hành đặt mua</span>

@@ -51,39 +51,36 @@ const ensureCustomer = (req, res) => {
 export const createOrder = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
-    if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Bạn cần đăng nhập để đặt mua sản phẩm',
-      });
-    }
-
+    if (!ensureCustomer(req, res)) return;
     const customerId = req.user._id;
     const {
+      requestKey,
       locationId,
       items,
       note,
       paymentMethod = 'cod',
       shippingAddress,
       expectedTotalAmount,
-      acceptConsolidation,
-    } = req.body;
+      waitConsent,
+    } = req.body || {};
 
     const result = await service.createSalesOrder({
       customerId,
       createdBy: customerId,
+      requestKey,
       locationId,
       items,
       note,
       paymentMethod,
       shippingAddress,
       expectedTotalAmount,
-      acceptConsolidation: acceptConsolidation === true,
+      waitConsent,
     });
 
-    return res.status(201).json({
+    return res.status(result.replayed ? 200 : 201).json({
       success: true,
-      message: 'Đặt mua sản phẩm thành công',
+      message: result.replayed ? 'Đã tìm thấy đơn mua.' : 'Đơn đang chờ cửa hàng xác nhận.',
+      replayed: result.replayed === true,
       data: result.order,
       items: result.items,
     });
@@ -97,6 +94,30 @@ export const createOrder = async (req, res, next) => {
       });
     }
     next(error);
+  }
+};
+
+export const previewCheckout = async (req, res, next) => {
+  try {
+    if (!ensureCustomer(req, res)) return;
+    const data = await salesOrderService.previewSaleCheckout(req.body);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message, code: error.code, details: error.details });
+    return next(error);
+  }
+};
+
+export const getByRequestKey = async (req, res, next) => {
+  const service = req?.deps?.salesOrderService || salesOrderService;
+  try {
+    if (!ensureCustomer(req, res)) return;
+    res.set?.('Cache-Control', 'no-store');
+    const order = await service.getSalesOrderByRequestKey({ customerId: req.user._id, requestKey: req.query?.requestKey });
+    return res.status(200).json({ success: true, data: order });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message, code: error.code });
+    return next(error);
   }
 };
 
@@ -158,6 +179,21 @@ export const getOrderById = async (req, res, next) => {
     }
     next(error);
   }
+};
+
+export const getSalesFulfillment = async (req, res, next) => {
+  try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.getSalesFulfillment(req.params.id, req.user) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
+};
+
+export const approveSalesOrder = async (req, res, next) => {
+  try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.approveSalesOrder(req.params.id, { ...req.body, user: req.user }) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
+};
+
+export const rejectSalesOrder = async (req, res, next) => {
+  try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.rejectSalesOrder(req.params.id, { reason: req.body?.reason, assessmentFingerprint: req.body?.assessmentFingerprint, user: req.user }) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
 export const getBranchOrders = async (req, res, next) => {

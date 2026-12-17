@@ -34,8 +34,17 @@
 .rf-panel__error { color: var(--rf-error); }
 .rf-panel details { border-bottom: 1px solid var(--rf-border); padding: .75rem 0; }
 .rf-panel summary { cursor: pointer; min-height: 44px; overflow-wrap: anywhere; }
-.rf-panel--fulfillment { background: #fff; border-radius: 12px; font: inherit; }
-.rf-panel--fulfillment h3 { font-family: inherit; font-size: 1rem; font-weight: 600; }
+.rf-panel--fulfillment {
+  --rf-ink: #171717;
+  --rf-accent: #C5A880;
+  --rf-border: #E5E0D8;
+  background: #FBF9F5;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  font-family: 'Hanken Grotesk', Inter, sans-serif;
+}
+.rf-panel--fulfillment h3 { font: 600 1.2rem 'Newsreader', Georgia, serif; }
+.rf-panel--fulfillment .rf-panel__actions button:first-child { background: #fff; color: var(--rf-ink); }
 .rf-panel__items { list-style: none; padding: 0; margin: 0; }
 .rf-panel__items > li { padding: .75rem 0; border-top: 1px solid var(--rf-border); }
 .rf-panel__item-name { display: block; font-size: .875rem; overflow-wrap: anywhere; }

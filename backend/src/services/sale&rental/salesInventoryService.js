@@ -1,3 +1,4 @@
+import { assertPreparationReady } from './order-readiness.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
@@ -73,15 +74,19 @@ export async function getSelectedSalesInventory(order, { session = null, require
   return { details, items };
 }
 
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
 export async function assertSalesInventoryReady(order, session = null) {
+  if (order.orderStatus !== 'shipped') await assertPreparationReady(order, session);
   const selected = await getSelectedSalesInventory(order, { session });
   await assertSalesReservations(order, selected.details, session);
   return selected;
 }
 
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
 export async function selectSalesInventory(user, order, assignments, session) {
   if (!session) throw new Error('Chọn hiện vật phải chạy trong transaction.');
   await assertSalesInventoryManager(user, order, session);
+  await assertPreparationReady(order, session);
   if (!['draft', 'confirmed', 'processing'].includes(order.orderStatus) || order.outboundCreationPending) {
     throw orderError(409, 'Chỉ chọn hiện vật khi đơn đang chuẩn bị và chưa xử lý vận đơn.');
   }

@@ -1,5 +1,6 @@
-import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
-import { quoteCheckout, groupCheckoutItems, submitCheckoutGroups, checkoutFingerprint, previewCheckoutGroups } from '../../services/cart/checkoutFlow';
+import { useAuth } from '../../context/AuthContext';
+import { quoteCheckout, submitCheckoutGroups, checkoutFingerprint, pendingCheckout, recoverPendingCheckout,
+  retryPendingGroup, buildSalePayload } from '../../services/cart/checkoutFlow';
 import ConsolidationConfirmModal from '../../components/order/ConsolidationConfirmModal';
 /**
  * Sale Checkout Page — Dedicated Purchase Flow for Vestora
@@ -29,18 +30,24 @@ import Footer from '../../components/Footer';
 import HauteCoutureModal from '../../components/HauteCoutureModal';
 import GhnAddressSelector from '../../components/common/GhnAddressSelector';
 import { useCartStore } from '../../stores/useCartStore';
-import { ORDER_TYPES } from '../../services/cart/cartTypes';
-import { formatCurrencyVND } from '../../services/cart/cartCalculations';
-import { createSalesOrder } from '../../services/salesOrderApi';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, saleUnitCount } from '../../services/cart/cartTypes';
+import { calculateCartSubtotals, formatCurrencyVND } from '../../services/cart/cartCalculations';
+import { createSalesOrder, getSalesOrderByRequestKey, previewSaleCheckout } from '../../services/salesOrderApi';
 import { walletRequest } from '../../services/walletApi';
 import '../../styles/Cart.css';
 
 export default function SaleCheckoutPage() {
   const navigate = useNavigate();
   const submissionLock = useRef(false);
+  const { user } = useAuth() || {};
+  const ownerId = user?._id || user?.id;
+  const activeOwner = useRef(ownerId);
+  activeOwner.current = ownerId;
+  const [branchOptions, setBranchOptions] = useState([]);
+  const [manualBranch, setManualBranch] = useState('');
   const [createdOrders, setCreatedOrders] = useState([]);
-  const [consolidationAsk, setConsolidationAsk] = useState(false);
-  const { items, removeItems } = useCartStore();
+  const [confirmation, setConfirmation] = useState(null);
+  const { items } = useCartStore();
 
   // Danh sách các sản phẩm mua đứt
   const saleItems = useMemo(
@@ -54,16 +61,16 @@ export default function SaleCheckoutPage() {
   const hasSaleItems = saleItems.length > 0;
   const hasRentalItems = rentalItems.length > 0;
 
-  // Lấy chi nhánh mặc định từ các sản phẩm mua
-  const resolvingBranch = false;
-  const branchRows = [...new Map(saleItems.filter(it => it.selectedBranch?.locationId).map(it => [it.selectedBranch.locationId, it.selectedBranch])).values()];
-  const resolvedBranchInfo = { name: branchRows.map(b => b.name).join(', ') || 'Chưa chọn chi nhánh', address: branchRows.map(b => b.address).filter(Boolean).join('; ') };
+  const recovery = pendingCheckout(saleItems);
 
   // Thông tin ví người dùng
   const [walletBalance, setWalletBalance] = useState(null);
   const [loadingWallet, setLoadingWallet] = useState(true);
 
   // Biểu mẫu giao hàng
+  const touchedFieldsRef = useRef({ receiverName: false, phone: false });
+  const seededFieldsRef = useRef({ receiverName: false, phone: false });
+  const lastOwnerIdRef = useRef(ownerId);
   const [shippingAddress, setShippingAddress] = useState({
     receiverName: '',
     phone: '',
@@ -78,6 +85,8 @@ export default function SaleCheckoutPage() {
   });
 
   const handleDivisionsChange = useCallback((divisionData) => {
+    setManualBranch('');
+    setBranchOptions([]);
     setShippingAddress((prev) => ({
       ...prev,
       provinceId: divisionData.provinceId,
@@ -98,18 +107,13 @@ export default function SaleCheckoutPage() {
   const [validationError, setValidationError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [successOrder, setSuccessOrder] = useState(null);
+  const formVersion = JSON.stringify([shippingAddress, paymentMethod, note, manualBranch]);
+  const currentForm = useRef(formVersion);
+  currentForm.current = formVersion;
 
   // Tính tổng tiền mua
-  const saleSubtotal = useMemo(() => {
-    return saleItems.reduce((acc, it) => {
-      const price = Number(it.salePrice) || 0;
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      return acc + price * qty;
-    }, 0);
-  }, [saleItems]);
-
-  const shippingFee = 0; // Miễn phí vận chuyển theo chính sách hiện hành
-  const grandTotal = saleSubtotal + shippingFee;
+  const saleSubtotal = useMemo(() => calculateCartSubtotals(saleItems).saleSubtotal, [saleItems]);
+  const grandTotal = saleSubtotal; // Không thu cước giao hàng của khách.
 
   // Tải số dư ví
   useEffect(() => {
@@ -134,47 +138,87 @@ export default function SaleCheckoutPage() {
   }, []);
 
   const handleInputChange = (field, value) => {
+    if (field === 'receiverName' || field === 'phone') touchedFieldsRef.current[field] = true;
     setShippingAddress((prev) => ({ ...prev, [field]: value }));
   };
+
+  useEffect(() => {
+    if (submissionLock.current || submitting) return;
+    if (lastOwnerIdRef.current !== ownerId) {
+      lastOwnerIdRef.current = ownerId;
+      touchedFieldsRef.current = { receiverName: false, phone: false };
+      seededFieldsRef.current = { receiverName: false, phone: false };
+      setShippingAddress((prev) => ({ ...prev, receiverName: '', phone: '' }));
+    }
+    if (!ownerId || !user) return;
+    const fullName = typeof user.fullName === 'string' ? user.fullName.trim() : '';
+    const phoneValue = user?.information?.[0]?.Phone;
+    const phone = typeof phoneValue === 'string' ? phoneValue.trim() : '';
+    const seedName = Boolean(fullName && !touchedFieldsRef.current.receiverName && !seededFieldsRef.current.receiverName);
+    const seedPhone = Boolean(phone && !touchedFieldsRef.current.phone && !seededFieldsRef.current.phone);
+    if (!seedName && !seedPhone) return;
+    if (seedName) seededFieldsRef.current.receiverName = true;
+    if (seedPhone) seededFieldsRef.current.phone = true;
+    setShippingAddress((prev) => ({ ...prev,
+      ...(seedName ? { receiverName: fullName } : {}),
+      ...(seedPhone ? { phone } : {}),
+    }));
+  }, [ownerId, user, submitting]);
 
   const isWalletInsufficient =
     paymentMethod === 'wallet' &&
     walletBalance !== null &&
     walletBalance < grandTotal;
 
-  // Xác thực tính hợp lệ của từng sản phẩm và chi nhánh
+  // Kiểm tra phần mua trước khi gửi.
   const validateItems = useCallback(() => {
+    if (saleUnitCount(saleItems) > MAX_SALE_UNITS) return SALE_LIMIT_MESSAGE;
+    if (!Number.isSafeInteger(grandTotal) || grandTotal <= 0) return 'Tổng tiền mua không hợp lệ.';
     for (const item of saleItems) {
       if (!item.variantId || !/^[0-9a-fA-F]{24}$/.test(String(item.variantId))) {
         return `Biến thể của sản phẩm "${item.name}" chưa hợp lệ. Vui lòng chọn lại sản phẩm vào giỏ hàng.`;
       }
-      const locId = item.selectedBranch?.locationId;
-      if (!locId || !/^[0-9a-fA-F]{24}$/.test(String(locId))) {
-        return `Sản phẩm "${item.name}" chưa xác định được chi nhánh khả dụng. Vui lòng thử lại sau giây lát.`;
-      }
-      const qty = Number(item.quantity);
-      if (Number.isNaN(qty) || qty < 1) {
+      const qty = item.quantity;
+      if (!Number.isSafeInteger(qty) || qty < 1) {
         return `Số lượng mua của sản phẩm "${item.name}" không hợp lệ.`;
       }
     }
     return '';
-  }, [saleItems]);
+  }, [saleItems, grandTotal]);
 
-  // Xử lý gửi đơn mua hàng
-  // acceptConsolidation chỉ true khi khách đã đồng ý chờ gom hàng
-  const handleSubmitOrder = async (e, acceptConsolidation = false) => {
+  const acceptOrder = (group, order) => {
+    if (!ownerId || activeOwner.current !== ownerId) throw new Error('Tài khoản đã thay đổi.');
+    const result = useCartStore.getState().decrementSubmittedItems(group.items, group.requestKey);
+    if (!result.success) throw new Error(result.errorMessage);
+    setCreatedOrders(previous => [...previous, order]);
+    setSuccessOrder(order);
+  };
+  const send = group => {
+    if (!ownerId || activeOwner.current !== ownerId) throw new Error('Tài khoản đã thay đổi.');
+    return createSalesOrder(buildSalePayload(group));
+  };
+  const snapshotId = () => checkoutFingerprint(useCartStore.getState().refreshSaleSnapshot());
+  const handleSubmitOrder = async (e, confirmed = null) => {
     e?.preventDefault();
-    if (submissionLock.current) return;
+    if (submissionLock.current || !hasSaleItems) return;
     setValidationError('');
     setSubmitError('');
-
-    if (!hasSaleItems) return;
-
-    const itemError = validateItems();
-    if (itemError) {
-      setValidationError(itemError);
+    if (!ownerId) { setValidationError('Vui lòng đăng nhập trước khi đặt đơn.'); return; }
+    if (recovery) {
+      submissionLock.current = true;
+      setSubmitting(true);
+      try {
+        await recoverPendingCheckout(saleItems, getSalesOrderByRequestKey, acceptOrder);
+      } catch (error) {
+        if (error.status === 404 && error.code === 'ORDER_NOT_FOUND' && activeOwner.current === ownerId) {
+          try { await retryPendingGroup(saleItems, send, acceptOrder, { ownerId }); }
+          catch (retryError) { setSubmitError(retryError.message); }
+        } else setSubmitError(error.message);
+      } finally { submissionLock.current = false; setSubmitting(false); }
       return;
     }
+    const itemError = validateItems();
+    if (itemError) { setValidationError(itemError); return; }
 
     if (!shippingAddress.receiverName.trim()) {
       setValidationError('Vui lòng nhập họ và tên người nhận hàng');
@@ -201,60 +245,51 @@ export default function SaleCheckoutPage() {
     setSubmitting(true);
 
     try {
-      const snapshot = saleItems;
-      const fingerprint = checkoutFingerprint(snapshot);
-      const quote = await quoteCheckout(snapshot, { allowConsolidation: true });
-      const ids = new Set(snapshot.map(it => it.cartItemId));
-      const current = useCartStore.getState().items.filter(it => ids.has(it.cartItemId));
-      if (checkoutFingerprint(current) !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
-      useCartStore.getState().applyQuote(quote.rows);
-      if (!quote.valid) { setValidationError(quote.errors.join(' ')); return; }
-      if (quote.changed) { setValidationError('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới và bấm đặt hàng lần nữa để xác nhận.'); return; }
-      // Chi nhánh thiếu hàng thì hỏi khách có chờ gom hàng từ nơi khác không
-      const groups = groupCheckoutItems(snapshot);
-      const preview = await previewCheckoutGroups(groups, 'sale');
-      if (preview.errors.length) { setValidationError(preview.errors.join(' ')); return; }
-      if (preview.needsConsolidation && acceptConsolidation !== true) { setConsolidationAsk(true); return; }
-      const orders = await submitCheckoutGroups(groups, async (group) => {
-        const payload = {
-          locationId: String(group.locationId),
-          expectedTotalAmount: group.items.reduce((sum, it) => { const price = quote.rows.find(row => row.cartItemId === it.cartItemId).authoritative; return sum + price.lineTotal + price.lineDeposit; }, 0),
-          items: group.items.map((it) => ({
-            variantId: String(it.variantId),
-            quantity: Math.max(1, Number(it.quantity) || 1),
-            ...(it.note ? { note: it.note } : {}),
-          })),
-          paymentMethod,
-          ...(acceptConsolidation === true ? { acceptConsolidation: true } : {}),
-          shippingAddress: {
-            receiverName: shippingAddress.receiverName.trim(),
-            phone: shippingAddress.phone.trim(),
-            street: shippingAddress.street.trim(),
-            ward: shippingAddress.ward.trim(),
-            district: shippingAddress.district.trim(),
-            city: shippingAddress.city.trim(),
-            provinceId: shippingAddress.provinceId ? Number(shippingAddress.provinceId) : null,
-            districtId: shippingAddress.districtId ? Number(shippingAddress.districtId) : null,
-            wardCode: shippingAddress.wardCode ? String(shippingAddress.wardCode).trim() : null,
-            isNewAddress: true,
-          },
-          ...(note.trim() ? { note: note.trim() } : {}),
+      if (confirmed) {
+        setConfirmation(null);
+        const submit = () => {
+          if (confirmed.fingerprint !== snapshotId() || confirmed.ownerId !== activeOwner.current || confirmed.formVersion !== currentForm.current) {
+            throw new Error('Giỏ hàng hoặc tài khoản đã thay đổi. Vui lòng kiểm tra lại.');
+          }
+          return submitCheckoutGroups([confirmed.group], send, acceptOrder, { ownerId });
         };
-        return createSalesOrder(payload);
-      }, (group, order) => {
-        removeItems(group.items.map(it => it.cartItemId));
-        setCreatedOrders(previous => [...previous, order]);
-      });
-      setSuccessOrder(orders[orders.length - 1]);
-    } catch (err) {
-      if ((err.code || err.data?.code) === 'ERR_NEEDS_CONSOLIDATION') {
-        setConsolidationAsk(true);
+        // Serialize confirmations across tabs; the marker also guards browsers without Web Locks.
+        if (navigator.locks?.request) await navigator.locks.request('vestora-sale-checkout', submit);
+        else await submit();
         return;
       }
-      // TASK-010: hết hàng khi giữ chỗ (409 ERR_OUT_OF_STOCK) — message dạng "Sản phẩm … chỉ còn N."
-      setSubmitError((err.code || err.data?.code) === 'ERR_OUT_OF_STOCK'
-        ? `${err.message} Vui lòng giảm số lượng hoặc chọn chi nhánh khác.`
-        : (err.message || 'Đặt mua thất bại. Vui lòng thử lại.'));
+      const fingerprint = checkoutFingerprint(saleItems);
+      const quote = await quoteCheckout(saleItems, { allowConsolidation: true });
+      if (snapshotId() !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra lại.');
+      const applied = useCartStore.getState().applyQuote(quote.rows);
+      if (applied && !applied.success) throw new Error(applied.errorMessage);
+      if (!quote.valid) throw new Error(quote.errors.join(' '));
+      if (quote.changed) throw new Error('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới.');
+      const group = { orderType: ORDER_TYPES.SALE, items: saleItems, paymentMethod, note: note.trim(),
+        locationId: manualBranch || undefined, shippingAddress: { ...shippingAddress,
+          provinceId: Number(shippingAddress.provinceId), districtId: Number(shippingAddress.districtId) || null,
+          wardCode: String(shippingAddress.wardCode) }, expectedTotalAmount: grandTotal };
+      const { success, data } = await previewSaleCheckout(buildSalePayload(group));
+      if (!success || !/^[0-9a-f]{24}$/i.test(data?.locationId) || !data?.name ||
+          !['none', 'consolidation', 'replenishment'].includes(data.waitLevel)) {
+        throw new Error('Chưa kiểm tra được khả năng đáp ứng. Vui lòng thử lại.');
+      }
+      if (snapshotId() !== fingerprint || activeOwner.current !== ownerId || currentForm.current !== formVersion) throw new Error('Thông tin đặt hàng đã thay đổi. Vui lòng kiểm tra lại.');
+      // A different server choice means the previous tie no longer applies.
+      const rerouted = manualBranch && data.locationId !== manualBranch;
+      if (rerouted) {
+        setManualBranch('');
+        setBranchOptions([]);
+      }
+      setConfirmation({ ownerId, formVersion: rerouted
+        ? JSON.stringify([shippingAddress, paymentMethod, note, '']) : formVersion, fingerprint, branchName: data.name,
+        group: { ...group, locationId: data.locationId, waitConsent: data.waitLevel } });
+    } catch (err) {
+      if (err.code === 'ERR_BRANCH_SELECTION_REQUIRED') {
+        setBranchOptions(err.data?.details?.branches || []);
+        setManualBranch('');
+      }
+      setSubmitError(err.message || 'Đặt mua thất bại. Vui lòng thử lại.');
     } finally {
       submissionLock.current = false;
       setSubmitting(false);
@@ -310,6 +345,7 @@ export default function SaleCheckoutPage() {
       <main style={styles.mainContainer}>
         {!hasSaleItems ? (
           <div style={styles.emptyCard}>
+            {submitError && <p role="alert">{submitError}</p>}
             <div style={styles.emptyIconWrap}>
               <ShoppingBag size={38} strokeWidth={1.5} />
             </div>
@@ -335,8 +371,8 @@ export default function SaleCheckoutPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmitOrder}>
-            <CheckoutBranchPicker items={saleItems} disabled={submitting} />
+          <form onSubmit={handleSubmitOrder} noValidate={Boolean(recovery)}>
+
             {/* Rental items banner notice if cart also has rental items */}
             {hasRentalItems && (
               <div style={styles.infoBanner}>
@@ -363,13 +399,13 @@ export default function SaleCheckoutPage() {
                 <div style={styles.card}>
                   <h3 style={styles.sectionTitle}>
                     <Package size={18} style={{ color: '#C5A880' }} />
-                    Danh sách sản phẩm mua ({saleItems.length} sản phẩm)
+                    Danh sách sản phẩm mua ({saleUnitCount(saleItems)} sản phẩm)
                   </h3>
 
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {saleItems.map((item, idx) => {
                       const isLast = idx === saleItems.length - 1;
-                      const itemTotal = (Number(item.salePrice) || 0) * (Number(item.quantity) || 1);
+                      const itemTotal = item.salePrice * item.quantity;
                       return (
                         <div
                           key={item.cartItemId || idx}
@@ -397,21 +433,6 @@ export default function SaleCheckoutPage() {
                               </span>
                             </div>
 
-                            {item.selectedBranch?.name && (
-                              <div
-                                style={{
-                                  fontSize: 12,
-                                  color: '#71717A',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 4,
-                                  marginTop: 2,
-                                }}
-                              >
-                                <MapPin size={12} style={{ color: '#C5A880' }} />
-                                <span>Kho xuất: {item.selectedBranch.name}</span>
-                              </div>
-                            )}
                           </div>
 
                           <div style={styles.itemPrice}>
@@ -460,11 +481,10 @@ export default function SaleCheckoutPage() {
                         <input
                           type="tel"
                           inputMode="numeric"
-                          maxLength={10}
                           required
                           value={shippingAddress.phone}
                           onChange={(e) => handleInputChange('phone', e.target.value)}
-                          placeholder="Ví dụ: 0912 345 678"
+                          placeholder="Ví dụ: 0912345678"
                           className="sale-checkout-input"
                           style={styles.input}
                         />
@@ -612,28 +632,15 @@ export default function SaleCheckoutPage() {
                   <div style={{ marginBottom: 16 }}>
                     <label style={styles.label}>
                       <MapPin size={14} style={{ color: '#C5A880' }} />
-                      Chi nhánh xuất kho
+                      Chi nhánh tiếp nhận
                     </label>
-                    {resolvingBranch ? (
-                      <div style={styles.resolvingBranchBox}>
-                        <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} />
-                        <span>Đang xác định chi nhánh khả dụng...</span>
-                      </div>
-                    ) : (
-                      <div style={styles.branchBox}>
-                        <MapPin size={15} style={{ color: '#C5A880', flexShrink: 0, marginTop: 1 }} />
-                        <div>
-                          <div style={{ fontWeight: 600, color: '#171717', fontSize: 13.5 }}>
-                            {resolvedBranchInfo?.name || 'Chi nhánh Vestora'}
-                          </div>
-                          {resolvedBranchInfo?.address && (
-                            <div style={{ fontSize: 12, color: '#71717A', marginTop: 2 }}>
-                              {resolvedBranchInfo.address}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    {branchOptions.length > 0 ? (
+                      <select aria-label="Chi nhánh tiếp nhận" value={manualBranch} disabled={submitting}
+                        onChange={event => setManualBranch(event.target.value)}>
+                        <option value="">Chọn chi nhánh tiếp nhận</option>
+                        {branchOptions.map(branch => <option key={branch.locationId} value={branch.locationId}>{branch.name}</option>)}
+                      </select>
+                    ) : <div style={styles.branchBox}>Hệ thống sẽ chọn một chi nhánh cho cả đơn khi bạn kiểm tra địa chỉ.</div>}
                   </div>
 
                   {/* Shipping method badge */}
@@ -645,7 +652,7 @@ export default function SaleCheckoutPage() {
                     <div style={styles.shippingBadge}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: '#171717', fontSize: 13 }}>
                         <Clock size={14} color="#96723D" />
-                        <span>Giao hàng tiêu chuẩn (1 - 3 ngày)</span>
+                        <span>Giao hàng tiêu chuẩn</span>
                       </div>
                       <span style={{ fontSize: 12.5, color: '#16A34A', fontWeight: 600 }}>Miễn phí</span>
                     </div>
@@ -672,7 +679,7 @@ export default function SaleCheckoutPage() {
 
                   {/* Financial Breakdown */}
                   <div style={styles.summaryRow}>
-                    <span>Tiền hàng ({saleItems.length} sản phẩm)</span>
+                    <span>Tiền hàng ({saleUnitCount(saleItems)} sản phẩm)</span>
                     <strong style={{ color: '#18181B' }}>{formatCurrencyVND(saleSubtotal)}</strong>
                   </div>
 
@@ -711,7 +718,7 @@ export default function SaleCheckoutPage() {
                       ...styles.submitButton,
                       ...(submitting ? styles.submitButtonDisabled : {}),
                     }}
-                    aria-label="Xác nhận Đặt Mua Hàng"
+                    aria-label={recovery ? 'Kiểm tra đơn đã gửi' : 'Kiểm tra đơn mua'}
                   >
                     {submitting ? (
                       <>
@@ -721,7 +728,7 @@ export default function SaleCheckoutPage() {
                     ) : (
                       <>
                         <ShieldCheck size={18} />
-                        <span>Xác nhận Đặt Mua Hàng</span>
+                        <span>{recovery ? 'Kiểm tra đơn đã gửi' : 'Kiểm tra đơn mua'}</span>
                       </>
                     )}
                   </button>
@@ -745,18 +752,21 @@ export default function SaleCheckoutPage() {
       </main>
 
       <ConsolidationConfirmModal
-        isOpen={consolidationAsk}
+        isOpen={Boolean(confirmation)}
         isRental={false}
+        branchName={confirmation?.branchName}
+        waitLevel={confirmation?.group.waitConsent}
+        amount={formatCurrencyVND(confirmation?.group.expectedTotalAmount || 0)}
         busy={submitting}
-        onClose={() => setConsolidationAsk(false)}
-        onConfirm={() => { setConsolidationAsk(false); handleSubmitOrder(null, true); }}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => handleSubmitOrder(null, confirmation)}
       />
 
       {/* MODAL XÁC NHẬN ĐƠN MUA THÀNH CÔNG (HAUTE COUTURE) */}
       <HauteCoutureModal
         isOpen={Boolean(successOrder)}
         onClose={() => navigate('/catalog')}
-        title="Đặt Mua Thành Công"
+        title={successOrder?.orderStatus === 'requested' ? 'Đã tiếp nhận đơn mua' : 'Thông tin đơn đã gửi'}
         subtitle={`Mã đơn hàng: ${successOrder?.orderCode || ''}`}
       >
         <div style={{ textAlign: 'center', padding: '16px 0 8px' }}>
@@ -765,18 +775,16 @@ export default function SaleCheckoutPage() {
           </div>
 
           <p style={{ fontSize: 14, color: '#52525B', lineHeight: 1.6, marginBottom: 20 }}>
-            Cảm ơn quý khách đã tin tưởng và mua sắm tại <strong>Vestora</strong>.
-            {successOrder?.paymentMethod === 'wallet' ? (
-              <span> Đơn hàng đã được thanh toán thành công qua Ví nội bộ Vestora.</span>
-            ) : (
-              <span> Đơn hàng sẽ được giao đến địa chỉ của quý khách và thanh toán tiền mặt khi nhận hàng (COD).</span>
-            )}
+            {successOrder?.orderStatus === 'requested' ? <>
+              Đơn mua đang chờ cửa hàng xác nhận, chưa giữ hàng.
+              <span>{successOrder.paymentMethod === 'wallet' ? ' Đã thanh toán qua ví Vestora.' : ' Đơn COD chưa thu tiền.'}</span>
+            </> : 'Đã tìm thấy đơn đã gửi. Xem lịch sử đơn mua để kiểm tra trạng thái hiện tại.'}
           </p>
 
           <div style={styles.successTotalCard}>
             <span style={{ fontSize: 13, color: '#71717A' }}>Tổng số tiền thanh toán:</span>
             <strong style={{ fontSize: 18, color: '#96723D' }}>
-              {formatCurrencyVND(successOrder?.totalAmount || grandTotal)}
+              {formatCurrencyVND(successOrder?.totalAmount ?? grandTotal)}
             </strong>
           </div>
 

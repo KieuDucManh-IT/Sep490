@@ -7,9 +7,13 @@ import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
+import { assessRentalDispatch } from '../sale&rental/rental-fulfillment-assessment.js';
+import { applyDueRentalLock, lockRentalSchedule, reserveLocalRentalLines } from './rental-deadline-stock.js';
 import { validateDispatchConfirm } from '../../validations/warehouse/consolidationDispatchValidation.js';
 import { buildConsolidationPlan } from './consolidationPlanRules.js';
-import { DISPATCH_SOURCES, SUPPLIER, fail, orderSourceByModel } from './dispatchSources.js';
+import {
+  DISPATCH_SOURCES, SUPPLIER, fail, isFulfillmentRental, missingForRental, orderSourceByModel, rentalDispatchLink,
+} from './dispatchSources.js';
 import {
   addTo, branchManagerOf, evaluateOrderProgress, holdPlanForOrder, holdSource, loadActiveLocations,
   loadSystemStock, notify, notifyConsolidationProgress, notifyWarehouseManagers, planRows, releaseOrderHolds,
@@ -62,24 +66,76 @@ const variantInfo = async (variantIds, session = null) => {
   return new Map((await query).map((row) => [idOf(row._id), row]));
 };
 
-// Lý do giảm hoặc từ chối gần nhất của từng nơi cho từng mẫu, khóa là "nơi|biến thể"
-const latestReasons = async (filter) => {
+// Lấy lý do theo từng đơn trên trang, rồi theo từng cặp nguồn và biến thể trong ma trận.
+const decisionReasons = async (filter, session = null, groupByOrder = false) => {
   const transfers = await StockTransfer.find({ ...filter, sourceDecidedAt: { $ne: null } })
-    .select('_id fromLocationId status sourceDecisionReason sourceDecidedAt')
-    .sort({ sourceDecidedAt: 1 })
-    .lean();
-  const details = await StockTransferDetail.find({ transferId: { $in: transfers.map((row) => row._id) } })
-    .lean();
-  const reasons = new Map();
+    .select('_id sourceOrderId fromLocationId sourceDecisionReason sourceDecidedAt')
+    .sort({ sourceDecidedAt: -1, _id: -1 }).session(session).lean();
+  if (!transfers.length) return new Map();
+  const details = await StockTransferDetail.find({ transferId: { $in: transfers.map(row => row._id) } })
+    .select('transferId variantId quantityApproved quantityRequested').session(session).lean();
+  const byTransfer = new Map();
+  for (const detail of details) {
+    const id = idOf(detail.transferId);
+    if (!byTransfer.has(id)) byTransfer.set(id, []);
+    byTransfer.get(id).push(detail);
+  }
+  const groups = new Map();
   for (const transfer of transfers) {
-    for (const detail of details.filter((row) => idOf(row.transferId) === idOf(transfer._id))) {
-      if ((detail.quantityApproved || 0) < (detail.quantityRequested || 0)) {
-        const key = `${idOf(transfer.fromLocationId)}|${idOf(detail.variantId)}`;
+    const orderId = groupByOrder ? idOf(transfer.sourceOrderId) : '';
+    if (!groups.has(orderId)) groups.set(orderId, new Map());
+    const reasons = groups.get(orderId);
+    for (const detail of byTransfer.get(idOf(transfer)) || []) {
+      const key = [idOf(transfer.fromLocationId), idOf(detail.variantId)].join('|');
+      if (!reasons.has(key) && (detail.quantityApproved || 0) < detail.quantityRequested) {
         reasons.set(key, transfer.sourceDecisionReason);
       }
     }
   }
-  return reasons;
+  return groups;
+};
+
+const rentalReasonsByOrder = async (orders, session = null) => {
+  const scopes = orders.filter(order => order.consolidation?.redispatch).map(order => {
+    const ids = order.consolidation.redispatchTransferIds;
+    return { sourceOrderId: order._id, ...(ids?.length && { _id: { $in: ids } }) };
+  });
+  if (!scopes.length) return new Map();
+  return decisionReasons({ sourceOrderType: 'RentalOrder', $or: scopes }, session, true);
+};
+
+export const rentalRedispatchReasons = async (order, session = null) =>
+  (await rentalReasonsByOrder([order], session)).get(idOf(order)) || new Map();
+
+const assertRentalDispatcher = (doc, user) => {
+  if (isFulfillmentRental(doc) && normalizeRole(user) !== 'warehousemanager') {
+    throw fail(403, 'Chỉ quản lý Kho được điều phối đơn thuê.', 'ERR_FORBIDDEN');
+  }
+};
+
+// Chỉ giữ bổ sung ở chi nhánh nhận cho đơn giữ ngay, trừ phần còn trên đường.
+const reserveMissingLocal = (order, assessment, session) => {
+  const lines = assessment.lines.map(line => ({
+    variantId: line.variantId,
+    quantity: Math.min(line.branchAvailable, line.quantity - line.outstandingInbound) - line.heldAtBranch,
+  })).filter(line => line.quantity > 0);
+  return reserveLocalRentalLines(order, lines, session);
+};
+
+const rentalDispatchStock = async (order, session = null) => {
+  const assessment = await assessRentalDispatch(order, session);
+  const places = new Map();
+  const stock = {};
+  for (const line of assessment.lines) {
+    stock[line.variantId] = {};
+    for (const place of line.sources) {
+      if (place.locationId === idOf(order.locationId)) continue;
+      places.set(place.locationId, place);
+      stock[line.variantId][place.locationId] = place.quantity;
+    }
+  }
+  const availableOf = (variantId, locationId) => stock[variantId]?.[locationId] || 0;
+  return { assessment, missing: missingForRental(assessment), sources: [...places.values()], stock, availableOf };
 };
 
 // Kho tổng đứng đầu, chi nhánh sắp theo tên
@@ -119,26 +175,37 @@ const receiptReminders = async () => {
 export const getDispatchQueue = async (user, query = {}) => {
   assertDispatcher(user);
   const kind = KINDS.includes(query.kind) ? query.kind : 'all';
-  const rows = [];
+  const candidates = [];
   for (const source of Object.values(DISPATCH_SOURCES)) {
     if (kind !== 'all' && kind !== source.group) continue;
     for (const doc of await source.listPending()) {
-      if (doc.fulfillment?.lockPhase && normalizeRole(user) !== 'warehousemanager') continue;
-      const missing = await source.missingOf(doc);
-      rows.push({
-        ...source.summary(doc),
-        group: source.group,
-        missingVariants: missing.size,
-        missingQuantity: [...missing.values()].reduce((total, value) => total + value, 0),
-      });
+      if (isFulfillmentRental(doc) && normalizeRole(user) !== 'warehousemanager') continue;
+      candidates.push({ row: { ...source.summary(doc), group: source.group }, doc, source });
     }
   }
-  rows.sort(byQueueOrder);
+  candidates.sort((a, b) => byQueueOrder(a.row, b.row));
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 20));
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const pageRows = candidates.slice((page - 1) * limit, page * limit);
+  const reasons = await rentalReasonsByOrder(pageRows.filter(row => row.source.kind === 'rental').map(row => row.doc));
+  const items = [];
+  for (const { source, doc, row } of pageRows) {
+    const reason = reasons.get(idOf(doc))?.values().next().value;
+    if (reason) row.redispatchReason = reason;
+    try {
+      const missing = await source.missingOf(doc);
+      items.push({ ...row, missingVariants: missing.size,
+        missingQuantity: [...missing.values()].reduce((total, value) => total + value, 0) });
+    } catch (error) {
+      // Chi nhánh nhận đã đóng không được làm mất các đơn khác trên cùng trang.
+      if (!isFulfillmentRental(doc) || error.code !== 'ERR_BRANCH_UNAVAILABLE') throw error;
+      items.push({ ...row, missingVariants: null, missingQuantity: null,
+        assessmentError: { code: error.code, message: error.message } });
+    }
+  }
   return {
-    items: rows.slice((page - 1) * limit, page * limit),
-    total: rows.length,
+    items,
+    total: candidates.length,
     page,
     limit,
     receiptReminders: kind === 'order' ? [] : await receiptReminders(),
@@ -151,24 +218,44 @@ export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
   assertDispatcher(user);
   const source = readSource(orderType, orderId);
   const doc = await source.load(orderId);
-  const missing = await source.missingOf(doc);
+  assertRentalDispatcher(doc, user);
+  const rental = isFulfillmentRental(doc) ? await rentalDispatchStock(doc) : null;
+  const missing = rental?.missing || await source.missingOf(doc);
   const variantIds = [...missing.keys()];
-  const { sources, availableOf } = await availableFor(source, doc, variantIds);
+  const { sources, availableOf } = rental || await availableFor(source, doc, variantIds);
   const places = await InventoryLocation.find({ _id: { $in: sources.map((place) => place.locationId) } })
     .select('code name type')
     .lean();
   const placeById = new Map(places.map((place) => [idOf(place._id), place]));
   const columns = sources
-    .map((place) => ({ locationId: place.locationId, type: place.type, ...placeById.get(place.locationId) }))
+    .map((place) => ({
+      locationId: place.locationId,
+      type: place.type,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      ...placeById.get(place.locationId),
+    }))
     .sort(byPlace);
-  const suggested = source.suggest({ doc, missing, columns, availableOf });
-  const reasons = await latestReasons(source.reasonFilter(doc));
-  const info = await variantInfo(variantIds);
+  const reasons = rental ? await rentalRedispatchReasons(doc)
+    : (await decisionReasons(source.reasonFilter(doc))).get('') || new Map();
   const delivery = await InventoryLocation.findById(source.deliveryLocationId(doc))
-    .select('code name')
+    .populate('shopId', 'latitude longitude')
+    .select('code name type shopId')
     .lean();
+  const deliveryLocation = {
+    locationId: idOf(source.deliveryLocationId(doc)),
+    type: delivery?.type,
+    latitude: delivery?.shopId?.latitude,
+    longitude: delivery?.shopId?.longitude,
+  };
+  const suggested = source.suggest({
+    doc, missing, columns, availableOf, deliveryLocation,
+    reasons: rental ? reasons : undefined,
+  });
+  const info = await variantInfo(variantIds);
+  const deliverySummary = delivery && { _id: delivery._id, code: delivery.code, name: delivery.name };
   return {
-    order: { ...source.summary(doc), location: delivery, group: source.group },
+    order: { ...source.summary(doc, rental ? reasons.values().next().value : undefined), location: deliverySummary, group: source.group },
     hasSupplierColumn: source.hasSupplierColumn,
     columns: columns.map(({ locationId, code, name, type }) => ({ locationId, code, name, type })),
     rows: variantIds.map((variantId) => ({
@@ -288,22 +375,35 @@ export const confirmDispatch = async ({ orderType, orderId, payload, user }) => 
   try {
     await session.withTransaction(async () => {
       const doc = await source.load(orderId, session);
+      assertRentalDispatcher(doc, user);
       if (doc.fulfillment?.lockPhase) throw fail(409, 'Cần duyệt theo mã đợt gom đang chờ.', 'ERR_REQUEST_ID');
+      const immediate = isFulfillmentRental(doc);
+      if (immediate) {
+        await lockRentalSchedule(doc, session);
+        await source.releaseHolds(doc, session);
+      }
+      const rental = immediate ? await rentalDispatchStock(doc, session) : null;
       const deliveryId = idOf(source.deliveryLocationId(doc));
-      const missing = await source.missingOf(doc, session);
+      const missing = rental?.missing || await source.missingOf(doc, session);
       const variantIds = [...missing.keys()];
       const info = await variantInfo(variantIds, session);
-      const locations = await loadActiveLocations(session);
-      const sources = locations.filter((place) => place.locationId !== deliveryId);
+      const sources = rental?.sources || (await loadActiveLocations(session)).filter(place => place.locationId !== deliveryId);
       checkAllocations({ allocations, missing, sources, info, allowSupplier: source.hasSupplierColumn });
-      await source.releaseHolds(doc, session);
-      const { stock } = await loadSystemStock({
+      if (!immediate) await source.releaseHolds(doc, session);
+      const { stock } = rental || await loadSystemStock({
         variantIds, deliveryLocationId: deliveryId, ...source.period(doc),
       }, session);
       const positive = allocations.filter((row) => row.quantity > 0);
       const rows = positive.filter((row) => row.sourceType !== SUPPLIER)
         .map(({ variantId, fromLocationId, quantity }) => ({ variantId, fromLocationId, quantity }));
       const supplierRows = positive.filter((row) => row.sourceType === SUPPLIER);
+      if (rental) {
+        const declined = await rentalRedispatchReasons(doc, session);
+        if (rows.some(row => declined.has([row.fromLocationId, row.variantId].join('|')))) {
+          throw fail(422, 'Nguồn này đã giảm hoặc từ chối phiếu trong lần điều phối lại.', 'ERR_SOURCE_INACTIVE');
+        }
+        await reserveMissingLocal(doc, rental.assessment, session);
+      }
       await checkStockLeft({ rows, stock, info }, session);
       const typeOf = new Map(sources.map((place) => [place.locationId, place.type]));
       const transfers = [];
@@ -334,6 +434,16 @@ const notifyDispatched = async (source, { doc, transfers, supplierQuantity }) =>
   const request = source.group === 'replenishment';
   const code = request ? doc.transferCode : doc.orderCode;
   const target = request ? `yêu cầu bổ sung ${code}` : `đơn ${code}`;
+  if (isFulfillmentRental(doc) && !transfers.length) {
+    if (doc.rentalStatus === 'confirmed') await notifyConsolidationProgress({ order: doc, outcome: 'ready' });
+    await notify({
+      userId: await branchManagerOf(doc.locationId), title: 'Kho đã xử lý yêu cầu gom',
+      message: doc.rentalStatus === 'confirmed' ? `Đơn ${code} đã đủ hàng tại chi nhánh.`
+        : `Đơn ${code} đã có đủ hàng đang về, không cần thêm phiếu.`,
+      link: '/branch/stock-requests', referenceType: source.modelName, referenceId: doc._id,
+    });
+    return;
+  }
   for (const transfer of transfers.filter((row) => row.direction === 'branch_to_branch')) {
     await notify({
       userId: await branchManagerOf(transfer.fromLocationId),
@@ -367,7 +477,8 @@ export const markNoSource = async ({ orderType, orderId, user }) => {
   try {
     await session.withTransaction(async () => {
       const order = await source.load(orderId, session);
-      if (order.fulfillment?.lockPhase) throw fail(409, 'Đợt gom còn thiếu nguồn phải tiếp tục chờ.', 'ERR_REQUEST_STATE');
+      assertRentalDispatcher(order, user);
+      if (isFulfillmentRental(order)) throw fail(409, 'Yêu cầu gom còn thiếu nguồn phải tiếp tục chờ.', 'ERR_REQUEST_STATE');
       const missing = await source.missingOf(order, session);
       const unsourced = new Map();
       for (const row of order.consolidation.unsourced || []) addTo(unsourced, row.variantId, row.quantity);
@@ -435,14 +546,77 @@ export const dropShortage = async ({ requestId, payload, user }) => {
 // Chi nhánh lấy giảm hoặc từ chối phiếu gom của đơn: đơn quay lại chờ điều phối cho phần còn thiếu
 // Lập lại gợi ý, bỏ chi nhánh giao và các nơi vừa từ chối mẫu đó, giữ hàng theo id đơn
 // excluded là Map biến thể → Set nơi đã từ chối
-export const reopenDispatch = async ({ orderType, orderId, excluded = new Map() }, session) => {
+export const reopenDispatch = async ({ orderType, orderId, consolidationRequestId, transferId,
+  sourceDecision, excluded = new Map() }, session) => {
   const source = orderSourceByModel(orderType);
   const target = source ? await source.Model.findById(orderId).session(session) : null;
+
+  if (isFulfillmentRental(target)) {
+    const autoLock = Boolean(target.fulfillment.lockPhase);
+    if (!['confirmed', 'awaiting_stock'].includes(target.rentalStatus)) return null;
+    const requests = target.fulfillment.consolidationRequests || [];
+    const origin = requests.find(row => idOf(row._id) === idOf(consolidationRequestId));
+    if (autoLock && (!origin || origin.requestStatus === 'cancelled')) return null;
+    if (!autoLock && (target.rentalStatus !== 'awaiting_stock'
+      || !['requested', 'dispatched'].includes(target.fulfillment.requestStatus))) return null;
+
+    // Tuần tự hóa các quyết định đồng thời, kể cả khi không còn thiếu sau lần tính này.
+    await lockRentalSchedule(target, session);
+    const assessment = await assessRentalDispatch(target, session);
+    if (!autoLock) {
+      await reserveMissingLocal(target, assessment, session);
+      // Giữ lượng đã được nguồn chấp thuận trên lịch sử của yêu cầu giữ ngay.
+      if (sourceDecision) {
+        const cuts = new Map(sourceDecision.details.map(line => [idOf(line.variantId),
+          line.quantityRequested - line.quantityApproved]));
+        for (const row of target.fulfillment.sources) {
+          if (idOf(row.locationId) === idOf(sourceDecision.locationId)) {
+            row.quantity -= cuts.get(idOf(row.variantId)) || 0;
+          }
+        }
+        target.fulfillment.sources = target.fulfillment.sources.filter(row => row.quantity > 0);
+      }
+    }
+    const pending = requests.find(row => row.requestStatus === 'requested');
+    if (!missingForRental(assessment).size) {
+      if (pending) {
+        pending.requestStatus = 'dispatched';
+        pending.dispatchedAt = new Date();
+      }
+      target.fulfillment.requestStatus = 'dispatched';
+      target.consolidation.dispatchStatus = 'confirmed';
+      target.consolidation.redispatch = false;
+      target.consolidation.redispatchTransferIds = undefined;
+      if (autoLock) await applyDueRentalLock(target, session);
+      else await evaluateOrderProgress(target, orderType, session);
+      await target.save({ session });
+      return null;
+    }
+
+    // Giữ nguyên snapshot và liên kết phiếu cũ. Kho xử lý toàn bộ phần thiếu trong một đợt.
+    if (autoLock) (pending || origin).requestStatus = 'requested';
+    const ids = target.consolidation.redispatchTransferIds || [];
+    if (transferId && !ids.some(id => idOf(id) === idOf(transferId))) {
+      target.consolidation.redispatchTransferIds = [...ids, transferId];
+    }
+    target.fulfillment.requestStatus = 'requested';
+    target.consolidation.dispatchStatus = 'pending';
+    target.consolidation.redispatch = true;
+    target.consolidation.dispatchRequestedAt = new Date();
+    await target.save({ session });
+    return target;
+  }
+
   if (!target || target[source.statusField] !== 'awaiting_stock') return null;
   await releaseOrderHolds(target, session);
   const missing = await source.missingOf(target, session);
+  if (target.approvalDecision === 'accepted' && !missing.size) {
+    await evaluateOrderProgress(target, orderType, session);
+    await target.save({ session });
+    return null;
+  }
   let rows = [];
-  if (missing.size) {
+  if (missing.size && target.approvalDecision !== 'accepted') {
     const variantIds = [...missing.keys()];
     const { stock, locations } = await loadSystemStock({
       variantIds, deliveryLocationId: target.locationId, ...source.period(target),
@@ -473,7 +647,7 @@ export const notifyRedispatch = async (order, transfer) => {
     title: 'Đơn cần điều phối lại',
     message: `Phiếu ${transfer.transferCode} của đơn ${order.orderCode} bị giảm hoặc từ chối. `
       + `Lý do: ${transfer.sourceDecisionReason || 'không có'}.`,
-    link: '/warehousemanager/consolidation-dispatch',
+    link: order.rentalStatus ? rentalDispatchLink(order) : '/warehousemanager/consolidation-dispatch',
     referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
     referenceId: order._id,
   });

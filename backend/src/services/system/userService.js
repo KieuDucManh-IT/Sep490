@@ -169,10 +169,33 @@ export async function listUsers({ role, status, search, page, limit } = {}) {
     ];
   }
 
-  const users = await User.find(filter)
-    .select('-PasswordHash')
-    .sort({ createdAt: -1 })
-    .lean();
+  const hasPagination = page !== undefined || limit !== undefined;
+  const safePage = hasPagination ? Math.max(1, parseInt(page, 10) || 1) : 1;
+  const safeLimit = hasPagination ? Math.min(100, Math.max(1, parseInt(limit, 10) || 10)) : 0;
+
+  let users;
+  let totalCount;
+
+  if (hasPagination) {
+    const skip = (safePage - 1) * safeLimit;
+    const [pagedUsers, count] = await Promise.all([
+      User.find(filter)
+        .select('-PasswordHash')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(safeLimit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+    users = pagedUsers;
+    totalCount = count;
+  } else {
+    users = await User.find(filter)
+      .select('-PasswordHash')
+      .sort({ createdAt: -1 })
+      .lean();
+    totalCount = users.length;
+  }
 
   const userIds = users.map((u) => u._id);
   // Nguồn sự thật duy nhất cho việc bổ nhiệm Quản lý chi nhánh là Shop.managerId.

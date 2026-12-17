@@ -521,3 +521,36 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Bảng tồn dạng cây: sản phẩm mở ra biến thể, vị trí mở ra kệ */
+.wm-tree-cell {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wm-tree-cell .wm-toggle-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.wm-tree-leaf {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+}
+
+.wm-tree-child-row > td {
+  background: #fcfbf8;
+}
+
+/* Dòng tổng theo bộ lọc dưới tiêu đề bảng tồn */
+.wm-table-wrap thead .wm-total-row > th,
+.wm-table-wrap thead .wm-total-row > td {
+  background: #f6f1e3;
+  color: #3d3420;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: none;
+}

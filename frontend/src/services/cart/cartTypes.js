@@ -7,6 +7,8 @@
  */
 
 export const MAX_CART_ITEMS = 50;
+export const MAX_SALE_UNITS = 500;
+export const SALE_LIMIT_MESSAGE = `Số lượng mua tối đa ${MAX_SALE_UNITS} sản phẩm cho một đơn.`;
 export const MAX_RENTAL_DAYS = 30;
 export const MIN_RENTAL_DAYS = 1;
 export const CART_STORAGE_KEY = 'vestora_cart_state';
@@ -15,6 +17,8 @@ export const ORDER_TYPES = {
   RENTAL: 'rental',
   SALE: 'sale',
 };
+export const saleUnitCount = items => items.reduce((sum, item) =>
+  item.orderType === ORDER_TYPES.SALE ? sum + item.quantity : sum, 0);
 
 export const CART_ERROR_CODES = {
   ERR_CART_CAPACITY: 'ERR_CART_CAPACITY',
@@ -47,15 +51,21 @@ export function getCartMergeKey(item) {
   if (item.orderType === ORDER_TYPES.RENTAL) {
     return `${ORDER_TYPES.RENTAL}:${String(item.variantId)}:${String(item.startDate || '')}:${String(item.dueDate || '')}`;
   }
-  const branchId = String(item.selectedBranch?.locationId || item.locationId || '');
-  return `${ORDER_TYPES.SALE}:${String(item.variantId)}:${branchId}`;
+  return `sale:${String(item.variantId)}`;
+}
+
+export const matchesCartItemId = (item, id) => item.cartItemId === id ||
+  (item.orderType === ORDER_TYPES.SALE && Array.isArray(item.mergedCartItemIds) && item.mergedCartItemIds.includes(id));
+
+export function stripCartBranch(item) {
+  const { selectedBranch, locationId, availableStock, ...rest } = item;
+  return rest;
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-029 */
 export function stripLegacyRentalBranch(item) {
   if (!item || item.orderType !== ORDER_TYPES.RENTAL) return item;
-  const { selectedBranch, locationId, availableStock, ...rest } = item;
-  return rest;
+  return stripCartBranch(item);
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-029 */
@@ -89,10 +99,8 @@ export function normalizeCartItems(rawItems) {
       continue;
     }
 
-    const baseItem = isRental ? stripLegacyRentalBranch(raw) : { ...raw };
-    const qtyValid = isRental
-      ? isSafePosInt(baseItem.quantity)
-      : (isSafePosInt(baseItem.quantity) && baseItem.quantity <= 99);
+    const baseItem = stripCartBranch(raw);
+    const qtyValid = isSafePosInt(baseItem.quantity);
 
     if (!qtyValid) {
       hasUnsafeItem = true;
@@ -109,7 +117,7 @@ export function normalizeCartItems(rawItems) {
     if (existingIdx !== undefined) {
       const target = normalized[existingIdx];
       const mergedQty = target.quantity + baseItem.quantity;
-      const mergedValid = isRental ? isSafePosInt(mergedQty) : (isSafePosInt(mergedQty) && mergedQty <= 99);
+      const mergedValid = isSafePosInt(mergedQty);
       if (!mergedValid) {
         hasUnsafeItem = true;
         unsafeError = unsafeError || {
@@ -118,7 +126,14 @@ export function normalizeCartItems(rawItems) {
         };
         normalized.push(baseItem);
       } else {
-        normalized[existingIdx] = { ...target, quantity: mergedQty };
+        const merged = { ...target, quantity: mergedQty };
+        if (isSale && baseItem.cartItemId && baseItem.cartItemId !== target.cartItemId) {
+          // Legacy attempts refer to the original line IDs, not just the variant.
+          merged.mergedCartItemIds = [...new Set([
+            ...(target.mergedCartItemIds || []), baseItem.cartItemId, ...(baseItem.mergedCartItemIds || []),
+          ])];
+        }
+        normalized[existingIdx] = merged;
       }
       continue;
     }

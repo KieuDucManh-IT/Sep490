@@ -1,4 +1,7 @@
-const apiBase = () => (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').replace(/\/+$/, '');
+const apiBase = () => {
+  const raw = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw : `${raw}/api`;
+};
 
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };

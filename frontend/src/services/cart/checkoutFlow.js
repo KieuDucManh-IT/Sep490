@@ -5,7 +5,7 @@ import {
   calculateRentalLineTotals,
   calculateSaleLineTotals,
 } from './cartCalculations';
-import { ORDER_TYPES } from './cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, saleUnitCount, matchesCartItemId } from './cartTypes';
 
 export const ERR_PRICE_CHANGED = 'ERR_PRICE_CHANGED';
 export const uncertainMessage = 'Chưa xác định được kết quả đặt đơn. Vui lòng kiểm tra lịch sử đơn hàng trước khi đặt lại các sản phẩm này.';
@@ -37,7 +37,7 @@ const isRentalRequestGroup = group => isRentalGroup(group) && group.expectedTota
 const isDefiniteNoWriteError = (error, group) => {
   const status = Number(error?.status), code = extractErrorCode(error);
   if (error?.data?.noWrite === true || isPriceChangedError(error)) return true;
-  if (!isRentalGroup(group)) return status >= 400 && status < 500 && status !== 408;
+  if (!isRentalGroup(group)) return status >= 400 && status < 500 && status !== 408 && code !== 'ERR_IDEMPOTENCY_CONFLICT';
   return (status === 400 && code === 'ERR_VALIDATION_FAILED') ||
     (status === 422 && ['ERR_BRANCH_UNAVAILABLE', 'ERR_DELIVERY_RISK_NOT_ACCEPTED'].includes(code)) ||
     (status === 409 && ['ERR_WALLET_UNAVAILABLE', 'ERR_INSUFFICIENT_WALLET_BALANCE'].includes(code)) ||
@@ -56,17 +56,24 @@ export const buildRequestPayload = (group, requestKey) => ({
   ...(group.shippingAddress ? { shippingAddress: cloneValue(group.shippingAddress) } : {}),
   ...(group.note ? { note: group.note } : {}),
 });
-const retryPayloadForAttempt = buildRequestPayload;
+export const buildSalePayload = (group, requestKey = group.requestKey) => ({
+  requestKey, locationId: group.locationId, expectedTotalAmount: group.expectedTotalAmount,
+  paymentMethod: group.paymentMethod, shippingAddress: group.shippingAddress, waitConsent: group.waitConsent,
+  note: group.note, items: group.items.map(({ variantId, quantity, note }) => ({ variantId, quantity, note })),
+});
+const retryPayloadForAttempt = (group, key) => group.orderType === ORDER_TYPES.SALE
+  ? buildSalePayload(group, key) : buildRequestPayload(group, key);
 
-/** Group rental lines by common branch and rental period, and sales by branch. */
+/** Group rental periods under their common branch; route all purchases together after quoting. */
 export function groupCheckoutItems(items, includeDates = true, options = {}) {
   const commonLocationId = options?.locationId ? String(options.locationId).trim() : null;
+  if (saleUnitCount(items || []) > MAX_SALE_UNITS) throw new Error(SALE_LIMIT_MESSAGE);
   const groups = new Map();
   for (const item of items || []) {
     const rental = item.orderType === ORDER_TYPES.RENTAL;
-    const locationId = rental ? commonLocationId || item.selectedBranch?.locationId : item.selectedBranch?.locationId;
-    if (!isObjectId(locationId) || !isObjectId(item.variantId)) throw new Error(`Vui lòng chọn lại biến thể và chi nhánh cho ${item.name || 'sản phẩm'}.`);
-    if (!(rental ? Number.isSafeInteger(item.quantity) && item.quantity > 0 : Number.isSafeInteger(item.quantity) && item.quantity > 0 && item.quantity <= 99)) throw new Error(`Số lượng của ${item.name || 'sản phẩm'} không hợp lệ.`);
+    const locationId = commonLocationId || (rental ? item.selectedBranch?.locationId : null);
+    if ((rental && !isObjectId(locationId)) || !isObjectId(item.variantId)) throw new Error(`Vui lòng chọn lại biến thể và chi nhánh cho ${item.name || 'sản phẩm'}.`);
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) throw new Error(`Số lượng của ${item.name || 'sản phẩm'} không hợp lệ.`);
     if (rental) {
       const dates = validateRentalDates(item.startDate, item.dueDate);
       if (!dates.isValid) throw new Error(dates.errorMessage);
@@ -76,7 +83,7 @@ export function groupCheckoutItems(items, includeDates = true, options = {}) {
       const totals = calculateSaleLineTotals(item.salePrice ?? 0, item.quantity);
       if (!totals.ok) throw new Error(totals.errorMessage);
     }
-    const key = rental ? `rental|${locationId}|${includeDates ? `${item.startDate}|${item.dueDate}` : 'all'}` : `sale|${locationId}|${includeDates ? 'sale' : ''}`;
+    const key = rental ? `rental|${locationId}|${includeDates ? `${item.startDate}|${item.dueDate}` : 'all'}` : 'sale';
     if (!groups.has(key)) groups.set(key, { orderType: item.orderType, locationId, startDate: rental ? item.startDate : undefined, dueDate: rental ? item.dueDate : undefined, items: [] });
     groups.get(key).items.push(item);
   }
@@ -162,7 +169,7 @@ export const checkoutFingerprint = (items, extra = {}) => JSON.stringify({ items
 export function pendingCheckout(items) {
   const attempts = readAttempts();
   if (attempts?.unknown) return attempts;
-  return attempts.find(attempt => attempt.cartItemIds?.some(id => items.some(item => item.cartItemId === id))) || null;
+  return attempts.find(attempt => attempt.cartItemIds?.some(id => items.some(item => matchesCartItemId(item, id)))) || null;
 }
 export function acknowledgeCheckoutHistory(items) {
   const attempts = readAttempts();
@@ -200,9 +207,12 @@ export async function submitCheckoutGroups(groups, createOrder, onCreated, optio
     if (existingMem && Object.hasOwn(options, 'ownerId') && existingMem.ownerId !== options.ownerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
     if (!existingMem) inMemoryAttempts.set(attemptId, { group: frozenGroup, payload: freezeValue(cloneValue(frozenPayload)), ownerId: options.ownerId });
     const groupToSend = inMemoryAttempts.get(attemptId);
-    const attempt = { attemptId, requestKey, locationId: groupToSend.group.locationId || null, startDate: groupToSend.group.startDate || null, dueDate: groupToSend.group.dueDate || null, expectedTotalAmount: isRentalRequestGroup(groupToSend.group) ? groupToSend.group.expectedTotalAmount : null, cartItemIds: groupToSend.group.items.map(item => item.cartItemId), quantities: groupToSend.group.items.map(item => ({ cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate })), startedAt: new Date().toISOString() };
-    const itemIds = new Set(attempt.cartItemIds);
-    const clearAttempt = () => { const rows = readAttempts(); if (!rows.unknown) writeAttempts(rows.filter(row => row.attemptId !== attemptId && row.requestKey !== requestKey && !row.cartItemIds?.some(id => itemIds.has(id)))); inMemoryAttempts.delete(attemptId); };
+    const attempt = { attemptId, requestKey, orderType: group.orderType, locationId: groupToSend.group.locationId || null, startDate: groupToSend.group.startDate || null, dueDate: groupToSend.group.dueDate || null, expectedTotalAmount: isRentalRequestGroup(groupToSend.group) ? groupToSend.group.expectedTotalAmount : null, cartItemIds: groupToSend.group.items.map(item => item.cartItemId), quantities: groupToSend.group.items.map(item => ({ cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate })), startedAt: new Date().toISOString() };
+    const clearAttempt = () => {
+      const rows = readAttempts();
+      if (!rows.unknown) writeAttempts(rows.filter(row => row.attemptId !== attemptId && row.requestKey !== requestKey));
+      inMemoryAttempts.delete(attemptId);
+    };
     const stored = readAttempts();
     if (stored.unknown) throw new Error(uncertainMessage);
     if (!stored.some(row => row.attemptId === attemptId || row.requestKey === requestKey) && !writeAttempts([...stored, attempt])) {
@@ -233,9 +243,12 @@ export async function recoverPendingCheckout(items, lookup, onCreated) {
   if (!marker || marker.unknown) throw new Error(uncertainMessage);
   if (inFlightAttempts.has(marker.attemptId || marker.requestKey)) throw new Error('Yêu cầu đang được gửi.');
   const response = await lookup(marker.requestKey);
-  const order = Array.isArray(response?.data) ? response.data[0] : null;
-  if (!response?.success || !order?._id || !order?.requestCode) throw new Error(uncertainMessage);
-  const snapshot = (marker.quantities || []).filter(line => items.some(item => item.cartItemId === line.cartItemId &&
+  const sale = marker.orderType === ORDER_TYPES.SALE;
+  const order = sale ? response?.data : Array.isArray(response?.data) ? response.data[0] : null;
+  if (!response?.success || !order?._id || (sale ? !order.orderCode || order.requestKey !== marker.requestKey : !order.requestCode)) {
+    throw new Error(uncertainMessage);
+  }
+  const snapshot = (marker.quantities || []).filter(line => items.some(item => matchesCartItemId(item, line.cartItemId) &&
     (!line.variantId || item.variantId === line.variantId) && (!line.startDate || item.startDate === line.startDate) &&
     (!line.dueDate || item.dueDate === line.dueDate)));
   onCreated({ items: snapshot, requestKey: marker.requestKey }, order);

@@ -14,7 +14,28 @@ import {
   updateAvatarApi,
   updateProfileApi,
 } from "../services/authApi";
+import { disconnectSocket } from "../services/socket";
 import { useWishlistStore } from "../stores/useWishlistStore";
+
+const TOKEN_STORAGE_KEY = "token";
+
+function persistAuthToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Authentication still relies on cookies if storage is unavailable.
+  }
+}
+
+function clearAuthToken() {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
 
 export const AuthContext = createContext(null);
 
@@ -59,6 +80,8 @@ export function AuthProvider({ children }) {
       setAuthError("");
     } catch (error) {
       if (error.status === 401 || error.status === 403) {
+        clearAuthToken();
+        disconnectSocket();
         setSessionUser(null);
         setAuthError("");
       } else {
@@ -79,6 +102,8 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const data = await loginApi(email, password);
 
+    persistAuthToken(data.token);
+    disconnectSocket();
     setSessionUser(data.user);
     setAuthError("");
 
@@ -95,6 +120,8 @@ export function AuthProvider({ children }) {
 
     const data = await loginGoogleApi(credential);
 
+    persistAuthToken(data.token);
+    disconnectSocket();
     setSessionUser(data.user);
     setAuthError("");
 
@@ -129,10 +156,14 @@ export function AuthProvider({ children }) {
 
   // Đăng xuất.
   const logout = async () => {
-    await logoutApi();
-
-    setSessionUser(null);
-    setAuthError("");
+    try {
+      await logoutApi();
+    } finally {
+      clearAuthToken();
+      disconnectSocket();
+      setSessionUser(null);
+      setAuthError("");
+    }
   };
 
   return (

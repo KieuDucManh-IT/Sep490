@@ -3,6 +3,19 @@ const rawApiUrl = (
 ).replace(/\/+$/, "");
 const API_URL = rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`;
 
+function getAuthHeaders(baseHeaders = {}) {
+  const headers = { ...baseHeaders };
+  try {
+    const token = localStorage.getItem("token");
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Trình duyệt có thể chặn localStorage ở chế độ riêng tư nghiêm ngặt.
+  }
+  return headers;
+}
+
 async function request(path, { method = "GET", body } = {}) {
   let response;
 
@@ -11,10 +24,9 @@ async function request(path, { method = "GET", body } = {}) {
       method,
       credentials: "include",
       cache: "no-store",
-      headers:
-        body === undefined
-          ? {}
-          : { "Content-Type": "application/json" },
+      headers: getAuthHeaders(
+        body === undefined ? {} : { "Content-Type": "application/json" }
+      ),
       ...(body === undefined
         ? {}
         : { body: JSON.stringify(body) }),
@@ -96,14 +108,11 @@ export async function loginApi(email, password) {
 }
 
 export async function getMeApi() {
-  const apiUrl =
-    process.env.REACT_APP_API_URL ||
-    "http://localhost:5000/api";
-
-  const response = await fetch(`${apiUrl}/auth/me`, {
+  const response = await fetch(`${API_URL}/auth/me`, {
     method: "GET",
     credentials: "include",
     cache: "no-store",
+    headers: getAuthHeaders(),
   });
 
   const data = await response.json();
@@ -157,11 +166,7 @@ export async function loginGoogleApi(credential) {
 }
 
 async function passwordRecoveryRequest(path, body) {
-  const apiUrl =
-    process.env.REACT_APP_API_URL ||
-    "http://localhost:5000/api";
-
-  const response = await fetch(`${apiUrl}${path}`, {
+  const response = await fetch(`${API_URL}${path}`, {
     method: "POST",
     credentials: "include",
     headers: {
@@ -228,16 +233,12 @@ export async function changePasswordApi(
   newPassword,
   confirmNewPassword
 ) {
-  const apiUrl =
-    process.env.REACT_APP_API_URL ||
-    "http://localhost:5000/api";
-
-  const response = await fetch(`${apiUrl}/auth/change-password`, {
+  const response = await fetch(`${API_URL}/auth/change-password`, {
     method: "POST",
     credentials: "include",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     body: JSON.stringify({
       currentPassword,
       newPassword,
@@ -270,6 +271,7 @@ export async function updateAvatarApi(file) {
   const response = await fetch(`${API_URL}/auth/avatar`, {
     method: "PATCH",
     credentials: "include",
+    headers: getAuthHeaders(),
     body: formData,
   });
 

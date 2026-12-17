@@ -1,3 +1,4 @@
+import { refreshOrderReadiness } from '../sale&rental/order-readiness.js';
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
@@ -5,16 +6,36 @@ import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js'
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { availableOf } from './balanceQueryService.js';
 import { adjustOrderReservation } from './itemStateService.js';
-import { aggregateLines, orderError } from './orderStockService.js';
+import { aggregateLines, orderError, reserveStock } from './orderStockService.js';
 
 const openStates = ['requested', 'approved', 'preparing', 'shipped', 'dispatched'];
 const id = value => String(value);
 
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-012 */
+export async function reserveLocalRentalLines(order, lines, session) {
+  if (!lines.length) return;
+  const period = { locationId: order.locationId, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 };
+  const physical = order.approvalDecision === 'accepted';
+  await reserveStock({ ...(physical ? { locationId: order.locationId } : period), lines }, session);
+  await InventoryReservation.insertMany(lines.map(line => ({
+    ...line, ...period, ...(physical && { holdMode: 'physical' }), orderType: 'rental', orderId: order._id,
+  })), { session });
+}
+
+export async function lockRentalSchedule(order, session) {
+  const variantIds = await RentalOrderDetail.find({ rentalOrderId: order._id }).distinct('variantId').session(session);
+  await InventoryBalance.updateMany({ variantId: { $in: variantIds } }, { $inc: { scheduleVersion: 1 } }, { session });
+}
+
 /** Quantities still expected at the destination, counted at the leaf transfer. */
-export async function rentalInbound(order, session) {
-  const roots = await StockTransfer.find({ sourceOrderId: order._id, sourceOrderType: 'RentalOrder',
+export const rentalInbound = (order, session) => orderInbound(order, session, 'RentalOrder');
+
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-020 */
+export async function orderInbound(order, session, sourceOrderType) {
+  const roots = await StockTransfer.find({ sourceOrderId: order._id, sourceOrderType,
     toLocationId: order.locationId }).select('_id status parentTransferId').session(session).lean();
   const children = roots.length ? await StockTransfer.find({ parentTransferId: { $in: roots.map(row => row._id) },
+    $or: [{ sourceOrderId: null }, { sourceOrderId: order._id, sourceOrderType }],
     toLocationId: order.locationId, status: { $nin: ['rejected', 'cancelled'] } })
     .select('_id status parentTransferId').session(session).lean() : [];
   const parents = new Set(children.map(row => id(row.parentTransferId)));
@@ -74,10 +95,11 @@ export async function applyDueRentalLock(order, session, now = new Date(), recei
     }
   }
   if (!lines.length) throw orderError(409, 'Đơn thiếu chi tiết thuê.', 'ERR_BALANCE_MISMATCH');
-  const waiting = short || (await rentalInbound(order, session)).open;
+  const waiting = short || (order.approvalDecision !== 'accepted' && (await rentalInbound(order, session)).open);
   order.fulfillment.autoLockShortfall = short;
   order.fulfillment.lockPhase = waiting ? 'deferred' : 'locked';
   order.rentalStatus = waiting ? 'awaiting_stock' : 'confirmed';
   order.consolidation.required = waiting;
+  if (order.approvalDecision === 'accepted') await refreshOrderReadiness(order, session, now);
   if (order.isModified()) await order.save({ session });
 }

@@ -2,6 +2,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 
 import { authMiddleware } from "../middlewares/errorMiddleware.js";
+import { isOriginAllowed } from "../middlewares/authRequestMiddleware.js";
 import * as controller from "../controllers/walletController.js";
 
 const router = express.Router();
@@ -19,15 +20,7 @@ router.use((req, res, next) => {
   }
 
   // Cookie đăng nhập cần được bảo vệ với yêu cầu thay đổi dữ liệu.
-  const allowedOrigins = (
-    process.env.CLIENT_URL ||
-    process.env.FRONTEND_URL ||
-    "http://localhost:3000"
-  )
-    .split(",")
-    .map((value) => value.trim());
-
-  if (!allowedOrigins.includes(req.get("Origin"))) {
+  if (!isOriginAllowed(req.get("Origin"))) {
     return res.status(403).json({
       message: "Nguồn yêu cầu không được phép",
     });

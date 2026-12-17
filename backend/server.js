@@ -34,6 +34,7 @@ import {
   ghnWebhookHandler,
 } from "./src/controllers/shipping/shipmentController.js";
 
+import { SalesOrder } from "./src/models/sale&rental/SalesOrder.js";
 import { Wallet } from "./src/models/finance/Wallet.js";
 import {
   WalletTransaction,
@@ -60,6 +61,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("trust proxy", 1);
 
 const defaultOrigins = [
   "http://localhost:3000",
@@ -73,7 +75,7 @@ const defaultOrigins = [
 const envOrigins = [
   ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(",") : []),
   ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(",") : []),
-].map((o) => o.trim()).filter(Boolean);
+].map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
 
 const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
@@ -98,7 +100,7 @@ app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 app.use(cookieParser());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.post(
-  "/api/webhooks/payos",
+  "",
   asyncRoute(payosWebhook)
 );
 app.post(
@@ -169,6 +171,7 @@ async function startServer() {
 
     await Wallet.init();
     await WalletTransaction.init();
+    await SalesOrder.init();
 
     startWalletReconcileJob();
     startRentalFulfillmentJob();

@@ -34,6 +34,7 @@ import {
   ghnWebhookHandler,
 } from "./src/controllers/shipping/shipmentController.js";
 
+import { SalesOrder } from "./src/models/sale&rental/SalesOrder.js";
 import { Wallet } from "./src/models/finance/Wallet.js";
 import {
   WalletTransaction,
@@ -170,6 +171,7 @@ async function startServer() {
 
     await Wallet.init();
     await WalletTransaction.init();
+    await SalesOrder.init();
 
     startWalletReconcileJob();
     startRentalFulfillmentJob();

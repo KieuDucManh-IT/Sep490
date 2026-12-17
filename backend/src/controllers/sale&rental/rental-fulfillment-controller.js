@@ -6,6 +6,7 @@ const approvalSchema = z.object({
   priorityReason: z.enum(['vip', 'high_value', 'owner_commitment', 'other']).optional(),
   priorityNote: z.string().trim().max(500).optional(),
   riskAccepted: z.boolean().optional(),
+  assessmentFingerprint: z.string().trim().regex(/^[a-f0-9]{64}$/i),
 }).strict();
 
 const handle = operation => async (req, res, next) => {
@@ -22,7 +23,7 @@ export const approveFulfillment = handle(req => {
   if (!parsed.success) throw Object.assign(new Error('Thông tin phê duyệt không hợp lệ.'), { status: 422, statusCode: 422, code: 'ERR_VALIDATION' });
   return service.approveFulfillment(req.params.id, parsed.data, req.user);
 });
-export const rejectFulfillment = handle(req => service.rejectFulfillment(req.params.id, req.body?.reason, req.user));
+export const rejectFulfillment = handle(req => service.rejectFulfillment(req.params.id, req.body?.reason, req.user, req.body?.assessmentFingerprint));
 export const listConsolidationRequests = handle(req => service.listConsolidationRequests(req.user));
 export const dispatchConsolidationRequest = handle(req => service.dispatchConsolidationRequest(req.params.id, req.user,
   req.body?.consolidationRequestId, req.body?.allocations === undefined ? undefined : validateDispatchConfirm(req.body).allocations));

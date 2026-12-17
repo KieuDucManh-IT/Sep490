@@ -1,0 +1,73 @@
+import { createHash } from 'node:crypto';
+import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
+import { loadSystemStock, earliestConsolidationStart } from '../warehouse/orderConsolidationService.js';
+import { buildConsolidationPlan } from '../warehouse/consolidationPlanRules.js';
+import { orderError } from '../warehouse/orderStockService.js';
+import { loadCommittedRentalProtection } from './rental-commitment-protection.js';
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+export async function assessSaleStock({ locationId, items }, session = null) {
+  const variantIds = [...new Set(items.map(item => String(item.variantId)))];
+  const { stock, locations } = await loadSystemStock({ variantIds, deliveryLocationId: locationId, protectSaleSources: true }, session);
+  const protection = await loadCommittedRentalProtection({
+    locationIds: [locationId], variantIds,
+  }, session);
+  const plan = buildConsolidationPlan({ lines: items, deliveryLocationId: locationId, stock, locations });
+  const localLines = plan.lines.map(({ variantId, quantity }) => ({
+    variantId, quantity: Math.min(quantity, stock[variantId][String(locationId)] || 0),
+  })).filter(line => line.quantity > 0);
+  const protectedQuantityByVariant = new Map(items.map(item => [
+    String(item.variantId), protection.get(`${String(item.variantId)}:${String(locationId)}`) || 0,
+  ]));
+  return { plan, stock, locations, localLines, protectedQuantityByVariant };
+}
+
+/** Fingerprint of the stock data shown for a decision, independent of the server-revised route.
+ * @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+export function saleAssessmentFingerprint({ locationId, plan, stock }) {
+  const lines = [...plan.lines].map(({ variantId, quantity }) => {
+    const row = stock[String(variantId)] || {};
+    const branch = Number(row[String(locationId)] || 0);
+    const system = Object.values(row).reduce((sum, value) => sum + (Number(value) || 0), 0);
+    return [String(variantId), quantity, branch, system, Math.max(0, quantity - branch), Math.max(0, quantity - system)];
+  }).sort((a, b) => a[0].localeCompare(b[0]));
+  return createHash('sha256').update(JSON.stringify({ locationId: String(locationId), lines,
+    shortage: (plan.shortage || []).map(({ variantId, missing }) => [String(variantId), missing]).sort() })).digest('hex');
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+export async function reserveProtectedSaleStock({ locationId, lines, protectedQuantityByVariant }, session) {
+  for (const line of lines) {
+    const protectedQuantity = protectedQuantityByVariant.get(String(line.variantId)) || 0;
+    const row = await InventoryBalance.findOneAndUpdate({
+      locationId,
+      storageId: null,
+      variantId: line.variantId,
+      $expr: {
+        $gte: [
+          { $subtract: [
+            { $ifNull: ['$quantityOnHand', 0] },
+            { $add: [{ $ifNull: ['$quantityReserved', 0] }, { $ifNull: ['$quantityUnavailable', 0] }] },
+          ] },
+          line.quantity + protectedQuantity,
+        ],
+      },
+    }, { $inc: { quantityReserved: line.quantity } }, { returnDocument: 'after', session });
+    if (!row) throw orderError(409, `Sản phẩm ${line.variantId} vừa thay đổi hoặc đang được bảo vệ cho đơn thuê.`, 'ERR_OUT_OF_STOCK');
+  }
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+export async function previewSaleStock(input) {
+  const { stock, plan } = await assessSaleStock(input);
+  return {
+    needsConsolidation: plan.needsConsolidation,
+    lines: plan.lines.map(({ variantId, quantity }) => ({
+      variantId, quantity, branchAvailable: stock[variantId][String(input.locationId)] || 0,
+      systemAvailable: Object.values(stock[variantId]).reduce((sum, value) => sum + value, 0),
+    })),
+    shortage: plan.shortage,
+    sourceCount: plan.transfers.length,
+    earliestRentalStartDate: earliestConsolidationStart(),
+  };
+}

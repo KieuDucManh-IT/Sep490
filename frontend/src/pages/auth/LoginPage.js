@@ -124,7 +124,11 @@ export default function LoginPage() {
 
     try {
       const loggedUser = await loginGoogle(response.credential);
-      navigate(getHome(loggedUser?.role || loggedUser?.Role), { replace: true });
+      const home = getHome(loggedUser?.role || loggedUser?.Role);
+      const from = location.state?.from;
+      const returnToDispatch = home === '/warehousemanager' && typeof from === 'string'
+        && from.startsWith('/warehousemanager/consolidation-dispatch?');
+      navigate(returnToDispatch ? from : home, { replace: true });
     } catch (error) {
       setErrors({
         server:

@@ -1,5 +1,8 @@
+import { assertPreparationReady, readCoverage, refreshOrderReadiness, readyPhase } from './order-readiness.js';
+import { orderInbound } from '../warehouse/rental-deadline-stock.js';
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { normalizeSaleItems, salesRequestFingerprint, resolveSaleCheckout, listSaleBranches } from './sales-checkout.js';
 
 import {
   resolveProductPricing,
@@ -9,10 +12,12 @@ import {
 
 import { refreshOutOfStockStatus } from '../warehouse/productStockStatusService.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { assessSaleStock, reserveProtectedSaleStock, saleAssessmentFingerprint } from './sale-stock.js';
 
 import {
   canCancelSalesOrder,
   cancelSalesOrder as cancelCustomerSalesOrder,
+  cancelSalesOrderByManager,
 } from './salesCancellationService.js';
 
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
@@ -30,26 +35,26 @@ import { Wallet } from '../../models/finance/Wallet.js';
 import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
 
 import {
-  readyWallet,
+  MONEY_SELECT,
   readBalances,
   changeFunds,
   inTransaction,
 } from '../walletService.js';
 
 import {
-  holdConsolidationSources,
+  cancelOrderConsolidation,
+  holdConsolidationSources, planRows,
   notifyDispatchPending,
-  planOrderStock,
 } from '../warehouse/orderConsolidationService.js';
 
 import {
-  reserveStock,
+  orderError,
   withStatus,
   aggregateLines,
 } from '../warehouse/orderStockService.js';
 
 import {
-  createSalesOrderSchema,
+  createSalesOrderSchema, legacySalesOrderSchema, salesRequestKeySchema, salePreviewSchema, saleBranchesSchema,
   updateSalesOrderStatusSchema,
 } from '../../validations/sale&rental/salesOrderValidation.js';
 
@@ -65,7 +70,7 @@ import { SalesReturnDetail } from '../../models/sale&rental/SalesReturnDetail.js
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { moveItems } from '../warehouse/itemStateService.js';
 import { fetchOrderAndValidateScope, isSimulatorEnabled } from '../shipping/shipmentHelpers.js';
-import { createNotification, notifyRoles } from '../system/notificationService.js';
+import { createNotification, notifyRoles, saveTransactionalNotifications, emitCommittedNotifications } from '../system/notificationService.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
@@ -498,8 +503,9 @@ export const generateWalletTxCode = (prefix = 'PAY-SO') => {
 
 /**
  * Tính giá bán từ dữ liệu phía server.
+ * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-016
  */
-export const calculateSalesOrderPrice = async items => {
+export const calculateSalesOrderPrice = async (items, session = null) => {
   if (!Array.isArray(items) || items.length === 0) {
     throw new ServiceError(
       400,
@@ -509,12 +515,9 @@ export const calculateSalesOrderPrice = async items => {
 
   const variantIds = items.map(item => item.variantId);
 
-  const variants = await ProductVariant.find({
-    _id: { $in: variantIds },
-    isDeleted: { $ne: true },
-  })
-    .populate('productId')
-    .lean();
+  const query = ProductVariant.find({ _id: { $in: variantIds }, isDeleted: { $ne: true } });
+  if (session) query.session(session);
+  const variants = await query.populate('productId').lean();
 
   const variantMap = new Map(
     variants.map(variant => [String(variant._id), variant])
@@ -559,7 +562,7 @@ export const calculateSalesOrderPrice = async items => {
       );
     }
 
-    if (String(product.tag).toLowerCase() === 'rental') {
+    if (!['sale', 'both'].includes(String(product.tag).toLowerCase())) {
       throw new ServiceError(
         400,
         `Sản phẩm [${product.name || variant.sku}] chỉ dành cho thuê, không thể mua`,
@@ -581,6 +584,9 @@ export const calculateSalesOrderPrice = async items => {
     const qty = Math.max(1, Number(item.quantity) || 1);
     const lineTotal = unitPrice * qty;
 
+    if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(subtotal + lineTotal)) {
+      throw new ServiceError(400, 'Tổng tiền mua không hợp lệ.', 'ERR_INVALID_PRICE');
+    }
     subtotal += lineTotal;
 
     itemsDetail.push({
@@ -613,256 +619,177 @@ export const calculateSalesOrderPrice = async items => {
   };
 };
 
-/**
- * Tạo đơn mua và thanh toán.
- */
-export const createSalesOrder = async ({
-  customerId,
-  createdBy,
-  locationId,
-  items,
-  paymentMethod = 'cod',
-  shippingAddress,
-  note = '',
-  expectedTotalAmount,
-  acceptConsolidation = false,
-  session: externalSession = null,
-  deps = {},
-}) => {
-  const getWallet = deps.readyWallet || readyWallet;
-  const getBalances = deps.readBalances || readBalances;
-  const modifyFunds = deps.changeFunds || changeFunds;
-
-  const validationResult = createSalesOrderSchema.safeParse({
-    locationId: String(locationId),
-    items: items.map(item => ({
-      variantId: String(item.variantId),
-      quantity: Number(item.quantity),
-      note: item.note,
-    })),
-    paymentMethod,
-    shippingAddress,
-    note,
-  });
-
-  if (!validationResult.success) {
-    const errorMsg = validationResult.error.issues
-      .map(issue => `${issue.path.join('.')}: ${issue.message}`)
-      .join('; ');
-
-    throw new ServiceError(
-      400,
-      `Dữ liệu đơn mua không hợp lệ: ${errorMsg}`
-    );
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+async function readSaleAttempt(customerId, requestKey, fingerprint, session = null) {
+  const order = await SalesOrder.findOne({ customerId, requestKey })
+    .select('+requestFingerprint').session(session).lean();
+  if (!order) return null;
+  if (fingerprint && order.requestFingerprint !== fingerprint) {
+    throw new ServiceError(409, 'Mã yêu cầu đã dùng cho nội dung khác.', 'ERR_IDEMPOTENCY_CONFLICT');
   }
+  delete order.requestFingerprint;
+  const items = await SalesOrderDetail.find({ salesOrderId: order._id }).session(session).lean();
+  return { order, items, replayed: true };
+}
 
-  const priceCalc = await calculateSalesOrderPrice(items);
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+export async function getSalesOrderByRequestKey({ customerId, requestKey }) {
+  const key = salesRequestKeySchema.safeParse(requestKey);
+  if (!customerId || !key.success) throw new ServiceError(400, 'Mã yêu cầu không hợp lệ.', 'ERR_VALIDATION_FAILED');
+  const found = await readSaleAttempt(customerId, key.data);
+  if (!found) throw new ServiceError(404, 'Không tìm thấy đơn mua.', 'ORDER_NOT_FOUND');
+  return { ...found.order, items: found.items };
+}
 
-  if (
-    expectedTotalAmount !== undefined &&
-    (
-      !Number.isFinite(expectedTotalAmount) ||
-      expectedTotalAmount !== priceCalc.totalAmount
-    )
-  ) {
-    throw new ServiceError(
-      409,
-      'Giá đã thay đổi. Vui lòng kiểm tra lại tổng tiền trước khi xác nhận.',
-      'ERR_PRICE_CHANGED'
-    );
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001 */
+async function debitSale(customerId, orderId, amount, session, deps) {
+  const wallet = await Wallet.findOne({ userId: customerId }).select(MONEY_SELECT + ' +passwordHash').session(session);
+  if (!wallet?.passwordHash || wallet.status !== 'active') {
+    throw new ServiceError(409, 'Vui lòng thiết lập hoặc mở khóa ví.', 'ERR_WALLET_UNAVAILABLE');
   }
+  if (readBalances(wallet).availableBalance < amount) {
+    throw new ServiceError(409, 'Số dư ví không đủ để thanh toán đơn mua.', 'ERR_INSUFFICIENT_WALLET_BALANCE');
+  }
+  const [tx] = await WalletTransaction.create([{
+    walletId: wallet._id, userId: customerId, code: generateWalletTxCode('PAY-SO'),
+    transactionType: 'payment', direction: 'debit', amount, currency: 'VND', status: 'success',
+    referenceType: 'SalesOrder', referenceId: orderId, businessKey: 'sales-payment:' + orderId, completedAt: new Date(),
+  }], { session });
+  await (deps.changeFunds || changeFunds)(wallet, tx, -amount, 0, 'sales_order_payment', session);
+  await tx.save({ session });
+  return tx._id;
+}
 
-  const aggregatedItems = new Map();
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001
+ * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-021 */
+async function writeSale(input, payload, pricing, fields, session) {
+  const { customerId, deps = {} } = input;
+  const { paymentMethod, shippingAddress, note } = payload;
+  const orderId = new mongoose.Types.ObjectId();
+  const paid = paymentMethod === 'wallet';
+  const paymentRefId = paid ? await debitSale(customerId, orderId, pricing.totalAmount, session, deps) : null;
+  const [order] = await SalesOrder.create([{
+    _id: orderId, orderCode: generateSalesOrderCode(), customerId, createdBy: input.createdBy || customerId,
+    paymentMethod, paymentRefId, paymentStatus: paid ? 'paid' : 'unpaid', paidAmount: paid ? pricing.totalAmount : 0,
+    subtotal: pricing.subtotal, discountAmount: pricing.discountAmount, shippingFee: pricing.shippingFee,
+    totalAmount: pricing.totalAmount, shippingAddress, note, ...fields,
+  }], { session });
+  const items = await SalesOrderDetail.insertMany(pricing.itemsDetail.map(line => ({
+    salesOrderId: orderId, variantId: line.variantId, quantity: line.quantity, unitPrice: line.unitPrice,
+    discountAmount: line.discountAmount, lineTotal: line.lineTotal, note: line.note,
+  })), { session });
+  return { order, items };
+}
 
-  for (const item of priceCalc.itemsDetail) {
-    const key = String(item.variantId);
+function validateSaleInput(schema, input) {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new ServiceError(400, result.error.issues.map(issue => issue.message).join('; '), 'ERR_VALIDATION_FAILED');
+  return result.data;
+}
 
-    if (aggregatedItems.has(key)) {
-      aggregatedItems.get(key).quantity += item.quantity;
-    } else {
-      aggregatedItems.set(key, { ...item });
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009 */
+export async function getSaleCheckoutBranches(input) {
+  const payload = validateSaleInput(saleBranchesSchema, input);
+  await calculateSalesOrderPrice(payload.items);
+  return listSaleBranches(payload);
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
+export async function previewSaleCheckout(input) {
+  const payload = validateSaleInput(salePreviewSchema, input);
+  const price = await calculateSalesOrderPrice(payload.items);
+  if (price.totalAmount !== payload.expectedTotalAmount) throw new ServiceError(409, 'Giá đã thay đổi. Vui lòng xác nhận lại.', 'ERR_PRICE_CHANGED');
+  return resolveSaleCheckout(payload, null, { preview: true });
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001
+ * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020
+ * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-021 */
+export async function createSalesOrder(input) {
+  const { customerId } = input;
+  if (!customerId) throw new ServiceError(401, 'Bạn cần đăng nhập để đặt mua.');
+  const payload = validateSaleInput(createSalesOrderSchema, input);
+  const { requestKey, expectedTotalAmount, waitConsent } = payload;
+  const fingerprint = salesRequestFingerprint(payload);
+  const read = session => readSaleAttempt(customerId, requestKey, fingerprint, session);
+  const submit = async session => {
+    const existing = await read(session);
+    if (existing) return existing;
+    const pricing = await calculateSalesOrderPrice(normalizeSaleItems(payload.items), session);
+    if (pricing.totalAmount !== expectedTotalAmount) {
+      throw new ServiceError(409, 'Giá đã thay đổi. Vui lòng xác nhận lại tổng tiền.', 'ERR_PRICE_CHANGED');
     }
-  }
-
-  const itemsToCheck = [...aggregatedItems.values()];
-
-  const session =
-    externalSession || (await mongoose.startSession());
-
-  const isInternalSession = !externalSession;
-
-  if (isInternalSession) {
-    session.startTransaction();
-  }
-
+    const { branch, level, assessment: saleAssessment } = await resolveSaleCheckout(payload, session);
+    const availabilityFingerprint = saleAssessmentFingerprint({ locationId: branch.locationId, plan: saleAssessment.plan, stock: saleAssessment.stock });
+    const { order, items } = await writeSale({ customerId, deps: input.deps }, payload, pricing, {
+      requestKey, requestFingerprint: fingerprint, locationId: branch.locationId,
+      availabilityFingerprint, orderStatus: 'requested', approvalDecision: 'pending', fulfillmentPhase: 'assessment_pending',
+      confirmedAt: null, waitConsent, waitLevel: level, waitAcceptedAt: waitConsent === 'none' ? null : new Date(),
+      consolidation: { required: level !== 'none', shortage: level === 'replenishment' },
+    }, session);
+    const notices = [{ userId: customerId, title: 'Đã tiếp nhận đơn mua',
+      message: 'Đơn ' + order.orderCode + ' đang chờ cửa hàng xác nhận, chưa giữ hàng.', link: '/rental-orders?tab=sale' }];
+    if (branch.managerId) notices.push({ userId: branch.managerId, title: 'Đơn mua mới chờ duyệt',
+      message: 'Vui lòng kiểm tra đơn ' + order.orderCode + ' tại ' + branch.name + '.', link: '/branch/sale-orders' });
+    const notifications = await saveTransactionalNotifications(notices.map(n => ({ ...n,
+      type: 'order_created', referenceType: 'SalesOrder', referenceId: order._id })), session);
+    const dto = order.toObject();
+    delete dto.requestFingerprint;
+    return { order: dto, items, replayed: false, notifications };
+  };
+  let result;
   try {
-    // Kiểm tồn trong transaction; chi nhánh giao không đủ thì lập kế hoạch gom hàng từ nơi khác
-    const { plan, localLines, locations } = await planOrderStock(
-      { locationId, lines: itemsToCheck, acceptConsolidation },
-      session
-    );
-
-    if (localLines.length) {
-      await reserveStock({ locationId, lines: localLines }, session);
-    }
-
-    let orderStatus = plan.needsConsolidation ? 'awaiting_stock' : 'confirmed';
-    let paymentStatus = 'unpaid';
-    let paymentRefId = null;
-
-    const salesOrderId = new mongoose.Types.ObjectId();
-
-    if (paymentMethod === 'wallet') {
-      const wallet = await getWallet(customerId);
-      const balances = getBalances(wallet);
-      const requiredAmount = priceCalc.totalAmount;
-
-      const availableBalance =
-        balances.availableBalance ?? balances.available ?? 0;
-
-      if (availableBalance < requiredAmount) {
-        throw new ServiceError(
-          409,
-          `Số dư khả dụng trong Ví (${availableBalance.toLocaleString('vi-VN')} đ) không đủ để thanh toán đơn mua (${priceCalc.totalAmount.toLocaleString('vi-VN')} đ)`,
-          'ERR_INSUFFICIENT_WALLET_BALANCE'
-        );
-      }
-
-      paymentStatus = 'paid';
-
-      const [walletTx] = await WalletTransaction.create(
-        [
-          {
-            walletId: wallet._id,
-            userId: customerId,
-            code: generateWalletTxCode('PAY-SO'),
-            transactionType: 'payment',
-            direction: 'debit',
-            amount: priceCalc.totalAmount,
-            currency: 'VND',
-            status: 'success',
-            referenceType: 'SalesOrder',
-            referenceId: salesOrderId,
-            businessKey: `sales-payment:${salesOrderId}`,
-            completedAt: new Date(),
-          },
-        ],
-        { session }
-      );
-
-      paymentRefId = walletTx._id;
-
-      await modifyFunds(
-        wallet,
-        walletTx,
-        -priceCalc.totalAmount,
-        0,
-        'sales_order_payment',
-        session
-      );
-
-      await walletTx.save({ session });
-    }
-
-    const orderCode = generateSalesOrderCode();
-
-    const [order] = await SalesOrder.create(
-      [
-        {
-          _id: salesOrderId,
-          orderCode,
-          locationId,
-          customerId,
-          createdBy: createdBy || customerId,
-          orderStatus,
-          paymentStatus,
-          paymentMethod,
-          subtotal: priceCalc.subtotal,
-          discountAmount: priceCalc.discountAmount,
-          shippingFee: priceCalc.shippingFee,
-          totalAmount: priceCalc.totalAmount,
-          shippingAddress,
-          paymentRefId,
-          paidAmount:
-            paymentMethod === 'wallet'
-              ? priceCalc.totalAmount
-              : 0,
-          confirmedAt: plan.needsConsolidation ? null : new Date(),
-          consolidation: { required: plan.needsConsolidation },
-          note,
-        },
-      ],
-      { session }
-    );
-
-    const detailDocs = priceCalc.itemsDetail.map(item => ({
-      salesOrderId: order._id,
-      variantId: item.variantId,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      discountAmount: item.discountAmount,
-      lineTotal: item.lineTotal,
-    }));
-
-    await SalesOrderDetail.insertMany(
-      detailDocs,
-      { session }
-    );
-
-    // Chỉ giữ phần đang có ở chi nhánh giao, phần gom về sẽ được giữ khi chi nhánh nhận hàng
-    const reservationDocs = localLines.map(item => ({
-      variantId: item.variantId,
-      locationId,
-      orderType: 'sale',
-      orderId: order._id,
-      quantity: item.quantity,
-      reservedAt: new Date(),
-      status: 'active',
-    }));
-
-    if (reservationDocs.length) {
-      await InventoryReservation.insertMany(
-        reservationDocs,
-        { session }
-      );
-      // Giữ luôn món cụ thể cho phần có sẵn: phần giữ theo số vừa tạo chuyển sang món, tổng giữ không đổi
-      const localByVariant = new Map();
-      for (const line of localLines) {
-        const key = String(line.variantId);
-        localByVariant.set(key, (localByVariant.get(key) || 0) + line.quantity);
-      }
-      await assignSalesItems(order, localByVariant, session);
-    }
-
-    const dispatchHolds = plan.needsConsolidation
-      ? await holdConsolidationSources({ plan, locations, order, orderType: 'SalesOrder', session })
-      : [];
-
-    if (isInternalSession) {
-      await session.commitTransaction();
-    }
-
-    notifyNewSalesOrder(order, customerId);
-    if (dispatchHolds.length) {
-      await notifyDispatchPending(order);
-    }
-
-    return {
-      order,
-      items: detailDocs,
-    };
+    result = await inTransaction(submit);
   } catch (error) {
-    if (isInternalSession) {
-      await session.abortTransaction();
-    }
-
-    throw withStatus(error);
-  } finally {
-    if (isInternalSession) {
-      session.endSession();
-    }
+    const pattern = error.keyPattern || error.errorResponse?.keyPattern;
+    const duplicate = error.code === 11000 && (pattern ? pattern.customerId === 1 && pattern.requestKey === 1
+      : String(error.message).includes('customerId_1_requestKey_1'));
+    const unknown = error.hasErrorLabel?.('UnknownTransactionCommitResult');
+    if (!duplicate && !unknown && !error.status) throw error;
+    const winner = await read(null);
+    if (winner) return winner;
+    if (unknown || duplicate) throw new ServiceError(503, 'Chưa xác định kết quả. Tra lại cùng mã yêu cầu.', 'ERR_REQUEST_RETRY');
+    throw error;
   }
-};
+  if (result.notifications) emitCommittedNotifications(result.notifications);
+  return { order: result.order, items: result.items, replayed: result.replayed };
+}
+
+// Existing staff/POS checkout is not a customer approval request.
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+export async function createLegacySalesOrder(input) {
+  const payload = validateSaleInput(legacySalesOrderSchema, input);
+  const { locationId, items } = payload;
+  const pricing = await calculateSalesOrderPrice(items, input.session);
+  if (input.expectedTotalAmount !== undefined && pricing.totalAmount !== input.expectedTotalAmount) {
+    throw new ServiceError(409, 'Giá đã thay đổi. Vui lòng kiểm tra lại.', 'ERR_PRICE_CHANGED');
+  }
+  const write = async session => {
+    const { plan, localLines, locations, protectedQuantityByVariant } = await assessSaleStock(payload, session);
+    if (plan.shortage.length) throw orderError(409, 'Không đủ hàng khả dụng.', 'ERR_OUT_OF_STOCK', { shortage: plan.shortage });
+    if (plan.needsConsolidation && !input.acceptConsolidation) throw orderError(409, 'Vui lòng xác nhận chờ gom hàng.', 'ERR_NEEDS_CONSOLIDATION');
+    if (localLines.length) await reserveProtectedSaleStock({ locationId, lines: localLines, protectedQuantityByVariant }, session);
+    const result = await writeSale(input, payload, pricing, { locationId,
+      orderStatus: plan.needsConsolidation ? 'awaiting_stock' : 'confirmed', confirmedAt: plan.needsConsolidation ? null : new Date(),
+      consolidation: { required: plan.needsConsolidation } }, session);
+    if (localLines.length) {
+      await InventoryReservation.insertMany(localLines.map(line => ({ ...line, locationId,
+        orderType: 'sale', orderId: result.order._id, reservedAt: new Date(), status: 'active' })), { session });
+      const localByVariant = new Map(aggregateLines(localLines).map(line => [String(line.variantId), line.quantity]));
+      await assignSalesItems(result.order, localByVariant, session);
+    }
+    if (plan.needsConsolidation) await holdConsolidationSources({ plan, locations, order: result.order, orderType: 'SalesOrder', session });
+    return result;
+  };
+  const result = input.session ? await write(input.session) : await inTransaction(write);
+  if (!input.session) await notifyLegacySaleCreated(result.order, input.customerId);
+  return result;
+}
+
+export async function notifyLegacySaleCreated(order, customerId) {
+  await notifyNewSalesOrder(order, customerId);
+  if (order.consolidation?.required) await notifyDispatchPending(order);
+}
 
 export const getMySalesOrders = async ({
   customerId,
@@ -1120,6 +1047,96 @@ export const getSalesOrderById = async (
   };
 };
 
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+export async function getSalesFulfillment(orderId, user) {
+  if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được xem đánh giá đơn mua.', 'ERR_FORBIDDEN');
+  const order = await SalesOrder.findById(orderId).lean();
+  if (!order) throw new ServiceError(404, 'Không tìm thấy đơn mua.', 'ORDER_NOT_FOUND');
+  const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').lean();
+  if (String(location?.shopId?.managerId) !== String(user._id)) throw new ServiceError(403, 'Bạn không có quyền xử lý đơn mua của chi nhánh này.', 'ERR_FORBIDDEN');
+  const items = await SalesOrderDetail.find({ salesOrderId: order._id }).select('variantId quantity').lean();
+  const assessment = await assessSaleStock({ locationId: order.locationId, items }, null);
+  const assessmentFingerprint = saleAssessmentFingerprint({ locationId: order.locationId, plan: assessment.plan, stock: assessment.stock });
+  const accepted = order.approvalDecision === 'accepted';
+  const coverage = accepted ? await readCoverage(order) : null;
+  const approver = order.approvedBy ? await User.findById(order.approvedBy).select('FullName -_id').lean() : null;
+  const inbound = accepted ? (await orderInbound(order, null, 'SalesOrder')).byVariant : new Map();
+  const lines = assessment.plan.lines.map(({ variantId, quantity }) => {
+    const held = coverage?.lines.find(line => line.variantId === String(variantId));
+    const row = assessment.stock[variantId] || {};
+    const branchAvailable = row[String(order.locationId)] || 0;
+    const systemAvailable = Object.values(row).reduce((sum, value) => sum + value, 0);
+    const heldAtBranch = held?.heldAtBranch || 0;
+    const outstandingInbound = inbound.get(String(variantId)) || 0;
+    const branchMissing = held?.branchMissing ?? Math.max(0, quantity - branchAvailable);
+    return { variantId: String(variantId), quantity, branchAvailable, systemAvailable, heldAtBranch, outstandingInbound,
+      branchMissing, collectQuantity: Math.max(0, branchMissing - outstandingInbound),
+      missing: Math.max(0, quantity - systemAvailable - heldAtBranch - outstandingInbound) };
+  });
+  return { orderId: order._id, orderCode: order.orderCode, orderStatus: order.orderStatus, waitConsent: order.waitConsent,
+    approvalDecision: order.approvalDecision, fulfillmentPhase: order.fulfillmentPhase,
+    assessmentFingerprint, assessment: { lines, branchEnough: lines.every(line => !line.branchMissing),
+      systemEnough: lines.every(line => !line.missing), needsConsolidation: lines.some(line => line.collectQuantity > 0),
+      shortage: lines.filter(line => line.missing > 0).map(({ variantId, missing }) => ({ variantId, missing })) },
+    approvedByName: approver?.FullName || null,
+    decision: { approvedBy: order.approvedBy, approvedAt: order.approvedAt,
+      rejectedBy: order.rejectedBy, rejectedAt: order.rejectedAt, rejectionReason: order.rejectionReason } };
+}
+
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+export async function rejectSalesOrder(orderId, { user, reason, assessmentFingerprint } = {}) {
+  if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được từ chối đơn mua.', 'ERR_FORBIDDEN');
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) throw new ServiceError(422, 'Cần lý do từ chối đơn mua.', 'ERR_REJECT_REASON');
+  return cancelSalesOrderByManager({ orderId, user, cancelReason: reason.trim(), assessmentFingerprint });
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-013 */
+export async function approveSalesOrder(orderId, { assessmentFingerprint, user, customerConsent = false } = {}) {
+  if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được duyệt đơn mua.', 'ERR_FORBIDDEN');
+  return inTransaction(async session => {
+    const order = await SalesOrder.findById(orderId).session(session);
+    if (!order) throw new ServiceError(404, 'Không tìm thấy đơn mua.', 'ORDER_NOT_FOUND');
+    const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
+    if (String(location?.shopId?.managerId) !== String(user._id)) throw new ServiceError(403, 'Bạn không có quyền xử lý đơn mua của chi nhánh này.', 'ERR_FORBIDDEN');
+    if (order.approvalDecision !== 'pending' || order.orderStatus !== 'requested') throw new ServiceError(409, 'Đơn mua không còn chờ duyệt.', 'ERR_REQUEST_STATE');
+    const details = await SalesOrderDetail.find({ salesOrderId: order._id }).select('variantId quantity').session(session).lean();
+    const assessment = await assessSaleStock({ locationId: order.locationId, items: details }, session);
+    const currentFingerprint = saleAssessmentFingerprint({ locationId: order.locationId, plan: assessment.plan, stock: assessment.stock });
+    if (assessmentFingerprint !== currentFingerprint) throw new ServiceError(409, 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại.', 'ERR_ASSESSMENT_STALE');
+    if (assessment.plan.shortage.length && order.waitConsent !== 'replenishment' && !customerConsent) throw new ServiceError(409, 'Cần khách đồng ý chờ bổ sung trước khi duyệt.', 'ERR_CUSTOMER_CONSENT_REQUIRED');
+    if (assessment.localLines.length) {
+      await reserveProtectedSaleStock({ locationId: order.locationId, lines: assessment.localLines, protectedQuantityByVariant: assessment.protectedQuantityByVariant }, session);
+      await InventoryReservation.insertMany(assessment.localLines.map(line => ({
+        ...line, locationId: order.locationId, orderType: 'sale', orderId: order._id, status: 'active', reservedAt: new Date(),
+      })), { session });
+    }
+    const now = new Date();
+    if (customerConsent && !assessment.plan.shortage.length) throw new ServiceError(409, 'Không có thiếu hàng để ghi nhận đồng ý bổ sung.', 'ERR_CUSTOMER_CONSENT_INVALID');
+    order.approvalDecision = 'accepted';
+    if (customerConsent) {
+      order.waitConsent = 'replenishment';
+      order.waitAcceptedAt = now;
+      order.waitConfirmedBy = user._id;
+    }
+    order.approvedBy = user._id;
+    order.approvedAt = now;
+    order.availabilityFingerprint = currentFingerprint;
+    order.orderStatus = 'awaiting_stock';
+    order.consolidation.shortage = false;
+    if (!await refreshOrderReadiness(order, session, now)) {
+      const local = new Map(assessment.localLines.map(line => [String(line.variantId), line.quantity]));
+      order.consolidation.needed = assessment.plan.lines.map(({ variantId, quantity }) => ({
+        variantId, quantity: quantity - (local.get(String(variantId)) || 0),
+      })).filter(line => line.quantity > 0);
+      order.consolidation.dispatchStatus = 'pending';
+      order.consolidation.plan = planRows(assessment.plan);
+      order.consolidation.dispatchRequestedAt = now;
+    }
+    await order.save({ session });
+    return order;
+  });
+}
+
 export const getBranchSalesOrders = async ({
   locationId,
   page = 1,
@@ -1309,7 +1326,16 @@ export const updateSalesOrderStatus = async ({
   }
 
   await assertSalesInventoryManager(user, order);
+  if (order.orderStatus === 'requested' || (order.approvalDecision === 'pending' && order.orderStatus !== 'cancelled')) {
+    throw new ServiceError(409, 'Đơn đang chờ quản lý chi nhánh duyệt.', 'ERR_APPROVAL_PENDING');
+  }
   if (order.orderStatus === 'completed' && orderStatus === 'completed') return order;
+  if (order.orderStatus === 'cancelled' || order.orderStatus === 'completed') {
+    throw new ServiceError(422, `Không thể thay đổi trạng thái đơn hàng đã ${order.orderStatus}`);
+  }
+  if (order.approvalDecision !== 'accepted' && ['confirmed', 'processing'].includes(orderStatus)) {
+    throw new ServiceError(409, 'Đơn chưa được quản lý chi nhánh duyệt.', 'ERR_APPROVAL_REQUIRED');
+  }
 
   if (
     ['shipped', 'completed'].includes(orderStatus) &&
@@ -1349,6 +1375,9 @@ export const updateSalesOrderStatus = async ({
       );
     }
 
+    if (['confirmed', 'processing'].includes(orderStatus)) {
+      await assertPreparationReady(await SalesOrder.findById(order._id).session(session), session);
+    }
     const claimed = await SalesOrder.updateOne(
       {
         _id: order._id,
@@ -1369,6 +1398,7 @@ export const updateSalesOrderStatus = async ({
     }
 
     const updateFields = { orderStatus };
+
 
     if (orderStatus === 'shipped') {
       await assertSalesInventoryReady(order, session);
@@ -1828,11 +1858,11 @@ async function salesEvidencePermissions(
 
   return {
     packing:
-      manager &&
+      manager && order.approvalDecision === 'accepted' && order.fulfillmentPhase === readyPhase &&
       ['draft', 'confirmed', 'processing'].includes(
         order.orderStatus
       ) &&
-      !outboundStarted,
+      !outboundStarted && (await readCoverage(order)).ready,
 
     receiving:
       owner &&
@@ -2462,10 +2492,10 @@ export async function getSalesReturnFlow(user, id) {
   );
 
   const isBM = isSalesBranchManager(user);
-  const canSelectInventory = isBM &&
+  const canSelectInventory = isBM && order.approvalDecision === 'accepted' && order.fulfillmentPhase === readyPhase &&
     ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
     !order.outboundCreationPending &&
-    !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus);
+    !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus) && (await readCoverage(order)).ready;
 
   const availableByVariant = new Map();
   if (canSelectInventory && order.locationId) {

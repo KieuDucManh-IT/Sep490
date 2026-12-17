@@ -1,3 +1,4 @@
+import { activeApproval, readCoverage, readyPhase } from '../sale&rental/order-readiness.js';
 import mongoose from 'mongoose';
 import { operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
@@ -619,6 +620,7 @@ export const getRentalOrderById = async (user, id) => {
   const primaryShipment = resolvePrimaryShipment(resolvedShipments);
   order.shipments = resolvedShipments;
   order.shipment = primaryShipment;
+  order.canPrepare = activeApproval(order) && order.fulfillmentPhase === readyPhase && (await readCoverage(order)).ready;
   await attachProductImages(enrichedItems);
 
   return { order, items: enrichedItems, shipments: resolvedShipments, shipment: primaryShipment };
@@ -877,6 +879,7 @@ export const getSalesOrderById = async (user, id) => {
   order.returnItems = returnItems;
   order.shipments = resolvedShipments;
   order.shipment = primaryShipment;
+  order.canPrepare = activeApproval(order) && order.fulfillmentPhase === readyPhase && (await readCoverage(order)).ready;
 
   return { order, items, shipments: resolvedShipments, shipment: primaryShipment };
 };
@@ -1148,10 +1151,12 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
   if (rentalItems.length > 0 && paymentMethod && paymentMethod !== 'wallet') {
     throw fail('Đơn thuê chỉ hỗ trợ thanh toán qua Ví nội bộ Vestora.', 400);
   }
+  const online = normalizeRole(user.Role || user.role) === 'customer';
   const salePaymentMethod = ['wallet', 'cod'].includes(paymentMethod) ? paymentMethod : 'cod';
 
   // Xác định chi nhánh cửa hàng đang hoạt động (không lấy kho tổng).
-  let locationId = data.locationId || items[0]?.selectedBranch?.locationId;
+  let locationId = online ? data.locationId : data.locationId || items[0]?.selectedBranch?.locationId;
+  if (online && !mongoose.Types.ObjectId.isValid(locationId)) throw fail('Vui lòng xác nhận chi nhánh tiếp nhận.', 400);
   if (!locationId || !mongoose.Types.ObjectId.isValid(locationId)) {
     const activeStore = await InventoryLocation.findOne({ type: 'store', status: 'active', isDeleted: { $ne: true } }).lean();
     locationId = activeStore?._id;
@@ -1219,14 +1224,21 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
 
   const resolvedSaleItems = [];
   for (const it of saleItems) {
+    if (online && !mongoose.Types.ObjectId.isValid(it.variantId)) throw fail('Biến thể mua không hợp lệ.', 400);
     const variantId = await resolveVariantId(it);
-    resolvedSaleItems.push({ variantId, quantity: Math.max(1, Number(it.quantity) || 1), note: it.note });
+    resolvedSaleItems.push({ variantId, quantity: online ? it.quantity : Math.max(1, Number(it.quantity) || 1), note: it.note });
   }
 
   const runRentalOrder = deps.createRentalOrder
     || (await import('../sale&rental/rentalOrderService.js')).createRentalOrder;
-  const runSalesOrder = deps.createSalesOrder
-    || (await import('../sale&rental/salesOrderService.js')).createSalesOrder;
+  const saleService = await import('../sale&rental/salesOrderService.js');
+  const runSalesOrder = deps.createSalesOrder || (online ? saleService.createSalesOrder : saleService.createLegacySalesOrder);
+  if (online && resolvedSaleItems.length) {
+    const result = await runSalesOrder({ customerId: user._id, requestKey: data.requestKey,
+      locationId: String(locationId), items: resolvedSaleItems, paymentMethod: paymentMethod ?? 'cod',
+      expectedTotalAmount: data.expectedTotalAmount, waitConsent: data.waitConsent, shippingAddress, note });
+    return { rentalOrder: null, salesOrder: result.order, order: result.order, replayed: result.replayed };
+  }
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -1274,6 +1286,9 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     session.endSession();
   }
 
+  if (createdSalesOrder && !deps.createSalesOrder) {
+    await saleService.notifyLegacySaleCreated(createdSalesOrder, user._id);
+  }
   return {
     rentalOrder: createdRentalOrder,
     salesOrder: createdSalesOrder,

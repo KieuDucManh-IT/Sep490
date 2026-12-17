@@ -21,6 +21,8 @@ import {
   formatDateOnly,
   DEPOSIT_STATUS_MAP,
   PAYMENT_STATUS_MAP,
+  canPrepareOrder,
+  printCheckedOrder,
   resolveOrderDisplayStatus,
 } from './orderUtils';
 import {
@@ -142,7 +144,10 @@ export default function RentalOrderDetailModal({
 
   const rentalStart = order.startDate || order.rentalStartDate;
   const rentalDue = order.dueDate || order.rentalEndDate;
-  const canPrintHandover = !loading && !error && ['confirmed', 'ready_to_ship', 'shipped', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(order.rentalStatus);
+  const canPrepare = canPrepareOrder(order);
+  const showEvidence = canPrepare || ['ready_to_ship', 'shipped', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(order.rentalStatus);
+  const canPrintHandover = !loading && !error && showEvidence;
+  const printOrder = () => printCheckedOrder({ order, orderId, load: getRentalOrderDetailApi, onAction, setDetailData, setError });
   const actualReturned = order.actualReturnedAt || order.actualReturnDate;
   const isReturned = order.rentalStatus === 'returned';
   const isDepositRefunded = order.depositStatus === 'refunded';
@@ -190,7 +195,7 @@ export default function RentalOrderDetailModal({
     shipments.some((s) => s.shipmentType === 'return');
   const canOpenReturnFlow = isReadOnly
     ? hasReturnActivity
-    : !['requested', 'awaiting_stock', 'cancelled'].includes(order.rentalStatus);
+    : showEvidence;
 
   return (
     <>
@@ -264,7 +269,7 @@ export default function RentalOrderDetailModal({
         ) : (
           <>
             {order.requestConfirmation?.paymentConfirmed && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus) &&
-              <RentalFulfillmentPanel order={order} items={items} readOnly={isReadOnly} onUpdated={refetchOrder} />}
+              <RentalFulfillmentPanel key={order._id} onWait={onClose} order={order} items={items} readOnly={isReadOnly} onUpdated={refetchOrder} />}
             <ConsolidationPanel orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
               fulfillment={order.fulfillment}
               required={order.consolidation?.required} allowSettle={!isReadOnly}
@@ -517,7 +522,7 @@ export default function RentalOrderDetailModal({
                     (s.shipmentStatus === 'delivered' && !s.settled))
               );
               const isFinished = ['returned', 'cancelled'].includes(order.rentalStatus || order.status);
-              const canCreateOutbound = !isReadOnly && !isPickup && !hasActiveOutbound && !isFinished && (order.rentalStatus || order.status) === 'confirmed';
+              const canCreateOutbound = canPrepare && !isReadOnly && !isPickup && !hasActiveOutbound && !isFinished && (order.rentalStatus || order.status) === 'confirmed';
               // Cho phép tạo vận đơn thu hồi đồ thuê qua GHN khi chưa có vận đơn thu hồi đang chạy và đơn đang thuê/trả dở/quá hạn
               const canCreateReturn = !isReadOnly && !hasActiveReturn && !isFinished && ['renting', 'partially_returned', 'overdue'].includes(order.rentalStatus || order.status);
 
@@ -603,7 +608,7 @@ export default function RentalOrderDetailModal({
                         const canRetryThis = !isFinished && (
                           s.shipmentType === 'return'
                             ? (!hasActiveReturn && ['renting', 'partially_returned', 'overdue'].includes(rentalStatus))
-                            : (!hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && rentalStatus === 'confirmed')
+                            : (canPrepare && !hasActiveOutbound && deliveryEvidence?.inventoryReady && deliveryEvidence?.packingVideo && rentalStatus === 'confirmed')
                         );
                         return (
                           <ShipmentTrackingTimeline
@@ -640,7 +645,7 @@ export default function RentalOrderDetailModal({
                 </div>
               );
             })()}
-            {!['requested', 'awaiting_stock', 'cancelled'].includes(order.rentalStatus) && <RentalDeliveryVideos
+            {showEvidence && <RentalDeliveryVideos
               orderId={orderId}
               readOnly={isReadOnly}
               onChange={setDeliveryEvidence}
@@ -692,7 +697,7 @@ export default function RentalOrderDetailModal({
                 className="btn-modal-secondary d-flex align-items-center gap-1"
                 disabled={!canPrintHandover}
                 title={canPrintHandover ? 'In phiếu bàn giao' : 'Chỉ in sau khi đơn đã duyệt và đủ hàng'}
-                onClick={() => { if (canPrintHandover) onAction('print', order); }}
+                onClick={printOrder}
               >
                 <Printer size={15} />
                 <span>In Phiếu Bàn Giao</span>

@@ -49,6 +49,8 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState('');
+  const [customerConfirmed, setCustomerConfirmed] = useState(false);
+  const [agreementNote, setAgreementNote] = useState('');
   const [busy, setBusy] = useState(false);
   const visible = Boolean(orderId) && (status === 'awaiting_stock' || required);
 
@@ -67,6 +69,10 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const shortage = data?.shortage || [];
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
+  const agreedQuantities = (data?.items || []).map(item => ({
+    variantId: String(item.variantId?._id || item.variantId),
+    quantity: Math.max(0, Number(item.quantity || 0) - (shortage.find(row => String(row.variantId) === String(item.variantId?._id || item.variantId))?.missing || 0)),
+  }));
   if (orderType === 'rental' && fulfillment?.approvedAt && !transfers.length && !waitingDecision && !error) return null;
   // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
   const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
@@ -75,7 +81,13 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
     setBusy(true);
     setError('');
     try {
-      await settleConsolidationApi(orderType, orderId, decision);
+      if (decision === 'partial' && (!customerConfirmed || !agreementNote.trim())) {
+        setError('Cần xác nhận đã liên hệ khách và ghi chú thỏa thuận.');
+        return;
+      }
+      await settleConsolidationApi(orderType, orderId, decision, decision === 'partial' ? {
+        customerConfirmed, agreementNote: agreementNote.trim(), agreedQuantities,
+      } : {});
       setNotice(DECISIONS[decision].done);
       setAsking('');
       load();
@@ -147,6 +159,10 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
 
       {asking && (
         <div className="d-flex flex-wrap align-items-center gap-2 small">
+          {asking === 'partial' && <>
+            <label><input type="checkbox" checked={customerConfirmed} disabled={busy} onChange={event => setCustomerConfirmed(event.target.checked)} /> Khách đã đồng ý nhận phần có thể giao</label>
+            <textarea rows={2} maxLength={500} value={agreementNote} disabled={busy} onChange={event => setAgreementNote(event.target.value)} placeholder="Ghi chú thỏa thuận với khách" />
+          </>}
           <span>{DECISIONS[asking].confirm}</span>
           <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => settle(asking)}>
             {busy ? 'Đang xử lý...' : 'Xác nhận'}

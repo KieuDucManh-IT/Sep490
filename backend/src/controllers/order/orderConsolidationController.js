@@ -2,9 +2,12 @@
 import mongoose from 'mongoose';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
+import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
+import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { Shop } from '../../models/shop/Shop.js';
 import { settleConsolidationShortage } from '../../services/sale&rental/consolidationShortageService.js';
+import { previewSaleStock } from '../../services/sale&rental/sale-stock.js';
 import {
   confirmDispatch, dropShortage, getDispatchMatrix, getDispatchQueue, markNoSource,
 } from '../../services/warehouse/consolidationDispatchService.js';
@@ -53,7 +56,10 @@ const readPreviewInput = (body = {}) => {
 };
 
 // POST /orders/consolidation-preview, chỉ đọc
-export const previewConsolidationHandler = handle((req) => previewConsolidation(readPreviewInput(req.body)));
+export const previewConsolidationHandler = handle((req) => {
+  const input = readPreviewInput(req.body);
+  return req.body.orderType === 'sale' ? previewSaleStock(input) : previewConsolidation(input);
+});
 
 // Khách chủ đơn, quản lý chi nhánh giao hoặc quản lý kho được xem phiếu gom của đơn
 const assertCanViewOrder = async (order, user) => {
@@ -73,9 +79,13 @@ export const getOrderConsolidationHandler = handle(async (req) => {
   await assertCanViewOrder(order, req.user);
   const transfers = await findOrderTransfers(order._id);
   const { short } = await shortageOfOrder(order, null);
+  const detailModel = req.params.orderType === 'sale' ? SalesOrderDetail : RentalOrderDetail;
+  const parentField = req.params.orderType === 'sale' ? 'salesOrderId' : 'rentalOrderId';
+  const details = await detailModel.find({ [parentField]: order._id }).select('variantId quantity').lean();
   return {
     consolidation: order.consolidation || { required: false },
     transfers,
+    items: details.map(row => ({ variantId: row.variantId, quantity: row.quantity })),
     shortage: [...short].map(([variantId, missing]) => ({ variantId, missing })),
   };
 });
@@ -85,6 +95,9 @@ export const settleConsolidationHandler = handle((req) => settleConsolidationSho
   orderType: req.params.orderType,
   orderId: req.params.id,
   decision: req.body?.decision,
+  customerConfirmed: req.body?.customerConfirmed === true,
+  agreementNote: req.body?.agreementNote,
+  agreedQuantities: req.body?.agreedQuantities,
   user: req.user,
 }));
 

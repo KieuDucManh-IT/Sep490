@@ -24,7 +24,7 @@ import { buildPickSuggestion } from './pickSuggestionRules.js';
 import { SWAP_REASONS, swapPickedItem, autoAssignTransferItems } from './transferAutoPick.js';
 import {
   branchManagerOf, isDispatchedSource, notify, notifyConsolidationProgress, notifyWarehouseManagers,
-  onOrderTransferCompleted, releaseArrivedRentalHold,
+  onOrderTransferCompleted, reconcileReceiptHolds,
 } from './orderConsolidationService.js';
 import { notifyRedispatch, reopenDispatch, supplierLinesOf } from './consolidationDispatchService.js';
 import {
@@ -478,10 +478,15 @@ const releaseSourceCut = async ({ transfer, detail, quantity }, session) => {
 };
 
 // Phần bị giảm làm đơn hoặc yêu cầu bổ sung quay lại chờ quản lý kho điều phối
-const reopenAfterCut = async ({ transfer, excluded, reason }, session) => {
+const reopenAfterCut = async ({ transfer, details, excluded, reason }, session) => {
   if (transfer.sourceOrderId) {
     const order = await reopenDispatch({
-      orderType: transfer.sourceOrderType, orderId: transfer.sourceOrderId, excluded,
+      orderType: transfer.sourceOrderType,
+      orderId: transfer.sourceOrderId,
+      consolidationRequestId: transfer.consolidationRequestId,
+      transferId: transfer._id,
+      sourceDecision: { locationId: transfer.fromLocationId, details },
+      excluded,
     }, session);
     return { order };
   }
@@ -540,9 +545,8 @@ export const decideSourceTransfer = async (transferId, payload, user) => {
       transfer.sourceDecidedAt = now;
       transfer.sourceDecisionReason = data.reason;
       await transfer.save({ session });
-      // Duyệt xong thì giữ luôn từng món ở chi nhánh, không đủ món thì không cho duyệt
       if (anyApproved) await autoAssignTransferItems(transfer, session, { strict: true });
-      if (reduced) reopened = await reopenAfterCut({ transfer, excluded, reason: data.reason }, session);
+      if (reduced) reopened = await reopenAfterCut({ transfer, details, excluded, reason: data.reason }, session);
     });
   } finally {
     await session.endSession();
@@ -1162,7 +1166,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
       ) {
         throw appError('Cần xác nhận đầy đủ các dòng hàng trong phiếu.');
       }
-      if (transfer.sourceOrderId) await releaseArrivedRentalHold(transfer, session);
+      if (transfer.sourceOrderId) await reconcileReceiptHolds(transfer, details, receipt, session);
       for (const line of receipt.items) {
         const detail = detailById.get(line.detailId);
         await receiveDetailLine({ transfer, detail, line, receipt, destination, user, session });
@@ -1175,14 +1179,12 @@ export const receiveTransfer = async (transferId, payload, user) => {
       }
       if (receipt.note) transfer.note = appendNote(transfer.note, 'Nhận hàng', receipt.note);
       await transfer.save({ session });
-      const orderStepDone = transfer.sourceOrderId && (receipt.complete || transfer.sourceOrderType === 'RentalOrder');
-      if (orderStepDone) {
+      if (transfer.sourceOrderId) {
         const received = await StockTransferDetail.find({ transferId }).session(session);
         consolidation = await onOrderTransferCompleted({ transfer, details: received, session });
       }
-      // Hàng vừa về chi nhánh: giữ cho đơn thuê đang chờ (TASK-032 B5)
-      // Phiếu gom của đơn thì để đơn đó nhận hàng trước, xong mới tới đơn khác
-      if (!transfer.sourceOrderId || orderStepDone) {
+      // Ưu tiên đơn của phiếu trước khi bù phần giữ cho đơn thuê khác.
+      if (!transfer.sourceOrderId || receipt.complete || consolidation || transfer.sourceOrderType === 'RentalOrder') {
         await refillOrderHolds({
           locationId: transfer.toLocationId,
           variantIds: receipt.items.map((line) => detailById.get(line.detailId).variantId),

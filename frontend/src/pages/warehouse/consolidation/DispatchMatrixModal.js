@@ -4,10 +4,15 @@ import { Alert, Modal } from 'react-bootstrap';
 // Khóa ô của cột nhập NCC
 export const SUPPLIER = 'supplier';
 const keyOf = (variantId, locationId) => `${variantId}|${locationId}`;
+const isRentalRequest = order => order.orderType === 'rental'
+  && (Boolean(order.consolidationRequestId) || order.canMarkNoSource === false);
+const isDeclined = (order, cell) => isRentalRequest(order) && order.redispatch && Boolean(cell.reason);
+const capacity = (order, cell) => isDeclined(order, cell) ? 0 : cell.available;
 
 // Ô nhập điền sẵn theo gợi ý, yêu cầu bổ sung có thêm cột NCC
 const suggestedValues = (matrix) => Object.fromEntries(matrix.rows.flatMap((row) => [
-  ...row.cells.map((cell) => [keyOf(row.variantId, cell.locationId), String(cell.suggested || 0)]),
+  ...row.cells.map((cell) => [keyOf(row.variantId, cell.locationId),
+    String(isDeclined(matrix.order, cell) ? 0 : cell.suggested || 0)]),
   ...(matrix.hasSupplierColumn ? [[keyOf(row.variantId, SUPPLIER), String(row.supplierSuggested || 0)]] : []),
 ]));
 
@@ -35,7 +40,7 @@ const checkValues = (matrix, values) => {
     for (const cell of cells) {
       const key = keyOf(row.variantId, cell.locationId);
       const value = Number(values[key] || 0);
-      if (!Number.isInteger(value) || value < 0 || value > cell.available) badCells.add(key);
+      if (!Number.isInteger(value) || value < 0 || value > capacity(matrix.order, cell)) badCells.add(key);
       total += Number.isFinite(value) ? value : 0;
     }
     rowTotals[row.variantId] = total;
@@ -51,17 +56,23 @@ const checkValues = (matrix, values) => {
 };
 
 const variantLabel = (row) => [row.productName, row.sku, row.size, row.color].filter(Boolean).join(' · ');
-const kindLabel = (order) => {
+export const dispatchLabel = order => {
   if (order.orderType === 'replenishment') return 'Bổ sung chi nhánh';
-  return order.orderType === 'rental' ? 'Đơn thuê' : 'Đơn mua';
+  if (order.orderType !== 'rental') return 'Đơn mua';
+  return order.consolidationRequestNumber ? `Đơn thuê · Đợt ${order.consolidationRequestNumber}` : 'Đơn thuê';
 };
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+export const rentalPeriod = order => order.orderType === 'rental'
+  ? [order.startDate, order.dueDate].filter(Boolean).map(date => dateFormat.format(new Date(date))).join(' – ')
+  : '';
 
 // Hỏi lại trước thao tác đóng phần thiếu, needReason thì bắt nhập lý do
 function ConfirmStep({ text, button, needReason, busy, onConfirm, onBack }) {
   const [reason, setReason] = useState('');
   return <Alert variant="warning" className="py-2">
     <p className="mb-2">{text}</p>
-    {needReason && <textarea className="form-control mb-2" rows="2" maxLength={500} value={reason}
+    {needReason && <textarea className="form-control mb-2" rows="2" disabled={busy} maxLength={500} value={reason}
       placeholder="Lý do (bắt buộc)" aria-label="Lý do" onChange={(event) => setReason(event.target.value)} />}
     <div className="d-flex flex-wrap gap-2">
       <button type="button" className="danger wm-button-sm" disabled={busy || (needReason && !reason.trim())}
@@ -71,12 +82,8 @@ function ConfirmStep({ text, button, needReason, busy, onConfirm, onBack }) {
   </Alert>;
 }
 
-/**
- * Ma trận điều phối: hàng là mẫu còn thiếu, cột là nơi lấy. Quản lý kho sửa số rồi xác nhận.
- * Yêu cầu bổ sung có thêm cột "Nhập NCC"; đơn khách có nút "Không còn nguồn",
- * yêu cầu chưa điều phối có "Từ chối yêu cầu", yêu cầu điều phối lại có "Bỏ phần thiếu".
- */
-export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, onNoSource, onReject, onDrop, onHide }) {
+/** Mỗi hàng là một mẫu còn thiếu, mỗi cột là một nơi lấy. Chỉ yêu cầu bổ sung được nhập từ NCC. */
+export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, onNoSource, onReject, onDrop, onHide, onReload }) {
   const suggestion = useMemo(() => suggestedValues(matrix), [matrix]);
   const [values, setValues] = useState(suggestion);
   const [ask, setAsk] = useState('');
@@ -84,34 +91,48 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
   const suggestionCheck = checkValues(matrix, suggestion);
   const { order, columns, rows, hasSupplierColumn } = matrix;
   const isRequest = order.orderType === 'replenishment';
+  const rental = isRentalRequest(order);
+  const canMarkNoSource = !isRequest && !rental;
+  const insufficient = rental && rows.some(row => row.cells.reduce((sum, cell) => sum + capacity(order, cell), 0) < row.missing);
+  const period = rentalPeriod(order);
   const canReject = isRequest && order.status === 'requested';
   const canDrop = isRequest && order.status === 'dispatched';
   const resultText = `Sẽ tạo ${check.transferCount} phiếu chuyển`
     + (check.supplierQuantity ? ` + phiếu nhập ${check.supplierQuantity} món` : '') + '.';
 
-  const inputCell = (row, locationId, max) => {
+  const inputCell = (row, locationId, max, label, blocked = false) => {
     const key = keyOf(row.variantId, locationId);
     return <input
       className={`wm-count-input ${check.badCells.has(key) ? 'is-invalid' : ''}`}
-      type="number" min="0" max={max} aria-label={`Số lấy ở ${locationId}`}
+      type="number" min="0" max={max} disabled={busy || blocked} aria-invalid={check.badCells.has(key)}
+      aria-label={`Số lấy ở ${label} cho ${row.sku || row.productName || row.variantId}`}
       value={values[key] ?? '0'}
       onChange={(event) => setValues({ ...values, [key]: event.target.value })}
     />;
   };
 
-  return <Modal show onHide={onHide} size="xl" centered scrollable>
-    <Modal.Header closeButton>
-      <div>
-        <small>{kindLabel(order)} · {isRequest ? 'chi nhánh xin' : 'giao ở'} {order.location?.name || order.location?.code}</small>
-        <Modal.Title as="h2">{isRequest ? 'Điều phối yêu cầu' : 'Điều phối đơn'} {order.orderCode}</Modal.Title>
+  return <Modal show onHide={busy ? undefined : onHide} backdrop={busy ? 'static' : true} keyboard={!busy}
+    size="xl" centered scrollable aria-labelledby="dispatch-title">
+    <Modal.Header closeButton={!busy} closeLabel="Đóng">
+      <div className="text-break">
+        <small>{dispatchLabel(order)} · {isRequest ? 'chi nhánh xin' : 'giao ở'} {order.location?.name || order.location?.code}</small>
+        <Modal.Title as="h2" id="dispatch-title">{isRequest ? 'Điều phối yêu cầu' : 'Điều phối đơn'} {order.orderCode}</Modal.Title>
+        {period && <small>Kỳ thuê {period}</small>}
         {order.redispatch && <p className="mb-0 text-danger">
-          Điều phối lại{order.redispatchReason ? ` · ${order.redispatchReason}` : ': chi nhánh lấy vừa giảm số hoặc từ chối.'}
+          Điều phối lại · {order.redispatchReason || 'Chi nhánh đã giảm số lượng hoặc từ chối phiếu.'}
         </p>}
       </div>
     </Modal.Header>
     <Modal.Body>
-      {error && <Alert variant="danger" className="py-2">{error}</Alert>}
-      {!rows.length && <Alert variant="info" className="py-2">Không còn mẫu nào cần lấy thêm.</Alert>}
+      {error && <Alert variant="danger" className="py-2" role="alert">{error}
+        {onReload && <button type="button" className="secondary ms-2" disabled={busy} onClick={onReload}>Tải lại ma trận</button>}
+      </Alert>}
+      {!rows.length && <Alert variant="info" className="py-2">Không còn mẫu nào cần lấy thêm.
+        {rental && ' Đóng yêu cầu sẽ không tạo phiếu chuyển.'}</Alert>}
+      {insufficient && <Alert variant="warning" className="py-2">
+        Chưa đủ nguồn cho kỳ thuê này. Yêu cầu vẫn chờ Kho xử lý, chi nhánh không cần gửi lại.
+        {onReload && !error && <button type="button" className="secondary ms-2" disabled={busy} onClick={onReload}>Tải lại ma trận</button>}
+      </Alert>}
       {rows.length > 0 && <div className="wm-table-wrap"><table>
         <thead><tr>
           <th>Mẫu còn thiếu</th>
@@ -125,20 +146,25 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
           const total = check.rowTotals[row.variantId];
           return <tr key={row.variantId} className={total !== row.missing ? 'wm-transfer-row-short' : undefined}>
             <td>{variantLabel(row)}</td>
-            {row.cells.map((cell) => {
+            {row.cells.map((cell, index) => {
               const bad = check.badCells.has(keyOf(row.variantId, cell.locationId));
+              const column = columns[index];
+              const blocked = isDeclined(order, cell);
               return <td key={cell.locationId}>
-                {inputCell(row, cell.locationId, cell.available)}
-                <small className={`d-block ${bad ? 'text-danger' : 'text-muted'}`}>(còn {cell.available})</small>
-                {cell.reason && <small className="d-block text-danger">Từ chối: {cell.reason}</small>}
+                {inputCell(row, cell.locationId, capacity(order, cell), column.name || column.code, blocked)}
+                <small className={`d-block ${bad ? 'text-danger' : 'text-muted'}`}>
+                  {blocked ? 'Không thể chọn lại' : `Còn ${cell.available}`}
+                </small>
+                {cell.reason && <small className="d-block text-danger">{cell.reason}</small>}
               </td>;
             })}
-            {hasSupplierColumn && <td>{inputCell(row, SUPPLIER)}<small className="d-block text-muted">nhập từ NCC</small></td>}
+            {hasSupplierColumn && <td>{inputCell(row, SUPPLIER, undefined, 'nhà cung cấp')}<small className="d-block text-muted">nhập từ NCC</small></td>}
             <td><strong className={total === row.missing ? '' : 'text-danger'}>Đã chọn {total}/{row.missing}</strong></td>
           </tr>;
         })}</tbody>
       </table></div>}
-      {rows.length > 0 && <p className="mb-2">{resultText}
+      {check.badCells.size > 0 && <p className="text-danger" role="alert">Nhập số nguyên từ 0 đến số còn tại từng nguồn.</p>}
+      {rows.length > 0 && check.valid && <p className="mb-2">{resultText}
         {check.supplierQuantity > 0 && ' Xác nhận xong sẽ mở form tạo phiếu nhập đã điền sẵn.'}</p>}
       {ask === 'noSource' && <ConfirmStep busy={busy} button="Xác nhận không còn nguồn" onBack={() => setAsk('')}
         text="Phần còn thiếu sẽ được báo cho chi nhánh giao để chọn giao một phần hoặc hủy đơn. Tiếp tục?"
@@ -148,17 +174,21 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
       {ask === 'drop' && <ConfirmStep busy={busy} needReason button="Bỏ phần thiếu" onBack={() => setAsk('')}
         text="Toàn bộ phần còn thiếu sẽ không được giao, chi nhánh xin sẽ được báo." onConfirm={onDrop} />}
       <div className="wm-stock-actions">
-        {!isRequest && !matrix.order.consolidationRequestId && <button type="button" className="danger" disabled={busy}
+        {canMarkNoSource && <button type="button" className="danger" disabled={busy}
           onClick={() => setAsk('noSource')}>Không còn nguồn</button>}
         {canReject && <button type="button" className="danger" disabled={busy}
           onClick={() => setAsk('reject')}>Từ chối yêu cầu</button>}
         {canDrop && <button type="button" className="danger" disabled={busy}
           onClick={() => setAsk('drop')}>Bỏ phần thiếu</button>}
-        <button type="button" className="secondary" disabled={busy} onClick={() => setValues(suggestion)}>Khôi phục gợi ý</button>
-        <button type="button" className="secondary" disabled={busy || !suggestionCheck.valid}
-          onClick={() => onConfirm(toAllocations(matrix, suggestion))}>Duyệt theo gợi ý</button>
-        <button type="button" disabled={busy || !check.valid}
-          onClick={() => onConfirm(toAllocations(matrix, values))}>Xác nhận</button>
+        {rental && !rows.length
+          ? <button type="button" disabled={busy} onClick={() => onConfirm([])}>Đóng yêu cầu</button>
+          : <>
+            <button type="button" className="secondary" disabled={busy} onClick={() => setValues(suggestion)}>Khôi phục gợi ý</button>
+            <button type="button" className="secondary" disabled={busy || !suggestionCheck.valid}
+              onClick={() => onConfirm(toAllocations(matrix, suggestion))}>Duyệt theo gợi ý</button>
+            <button type="button" disabled={busy || !check.valid}
+              onClick={() => onConfirm(toAllocations(matrix, values))}>Xác nhận</button>
+          </>}
       </div>
     </Modal.Body>
   </Modal>;

@@ -2,7 +2,7 @@
 // Mỗi loại cung cấp cùng một bộ hàm để màn điều phối dùng chung một luồng
 // File này chỉ dùng model và service kho cấp thấp, không import service điều chuyển hay nhập kho
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
-import { assessFulfillmentStock } from '../sale&rental/rental-fulfillment-assessment.js';
+import { assessRentalDispatch, rentalSourcePriority } from '../sale&rental/rental-fulfillment-assessment.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import {
@@ -19,14 +19,24 @@ export const fail = (status, message, code) => Object.assign(new Error(message),
   status, statusCode: status, code,
 });
 const withSession = (query, session) => (session ? query.session(session) : query);
+export const isFulfillmentRental = doc => Boolean(doc?.fulfillment?.lockPhase || doc?.fulfillment?.approvedAt);
+const batchOf = doc => doc.fulfillment?.consolidationRequests?.find(row => row.requestStatus === 'requested');
+export const rentalDispatchLink = order => {
+  const id = batchOf(order)?._id;
+  return `/warehousemanager/consolidation-dispatch?open=rental:${order._id}`
+    + (id ? `&consolidationRequestId=${id}` : '');
+};
+export const missingForRental = assessment => new Map(assessment.lines
+  .filter(line => line.collectQuantity > 0).map(line => [line.variantId, line.collectQuantity]));
 
 // Bộ chuyển cho đơn mua hoặc đơn thuê đang chờ gom hàng
 const orderSource = ({ kind, Model, modelName, statusField }) => {
-  const batchOf = doc => doc.fulfillment?.consolidationRequests?.find(row => row.requestStatus === 'requested');
   const pending = { [statusField]: 'awaiting_stock', 'consolidation.dispatchStatus': 'pending' };
-  const isPending = doc => doc.fulfillment?.lockPhase
-    ? ['confirmed', 'awaiting_stock'].includes(doc[statusField]) && Boolean(batchOf(doc))
-    : doc[statusField] === 'awaiting_stock' && doc.consolidation?.dispatchStatus === 'pending';
+  const isPending = doc => {
+    if (doc.fulfillment?.lockPhase) return ['confirmed', 'awaiting_stock'].includes(doc[statusField]) && Boolean(batchOf(doc));
+    if (doc[statusField] !== 'awaiting_stock') return false;
+    return isFulfillmentRental(doc) ? doc.fulfillment.requestStatus === 'requested' : doc.consolidation?.dispatchStatus === 'pending';
+  };
   return {
     kind,
     group: 'order',
@@ -42,45 +52,68 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
       if (!isPending(order)) throw fail(409, ORDER_PENDING_MESSAGE, 'ORDER_CHANGED');
       return order;
     },
-    listPending: () => Model
-      .find(kind === 'rental' ? { $or: [{ ...pending, 'fulfillment.lockPhase': null }, {
-        rentalStatus: { $in: ['confirmed', 'awaiting_stock'] }, 'fulfillment.consolidationRequests.requestStatus': 'requested',
-      }] } : pending)
-      .select('orderCode locationId consolidation createdAt startDate dueDate fulfillment.lockPhase fulfillment.lockDeadline fulfillment.consolidationRequests')
+    listPending: () => Model.find(kind === 'rental' ? { $or: [
+      { ...pending, 'fulfillment.lockPhase': null, 'fulfillment.approvedAt': null },
+      { rentalStatus: 'awaiting_stock', 'fulfillment.lockPhase': null,
+        'fulfillment.approvedAt': { $ne: null }, 'fulfillment.requestStatus': 'requested' },
+      { rentalStatus: { $in: ['confirmed', 'awaiting_stock'] }, 'fulfillment.lockPhase': { $ne: null },
+        'fulfillment.consolidationRequests.requestStatus': 'requested' },
+    ] } : pending)
+      .select('orderCode orderStatus approvalDecision locationId consolidation createdAt startDate dueDate fulfillment.approvedAt fulfillment.requestedAt '
+        + 'fulfillment.lockPhase fulfillment.lockDeadline fulfillment.consolidationRequests._id '
+        + 'fulfillment.consolidationRequests.requestStatus fulfillment.consolidationRequests.requestedAt')
       .populate('locationId', 'code name')
       .lean(),
-    missingOf: async (doc, session) => {
-      if (!doc.fulfillment?.lockPhase) return missingOfOrder(doc, session);
-      const assessment = await assessFulfillmentStock(doc, session);
-      return new Map(assessment.lines.filter(line => line.collectQuantity > 0).map(line => [line.variantId, line.collectQuantity]));
-    },
+    missingOf: async (doc, session) => isFulfillmentRental(doc)
+      ? missingForRental(await assessRentalDispatch(doc, session)) : missingOfOrder(doc, session),
     deliveryLocationId: (doc) => doc.locationId,
     // Đơn thuê tính khả dụng theo kỳ thuê như lúc đặt
     period: (doc) => (statusField === 'rentalStatus'
       ? { startDate: dateOnly(doc.startDate), dueDate: dateOnly(doc.dueDate) }
-      : {}),
+      : { protectSaleSources: doc.approvalDecision === 'accepted' }),
     // Phần đơn đang giữ ở từng nơi, cộng lại vào số còn để quản lý kho thấy đúng
     heldOf: (doc, session) => heldForOrder(doc._id, session),
-    // Gợi ý lấy theo kế hoạch đã giữ hàng lúc đặt đơn
-    suggest: ({ doc }) => {
+    // Đơn thuê dùng khả dụng hiện tại. Đơn mua tiếp tục dùng kế hoạch giữ lúc đặt đơn.
+    suggest: ({ doc, missing, columns, availableOf, reasons, deliveryLocation }) => {
       const suggested = new Map();
+      if (isFulfillmentRental(doc)) {
+        const sources = [...columns].sort(rentalSourcePriority(deliveryLocation));
+        for (const [variantId, need] of missing) {
+          let remaining = need;
+          for (const source of sources) {
+            const key = [source.locationId, variantId].join('|');
+            if (reasons?.has(key)) continue;
+            const quantity = Math.min(remaining, availableOf(variantId, source.locationId));
+            if (quantity > 0) suggested.set(key, quantity);
+            remaining -= quantity;
+            if (!remaining) break;
+          }
+        }
+        return suggested;
+      }
       for (const row of doc.consolidation?.plan || []) {
         addTo(suggested, `${idOf(row.fromLocationId)}|${idOf(row.variantId)}`, row.quantity);
       }
       return suggested;
     },
     reasonFilter: (doc) => ({ sourceOrderId: doc._id }),
-    summary: (doc) => ({
-      _id: doc._id,
-      orderType: kind,
-      consolidationRequestId: batchOf(doc)?._id,
-      orderCode: doc.orderCode,
-      location: doc.locationId,
-      redispatch: Boolean(doc.consolidation?.redispatch),
-      redispatchReason: '',
-      waitingSince: batchOf(doc)?.requestedAt || doc.consolidation?.dispatchRequestedAt || doc.createdAt,
-      startDate: doc.startDate || null,
-    }),
+    summary: (doc, redispatchReason = '') => {
+      const redispatch = Boolean(doc.consolidation?.redispatch);
+      const batch = batchOf(doc);
+      return {
+        _id: doc._id,
+        orderType: kind,
+        consolidationRequestId: batch?._id,
+        ...(batch && { consolidationRequestNumber: doc.fulfillment.consolidationRequests.indexOf(batch) + 1 }),
+        ...(kind === 'rental' && { dueDate: doc.dueDate || null, canMarkNoSource: !isFulfillmentRental(doc) }),
+        orderCode: doc.orderCode,
+        location: doc.locationId,
+        redispatch,
+        redispatchReason,
+        waitingSince: batch?.requestedAt || doc.consolidation?.dispatchRequestedAt || doc.fulfillment?.requestedAt || doc.createdAt,
+        startDate: doc.startDate || null,
+      };
+    },
     releaseHolds: (doc, session) => releaseOrderHolds(doc, session),
     linkFields: (doc) => ({
       sourceOrderType: modelName,
@@ -89,11 +122,25 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
     }),
     // Ghi kết quả điều phối lên đơn, không còn gì phải lấy thì xét luôn đơn đã đủ hàng chưa
     onConfirmed: async (doc, { rows, transfers, user }, session) => {
+      const redispatch = doc.consolidation.redispatch;
       doc.consolidation.dispatchStatus = 'confirmed';
       doc.consolidation.dispatchedBy = user._id;
       doc.consolidation.dispatchedAt = new Date();
       doc.consolidation.redispatch = false;
       doc.consolidation.plan = rows;
+      if (isFulfillmentRental(doc)) {
+        doc.fulfillment.requestStatus = 'dispatched';
+        doc.fulfillment.dispatchedAt = doc.consolidation.dispatchedAt;
+        doc.fulfillment.dispatchedBy = user._id;
+        if (!redispatch) doc.fulfillment.sources = [];
+        for (const { fromLocationId, variantId, quantity } of rows) {
+          const current = doc.fulfillment.sources.find(row => idOf(row.locationId) === fromLocationId
+            && idOf(row.variantId) === variantId);
+          if (current) current.quantity += quantity;
+          else doc.fulfillment.sources.push({ locationId: fromLocationId, variantId, quantity });
+        }
+        doc.consolidation.redispatchTransferIds = undefined;
+      }
       if (!transfers.length) await evaluateOrderProgress(doc, modelName, session);
       await doc.save({ session });
     },

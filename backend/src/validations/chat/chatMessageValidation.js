@@ -25,6 +25,8 @@ const PROFANITY_TERMS = [
   'con đĩ',
   'đĩ điếm',
   'bố láo',
+  'mẹ mày',
+  'dit me may',
   // Tiếng Anh
   'fuck',
   'fucking',
@@ -47,9 +49,71 @@ const PROFANITY_TERMS = [
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Khớp nguyên từ có hỗ trợ chữ cái Unicode tiếng Việt, tránh bắt nhầm từ bình thường
-const PROFANITY_REGEXES = PROFANITY_TERMS.map(
-  (term) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(term)}(?![\\p{L}\\p{N}])`, 'iu')
+const stripVietnameseDiacritics = (str) =>
+  str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+
+const buildWholeWordRegex = (term) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(term)}(?![\\p{L}\\p{N}])`, 'iu');
+
+// Các từ đơn khi bỏ dấu trùng với từ tiếng Việt thông dụng (các, lớn, đeo, du/đủ, buổi)
+const AMBIGUOUS_UNACCENTED_TERMS = new Set(['cac', 'lon', 'deo', 'du', 'buoi']);
+
+// Các từ đơn ngắn dễ trùng khi match substring (vd: "cocktail" chứa "cock", "edit/credit" chứa "dit") -> chỉ khớp nguyên từ
+const WHOLE_WORD_ONLY_TERMS = new Set([
+  'vcl',
+  'vkl',
+  'đcm',
+  'đmm',
+  'dcm',
+  'clm',
+  'cmm',
+  'dit',
+  'cock',
+  'dick',
+  'pussy',
+  'bastard',
+]);
+
+// Cụm từ không dấu ghép liền không trùng từ thông dụng (loại trừ "condi" vì trùng "condition")
+const COMPACT_UNACCENTED_EXCLUDED = new Set(['condi']);
+
+// Khớp nguyên từ cho các từ viết tắt / từ đơn ngắn
+const PROFANITY_REGEXES = PROFANITY_TERMS.filter((term) =>
+  WHOLE_WORD_ONLY_TERMS.has(term.toLowerCase())
+).map(buildWholeWordRegex);
+
+// Khớp substring (includes) cho từ có dấu rõ nghĩa & từ tiếng Anh dài (vd: "thefuck", "ohshit")
+const SUBSTRING_TERMS = PROFANITY_TERMS.filter(
+  (term) => !WHOLE_WORD_ONLY_TERMS.has(term.toLowerCase())
+).map((term) => term.toLowerCase());
+
+// Khớp không dấu: nguyên từ cho các từ đơn an toàn + substring cho cụm nhiều từ (cả có dấu cách và viết liền như "ditmemay", "vailon")
+const UNACCENTED_WHOLE_WORD_REGEXES = Array.from(
+  new Set(
+    PROFANITY_TERMS.map((term) => stripVietnameseDiacritics(term).toLowerCase().trim()).filter(
+      (term) => !term.includes(' ') && !AMBIGUOUS_UNACCENTED_TERMS.has(term)
+    )
+  )
+).map(buildWholeWordRegex);
+
+const UNACCENTED_SUBSTRING_TERMS = Array.from(
+  new Set(
+    PROFANITY_TERMS.flatMap((term) => {
+      const clean = stripVietnameseDiacritics(term).toLowerCase().trim();
+      if (clean.includes(' ')) {
+        const compact = clean.replace(/\s+/g, '');
+        return COMPACT_UNACCENTED_EXCLUDED.has(compact) ? [clean] : [clean, compact];
+      }
+      if (!WHOLE_WORD_ONLY_TERMS.has(clean) && !AMBIGUOUS_UNACCENTED_TERMS.has(clean)) {
+        return [clean];
+      }
+      return [];
+    })
+  )
 );
 
 // Chuỗi lặp >= 30 ký tự giống nhau liên tiếp (spam / gõ bậy)
@@ -69,7 +133,20 @@ const createValidationError = (message) => {
  */
 export const containsProfanity = (text) => {
   if (typeof text !== 'string' || !text) return false;
-  return PROFANITY_REGEXES.some((regex) => regex.test(text));
+  const lower = text.toLowerCase();
+
+  if (SUBSTRING_TERMS.some((term) => lower.includes(term))) {
+    return true;
+  }
+  if (PROFANITY_REGEXES.some((regex) => regex.test(text))) {
+    return true;
+  }
+
+  const unaccented = stripVietnameseDiacritics(lower).replace(/\s+/g, ' ');
+  if (UNACCENTED_SUBSTRING_TERMS.some((term) => unaccented.includes(term))) {
+    return true;
+  }
+  return UNACCENTED_WHOLE_WORD_REGEXES.some((regex) => regex.test(unaccented));
 };
 
 /**

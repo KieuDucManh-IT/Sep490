@@ -18,6 +18,7 @@ import '../../styles/WarehouseManager.css';
 import '../../styles/WarehouseShared.css';
 import '../../styles/WarehouseUx.css';
 import useWarehouseScope from './shared/useWarehouseScope';
+import useShelfRemaining, { shelfCapacityText } from './shared/useShelfRemaining';
 import { PageHeader, StatusBadge, TableLoadingRows } from '../../components/warehouse';
 
 
@@ -145,6 +146,7 @@ function CreateDisposalModal({ item, onHide, onDone }) {
 
 /* --------- Modal hoàn tất phiếu (WS) --------- */
 function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
+  const remaining = useShelfRemaining();
   const [form, setForm] = useState({ repairResult: '', targetStorageId: '', disposalMethod: '', repairDescription: '', cost: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -186,7 +188,7 @@ function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
             <Form.Label>Kệ xếp lại <span className="text-danger">*</span></Form.Label>
             <Form.Select value={form.targetStorageId} disabled={submitting} onChange={set('targetStorageId')}>
               <option value="">Chọn kệ trong kho tổng</option>
-              {shelves.map((shelf) => <option key={shelf._id} value={shelf._id}>{shelf.code}{shelf.name ? ` - ${shelf.name}` : ''}{shelf.maxCapacity != null ? ` (sức chứa ${shelf.maxCapacity})` : ''}</option>)}
+              {shelves.map((shelf) => <option key={shelf._id} value={shelf._id}>{shelf.code}{shelf.name ? ` - ${shelf.name}` : ''} ({shelfCapacityText(shelf, remaining)})</option>)}
             </Form.Select>
             {!shelves.length && <Form.Text muted>Kho tổng chưa có kệ đang hoạt động.</Form.Text>}
           </Form.Group>

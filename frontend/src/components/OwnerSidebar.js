@@ -5,7 +5,6 @@ import {
   Store,
   ScrollText,
   BadgePercent,
-  Scale,
   Compass,
   CalendarRange,
   ShoppingBag,
@@ -155,12 +154,6 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
           desc: 'Chính sách giá thuê, giá bán & tỷ lệ cọc',
         });
       }
-      financeItems.push({
-        path: '/owner/disputes',
-        label: 'Khiếu Nại & Cọc',
-        icon: Scale,
-        desc: 'Xử lý tranh chấp và hoàn tiền cọc',
-      });
 
       return [
         {

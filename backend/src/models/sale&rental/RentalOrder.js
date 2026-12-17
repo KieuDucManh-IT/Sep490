@@ -61,6 +61,7 @@ const rentalOrderSchema = new mongoose.Schema({
     cancellationSource: { type: String, enum: ['manager', 'sla'] },
     availabilityFingerprint: String,
     lastAvailabilityCheck: String,
+    lastAlertKey: String,
   },
   consolidation: {
     required: { type: Boolean, default: false },

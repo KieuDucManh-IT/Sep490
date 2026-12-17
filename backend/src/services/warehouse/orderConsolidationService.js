@@ -662,12 +662,15 @@ export const notifyDispatchPending = async (order) => {
     referenceType,
     referenceId: order._id,
   });
+  const orderLink = order.rentalStatus ? '/branch/rental-orders' : '/branch/sale-orders';
   await notify({
     userId: await branchManagerOf(order.locationId),
     title: 'Đơn đang gom hàng',
     message: `Đơn ${order.orderCode} cần gom hàng từ nơi khác, đang chờ kho tổng điều phối.`,
+    link: orderLink,
     referenceType,
     referenceId: order._id,
+    metadata: { orderCode: order.orderCode },
   });
 };
 
@@ -680,8 +683,10 @@ export const notifyConsolidationProgress = async (result) => {
       userId: order.customerId,
       title: 'Đơn đã gom đủ hàng',
       message: `Đơn ${order.orderCode} đã đủ hàng và đang được chuẩn bị giao.`,
+      link: order.rentalStatus ? '/rental-orders' : '/rental-orders?tab=sale',
       referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
       referenceId: order._id,
+      metadata: { orderCode: order.orderCode },
     });
     return;
   }
@@ -689,8 +694,10 @@ export const notifyConsolidationProgress = async (result) => {
     userId: await branchManagerOf(order.locationId),
     title: 'Đơn gom hàng bị thiếu',
     message: `Đơn ${order.orderCode} không gom đủ hàng. Hãy chọn giao phần đang có hoặc hủy đơn.`,
+    link: order.rentalStatus ? '/branch/rental-orders' : '/branch/sale-orders',
     referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
     referenceId: order._id,
+    metadata: { orderCode: order.orderCode },
   });
 };
 

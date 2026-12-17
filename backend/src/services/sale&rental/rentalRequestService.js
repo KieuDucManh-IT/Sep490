@@ -261,18 +261,33 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
       })), { session });
       result = toRentalRequestDto({ ...order.toObject?.() || order, locationId: location }, insertedDetails);
       const shop = currentLocation.shopId
-        ? await Shop.findById(currentLocation.shopId).select('managerId').session(session).lean()
+        ? await Shop.findById(currentLocation.shopId).select('managerId ownerId').session(session).lean()
         : null;
+      const pendingNotifs = [];
       if (shop?.managerId) {
-        notifications = await saveTransactionalNotifications([{
+        pendingNotifs.push({
           userId: shop.managerId,
           title: `Yêu cầu thuê mới ${order.orderCode}`,
           message: 'Khách hàng vừa gửi yêu cầu thuê. Vui lòng xem và duyệt đơn.',
           type: 'rental_fulfillment',
           link: '/branch/rental-orders',
           referenceType: 'RentalOrder', referenceId: order._id,
-          metadata: { orderId: String(order._id) },
-        }], session);
+          metadata: { orderId: String(order._id), orderCode: order.orderCode },
+        });
+      }
+      if (shop?.ownerId && String(shop.ownerId) !== String(shop?.managerId || '')) {
+        pendingNotifs.push({
+          userId: shop.ownerId,
+          title: `Yêu cầu thuê mới ${order.orderCode}`,
+          message: 'Khách hàng vừa gửi yêu cầu thuê tại chi nhánh.',
+          type: 'rental_fulfillment',
+          link: '/owner/rental-orders',
+          referenceType: 'RentalOrder', referenceId: order._id,
+          metadata: { orderId: String(order._id), orderCode: order.orderCode },
+        });
+      }
+      if (pendingNotifs.length) {
+        notifications = await saveTransactionalNotifications(pendingNotifs, session);
       }
     }, { readPreference: 'primary', readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
     emitCommittedNotifications(notifications);

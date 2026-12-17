@@ -141,7 +141,7 @@ export function calculateRentalLineTotals(rentalPricePerDay = 0, depositAmount =
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-002 */
 export function calculateSaleLineTotals(salePrice = 0, quantity = 1) {
-  if (!isSafeNonNegativeInteger(quantity) || quantity < 1 || quantity > 99) return invalidQuantity(lineFields);
+  if (!isSafeNonNegativeInteger(quantity) || quantity < 1) return invalidQuantity(lineFields);
   if (!isSafeNonNegativeInteger(salePrice)) return invalidAmount(lineFields);
   const lineTotal = salePrice * quantity;
   if (!isSafeNonNegativeInteger(lineTotal)) return unsafeTotal(lineFields);

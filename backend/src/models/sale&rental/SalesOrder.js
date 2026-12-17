@@ -45,17 +45,40 @@ const salesOrderSchema = new mongoose.Schema({
   refundedAmount: { type: Number, min: 0, default: 0 },
   returnFlowVersion: { type: Number, default: 0 },
   orderCode: { type: String, required: true, unique: true, trim: true },
+  requestKey: { type: String, default: null, trim: true },
+  requestFingerprint: { type: String, select: false },
+  approvalDecision: { type: String, enum: ['pending', 'accepted', 'rejected'] },
+  fulfillmentPhase: { type: String, enum: ['assessment_pending', 'awaiting_consolidation', 'ready_for_handover'] },
+  waitConsent: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
+  waitLevel: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
+  waitAcceptedAt: Date,
+  waitConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  approvedAt: { type: Date, default: null },
+  rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  rejectedAt: { type: Date, default: null },
+  rejectionReason: { type: String, trim: true, maxlength: 500, default: null },
+  availabilityFingerprint: { type: String, trim: true, default: null },
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  orderStatus: { type: String, default: 'draft', enum: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
+  orderStatus: { type: String, default: 'draft', enum: ['draft', 'requested', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] },
   // Đơn phải gom hàng từ nơi khác về chi nhánh giao
   consolidation: {
     required: { type: Boolean, default: false },
     shortage: { type: Boolean, default: false },
     shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
-    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay lúc đặt
+    shortageCustomerConsent: {
+      confirmed: { type: Boolean, default: false },
+      confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      confirmedAt: { type: Date, default: null },
+      note: { type: String, trim: true, maxlength: 500, default: null },
+      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: { type: Number, min: 0 } }],
+    },
+    shortageResolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    shortageResolvedAt: { type: Date, default: null },
+    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay
     dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
     // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
     needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
@@ -109,5 +132,10 @@ const salesOrderSchema = new mongoose.Schema({
   inventorySelectionVersion: { type: Number, default: 0 },
   note: { type: String, trim: true },
 }, { timestamps: true });
+
+salesOrderSchema.index(
+  { customerId: 1, requestKey: 1 },
+  { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } },
+);
 
 export const SalesOrder = mongoose.models.SalesOrder || mongoose.model('SalesOrder', salesOrderSchema);

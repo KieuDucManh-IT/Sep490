@@ -83,6 +83,8 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
     const m = metrics || {};
     return [
       { key: 'all', label: 'Tất Cả', count: m.total },
+      { key: 'requested', label: 'Chờ duyệt', count: m.requested },
+      { key: 'awaiting_stock', label: 'Đang gom hàng', count: m.awaiting_stock },
       { key: 'confirmed', label: 'Chờ Đóng Gói', count: m.confirmed },
       { key: 'processing', label: 'Đang Chuẩn Bị', count: m.processing },
       { key: 'shipped', label: 'Đang Giao Hàng', count: m.shipped },

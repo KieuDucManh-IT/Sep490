@@ -33,27 +33,26 @@ export default function ProtectedRoute({ children, allowedRoles = [], allowAdmin
   }
 
   if (!user) {
+    const from = location.pathname === '/warehousemanager/consolidation-dispatch'
+      ? location.pathname + (location.search || '') : location.pathname;
     return (
       <Navigate
         to="/login"
         replace
-        state={{ from: location.pathname }}
+        state={{ from }}
       />
     );
   }
 
-  let rawRole = String(user.Role || user.role || "").trim().toUpperCase();
-  if (rawRole === "SHOPOWNER" || rawRole === "SHOP-OWNER") {
-    rawRole = "SHOP_OWNER";
-  } else if (rawRole === "BRANCHMANAGER" || rawRole === "BRANCH-MANAGER") {
-    rawRole = "BRANCH_MANAGER";
-  }
-  const normalizedAllowed = (allowedRoles || []).map((r) => {
-    const clean = String(r).trim().toUpperCase();
-    if (clean === "SHOPOWNER" || clean === "SHOP-OWNER") return "SHOP_OWNER";
-    if (clean === "BRANCHMANAGER" || clean === "BRANCH-MANAGER") return "BRANCH_MANAGER";
+  const normalizeRole = role => {
+    const clean = String(role || '').trim().toUpperCase();
+    if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';
+    if (clean === 'BRANCHMANAGER' || clean === 'BRANCH-MANAGER') return 'BRANCH_MANAGER';
+    if (/^WAREHOUSE[\s_-]?MANAGER$/.test(clean)) return 'WAREHOUSE_MANAGER';
     return clean;
-  });
+  };
+  const rawRole = normalizeRole(user.Role || user.role);
+  const normalizedAllowed = (allowedRoles || []).map(normalizeRole);
 
   // Shipper chỉ sử dụng cổng /shipper/shipments, tự động chuyển hướng nếu truy cập các trang khách hàng/quản lý.
   if (rawRole === "SHIPPER" && !normalizedAllowed.includes("SHIPPER")) {

@@ -4,6 +4,7 @@ import { getCustomerStock } from './customer-stock-query.js';
 import { canQueryRentalSchedule, getRentalDateAvailability, loadRentalBookingsByPair } from './rentalDateAvailabilityService.js';
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 import { formatLocalDateString, validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
+import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
 
 export const formatLocationAddress = (loc) => {
   if (!loc) return '';
@@ -57,7 +58,15 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
   const bookingsPromise = !hasDateRange && stores.length && variantIds.length && canQueryRentalSchedule()
     ? loadRentalBookingsByPair({ locationIds: storeIds, variantIds }) : null;
   const [balances, bookingsData] = await Promise.all([balancesPromise, bookingsPromise]);
-  const availability = sumByVariantLocation(balances);
+  const protection = !hasDateRange && variants.length
+    ? await loadCommittedRentalProtection({ locationIds: storeIds, variantIds }, null)
+    : new Map();
+  const availabilityRows = hasDateRange ? balances : balances.map(row => ({
+    ...row,
+    quantityReserved: Number(row.quantityReserved || 0)
+      + (protection.get(`${idOf(row.variantId)}:${idOf(row.locationId)}`) || 0),
+  }));
+  const availability = sumByVariantLocation(availabilityRows);
   const now = new Date();
   const variantsByProduct = new Map();
   for (const variant of variants) {
@@ -132,7 +141,11 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
 const checkAvailability = async (variantId, locationId, requestedQty, session = null) => {
   const branch = await validateActiveStoreLocation(locationId, session);
   if (!variantId || !branch.valid) return { available: false, availableQty: 0, code: branch.code || 'ERR_INVALID_VARIANT', message: branch.message || 'Thiếu biến thể.' };
-  const availableQty = sumAvailable(await getCustomerStock({ locationIds: [locationId], variantIds: [variantId] }, session));
+  const balanceRows = await getCustomerStock({ locationIds: [locationId], variantIds: [variantId] }, session);
+  const protection = await loadCommittedRentalProtection({ locationIds: [locationId], variantIds: [variantId] }, session);
+  const availableQty = sellableQuantity(
+    sumAvailable(balanceRows), protection, variantId, locationId,
+  );
   const available = Number.isInteger(requestedQty) && requestedQty > 0 && availableQty >= requestedQty;
   return { available, availableQty, code: available ? null : 'ERR_OUT_OF_STOCK',
     message: available ? 'Còn hàng khả dụng' : 'Chi nhánh chỉ còn ' + availableQty + ' sản phẩm khả dụng.' };

@@ -53,6 +53,7 @@ export async function salesRequest(path = '', options = {}) {
         data?.message || data?.error || `Yêu cầu thất bại với mã lỗi ${response.status}`
       );
       error.status = response.status;
+      error.code = data?.code || data?.error_code;
       error.data = data;
       throw error;
     }
@@ -75,6 +76,10 @@ export async function salesRequest(path = '', options = {}) {
   }
 }
 
+export const getSalesFulfillment = id => salesRequest(`/${encodeURIComponent(id)}/fulfillment`);
+export const approveSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
+export const rejectSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/reject`, { method: 'POST', body });
+
 /**
  * Tạo đơn mua sản phẩm mới
  */
@@ -86,8 +91,15 @@ export async function createSalesOrder(orderPayload) {
 }
 
 /**
- * Lấy danh sách đơn mua của khách hàng đăng nhập
+ * Tra cứu lần gửi trước khi thử lại
  */
+export async function getSalesOrderByRequestKey(requestKey) {
+  return salesRequest(`/by-request-key?${new URLSearchParams({ requestKey })}`, { method: 'GET' });
+}
+
+export const getSaleCheckoutBranches = body => salesRequest('/branches', { method: 'POST', body });
+export const previewSaleCheckout = body => salesRequest('/preview', { method: 'POST', body });
+
 export async function getMySalesOrders(queryParams = {}) {
   const searchParams = new URLSearchParams();
   Object.entries(queryParams).forEach(([key, value]) => {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import HauteCoutureModal from '../HauteCoutureModal';
 import { trackShipmentApi } from '../../services/shippingApi';
 import { cancelRentalOrder } from '../../services/rentalOrderApi';
+import { customerSalePayment, customerSalePhase } from '../../pages/orders/orderUtils';
 import { cancelSalesOrder } from '../../services/salesOrderApi';
 import { createRentalClaim } from '../../services/rentalReturnApi';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
@@ -771,7 +772,7 @@ function OrderFinancialSummary({ order, isRental }) {
                 : '#B45309',
           }}
         >
-          {order.paymentMethod === 'wallet'
+          {!isRental ? customerSalePayment(order) : order.paymentMethod === 'wallet'
             ? 'Ví nội bộ Vestora (Đã thanh toán)'
             : 'Thanh toán khi nhận hàng (COD)'}
         </strong>
@@ -793,7 +794,7 @@ function OrderFinancialSummary({ order, isRental }) {
         }}
       >
         <span style={{ fontWeight: 600, color: '#171717' }}>
-          Tổng thanh toán:
+          {!isRental && order.consolidation?.shortageResolution === 'partial' ? 'Tổng sau điều chỉnh:' : 'Tổng thanh toán:'}
         </span>
 
         <strong
@@ -809,6 +810,9 @@ function OrderFinancialSummary({ order, isRental }) {
           )}
         </strong>
       </div>
+      {!isRental && order.refundedAmount > 0 && order.returnStatus !== 'completed' && (
+        <p>Đã hoàn {formatCurrencyVND(order.refundedAmount)} vào Ví Vestora.</p>
+      )}
     </div>
   );
 }
@@ -1312,7 +1316,7 @@ export default function OrderTrackingDetailModal({
     (shipment) => shipment?.shipmentType === 'outbound'
   );
   const canCancelSale = !isRental && !saleCancellationBlocked && order.canCancel === true &&
-    ['draft', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    ['draft', 'requested', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) &&
     !saleHasOutbound && !order.outboundCreationPending;
 
   // Đơn thuê đang gom hàng vẫn hủy được, backend chặn khi đã có phiếu gom xuất kho
@@ -1567,8 +1571,11 @@ export default function OrderTrackingDetailModal({
           }}
         >
           {isRental && <RentalCancellationSummary order={order} />}
-          <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
-            status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
+          {!isRental && customerSalePhase(order) && <strong>{customerSalePhase(order)}</strong>}
+          {(isRental || !order.fulfillmentPhase) && (
+            <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
+              status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
+          )}
           {loading && !trackingData ? (
             <div
               style={{

@@ -15,7 +15,7 @@ export function ItemCodeGroup({ label, items = [], codeOf = itemCodeOf }) {
   const title = label ? `${label}: ${items.length} món` : `${items.length} món`;
   if (!items.length) return <small className="wm-stock-subline">{title}</small>;
   return <div>
-    <button type="button" className="wm-text-button p-0" onClick={() => setOpen(!open)} aria-expanded={open}>
+    <button type="button" className="secondary wm-button-sm" onClick={() => setOpen(!open)} aria-expanded={open}>
       <Icon size={14} /> {title}
     </button>
     {open && <small className="wm-stock-subline mt-1">{items.map(codeOf).join(', ')}</small>}

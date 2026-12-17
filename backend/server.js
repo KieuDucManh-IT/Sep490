@@ -60,6 +60,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("trust proxy", 1);
 
 const defaultOrigins = [
   "http://localhost:3000",
@@ -73,7 +74,7 @@ const defaultOrigins = [
 const envOrigins = [
   ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(",") : []),
   ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(",") : []),
-].map((o) => o.trim()).filter(Boolean);
+].map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
 
 const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 

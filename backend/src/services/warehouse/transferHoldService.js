@@ -64,17 +64,20 @@ export const undoPick = async (transfer, details, session) => {
 };
 
 // Giữ các món vừa soạn của một dòng: trừ phần giữ theo số rồi chuyển món sang reserved
-export const holdPickedItems = async ({ transfer, detail }, session) => {
+// skipNumberHold: món thay cho món vừa bỏ ra, dùng lại phần giữ của món cũ
+export const holdPickedItems = async ({ transfer, detail, skipNumberHold = false }, session) => {
   const itemIds = pickedItemIds([detail]);
   if (!itemIds.length) return;
-  await takeHold({ transfer, variantId: detail.variantId, quantity: itemIds.length }, session);
+  if (!skipNumberHold) await takeHold({ transfer, variantId: detail.variantId, quantity: itemIds.length }, session);
   const items = await InventoryItem.find({
     _id: { $in: itemIds },
     locationId: transfer.fromLocationId,
     status: 'available',
   }).session(session);
   if (items.length !== itemIds.length) throw appError('Một số món hàng đã thay đổi vị trí hoặc trạng thái.', 409);
-  await moveItems(items, { status: 'reserved', warehouseHold: 1 }, session);
+  await moveItems(items, {
+    status: 'reserved', hold: 1, heldBy: { type: 'transfer', id: transfer._id },
+  }, session);
 };
 
 // Đóng phần giữ theo số còn lại của phiếu: xuất kho thì consumed, hủy thì released
@@ -91,4 +94,28 @@ export const closeRemainingHold = async (transfer, status, session) => {
 export const releaseAllHolds = async (transfer, details, session) => {
   await undoPick(transfer, details, session);
   await closeRemainingHold(transfer, 'released', session);
+};
+
+// Một món đã soạn bị bỏ khỏi phiếu (mất hoặc hỏng khi kiểm kê): mở lại phần giữ theo số cho món đó
+// để phiếu phải soạn bù. Chi nhánh lấy không còn hàng rảnh để giữ thì nhả luôn phần đó và trả về false
+export const reopenPickedHold = async ({ transfer, variantId }, session) => {
+  const hold = await InventoryReservation.findOne({ ...PICKED_HOLD, orderId: transfer._id, variantId })
+    .sort({ reservedAt: -1, _id: -1 })
+    .session(session);
+  if (!hold) return false;
+  let reopened = true;
+  if (fromStore(transfer)) {
+    const row = await adjustOrderReservation({ locationId: transfer.fromLocationId, variantId, quantity: 1 }, session);
+    reopened = Boolean(row);
+  }
+  const nextStatus = reopened ? 'active' : 'released';
+  if (hold.quantity === 1) {
+    hold.status = nextStatus;
+  } else {
+    hold.quantity -= 1;
+    const { _id, createdAt, updatedAt, __v, ...rest } = hold.toObject();
+    await InventoryReservation.create([{ ...rest, quantity: 1, status: nextStatus }], { session });
+  }
+  await hold.save({ session });
+  return reopened;
 };

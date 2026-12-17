@@ -3,7 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Shuffle } from 'lucide-react';
 import WarehouseSidebar from '../../../components/WarehouseSidebar';
 import { dispatchConsolidationRequestApi } from '../../../services/rental-fulfillment-api';
-import { EmptyState, PageHeader, Pagination } from '../../../components/warehouse';
+import {
+  EmptyState, PageHeader, Pagination, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import {
   DISPATCH_CHANGED_EVENT, confirmDispatchApi, dropShortageApi, getDispatchMatrixApi, getDispatchQueueApi,
   markNoSourceApi,
@@ -13,7 +15,9 @@ import { INBOUND_PREFILL_PATH } from '../inboundReceipts/inboundHelpers';
 import DispatchMatrixModal from './DispatchMatrixModal';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
+import '../../../styles/WarehouseShared.css';
 import '../../../styles/WarehouseUx.css';
+import useWarehouseScope from '../shared/useWarehouseScope';
 
 const PATH = '/warehousemanager/consolidation-dispatch';
 const LIMIT_OPTIONS = [10, 20, 50];
@@ -34,6 +38,7 @@ const waitedText = (since) => {
 
 /** Quản lý kho xem đơn khách và yêu cầu bổ sung chờ điều phối, chọn nơi lấy cho từng dòng. */
 export default function ConsolidationDispatchPage() {
+  useWarehouseScope();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind = TABS.some((tab) => tab.kind === params.get('kind')) ? params.get('kind') : 'all';
@@ -155,7 +160,7 @@ export default function ConsolidationDispatchPage() {
 
   return <div className="shop-dashboard-layout">
     <WarehouseSidebar mode="manager" />
-    <main className="shop-main-content wm-stock-control-page">
+    <main className="shop-main-content wm-stock-control-page wh-scope">
       <PageHeader eyebrow="KHO TỔNG / GOM HÀNG" title="Điều phối gom hàng" />
       <div className="wm-stock-tabs">
         {TABS.map((tab) => <Link key={tab.kind} className={kind === tab.kind ? 'active' : ''}
@@ -179,11 +184,11 @@ export default function ConsolidationDispatchPage() {
             <th>Mã</th><th>Chi nhánh nhận</th><th>Còn thiếu</th><th>Thời điểm chờ</th><th>Ngày bắt đầu thuê</th><th />
           </tr></thead>
           <tbody>
-            {loading && <tr className="wm-loading-row"><td colSpan="6">Đang tải danh sách chờ điều phối...</td></tr>}
+            {loading && <TableLoadingRows colSpan={6} />}
             {!loading && !list.items.length && <tr><td colSpan="6">
               <EmptyState title="Không có dòng nào chờ điều phối" />
             </td></tr>}
-            {!loading && list.items.map((row) => <tr key={`${row.orderType}-${row._id}`}>
+            {!loading && list.items.map((row) => <tr key={`${row.orderType}-${row._id}`} {...clickableRow(() => open(row))}>
               <td><strong>{row.orderCode}</strong>
                 <small className="wm-row-summary">{KIND_LABELS[row.orderType] || row.orderType}</small>
                 {row.redispatch && <span className="wm-status-badge status-cancelled">
@@ -194,7 +199,7 @@ export default function ConsolidationDispatchPage() {
               <td>{new Date(row.waitingSince).toLocaleString('vi-VN')}
                 <small className="wm-row-summary">{waitedText(row.waitingSince)}</small></td>
               <td>{row.startDate ? new Date(row.startDate).toLocaleDateString('vi-VN') : '—'}</td>
-              <td><button type="button" className="secondary" onClick={() => open(row)}>Điều phối</button></td>
+              <td><button type="button" className="secondary wm-button-sm" onClick={stopRowClick(() => open(row))}>Điều phối</button></td>
             </tr>)}
           </tbody>
         </table></div>

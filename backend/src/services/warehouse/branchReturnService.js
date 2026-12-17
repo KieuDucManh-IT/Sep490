@@ -13,6 +13,7 @@ import User from '../../models/system/User.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
 import { openTransferDiscrepancies } from './stockDiscrepancyService.js';
 import { lockItems, moveItem, moveItems } from './itemStateService.js';
+import { refillOrderHolds } from './orderStockService.js';
 import { getAvailable } from './balanceQueryService.js';
 import {
   assertReturnItems, dispatchChangeOf, parseNeedsServiceReason, parseReturnLines, splitReturnItemIds,
@@ -212,7 +213,7 @@ const busyReturnItemIds = async (locationId, session) => {
 
 // Giữ các món của một dòng, món cần xử lý thì chỉ khóa chứ không đổi trạng thái
 // Phải kiểm tra tồn vì có thể một phần hàng đã dành cho đơn của khách
-const holdReturnLine = async ({ branch, line, itemById, session }) => {
+const holdReturnLine = async ({ branch, line, itemById, transferId, session }) => {
   const items = line.itemIds.map((itemId) => itemById.get(itemId));
   const availableItems = items.filter((item) => item.status === 'available');
   const needsServiceItems = items.filter((item) => item.status === 'unavailable');
@@ -227,7 +228,9 @@ const holdReturnLine = async ({ branch, line, itemById, session }) => {
   }
   const needsServiceItemIds = needsServiceItems.map((item) => item._id);
   await lockItems(needsServiceItems, session);
-  await moveItems(availableItems, { status: 'reserved', warehouseHold: 1 }, session);
+  await moveItems(availableItems, {
+    status: 'reserved', hold: 1, heldBy: { type: 'branch_return', id: transferId },
+  }, session);
   return { ...line, needsServiceItemIds };
 };
 
@@ -270,7 +273,7 @@ export const createBranchReturn = async (payload, user) => {
       transferId = transfer._id;
       const details = [];
       for (const line of lines) {
-        const detail = await holdReturnLine({ branch, line, itemById, session });
+        const detail = await holdReturnLine({ branch, line, itemById, transferId, session });
         details.push(detail);
       }
       await StockTransferDetail.insertMany(details.map((detail) => ({ transferId, ...detail })), { session });
@@ -303,10 +306,12 @@ const releaseReturnItems = async (transfer, session) => {
     const waiting = await findWaitingItems(transfer, detail, session);
     await moveItems(
       waiting.filter((item) => item.status === 'reserved'),
-      { status: 'available', warehouseHold: -1 },
+      { status: 'available', hold: -1 },
       session,
     );
   }
+  // Món về lại chi nhánh thì giữ cho đơn thuê đang chờ (TASK-032 B5)
+  await refillOrderHolds({ locationId: transfer.fromLocationId, variantIds: details.map((detail) => detail.variantId) }, session);
 };
 
 // Duyệt phiếu

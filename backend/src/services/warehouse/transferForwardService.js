@@ -1,7 +1,8 @@
 // Yêu cầu bổ sung hàng của chi nhánh (phiếu cha) và các phiếu con của nó
 // Tính phần còn thiếu, chuyển tiếp hàng nhập NCC cho chi nhánh
 // Bỏ phần của phiếu nhập bị hủy, tự đóng phiếu cha
-// File này chỉ dùng model và các hàm thuần để không bị import vòng với service điều chuyển và nhập kho
+// File này chỉ dùng model, hàm thuần và phần gán món (không import ngược) để không bị import vòng
+// với service điều chuyển và nhập kho
 import mongoose from 'mongoose';
 import { InboundReceipt } from '../../models/warehouse/inbound/InboundReceipt.js';
 import { InboundReceiptDetail } from '../../models/warehouse/inbound/InboundReceiptDetail.js';
@@ -12,6 +13,7 @@ import User from '../../models/system/User.js';
 import { createNotification } from '../system/notificationService.js';
 import { receivedParts } from './inboundPutawayRules.js';
 import { makeCode } from './shared/codes.js';
+import { autoAssignTransferItems } from './transferAutoPick.js';
 
 const TRANSFER_HOLD = { orderType: 'transfer', status: 'active' };
 // Yêu cầu bổ sung là phiếu kho tổng về chi nhánh, không phải phiếu con, không phải phiếu gom của đơn
@@ -290,6 +292,8 @@ const createForwardTransfer = async ({ parent, receipt, lines }, session) => {
     quantity: line.quantity,
     reservedAt: now,
   })), { session });
+  // Hàng vừa xếp kệ nên gán món luôn, giống phiếu kho tổng tạo từ điều phối
+  await autoAssignTransferItems(forward, session);
   return forward;
 };
 

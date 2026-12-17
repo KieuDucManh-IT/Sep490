@@ -16,6 +16,7 @@ import { getAvailable, getBalances, sumAvailable } from './balanceQueryService.j
 import { buildConsolidationPlan } from './consolidationPlanRules.js';
 import { adjustOrderReservation } from './itemStateService.js';
 import { orderError, raiseRentalHold, releaseReserved } from './orderStockService.js';
+import { assignSalesItems } from '../sale&rental/salesInventoryService.js';
 import { checkRentalAvailability, checkSalesAvailability } from './productInventoryHelper.js';
 import { RENTAL_TURNAROUND_DAYS } from './rentalScheduleRules.js';
 import { heldForTransfersByVariant } from './transferForwardService.js';
@@ -414,6 +415,8 @@ const holdArrivedStock = async ({ order, orderType, detail, quantity, sourceTran
   if (!row) {
     throw orderError(409, 'Tồn chi nhánh giao không khớp với hàng vừa nhận, vui lòng báo quản lý kho.');
   }
+  // Đơn bán: hàng về tới đâu gán món tới đó, nhân viên không phải chọn tay
+  await assignSalesItems(order, new Map([[idOf(detail.variantId), quantity]]), session);
 };
 
 // Rebuild this receipt's rental hold in the same transaction as receipt amendments.
@@ -461,8 +464,9 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
   if (!order || order[statusField] !== 'awaiting_stock') return null;
   for (const detail of details) {
     const good = Math.max(0, (detail.quantityReceived || 0) - (detail.quantityDamaged || 0));
+    // Phần đã giữ của phiếu này gồm cả phần đã chuyển sang món (consumed)
     const held = await InventoryReservation.find({ orderId: order._id, sourceTransferId: transfer._id,
-      variantId: detail.variantId, status: 'active' }).session(session).lean();
+      variantId: detail.variantId, status: { $in: ['active', 'consumed'] } }).session(session).lean();
     const additional = good - held.reduce((sum, row) => sum + row.quantity, 0);
     if (additional > 0) {
       await holdArrivedStock({ order, orderType: transfer.sourceOrderType, detail, quantity: additional, sourceTransferId: transfer._id }, session);

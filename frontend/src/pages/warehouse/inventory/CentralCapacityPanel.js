@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button, ProgressBar } from 'react-bootstrap';
 import inventoryInsightService from '../../../services/warehouse/inventoryInsightService';
 import { STORAGE_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
@@ -26,8 +27,9 @@ function CapacityNode({ node, depth }) {
     <li className="wm-capacity-node">
       <div className="wm-capacity-row">
         {hasChildren ? (
-          <button type="button" className="wm-text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? '▾' : '▸'}
+          <button type="button" className="wm-toggle-button" aria-expanded={open}
+            aria-label={open ? `Thu gọn ${node.code}` : `Mở rộng ${node.code}`} onClick={() => setOpen(!open)}>
+            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </button>
         ) : <span className="wm-capacity-leaf" />}
         <span className="wm-capacity-name">

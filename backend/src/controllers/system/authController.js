@@ -15,11 +15,16 @@ import {
 const COOKIE_NAME = "vestora_token";
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60 * 1000;
 
-function cookieOptions() {
+function cookieOptions(req) {
+  const isSecure =
+    process.env.NODE_ENV === "production" ||
+    Boolean(req?.secure) ||
+    req?.get?.("x-forwarded-proto") === "https";
+
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isSecure,
+    sameSite: isSecure ? "none" : "lax",
     path: "/",
   };
 }
@@ -47,7 +52,7 @@ export async function login(req, res, next) {
     const result = await loginAccount(req.body);
 
     res.cookie(COOKIE_NAME, result.token, {
-      ...cookieOptions(),
+      ...cookieOptions(req),
       maxAge: COOKIE_MAX_AGE,
     });
 
@@ -55,6 +60,7 @@ export async function login(req, res, next) {
 
     return res.status(200).json({
       message: "Đăng nhập thành công",
+      token: result.token,
       user: result.user,
     });
   } catch (error) {
@@ -67,7 +73,7 @@ export async function loginGoogle(req, res, next) {
     const result = await loginGoogleAccount(req.body);
 
     res.cookie(COOKIE_NAME, result.token, {
-      ...cookieOptions(),
+      ...cookieOptions(req),
       maxAge: COOKIE_MAX_AGE,
     });
 
@@ -75,6 +81,7 @@ export async function loginGoogle(req, res, next) {
 
     return res.status(200).json({
       message: "Đăng nhập Google thành công",
+      token: result.token,
       user: result.user,
     });
   } catch (error) {
@@ -83,10 +90,13 @@ export async function loginGoogle(req, res, next) {
 }
 
 export function getMe(req, res) {
-  res.cookie(COOKIE_NAME, req.cookies[COOKIE_NAME], {
-    ...cookieOptions(),
-    maxAge: COOKIE_MAX_AGE,
-  });
+  const cookieToken = req.cookies?.[COOKIE_NAME];
+  if (cookieToken) {
+    res.cookie(COOKIE_NAME, cookieToken, {
+      ...cookieOptions(req),
+      maxAge: COOKIE_MAX_AGE,
+    });
+  }
 
   res.set("Cache-Control", "no-store");
 
@@ -96,7 +106,7 @@ export function getMe(req, res) {
 }
 
 export function logout(req, res) {
-  res.clearCookie(COOKIE_NAME, cookieOptions());
+  res.clearCookie(COOKIE_NAME, cookieOptions(req));
 
   res.set("Cache-Control", "no-store");
 
@@ -134,7 +144,7 @@ export async function resetPassword(req, res, next) {
     const result = await resetAccountPassword(req.body);
 
     // Xóa cookie đăng nhập của trình duyệt đang đặt lại mật khẩu.
-    res.clearCookie(COOKIE_NAME, cookieOptions());
+    res.clearCookie(COOKIE_NAME, cookieOptions(req));
     res.set("Cache-Control", "no-store");
 
     return res.status(200).json(result);

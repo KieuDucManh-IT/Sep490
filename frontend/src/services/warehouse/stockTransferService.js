@@ -25,6 +25,8 @@ export default {
   /** Chỉ đọc: khả dụng kho tổng từng dòng + gợi ý kệ / món lấy hàng. Trả { status, lines: [...] }. */
   pickSuggestion: async (id) => (await api.get(`/warehouse/transfers/${id}/pick-suggestion`)).data,
   savePick: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/pick`, payload)).data,
+  // Đổi một món trong danh sách lấy hàng: { detailId, itemId, reason: not_found | damaged, note, newItemId? }
+  swapItem: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/pick-swap`, payload)).data,
   // Quản lý kho giao nhân viên cho phiếu lấy hàng từ kho tổng do điều phối tạo
   assignStaff: async (id, assignedStaffId) => (await api.post(`/warehouse/transfers/${id}/assign-staff`, { assignedStaffId })).data,
   // Chi nhánh lấy hàng xác nhận số giao được hoặc từ chối phiếu gom

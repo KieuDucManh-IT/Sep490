@@ -72,6 +72,7 @@ import User from '../../models/system/User.js';
 import {
   assertSalesInventoryManager,
   assertSalesInventoryReady,
+  assignSalesItems,
   commitSalesStock,
   isSalesBranchManager,
   selectSalesInventory,
@@ -824,6 +825,13 @@ export const createSalesOrder = async ({
         reservationDocs,
         { session }
       );
+      // Giữ luôn món cụ thể cho phần có sẵn: phần giữ theo số vừa tạo chuyển sang món, tổng giữ không đổi
+      const localByVariant = new Map();
+      for (const line of localLines) {
+        const key = String(line.variantId);
+        localByVariant.set(key, (localByVariant.get(key) || 0) + line.quantity);
+      }
+      await assignSalesItems(order, localByVariant, session);
     }
 
     const dispatchHolds = plan.needsConsolidation

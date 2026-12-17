@@ -15,6 +15,8 @@ import ProductVariantsModal from '../../components/ProductVariantsModal';
 import '../../styles/WarehouseManager.css';
 import '../../styles/ShopDashboard.css';
 import '../../styles/WarehouseShared.css';
+import useWarehouseScope from './shared/useWarehouseScope';
+import { ConfirmModal, PageHeader, Pagination, TableLoadingRows } from '../../components/warehouse';
 
 const services = { categories: categoryService, products: productService, variants: productVariantService, suppliers: supplierService };
 const configs = {
@@ -49,6 +51,7 @@ export default function WarehouseResourcePage({ resourceOverride }) {
 }
 
 function WarehouseResourceList({ config }) {
+  useWarehouseScope();
   const { user } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const isBranchManager = /branch_manager/i.test(user?.roleName || user?.Role || user?.role || '');
@@ -123,25 +126,27 @@ function WarehouseResourceList({ config }) {
     else await service.create(payload);
     await load();
   };
-  const remove = async (row) => {
-    const label = row.name || row.code || row.supplierCode || row.productCode || row.sku || 'dữ liệu này';
-    if (!window.confirm('Xóa “' + label + '”?')) return;
-    try { await service.remove(row._id); await load(); }
-    catch (err) { setError(err.message); }
+  const [confirmRemove, setConfirmRemove] = useState(null);
+  const labelOfRow = (row) => row.name || row.code || row.supplierCode || row.productCode || row.sku || 'dữ liệu này';
+  // Lỗi ném ra để ConfirmModal giữ mở và hiện lỗi
+  const remove = async () => {
+    await service.remove(confirmRemove._id);
+    setConfirmRemove(null);
+    await load();
   };
 
   const resourceContent = (
     <>
-      <header className="wm-header">
-        <div><span>{readOnly ? 'CHI NHÁNH / DANH MỤC (CHỈ XEM)' : 'WAREHOUSE MANAGER / DANH MỤC DÙNG CHUNG'}</span><h1>{config.title}</h1></div>
-        {!readOnly && <button className="wm-primary-button" onClick={() => setModal({ mode: 'create', record: null })}>+ Thêm mới</button>}
-      </header>
+      <PageHeader
+        eyebrow={readOnly ? 'CHI NHÁNH / DANH MỤC (CHỈ XEM)' : 'KHO TỔNG / DANH MỤC'}
+        title={config.title}
+        actions={!readOnly && <button type="button" className="wm-primary-button" onClick={() => setModal({ mode: 'create', record: null })}>+ Thêm mới</button>}
+      />
       {error && <div className="wm-error">{error}</div>}
       <section className="wm-panel wm-list-panel">
         <div className="wm-list-toolbar">
           <label className="wm-search-field">Tìm kiếm<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={'Tìm ' + config.title.toLowerCase() + '...'} /></label>
           {(config.filters || []).map(([field, label, options]) => <label key={field}>{label}<select value={filters[field] || ''} onChange={(event) => setFilters({ ...filters, [field]: event.target.value })}><option value="">Tất cả</option>{optionItems(options).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>)}
-          <label className="wm-page-size">Số dòng<select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></label>
         </div>
         <div className="wm-table-wrap">
           <table>
@@ -149,30 +154,32 @@ function WarehouseResourceList({ config }) {
               <tr>{visibleFields.map(([key, label]) => <th key={key}>{label}</th>)}<th>Thao tác</th></tr>
             </thead>
             <tbody>
-              {loading ? <tr><td colSpan={visibleFields.length + 1}>Đang tải dữ liệu...</td></tr> : pageRows.length ? pageRows.map((row) => (
+              {loading ? <TableLoadingRows colSpan={visibleFields.length + 1} /> : pageRows.length ? pageRows.map((row) => (
                 <tr key={row._id}>
                   {visibleFields.map(([key]) => <td key={key}>{key === 'isSetPrice' ? <PricingStatusBadge isSetPrice={row.isSetPrice} /> : Array.isArray(row[key]) ? row[key].map(display).join(', ') : display(row[key])}</td>)}
                   <td className="wm-actions">
                     {config.service === 'products' && <button type="button" className="secondary" onClick={() => setVariantProduct(row)}>Biến thể ({row.variants?.length || 0})</button>}
                     <button type="button" className="secondary" onClick={() => setModal({ mode: 'view', record: row })}>Xem</button>
                     {!readOnly && <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>Sửa</button>}
-                    {!readOnly && <button type="button" className="danger" onClick={() => remove(row)}>Xóa</button>}
+                    {!readOnly && <button type="button" className="danger" onClick={() => setConfirmRemove(row)}>Xóa</button>}
                   </td>
                 </tr>
               )) : <tr><td colSpan={visibleFields.length + 1}>Không có dữ liệu phù hợp.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="wm-pagination">
-          <span>{filteredRows.length ? ((page - 1) * pageSize + 1) + '–' + Math.min(page * pageSize, filteredRows.length) + ' / ' + filteredRows.length : '0 kết quả'}</span>
-          <div>
-            <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</button>
-            <span>Trang {page} / {pages}</span>
-            <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sau</button>
-          </div>
-        </div>
+        <Pagination page={page} limit={pageSize} total={filteredRows.length} limitOptions={[10, 20, 50]}
+          disabled={loading} onChange={setPage} onLimitChange={setPageSize} />
       </section>
       {modal && <WarehouseCrudModal key={modal.mode + '-' + (modal.record?._id || 'new')} config={config} mode={modal.mode} record={modal.record} choices={choices} onClose={() => setModal(null)} onSave={save} />}
+      {confirmRemove && <ConfirmModal
+        title="Xóa dữ liệu"
+        body={`Xóa “${labelOfRow(confirmRemove)}”?`}
+        confirmText="Xóa"
+        variant="danger"
+        onHide={() => setConfirmRemove(null)}
+        onConfirm={remove}
+      />}
       {variantProduct && <ProductVariantsModal product={variantProduct} readOnly={readOnly} onClose={() => setVariantProduct(null)} onChanged={load} />}
     </>
   );
@@ -197,7 +204,7 @@ function WarehouseResourceList({ config }) {
             onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
             breadcrumb={config.title}
           />
-          <main className="shop-main-content">
+          <main className="shop-main-content wh-scope">
             <div className="admin-page-hero d-flex align-items-center justify-content-between flex-wrap gap-3 pb-3 mb-4 border-bottom">
               <div>
                 <h1 className="admin-page-title" style={{ fontSize: '26px', margin: 0 }}>
@@ -221,7 +228,7 @@ function WarehouseResourceList({ config }) {
   return (
     <div className="shop-dashboard-layout wh-layout">
       <WarehouseSidebar />
-      <main className="shop-main-content wh-main">
+      <main className="shop-main-content wh-main wh-scope">
         {resourceContent}
       </main>
     </div>

@@ -2,7 +2,9 @@ import React, { useCallback, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { useLocation, useNavigate } from 'react-router-dom';
 import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
-import { ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { INBOUND_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import inboundReceiptService from '../../../services/warehouse/inboundReceiptService';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
@@ -17,7 +19,7 @@ const STATUS_OPTIONS = statusOptionsFrom(INBOUND_STATUS_LABELS);
 
 function ReceiptRow({ receipt, onOpen }) {
   return (
-    <tr>
+    <tr {...clickableRow(() => onOpen(receipt._id))}>
       <td><strong>{receipt.receiptCode}</strong></td>
       <td>{codeAndName(receipt.locationId)}</td>
       <td>{receipt.supplierId?.name}</td>
@@ -29,7 +31,7 @@ function ReceiptRow({ receipt, onOpen }) {
         {recountLabel(receipt) && <div><small className="text-warning-emphasis">{recountLabel(receipt)}</small></div>}
       </td>
       <td>
-        <Button size="sm" variant="outline-secondary" onClick={() => onOpen(receipt._id)}>Mở phiếu</Button>
+        <Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => onOpen(receipt._id))}>Mở phiếu</Button>
       </td>
     </tr>
   );
@@ -173,7 +175,7 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
               </tr>
             </thead>
             <tbody>
-              {list.loading && <tr className="wm-loading-row"><td colSpan={8}>Đang tải phiếu nhập...</td></tr>}
+              {list.loading && <TableLoadingRows colSpan={8} />}
               {!list.loading && list.items.map((receipt) => (
                 <ReceiptRow key={receipt._id} receipt={receipt} onOpen={openReceipt} />
               ))}

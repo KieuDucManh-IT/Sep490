@@ -10,13 +10,13 @@ function NodeActions({ node, onCreateChild, onView, onEdit, onRemove }) {
   return (
     <div className="wm-tree-actions">
       {childType && (
-        <button type="button" onClick={() => onCreateChild(node)}>
+        <button type="button" className="secondary wm-button-sm" onClick={() => onCreateChild(node)}>
           <Plus size={14} />Thêm {labelOf(STORAGE_TYPE_LABELS, childType).toLowerCase()}
         </button>
       )}
-      <button type="button" onClick={() => onView(node)} aria-label={`Xem ${node.code}`}><Eye size={14} />Xem</button>
-      <button type="button" onClick={() => onEdit(node)} aria-label={`Sửa ${node.code}`}><Pencil size={14} />Sửa</button>
-      <button type="button" className="danger" onClick={() => onRemove(node)} aria-label={`Xóa ${node.code}`}>
+      <button type="button" className="secondary wm-button-sm" onClick={() => onView(node)} aria-label={`Xem ${node.code}`}><Eye size={14} />Xem</button>
+      <button type="button" className="secondary wm-button-sm" onClick={() => onEdit(node)} aria-label={`Sửa ${node.code}`}><Pencil size={14} />Sửa</button>
+      <button type="button" className="danger wm-button-sm" onClick={() => onRemove(node)} aria-label={`Xóa ${node.code}`}>
         <Trash2 size={14} />Xóa
       </button>
     </div>

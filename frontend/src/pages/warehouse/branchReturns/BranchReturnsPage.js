@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import BranchSidebar from '../../../components/BranchSidebar';
 import branchReturnService from '../../../services/warehouse/branchReturnService';
-import { ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { BRANCH_RETURN_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
 import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
@@ -16,7 +18,9 @@ import {
 } from './branchReturnHelpers';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
+import '../../../styles/WarehouseShared.css';
 import '../../../styles/WarehouseUx.css';
+import useWarehouseScope from '../shared/useWarehouseScope';
 
 const STATUS_OPTIONS = statusOptionsFrom(BRANCH_RETURN_STATUS_LABELS);
 
@@ -32,7 +36,7 @@ function PageFrame({ isBranch, mode, children }) {
     return (
       <div className="shop-dashboard-layout">
         <BranchSidebar />
-        <main className="shop-main-content wm-stock-control-page">{children}</main>
+        <main className="shop-main-content wm-stock-control-page wh-scope">{children}</main>
       </div>
     );
   }
@@ -59,15 +63,15 @@ function ReturnListTable({ rows, loading, emptyTitle, onOpen }) {
             </tr>
           </thead>
           <tbody>
-            {loading && <tr className="wm-loading-row"><td colSpan="6">Đang tải phiếu trả hàng...</td></tr>}
+            {loading && <TableLoadingRows colSpan={6} />}
             {!loading && rows.map((row) => (
-              <tr key={row._id}>
+              <tr key={row._id} {...clickableRow(() => onOpen(row._id))}>
                 <td><strong>{row.transferCode}</strong></td>
                 <td>{codeAndName(row.fromLocationId)}</td>
                 <td>{row.lineCount ?? row.items?.length ?? 0} dòng</td>
                 <td><StatusBadge status={row.status} labels={BRANCH_RETURN_STATUS_LABELS} fallback={row.status} /></td>
                 <td>{formatDateTime(row.createdAt)}</td>
-                <td><Button size="sm" variant="outline-secondary" onClick={() => onOpen(row._id)}>Chi tiết</Button></td>
+                <td><Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => onOpen(row._id))}>Mở phiếu</Button></td>
               </tr>
             ))}
           </tbody>
@@ -84,6 +88,7 @@ function ReturnListTable({ rows, loading, emptyTitle, onOpen }) {
  * `staff` (nhân viên kho nhận hàng và xếp kệ).
  */
 export default function BranchReturnsPage({ mode = 'branch' }) {
+  useWarehouseScope();
   const returns = useBranchReturns(mode);
   const { role, list, selected, form, act } = returns;
   const [showCreate, setShowCreate] = useState(false);

@@ -917,7 +917,7 @@ export const assignPhysicalItems = async ({
       }
 
       // Khóa hiện vật: available → reserved qua itemStateService (không warehouseHold; giữ chỗ của đơn đã nằm trên balance).
-      await reserveItemsForOrder(toReserve, session);
+      await reserveItemsForOrder(toReserve, session, { orderId: order._id });
       for (const item of toReserve) {
         await RentalOrderItem.findOneAndUpdate(
           { rentalOrderDetailId: detail._id, itemId: item._id },
@@ -1661,7 +1661,7 @@ export async function ensureRentalInventory(
           }
 
           if (!ownExport) {
-            await reserveItemsForOrder([item], session);
+            await reserveItemsForOrder([item], session, { orderId: order._id });
           }
 
           await RentalOrderItem.create(

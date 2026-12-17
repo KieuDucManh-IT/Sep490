@@ -121,9 +121,13 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {} 
     if (claim.matchedCount !== 1) throw fail(409, 'ORDER_CHANGED', 'Đơn mua vừa được cập nhật. Vui lòng tải lại.');
 
     // Đơn đang gom hàng thì hủy các phiếu gom và nhả hàng giữ ở nơi lấy
-    // Đơn này chưa chọn hiện vật được và chỉ giữ một phần ở chi nhánh giao, nên bỏ qua bước nhả hiện vật
-    if (order.orderStatus === 'awaiting_stock') await cancelOrderConsolidation(order, session);
-    else await releaseSalesInventory(order, session);
+    // Món đã gán (phần có sẵn hoặc phần đã gom về) đều được nhả về available
+    if (order.orderStatus === 'awaiting_stock') {
+      await cancelOrderConsolidation(order, session);
+      await releaseSalesInventory(order, session, { strict: false });
+    } else {
+      await releaseSalesInventory(order, session);
+    }
     const reservedByVariant = await closeReservations({ orderId: order._id, orderType: 'sale' }, 'released', session);
     await releaseReserved({ locationId: order.locationId, reservedByVariant }, session);
     if (totalRefunded > 0) {

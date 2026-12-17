@@ -23,6 +23,9 @@ import {
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 
 const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'];
+// Người giữ mà mỗi món reserved cộng 1 vào quantityReserved (TASK-032)
+// Đơn thuê vẫn giữ theo lịch như cũ: món đã gán không cộng thêm
+const COUNTED_HOLDERS = ['sale', 'relocation', 'transfer', 'branch_return'];
 // transfer là hàng chi nhánh giữ cho phiếu gom hàng của đơn, tính như đơn bán
 const ORDER_RESERVATION_TYPES = ['sale', 'rental', 'transfer'];
 const toObjectIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
@@ -108,13 +111,14 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
 
   const heldIds = await warehouseHeldItemIds(session);
   const reservedItems = await withSession(
-    InventoryItem.find({ ...match, status: 'reserved' }).select('_id locationId storageId variantId').lean(),
+    InventoryItem.find({ ...match, status: 'reserved' }).select('_id locationId storageId variantId heldBy').lean(),
     session,
   );
   const heldMap = new Map();
   const notHeld = [];
   for (const item of reservedItems) {
-    if (!heldIds.has(String(item._id))) {
+    // Món có người giữ (heldBy) theo mô hình mới đều cộng 1, dữ liệu cũ thì dò theo phiếu kho
+    if (!heldIds.has(String(item._id)) && !COUNTED_HOLDERS.includes(item.heldBy?.type)) {
       notHeld.push(item._id);
       continue;
     }

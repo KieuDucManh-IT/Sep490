@@ -1,5 +1,7 @@
 import React from 'react';
-import { EmptyState, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  EmptyState, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { TRANSFER_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import { locationName, transferStatusLabel } from './transferHelpers';
 
@@ -33,11 +35,11 @@ export default function TransferListTable({ rows, total, query, searchInput, loa
     <div className="wm-table-wrap"><table>
       <thead><tr><th>Mã phiếu</th><th>{counterpart.header}</th><th>Mặt hàng</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
       <tbody>
-        {loading && <tr className="wm-loading-row"><td colSpan="6">Đang tải phiếu điều chuyển...</td></tr>}
+        {loading && <TableLoadingRows colSpan={6} />}
         {!loading && !rows.length && <tr><td colSpan="6">
           <EmptyState title="Chưa có phiếu điều chuyển" description={query.status || query.search ? 'Không có phiếu khớp bộ lọc.' : undefined} />
         </td></tr>}
-        {!loading && rows.map((row) => <tr key={row._id}>
+        {!loading && rows.map((row) => <tr key={row._id} {...clickableRow(() => onOpen(row._id))}>
           <td><strong>{row.transferCode}</strong><small className="wm-row-summary">{row.createdBy?.FullName || 'Người tạo chưa rõ'}</small></td>
           <td>{locationName(counterpart.location(row))}
             {row.sourceOrderId && <small className="wm-row-summary">Gom cho đơn {row.sourceOrderId.orderCode || ''}</small>}
@@ -45,8 +47,8 @@ export default function TransferListTable({ rows, total, query, searchInput, loa
           <td>{row.lineCount || 0} dòng<small className="wm-row-summary">Tổng {row.totalQuantity || 0} sản phẩm</small></td>
           <td><StatusBadge status={row.status} labels={{ ...TRANSFER_STATUS_LABELS, [row.status]: transferStatusLabel(row) }} fallback={row.status} />
             {row.hasDiscrepancy && <small className="wm-row-summary text-danger">Có chênh lệch</small>}</td>
-          <td>{new Date(row.createdAt).toLocaleString('vi-VN')}</td>
-          <td><button type="button" className="secondary" onClick={() => onOpen(row._id)}>Mở phiếu</button></td>
+          <td className="wm-nowrap">{new Date(row.createdAt).toLocaleString('vi-VN')}</td>
+          <td><button type="button" className="secondary wm-button-sm" onClick={stopRowClick(() => onOpen(row._id))}>Mở phiếu</button></td>
         </tr>)}
       </tbody>
     </table></div>

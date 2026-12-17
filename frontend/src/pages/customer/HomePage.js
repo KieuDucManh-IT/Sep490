@@ -7,10 +7,8 @@ import {
   Store,
   ShieldCheck,
   ArrowRight,
-  PlayCircle,
   Tag,
   Camera,
-  Video,
   ChevronRight,
   Heart,
   Star,
@@ -32,7 +30,6 @@ import '../../styles/HomePage.css';
 export default function HomePage() {
   const navigate = useNavigate();
   const [productFilter, setProductFilter] = useState('ALL');
-  const [quickMode, setQuickMode] = useState('thue-do');
   const [carouselIndex, setCarouselIndex] = useState(0);
 
   // Real backend products state
@@ -106,12 +103,12 @@ export default function HomePage() {
               </span>
 
               <h1 className="hero-main-title">
-                Thuê đồ thời trang —<br />
-                Thử trước bằng AI
+                Thời trang cho mọi dịp <br />
+                Thuê dễ dàng, sở hữu linh hoạt
               </h1>
 
               <p className="hero-subtext">
-                Khám phá hàng ngàn trang phục từ các gian hàng uy tín.<br />
+                Khám phá hàng ngàn trang phục uy tín.<br />
                 Thuê, mua đồ cũ hoặc trải nghiệm thử đồ bằng AI, camera ngay tại nhà.
               </p>
 
@@ -146,16 +143,6 @@ export default function HomePage() {
                     <span>gần bạn</span>
                   </div>
                 </div>
-
-                <div className="hero-pill-item">
-                  <div className="hero-pill-icon-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <ShieldCheck size={18} color="#C5A880" />
-                  </div>
-                  <div className="hero-pill-text-col">
-                    <span>Mua đồ cũ</span>
-                    <span>chính hãng</span>
-                  </div>
-                </div>
               </div>
 
               {/* Call to Action Buttons */}
@@ -167,14 +154,6 @@ export default function HomePage() {
                 >
                   <Shirt size={16} className="btn-hanger-icon" />
                   Khám phá ngay <ArrowRight size={16} className="btn-arrow-icon" />
-                </button>
-                <button
-                  className="btn-hero-outline"
-                  onClick={() => navigate('/try-on/photo')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
-                >
-                  <PlayCircle size={16} className="btn-play-icon" />
-                  Xem hướng dẫn
                 </button>
               </div>
             </div>
@@ -206,62 +185,7 @@ export default function HomePage() {
         </section>
 
         {/* ====================================================
-            2. QUICK MODE TABS BAR
-            ==================================================== */}
-        <section className="quick-modes-section">
-          <div className="quick-modes-container">
-            <div className="quick-tabs-list">
-              <button
-                className={`quick-tab-btn ${quickMode === 'thue-do' ? 'active' : ''}`}
-                onClick={() => {
-                  setQuickMode('thue-do');
-                  setProductFilter('RENTAL');
-                }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Shirt size={16} className="tab-icon" />
-                <span>Thuê đồ</span>
-              </button>
-
-              <button
-                className={`quick-tab-btn ${quickMode === 'mua-do-cu' ? 'active' : ''}`}
-                onClick={() => {
-                  setQuickMode('mua-do-cu');
-                  setProductFilter('RESALE');
-                }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Tag size={16} className="tab-icon" />
-                <span>Mua đồ cũ</span>
-              </button>
-
-              <button
-                className={`quick-tab-btn ${quickMode === 'thu-do-ai' ? 'active' : ''}`}
-                onClick={() => navigate('/try-on/photo')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Camera size={16} className="tab-icon" />
-                <span>Thử đồ AI</span>
-              </button>
-
-              <button
-                className={`quick-tab-btn ${quickMode === 'thu-do-camera' ? 'active' : ''}`}
-                onClick={() => navigate('/try-on/webcam')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Video size={16} className="tab-icon" />
-                <span>Thử đồ Camera</span>
-              </button>
-            </div>
-
-            <Link to="/catalog" className="view-all-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              Xem tất cả <ArrowRight size={14} />
-            </Link>
-          </div>
-        </section>
-
-        {/* ====================================================
-            3. SẢN PHẨM NỔI BẬT (FEATURED PRODUCTS)
+            2. SẢN PHẨM NỔI BẬT (FEATURED PRODUCTS)
             ==================================================== */}
         <section className="featured-products-section">
           <div className="section-header-row">
@@ -380,10 +304,6 @@ export default function HomePage() {
                       />
                       <span className="rating-score">{Number(product.reviews) > 0 ? product.rating : 0}</span>
                       <span className="rating-count">({product.reviews || 0})</span>
-                      <span className="meta-separator">•</span>
-                      <span className="stock-indicator">
-                        <span className={`stock-dot ${product.availability === 'unavailable' ? 'out-of-stock' : ''}`}></span> {product.stockLabel}
-                      </span>
                     </div>
 
                     <div className="card-pricing-line">

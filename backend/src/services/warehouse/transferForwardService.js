@@ -36,6 +36,14 @@ const rowsOf = (map) => [...map]
 // Yêu cầu tạo theo luồng điều phối mới thì có dispatch.status, yêu cầu cũ thì không
 export const isDispatchRequest = (transfer) => Boolean(transfer?.dispatch?.status);
 
+// Phiếu cha giao phần thiếu của đơn khách cho NCC (TASK-034): có dispatch và trỏ về đơn
+export const isOrderSupplierParent = (transfer) => Boolean(transfer?.sourceOrderId && transfer?.dispatch?.status);
+
+// Mọi phiếu cha có phần NCC: yêu cầu bổ sung của chi nhánh hoặc phiếu NCC của đơn khách
+export const SUPPLIER_PARENT_FILTER = {
+  direction: 'central_to_branch', parentTransferId: null, 'dispatch.status': { $ne: null },
+};
+
 // Số đang giữ cho các phiếu chuyển tiếp theo từng biến thể, bỏ qua phần giữ của chính phiếu đang xét
 export const heldForTransfersByVariant = async ({ locationId, variantIds, exceptTransferId = null }, session) => {
   const match = {
@@ -123,6 +131,19 @@ const openReceiptExpected = async (parentId, exceptReceiptId, session) => {
     session,
   );
   return details.reduce((map, row) => addTo(map, row.variantId, row.quantityExpected), new Map());
+};
+
+// Phần NCC chưa có phiếu chuyển tiếp của phiếu cha, theo mẫu
+// Phiếu cha của đơn tính hàng đang về bằng phần này, phiếu con tính riêng như phiếu gom thường
+export const supplierPendingOf = async (parent, session = null) => {
+  const planned = mapOf(parent.dispatch?.supplierPlanned);
+  const forwarded = await childQuantities(parent._id, 'forward', session);
+  const pending = new Map();
+  for (const [variantId, quantity] of planned) {
+    const left = quantity - (forwarded.get(variantId) || 0);
+    if (left > 0) pending.set(variantId, left);
+  }
+  return pending;
 };
 
 // Tiến độ phần NCC theo mẫu: đã giao NCC, đã chuyển tiếp, phiếu nhập đang mở và phần chưa tạo phiếu nhập
@@ -264,6 +285,10 @@ const plannedForwardLines = async ({ parent, receipt, receiptDetails, good }, se
 // Tạo phiếu chuyển tiếp ở bước approved và giữ hàng ở kho tổng theo id phiếu
 const createForwardTransfer = async ({ parent, receipt, lines }, session) => {
   const now = new Date();
+  // Phiếu cha của đơn thì phiếu con mang theo đơn, chi nhánh nhận xong sẽ giữ hàng cho đơn đó
+  const orderLink = parent.sourceOrderId
+    ? { sourceOrderType: parent.sourceOrderType, sourceOrderId: parent.sourceOrderId }
+    : {};
   const [forward] = await StockTransfer.create([{
     transferCode: makeCode('DC'),
     direction: 'central_to_branch',
@@ -276,6 +301,7 @@ const createForwardTransfer = async ({ parent, receipt, lines }, session) => {
     status: 'approved',
     parentTransferId: parent._id,
     childKind: 'forward',
+    ...orderLink,
     note: `Chuyển tiếp từ ${parent.transferCode}, hàng về theo phiếu nhập ${receipt.receiptCode}.`,
   }], { session });
   await StockTransferDetail.insertMany(lines.map((line) => ({
@@ -297,6 +323,22 @@ const createForwardTransfer = async ({ parent, receipt, lines }, session) => {
   return forward;
 };
 
+// Phiếu cha của đơn: phần NCC không về thì bỏ khỏi phiếu cha và trả đơn về hàng chờ điều phối
+// Việc đưa đơn về hàng chờ do nơi gọi làm (reopenDispatch), file này không import service điều phối
+const dropOrderSupplierPart = async ({ parent, rows, reason, user }, session) => {
+  const planned = mapOf(parent.dispatch.supplierPlanned);
+  for (const row of rows) addTo(planned, row.variantId, -row.quantity);
+  parent.dispatch.supplierPlanned = rowsOf(planned);
+  const now = new Date();
+  parent.dispatch.dropped = [
+    ...(parent.dispatch.dropped || []),
+    ...rows.map((row) => ({ ...row, reason, droppedBy: user?._id || null, droppedAt: now })),
+  ];
+  await parent.save({ session });
+  await closeRequestIfDone(parent, session);
+  return { orderType: parent.sourceOrderType, orderId: parent.sourceOrderId, reason };
+};
+
 // Xếp kệ xong phiếu nhập cho yêu cầu thì chuyển tiếp cho chi nhánh xin, chạy chung transaction với xếp kệ
 // Yêu cầu đã hủy hoặc bị từ chối thì hàng ở lại kho tổng; phần dư so với NCC cũng thành tồn kho tổng
 // Phiếu nhập về thiếu mà không còn phiếu khác bù thì phần thiếu quay lại chờ điều phối
@@ -313,6 +355,14 @@ export const forwardReceiptToBranch = async ({ receipt, receiptDetails, session 
   const { lines, short } = await plannedForwardLines({ parent, receipt, receiptDetails, good }, session);
   const forward = lines.length ? await createForwardTransfer({ parent, receipt, lines }, session) : null;
   let reopened = null;
+  if (short.size && isOrderSupplierParent(parent)) {
+    const rows = rowsOf(short);
+    const count = rows.reduce((total, row) => total + row.quantity, 0);
+    const reopenOrder = await dropOrderSupplierPart({
+      parent, rows, reason: `Phiếu nhập ${receipt.receiptCode} về thiếu ${count} món`,
+    }, session);
+    return { forward, reopened: null, reopenOrder };
+  }
   if (short.size) {
     const planned = mapOf(parent.dispatch.supplierPlanned);
     for (const [variantId, quantity] of short) addTo(planned, variantId, -quantity);
@@ -342,6 +392,13 @@ export const dropCancelledReceipt = async ({ receipt, user }, session) => {
     if (drop > 0) dropped.push({ variantId, quantity: drop });
   }
   if (!dropped.length) return [];
+  // Phiếu cha của đơn: bỏ phần của phiếu nhập rồi trả đơn về hàng chờ điều phối
+  if (isOrderSupplierParent(parent)) {
+    const reopenOrder = await dropOrderSupplierPart({
+      parent, rows: dropped, reason: `Phiếu nhập ${receipt.receiptCode} bị hủy`, user,
+    }, session);
+    return Object.assign(dropped, { reopenOrder });
+  }
   for (const row of dropped) addTo(planned, row.variantId, -row.quantity);
   parent.dispatch.supplierPlanned = rowsOf(planned);
   const now = new Date();
@@ -364,7 +421,8 @@ export const notifyShortageReceiptCancelled = async (receipt, dropped = []) => {
   if (!receipt?.forTransferId) return;
   const count = dropped.reduce((total, row) => total + row.quantity, 0);
   const { parent } = await requesterOf(receipt.forTransferId).catch(() => ({}));
-  if (!parent) return;
+  // Phiếu của đơn khách: quản lý kho được báo qua thông báo điều phối lại
+  if (!parent || parent.sourceOrderId) return;
   await notifyRequester(parent._id, {
     title: 'Phiếu nhập cho yêu cầu bổ sung đã bị hủy',
     message: count

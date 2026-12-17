@@ -13,7 +13,7 @@ import PickPanel from './PickPanel';
 import ReceivePanel from './ReceivePanel';
 import SourceDecisionPanel from './SourceDecisionPanel';
 import {
-  idOf, isDispatchedSource, isReplenishmentRequest, locationName, transferStatusLabel,
+  idOf, isDispatchedSource, isOrderSupplierParent, isReplenishmentRequest, locationName, transferStatusLabel,
 } from './transferHelpers';
 
 // TASK-016 D1: nhận một phần (chưa chốt) phiếu vẫn ở `shipped`; chốt nhận → `completed`.
@@ -94,7 +94,11 @@ function ReceiptReminder({ transfer }) {
   if (!lines.length) return null;
   const total = lines.reduce((sum, line) => sum + line.quantityExpected, 0);
   const openForm = () => navigate(INBOUND_PREFILL_PATH, {
-    state: { inboundPrefill: { forTransferId: transfer._id, transferCode: transfer.transferCode, lines } },
+    state: { inboundPrefill: {
+      forTransferId: transfer._id, transferCode: transfer.transferCode,
+      orderCode: transfer.isOrderSupplier ? transfer.sourceOrderId?.orderCode || '' : '',
+      locationName: locationName(transfer.toLocationId), lines,
+    } },
   });
   return <Alert variant="warning" className="py-2 d-flex flex-wrap gap-2 align-items-center">
     Chưa tạo phiếu nhập cho {total} món ({lines.map((line) => formatVariantName(line.variant)).join(', ')}).
@@ -124,7 +128,10 @@ function headerFacts(transfer) {
   if (transfer.assignedStaffId && (transfer.sourceOrderId || transfer.childKind)) {
     facts.push(`Nhân viên soạn: ${transfer.assignedStaffId.FullName || '—'}`);
   }
-  if (transfer.sourceOrderId) facts.push(`Gom cho đơn ${transfer.sourceOrderId.orderCode || ''}`);
+  if (transfer.sourceOrderId) {
+    const label = isOrderSupplierParent(transfer) ? 'Nhập NCC cho đơn' : 'Gom cho đơn';
+    facts.push(`${label} ${transfer.sourceOrderId.orderCode || ''}`);
+  }
   if (transfer.parentTransferId) {
     const kind = transfer.childKind === 'dispatch' ? 'Phiếu con của' : 'Chuyển tiếp từ';
     facts.push(`${kind} ${transfer.parentTransferId.transferCode}`);

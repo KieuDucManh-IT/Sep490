@@ -36,9 +36,10 @@ import { parsePaging } from './shared/pagination.js';
 import { createNotification } from '../system/notificationService.js';
 import { andFilter, buildSearchFilter, listSlips } from './shared/listing.js';
 import {
-  REQUEST_FILTER, dropCancelledReceipt, forwardReceiptToBranch, notifyRequestReopened,
+  REQUEST_FILTER, SUPPLIER_PARENT_FILTER, dropCancelledReceipt, forwardReceiptToBranch, notifyRequestReopened,
   notifyShortageReceiptCancelled,
 } from './transferForwardService.js';
+import { notifySupplierRedispatch, reopenDispatch } from './consolidationDispatchService.js';
 
 export const RECEIPT_STATUS = {
   AWAITING_RECEIVING: 'awaiting_receiving',
@@ -66,7 +67,11 @@ const receiptPopulation = [
   { path: 'putawayBy', select: 'FullName Email' },
   { path: 'cancelledBy', select: 'FullName Email' },
   { path: 'lastRecountBy', select: 'FullName Email' },
-  { path: 'forTransferId', select: 'transferCode status' },
+  {
+    path: 'forTransferId',
+    select: 'transferCode status sourceOrderType sourceOrderId toLocationId',
+    populate: [{ path: 'sourceOrderId', select: 'orderCode' }, { path: 'toLocationId', select: 'code name' }],
+  },
 ];
 
 // Lấy chi tiết của một hoặc nhiều phiếu
@@ -237,17 +242,28 @@ export const createSupplierReceiptInSession = async ({ payload, userId, forTrans
   return { receipt, data };
 };
 
-// Phiếu nhập cho yêu cầu bổ sung: yêu cầu phải đã điều phối và chưa đóng
+// Phiếu nhập cho yêu cầu bổ sung hoặc cho phần NCC của đơn khách: phiếu cha phải đã điều phối và chưa đóng
 // Được tăng số và thêm mẫu khác, phần ngoài phần NCC đã điều phối chỉ thành tồn kho tổng
 const loadForTransfer = async (forTransferId, session) => {
   if (forTransferId == null || forTransferId === '') return null;
   if (!mongoose.isValidObjectId(forTransferId)) throw appError('Yêu cầu bổ sung không hợp lệ.');
-  const request = await StockTransfer.findOne({ _id: forTransferId, ...REQUEST_FILTER, status: 'dispatched' })
+  const request = await StockTransfer.findOne({
+    _id: forTransferId,
+    status: 'dispatched',
+    $or: [REQUEST_FILTER, { ...SUPPLIER_PARENT_FILTER, sourceOrderId: { $ne: null } }],
+  })
     .select('_id')
     .session(session)
     .lean();
-  if (!request) throw appError('Yêu cầu bổ sung không còn chờ hàng nhập.', 409);
+  if (!request) throw appError('Yêu cầu bổ sung hoặc đơn không còn chờ hàng nhập.', 409);
   return request._id;
+};
+
+// Phiếu nhập của đơn khách về thiếu hoặc bị hủy: đưa đơn về hàng chờ điều phối trong cùng transaction
+const reopenOrderFromReceipt = async (reopenOrder, session) => {
+  if (!reopenOrder) return null;
+  const order = await reopenDispatch({ orderType: reopenOrder.orderType, orderId: reopenOrder.orderId }, session);
+  return order ? { order, reason: reopenOrder.reason } : null;
 };
 
 export const createInboundReceipt = async (payload, userId) => {
@@ -439,6 +455,7 @@ const saveDetailAllocations = async (lines, session) => {
 export const putawayReceipt = async (receiptId, payload, user) => {
   const session = await mongoose.startSession();
   let forwarded = null;
+  let reopenedOrder = null;
   try {
     await session.withTransaction(async () => {
       // Nếu có người hủy cùng lúc thì chỉ một bên lưu được
@@ -472,6 +489,7 @@ export const putawayReceipt = async (receiptId, payload, user) => {
       // Phiếu nhập cho yêu cầu bổ sung thì chuyển tiếp luôn cho chi nhánh xin
       if (receipt.forTransferId) {
         forwarded = await forwardReceiptToBranch({ receipt, receiptDetails: details, session });
+        reopenedOrder = await reopenOrderFromReceipt(forwarded?.reopenOrder, session);
       }
     });
   } finally {
@@ -479,6 +497,7 @@ export const putawayReceipt = async (receiptId, payload, user) => {
   }
   // Về thiếu thì báo quản lý kho điều phối lại phần còn thiếu
   await notifyRequestReopened(forwarded?.reopened);
+  await notifySupplierRedispatch(reopenedOrder?.order, reopenedOrder?.reason);
 
   // Hàng đã vào kho nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'putaway');
@@ -496,6 +515,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
   const session = await mongoose.startSession();
   let cancelledReceipt = null;
   let dropped = [];
+  let reopenedOrder = null;
   try {
     await session.withTransaction(async () => {
       const cancelled = await InboundReceipt.findOneAndUpdate(
@@ -514,6 +534,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
       // Phiếu nhập cho yêu cầu bổ sung thì bỏ phần của nó khỏi yêu cầu
       if (cancelled) {
         dropped = await dropCancelledReceipt({ receipt: cancelled, user }, session);
+        reopenedOrder = await reopenOrderFromReceipt(dropped.reopenOrder, session);
         return;
       }
       const exists = await InboundReceipt.exists({ _id: receiptId, ...SUPPLIER_RECEIPT }).session(session);
@@ -530,6 +551,7 @@ export const cancelInboundReceipt = async (receiptId, payload, user) => {
   // Hàng không về nữa nên tính lại trạng thái hết hàng
   await refreshStockStatusOfReceipt(receiptId, 'hủy phiếu nhập');
   await notifyShortageReceiptCancelled(cancelledReceipt, dropped);
+  await notifySupplierRedispatch(reopenedOrder?.order, reopenedOrder?.reason);
 
   return getInboundReceipt(receiptId);
 };

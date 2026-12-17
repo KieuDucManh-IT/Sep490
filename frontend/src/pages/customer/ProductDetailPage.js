@@ -3,6 +3,7 @@ import {
   activeVariants,
   matchVariant,
   variantPricing,
+  variantSelectable,
   selectionImages,
 } from '../../services/cart/productSelection';
 import {
@@ -280,7 +281,8 @@ export default function ProductDetailPage() {
           if (currentItem) {
             setProduct(currentItem);
             setLoadedProductId(id);
-            const firstVariant = activeVariants(currentItem)[0];
+            const variants = activeVariants(currentItem);
+            const firstVariant = variants.find(v => variantSelectable(currentItem, v)) || variants[0];
             setSelectedSize(firstVariant?.size || '');
             setSelectedColor(firstVariant?.color || '');
             setQuantity(1);
@@ -681,16 +683,37 @@ export default function ProductDetailPage() {
   // Chat may suggest a nearby store, but this is never a checkout preference.
   const currentSelectedBranch = sortedBranches[0] || null;
 
-  // Color & Size options
+  // Color & Size options (chỉ hiển thị màu sắc và kích thước còn hàng)
+  const inStockVariants = useMemo(
+    () => activeVariants(product).filter(v => variantSelectable(product, v)),
+    [product]
+  );
+
   const colorOptions = useMemo(() =>
-    [...new Set(activeVariants(product).map(v => v.color || ''))], [product]);
+    [...new Set(inStockVariants.map(v => v.color || ''))], [inStockVariants]);
 
   const sizeOptions = useMemo(() => {
-    const matchingColor = activeVariants(product).filter(
+    const matchingColor = inStockVariants.filter(
       v => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()
     );
     return [...new Set(matchingColor.map(v => v.size || ''))];
-  }, [product, selectedColor]);
+  }, [inStockVariants, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (colorOptions.length > 0 && !colorOptions.some(c => c.trim().toLowerCase() === String(selectedColor).trim().toLowerCase())) {
+      setSelectedColor(colorOptions[0]);
+    }
+  }, [product, colorOptions, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (sizeOptions.length > 0 && !sizeOptions.some(s => s.trim().toLowerCase() === String(selectedSize).trim().toLowerCase())) {
+      setSelectedSize(sizeOptions[0]);
+    } else if (sizeOptions.length === 0 && selectedSize) {
+      setSelectedSize('');
+    }
+  }, [product, sizeOptions, selectedSize]);
 
   // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
   const handleSelectColor = (color) => {
@@ -1218,7 +1241,7 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="pdetail-size-buttons-row">
-              {sizeOptions.map(size => (
+              {sizeOptions.length > 0 ? sizeOptions.map(size => (
                 <button
                   key={size}
                   type="button"
@@ -1228,7 +1251,11 @@ export default function ProductDetailPage() {
                 >
                   {size}
                 </button>
-              ))}
+              )) : (
+                <span style={{ fontSize: '13px', color: '#71717a' }}>
+                  Hiện không còn kích thước nào khả dụng.
+                </span>
+              )}
             </div>
 
             {selectedColor && selectedSize && !matchedVariant && (

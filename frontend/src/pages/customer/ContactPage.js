@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MapPin, Phone, Mail, Clock, CheckCircle2, Send } from "lucide-react";
+import { Phone, Mail, Clock, CheckCircle2, Send } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import "../../styles/ContactPage.css";
@@ -41,21 +41,11 @@ export default function ContactPage() {
               <div className="contact-point-list">
                 <div className="contact-point-item">
                   <div className="point-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <MapPin size={18} color="#C5A880" />
-                  </div>
-                  <div>
-                    <strong>Địa chỉ Showroom</strong>
-                    <p>Tầng 5, 123 Nguyễn Văn Cừ, Long Biên, Hà Nội</p>
-                  </div>
-                </div>
-
-                <div className="contact-point-item">
-                  <div className="point-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Phone size={18} color="#C5A880" />
                   </div>
                   <div>
                     <strong>Hotline chăm sóc khách hàng</strong>
-                    <p>1900 1234 (8:00 - 21:00 hàng ngày)</p>
+                    <p>0949343586 (8:00 - 21:00 hàng ngày)</p>
                   </div>
                 </div>
 
@@ -65,7 +55,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <strong>Email hỗ trợ</strong>
-                    <p>support@vestora.vn</p>
+                    <p>Kieuducmanh2004vinhphuc@gmail.com</p>
                   </div>
                 </div>
 

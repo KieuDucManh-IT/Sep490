@@ -164,17 +164,10 @@ export default function Navbar() {
             </div>
           </div>
 
-          {/* Liên Hệ & Chính Sách */}
-          <div className="nav-dropdown-item">
-            <Link to="/contact" className={`navbar-link ${isActive("/contact") || isActive("/policy")}`}>
-              Liên Hệ <ChevronDown size={12} className="nav-arrow" />
-            </Link>
-            <div className="nav-dropdown-menu">
-              <Link to="/contact" className="nav-sublink">Liên hệ & Hỗ trợ</Link>
-              <div className="nav-dropdown-divider"></div>
-              <Link to="/policy" className="nav-sublink">Chính sách VESTORA</Link>
-            </div>
-          </div>
+          {/* Chính Sách */}
+          <Link to="/policy" className={`navbar-link ${isActive("/policy")}`}>
+            Chính Sách
+          </Link>
 
           {/* Quick Access for Management Roles */}
           {/shop_owner|owner/i.test(user?.Role || user?.role || '') && (

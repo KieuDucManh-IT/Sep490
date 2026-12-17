@@ -22,7 +22,7 @@ const getActiveStoreLocationIds = async (session = null) => {
   if (!session && _storeLocationCache && now - _storeLocationCacheAt < CACHE_TTL_MS) {
     return _storeLocationCache;
   }
-  const query = InventoryLocation.find({ type: 'store', status: 'active', isDeleted: { $ne: true } })
+  const query = InventoryLocation.find({ type: { $in: ['store', 'warehouse'] }, status: 'active', isDeleted: { $ne: true } })
     .select('_id');
   if (session) query.session(session);
   const locations = await query.lean();
@@ -190,5 +190,13 @@ export const markRestockRequested = async (variantIds, session = null) => {
     }
   } catch (err) {
     console.error('[TASK-012] markRestockRequested lỗi:', err.message);
+  }
+};
+
+/** Đồng bộ lại trạng thái hết hàng (kho tổng + chi nhánh) cho toàn bộ sản phẩm đang hoạt động. */
+export const syncAllProductsOutOfStockStatus = async () => {
+  const products = await Product.find({ isDeleted: { $ne: true }, isSetPrice: true }).select('_id').lean();
+  if (products.length) {
+    await refreshOutOfStockStatus(products.map((p) => p._id));
   }
 };

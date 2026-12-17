@@ -34,6 +34,7 @@ import {
   ghnWebhookHandler,
 } from "./src/controllers/shipping/shipmentController.js";
 
+import { SalesOrder } from "./src/models/sale&rental/SalesOrder.js";
 import { Wallet } from "./src/models/finance/Wallet.js";
 import {
   WalletTransaction,
@@ -55,6 +56,7 @@ import {
   getNewProvinces,
   getNewWards,
 } from "./src/services/shipping/ghnService.js";
+import { syncAllProductsOutOfStockStatus } from "./src/services/warehouse/productStockStatusService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -170,11 +172,13 @@ async function startServer() {
 
     await Wallet.init();
     await WalletTransaction.init();
+    await SalesOrder.init();
 
     startWalletReconcileJob();
     startRentalFulfillmentJob();
     startShipmentSyncJob();
     syncAllProductRatings().catch(() => {});
+    syncAllProductsOutOfStockStatus().catch(() => {});
     if (process.env.GHN_API_TOKEN) {
       getNewProvinces().catch(() => {});
       getNewWards(1000000).catch(() => {});

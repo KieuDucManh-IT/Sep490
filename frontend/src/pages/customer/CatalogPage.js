@@ -25,14 +25,12 @@ import {
   ShieldCheck,
   CreditCard,
   Headphones,
-  Calendar,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { catalogMetadataResource } from '../../services/catalogProducts';
 import useCatalogProducts from '../../hooks/useCatalogProducts';
 import { productThumbnail } from '../../utils/productThumbnail';
-import { formatLocalDate, validateRentalDates } from '../../services/cart/cartCalculations';
 import '../../styles/Catalog.css';
 
 // const COLOR_SWATCHES = [
@@ -60,15 +58,11 @@ export default function CatalogPage() {
   const initialType = urlParams.get('type') || 'all';
   const initialCategory = urlParams.get('category') || '';
   const initialSearch = urlParams.get('search') || '';
-  const initialStartDate = urlParams.get('startDate') || '';
-  const initialDueDate = urlParams.get('dueDate') || '';
 
   // Filter States
   const [activeTab, setActiveTab] = useState(initialType);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
-  const [rentalStartDate, setRentalStartDate] = useState(initialStartDate);
-  const [rentalDueDate, setRentalDueDate] = useState(initialDueDate);
   const [sortOption, setSortOption] = useState('newest');
   const [aiTryOnOnly, setAiTryOnOnly] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(initialCategory ? [initialCategory] : []);
@@ -148,13 +142,6 @@ export default function CatalogPage() {
     if (aiTryOnOnly) params.aiTryOn = true;
     if (debouncedMinPrice > 100000) params.minPrice = debouncedMinPrice;
     if (debouncedMaxPrice < 10000000) params.maxPrice = debouncedMaxPrice;
-    if (activeTab !== 'sale' && rentalStartDate && rentalDueDate) {
-      const range = validateRentalDates(rentalStartDate, rentalDueDate);
-      if (range.isValid) {
-        params.startDate = rentalStartDate;
-        params.dueDate = rentalDueDate;
-      }
-    }
 
     return params;
   }, [
@@ -168,8 +155,6 @@ export default function CatalogPage() {
     aiTryOnOnly,
     debouncedMinPrice,
     debouncedMaxPrice,
-    rentalStartDate,
-    rentalDueDate,
     sortOption,
   ]);
   const { products, pagination, initialLoading, isFiltering, errorMsg, retry: fetchProducts } = useCatalogProducts(productParams);
@@ -224,8 +209,6 @@ export default function CatalogPage() {
     setAiTryOnOnly(false);
     setMinPrice(100000);
     setMaxPrice(10000000);
-    setRentalStartDate('');
-    setRentalDueDate('');
     setSortOption('newest');
     setCurrentPage(1);
   };
@@ -292,13 +275,6 @@ export default function CatalogPage() {
     return [];
   }, [filterMeta]);
 
-  const hasValidDateFilter = Boolean(
-    activeTab !== 'sale' &&
-    rentalStartDate &&
-    rentalDueDate &&
-    validateRentalDates(rentalStartDate, rentalDueDate).isValid
-  );
-
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedSizes.length > 0 ||
@@ -306,7 +282,6 @@ export default function CatalogPage() {
     selectedConditions.length > 0 ||
     aiTryOnOnly ||
     activeTab !== 'all' ||
-    hasValidDateFilter ||
     debouncedSearch.trim() !== '';
 
   return (
@@ -513,23 +488,6 @@ export default function CatalogPage() {
               </span>
             )}
 
-            {hasValidDateFilter && (
-              <span className="catalog-chip-pill">
-                Lịch thuê: {rentalStartDate} → {rentalDueDate}
-                <button
-                  className="catalog-chip-remove"
-                  onClick={() => {
-                    setRentalStartDate('');
-                    setRentalDueDate('');
-                    setCurrentPage(1);
-                  }}
-                  aria-label="Xóa bộ lọc ngày thuê"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            )}
-
             <button className="catalog-chip-clear-all" onClick={resetFilters} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <RotateCcw size={12} />
               Xóa tất cả
@@ -559,63 +517,6 @@ export default function CatalogPage() {
 
           {!sidebarCollapsed && (
             <>
-              {/* Lọc theo lịch thuê (UC-30 / WBS E36) */}
-              {activeTab !== 'sale' && (
-                <div className="catalog-filter-group">
-                  <div className="catalog-filter-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Calendar size={14} color="#C5A880" />
-                      <span>Tìm theo ngày thuê</span>
-                    </div>
-                    {(rentalStartDate || rentalDueDate) && (
-                      <button
-                        type="button"
-                        className="catalog-category-clear-btn"
-                        onClick={() => {
-                          setRentalStartDate('');
-                          setRentalDueDate('');
-                          setCurrentPage(1);
-                        }}
-                      >
-                        Xóa
-                      </button>
-                    )}
-                  </div>
-                  <div className="catalog-rental-date-fields">
-                    <div className="catalog-rental-date-field">
-                      <label htmlFor="catalog-start-date">Ngày nhận</label>
-                      <input
-                        id="catalog-start-date"
-                        type="date"
-                        min={formatLocalDate(new Date())}
-                        value={rentalStartDate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setRentalStartDate(val);
-                          if (val && (!rentalDueDate || rentalDueDate < val)) {
-                            setRentalDueDate(val);
-                          }
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </div>
-                    <div className="catalog-rental-date-field">
-                      <label htmlFor="catalog-due-date">Ngày trả</label>
-                      <input
-                        id="catalog-due-date"
-                        type="date"
-                        min={rentalStartDate || formatLocalDate(new Date())}
-                        value={rentalDueDate}
-                        onChange={(e) => {
-                          setRentalDueDate(e.target.value);
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* AI Try-on Toggle */}
               <div className="catalog-ai-box">
                 <div>
@@ -953,7 +854,7 @@ export default function CatalogPage() {
                         {item.name}
                       </h3>
 
-                      {/* Rating & Stock */}
+                      {/* Rating */}
                       <div className="card-meta-line">
                         <Star
                           size={12}
@@ -965,34 +866,6 @@ export default function CatalogPage() {
                           {item.reviewsCount > 0 ? item.rating : 0}
                         </span>
                         <span>({item.reviewsCount || 0})</span>
-                        {isSale && <span className="meta-separator">•</span>}
-                        {/* Rental availability is not a stock promise. */}
-                        {isSale && (() => {
-                          const availableQty = Math.max(0, Number(item.quantityAvailable ?? 0) || 0);
-                          const isRestockPending = Boolean(item.restockRequestedAt);
-                          if (availableQty > 0) {
-                            return (
-                              <span className="stock-indicator">
-                                <span className="stock-dot"></span>
-                                <span>Còn hàng ({availableQty})</span>
-                              </span>
-                            );
-                          }
-                          if (isRestockPending) {
-                            return (
-                              <span className="stock-indicator">
-                                <span className="stock-dot" style={{ backgroundColor: '#3B82F6' }}></span>
-                                <span style={{ color: '#2563EB', fontWeight: 500 }}>Sắp có hàng</span>
-                              </span>
-                            );
-                          }
-                          return (
-                            <span className="stock-indicator">
-                              <span className="stock-dot out-of-stock"></span>
-                              <span>Hết hàng</span>
-                            </span>
-                          );
-                        })()}
                       </div>
 
                       {/* Price */}

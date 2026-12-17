@@ -4,6 +4,7 @@ import { getCustomerStock } from './customer-stock-query.js';
 import { canQueryRentalSchedule, getRentalDateAvailability, loadRentalBookingsByPair } from './rentalDateAvailabilityService.js';
 import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalScheduleRules.js';
 import { formatLocalDateString, validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
+import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
 
 export const formatLocationAddress = (loc) => {
   if (!loc) return '';
@@ -27,8 +28,17 @@ export const isWarehouseLocation = (loc) => String(loc?.type || '').toLowerCase(
 export const isActiveStoreLocation = (loc) => Boolean(loc && loc.type === 'store' && loc.status === 'active' && !loc.isDeleted &&
   (!loc.shopId || !loc.shopId._id ||
     (!loc.shopId.isDeleted && (!loc.shopId.status || String(loc.shopId.status).toLowerCase() === 'active'))));
+/** Màn hiển thị khách tính cả kho tổng (`type: 'warehouse'`) lẫn chi nhánh (`type: 'store'`) đang hoạt động. */
+export const isActiveCustomerInventoryLocation = (loc) => {
+  if (!loc || loc.status !== 'active' || loc.isDeleted) return false;
+  if (isWarehouseLocation(loc)) return true;
+  return isActiveStoreLocation(loc);
+};
 export const loadCustomerStoreLocations = async () =>
   (await InventoryLocation.find({ type: 'store', status: 'active' }).populate('shopId').lean()).filter(isActiveStoreLocation);
+export const loadCustomerInventoryLocations = async () =>
+  (await InventoryLocation.find({ type: { $in: ['store', 'warehouse'] }, status: 'active', isDeleted: { $ne: true } })
+    .populate('shopId').lean()).filter(isActiveCustomerInventoryLocation);
 export const validateActiveStoreLocation = async (locationId, session = null) => {
   const query = locationId ? InventoryLocation.findById(locationId) : null;
   if (query && session) query.session(session);
@@ -45,7 +55,9 @@ export const validateActiveStoreLocation = async (locationId, session = null) =>
 export const enrichProductsWithInventory = async (products = [], variants = [], { startDate = null, dueDate = null, stores: suppliedStores = null, summary = false, compact = false } = {}) => {
   if (!products.length) return [];
   const variantIds = variants.map(v => v._id);
-  const stores = suppliedStores ? suppliedStores.filter(isActiveStoreLocation) : variantIds.length ? await loadCustomerStoreLocations() : [];
+  const stores = suppliedStores
+    ? suppliedStores.filter(isActiveCustomerInventoryLocation)
+    : variantIds.length ? await loadCustomerInventoryLocations() : [];
   const storeById = new Map(stores.map(loc => [idOf(loc), loc]));
   const hasDateRange = Boolean(startDate && dueDate);
   const storeIds = stores.map(loc => loc._id);
@@ -57,7 +69,15 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
   const bookingsPromise = !hasDateRange && stores.length && variantIds.length && canQueryRentalSchedule()
     ? loadRentalBookingsByPair({ locationIds: storeIds, variantIds }) : null;
   const [balances, bookingsData] = await Promise.all([balancesPromise, bookingsPromise]);
-  const availability = sumByVariantLocation(balances);
+  const protection = !hasDateRange && variants.length
+    ? await loadCommittedRentalProtection({ locationIds: storeIds, variantIds }, null)
+    : new Map();
+  const availabilityRows = hasDateRange ? balances : balances.map(row => ({
+    ...row,
+    quantityReserved: Number(row.quantityReserved || 0)
+      + (protection.get(`${idOf(row.variantId)}:${idOf(row.locationId)}`) || 0),
+  }));
+  const availability = sumByVariantLocation(availabilityRows);
   const now = new Date();
   const variantsByProduct = new Map();
   for (const variant of variants) {
@@ -117,10 +137,11 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
     if (!compact) for (const branch of branches) for (const v of pVariants) branch.variantQuantities[idOf(v)] ??= 0;
     const quantity = branches.reduce((sum, b) => sum + b.quantity, 0);
     const effectiveRentalPool = hasDateRange ? quantity : rentalPoolQuantity;
+    const firstStore = branches.find(b => String(b.type || '').toLowerCase() === 'store');
     return { ...product, branches, variantAvailability, inventoryKnown: true, quantity, quantityAvailable: quantity,
       rentalPoolQuantity: effectiveRentalPool,
       quantityOnHand: branches.reduce((sum, b) => sum + b.quantityOnHand, 0), inStock: quantity > 0 || (String(product.tag).toLowerCase() !== 'sale' && effectiveRentalPool > 0),
-      branchAddress: branches[0]?.address || 'Chưa có hàng tại chi nhánh', branchName: branches[0]?.name || '',
+      branchAddress: firstStore?.address || branches[0]?.address || 'Chưa có hàng tại chi nhánh', branchName: firstStore?.name || branches[0]?.name || '',
     };
   });
 };
@@ -132,7 +153,11 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
 const checkAvailability = async (variantId, locationId, requestedQty, session = null) => {
   const branch = await validateActiveStoreLocation(locationId, session);
   if (!variantId || !branch.valid) return { available: false, availableQty: 0, code: branch.code || 'ERR_INVALID_VARIANT', message: branch.message || 'Thiếu biến thể.' };
-  const availableQty = sumAvailable(await getCustomerStock({ locationIds: [locationId], variantIds: [variantId] }, session));
+  const balanceRows = await getCustomerStock({ locationIds: [locationId], variantIds: [variantId] }, session);
+  const protection = await loadCommittedRentalProtection({ locationIds: [locationId], variantIds: [variantId] }, session);
+  const availableQty = sellableQuantity(
+    sumAvailable(balanceRows), protection, variantId, locationId,
+  );
   const available = Number.isInteger(requestedQty) && requestedQty > 0 && availableQty >= requestedQty;
   return { available, availableQty, code: available ? null : 'ERR_OUT_OF_STOCK',
     message: available ? 'Còn hàng khả dụng' : 'Chi nhánh chỉ còn ' + availableQty + ' sản phẩm khả dụng.' };

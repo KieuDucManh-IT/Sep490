@@ -19,6 +19,8 @@ const rentalOrderSchema = new mongoose.Schema({
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   rentalStatus: { type: String, default: 'draft', enum: ['draft', 'requested', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  approvalDecision: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+  fulfillmentPhase: { type: String, enum: ['assessment_pending', 'awaiting_consolidation', 'ready_for_handover'], default: 'assessment_pending' },
   requestKey: { type: String, default: null },
   requestFingerprint: { type: String, default: null },
   requestConfirmation: {
@@ -58,13 +60,23 @@ const rentalOrderSchema = new mongoose.Schema({
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     cancellationSource: { type: String, enum: ['manager', 'sla'] },
     availabilityFingerprint: String,
+    lastAvailabilityCheck: String,
   },
   consolidation: {
     required: { type: Boolean, default: false },
     shortage: { type: Boolean, default: false },
     shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
-    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay lúc đặt
+    shortageCustomerConsent: {
+      confirmed: { type: Boolean, default: false },
+      confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      confirmedAt: { type: Date, default: null },
+      note: { type: String, trim: true, maxlength: 500, default: null },
+      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: { type: Number, min: 0 } }],
+    },
+    shortageResolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    shortageResolvedAt: { type: Date, default: null },
+    // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay
     dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
     // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
     needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
@@ -85,6 +97,8 @@ const rentalOrderSchema = new mongoose.Schema({
     dispatchedAt: { type: Date, default: null },
     // Đơn quay lại chờ điều phối vì chi nhánh lấy từ chối hoặc giảm số
     redispatch: { type: Boolean, default: false },
+    // Các phiếu gây thiếu trong lần điều phối lại đang chờ của đơn.
+    redispatchTransferIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer' }], default: undefined },
   },
   paymentStatus: { type: String, default: 'unpaid', enum: ['unpaid', 'partial', 'paid', 'refunded', 'partially_refunded'] },
   startDate: { type: Date, required: true },

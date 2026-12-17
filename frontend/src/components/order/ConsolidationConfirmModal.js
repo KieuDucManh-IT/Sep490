@@ -11,7 +11,25 @@ const buttonBase = {
   cursor: 'pointer',
 };
 
-export default function ConsolidationConfirmModal({ isOpen, isRental, busy, onConfirm, onClose }) {
+export default function ConsolidationConfirmModal({ isOpen, isRental, busy, onConfirm, onClose, branchName, waitLevel, amount }) {
+  if (!isRental && waitLevel) {
+    const waiting = waitLevel !== 'none';
+    return (
+      <HauteCoutureModal isOpen={isOpen} onClose={onClose} size="sm" title="Xác nhận đơn mua">
+        <p>Chi nhánh tiếp nhận: <strong>{branchName}</strong></p>
+        <p>Tổng tiền: <strong>{amount}</strong> · Miễn phí vận chuyển</p>
+        {waitLevel === 'consolidation' && <p>Cần thêm thời gian điều phối hàng từ nơi khác.</p>}
+        {waitLevel === 'replenishment' && <p>Toàn hệ thống chưa đủ hàng. Chưa xác định được thời gian bổ sung.</p>}
+        <p>Đơn sẽ chờ cửa hàng xác nhận, chưa giữ hàng. Nếu cửa hàng từ chối, tiền đã thu sẽ được hoàn về ví.</p>
+        <div className="d-flex justify-content-end gap-2">
+          <button type="button" disabled={busy} onClick={onClose} style={{ ...buttonBase, background: '#fff', border: '1px solid #E5E0D8' }}>Quay lại</button>
+          <button type="button" disabled={busy} onClick={onConfirm} style={{ ...buttonBase, background: '#171717', color: '#fff' }}>
+            {waiting ? 'Đồng ý chờ và đặt mua' : 'Xác nhận đặt mua'}
+          </button>
+        </div>
+      </HauteCoutureModal>
+    );
+  }
   return (
     <HauteCoutureModal isOpen={isOpen} onClose={onClose} size="sm" title="Cần gom hàng từ nơi khác">
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 20 }}>

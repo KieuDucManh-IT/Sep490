@@ -2,10 +2,9 @@ import { useWishlistStore } from '../../stores/useWishlistStore';
 import {
   activeVariants,
   matchVariant,
-  variantStock,
   variantPricing,
-  selectionImages,
   variantSelectable,
+  selectionImages,
 } from '../../services/cart/productSelection';
 import {
   formatLocalDate,
@@ -32,10 +31,6 @@ import {
   Ruler,
   Calendar,
   Truck,
-  MapPin,
-  Navigation,
-  ChevronDown,
-  ChevronUp,
   Check,
   ShoppingBag,
   ShoppingCart,
@@ -53,11 +48,10 @@ import Footer from '../../components/Footer';
 import productService from '../../services/productService';
 import chatApi from '../../services/chatApi';
 import { useAuth } from '../../context/AuthContext';
-import useSystemStock from '../../hooks/useSystemStock';
 import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
-import { ORDER_TYPES } from '../../services/cart/cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
-import { calculateHaversineDistanceKm, formatDistanceLabel } from '../../utils/geoUtils';
+import { calculateHaversineDistanceKm } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
 import { getProductReviews, checkReviewEligibility } from '../../services/reviewApi';
 import ProductReviewModal from '../../components/customer/ProductReviewModal';
@@ -93,7 +87,6 @@ export default function ProductDetailPage() {
   // Date-aware availability synchronization (Rule 2: never show stale stock while checking)
   const [loadedProductId, setLoadedProductId] = useState('');
   const [loadedScheduleKey, setLoadedScheduleKey] = useState('');
-  const [stockRefreshTick, setStockRefreshTick] = useState(0);
   const [availabilityError, setAvailabilityError] = useState(null);
   const checkSeqRef = useRef(0);
 
@@ -101,7 +94,6 @@ export default function ProductDetailPage() {
   const [selectedImgIndex, setSelectedImgIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
-  const [selectedBranchId, setSelectedBranchId] = useState('');
   const [selectedMode, setSelectedMode] = useState('rental');
   const [quantity, setQuantity] = useState(1);
   const [quantityDraft, setQuantityDraft] = useState('1');
@@ -120,7 +112,6 @@ export default function ProductDetailPage() {
   });
 
   // UI toggles
-  const [showBranchPicker, setShowBranchPicker] = useState(false);
   const [showBufferHelp, setShowBufferHelp] = useState(false);
   const [activeTab, setActiveTab] = useState('desc'); // 'desc' | 'policy' | 'reviews'
   const [showSizeModal, setShowSizeModal] = useState(false);
@@ -290,13 +281,12 @@ export default function ProductDetailPage() {
           if (currentItem) {
             setProduct(currentItem);
             setLoadedProductId(id);
-            const firstVariant = activeVariants(currentItem)[0];
+            const variants = activeVariants(currentItem);
+            const firstVariant = variants.find(v => variantSelectable(currentItem, v)) || variants[0];
             setSelectedSize(firstVariant?.size || '');
             setSelectedColor(firstVariant?.color || '');
-            setSelectedBranchId('');
             setQuantity(1);
             setSelectedImgIndex(0);
-            setShowBranchPicker(false);
           } else {
             setErrorMsg('Không tìm thấy thông tin sản phẩm trên máy chủ.');
           }
@@ -412,7 +402,7 @@ export default function ProductDetailPage() {
     : '';
 
   const isCheckingAvailability = Boolean(
-    product &&
+    isRental && product &&
     dateRangeStatus.isValid &&
     loadedScheduleKey !== currentScheduleKey &&
     !availabilityError
@@ -420,7 +410,7 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (
-      !id ||
+      !isRental || !id ||
       !product?._id ||
       loadedProductId !== id ||
       !dateRangeStatus.isValid
@@ -515,7 +505,6 @@ export default function ProductDetailPage() {
     loadedProductId,
     dateRangeStatus.isValid,
     currentScheduleKey,
-    stockRefreshTick,
   ]);
 
   // Matched variant & pricing
@@ -691,46 +680,40 @@ export default function ProductDetailPage() {
     });
   }, [product?.branches, userLoc]);
 
-  // Initial branch selection ONLY when nothing selected yet (Rule 1: never overwrite user's choice)
-  useEffect(() => {
-    if (sortedBranches.length > 0 && !selectedBranchId) {
-      setSelectedBranchId(String(sortedBranches[0].locationId || sortedBranches[0].name));
-    }
-  }, [sortedBranches, selectedBranchId]);
+  // Chat may suggest a nearby store, but this is never a checkout preference.
+  const currentSelectedBranch = sortedBranches[0] || null;
 
-  const currentSelectedBranch = useMemo(() => {
-    if (!sortedBranches.length) return null;
-    return (
-      sortedBranches.find((b) => String(b.locationId || b.name) === String(selectedBranchId)) ||
-      sortedBranches[0]
-    );
-  }, [sortedBranches, selectedBranchId]);
+  // Color & Size options (chỉ hiển thị màu sắc và kích thước còn hàng)
+  const inStockVariants = useMemo(
+    () => activeVariants(product).filter(v => variantSelectable(product, v)),
+    [product]
+  );
 
-  // Color & Size options
-  const branchLocationId = currentSelectedBranch?.locationId || '';
-  const colorOptions = useMemo(() => {
-    const variants = activeVariants(product);
-    return [...new Set(variants.map((v) => v.color || ''))].map((name) => ({
-      name,
-      available: variants.some(
-        (v) =>
-          String(v.color || '').trim().toLowerCase() === String(name).trim().toLowerCase() &&
-          (isRental || variantSelectable(product, v, branchLocationId))
-      ),
-    }));
-  }, [product, branchLocationId, isRental]);
-
+  const colorOptions = useMemo(() =>
+    [...new Set(inStockVariants.map(v => v.color || ''))], [inStockVariants]);
 
   const sizeOptions = useMemo(() => {
-    const variants = activeVariants(product);
-    const matchingColor = variants.filter(
-      (v) => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()
+    const matchingColor = inStockVariants.filter(
+      v => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()
     );
-    return [...new Set(matchingColor.map((v) => v.size || ''))].map((name) => ({
-      name,
-      available: isRental || variantSelectable(product, matchVariant(product, name, selectedColor), branchLocationId),
-    }));
-  }, [product, selectedColor, branchLocationId, isRental]);
+    return [...new Set(matchingColor.map(v => v.size || ''))];
+  }, [inStockVariants, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (colorOptions.length > 0 && !colorOptions.some(c => c.trim().toLowerCase() === String(selectedColor).trim().toLowerCase())) {
+      setSelectedColor(colorOptions[0]);
+    }
+  }, [product, colorOptions, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (sizeOptions.length > 0 && !sizeOptions.some(s => s.trim().toLowerCase() === String(selectedSize).trim().toLowerCase())) {
+      setSelectedSize(sizeOptions[0]);
+    } else if (sizeOptions.length === 0 && selectedSize) {
+      setSelectedSize('');
+    }
+  }, [product, sizeOptions, selectedSize]);
 
   // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
   const handleSelectColor = (color) => {
@@ -742,35 +725,6 @@ export default function ProductDetailPage() {
     setSelectedSize(sizeName);
     setSelectedImgIndex(0);
   };
-
-  // Rental availability never gates variant selection, quantity or CTA. Sale keeps stock checks.
-  const rawBranchStock = variantStock(currentSelectedBranch, matchedVariant?._id);
-  const branchStock = isCheckingAvailability ? null : rawBranchStock;
-  const systemStock = useSystemStock({
-    enabled: Boolean(user) && !isRental && !isCheckingAvailability,
-    orderType: 'sale',
-    variantId: matchedVariant?._id,
-    locationId: branchLocationId,
-    refreshKey: stockRefreshTick,
-  });
-  const availableStock = branchStock === null && !systemStock
-    ? null
-    : Math.max(branchStock || 0, systemStock?.systemAvailable ?? 0);
-  const needsConsolidation = !isRental && availableStock !== null && quantity > (branchStock || 0);
-  const isOutOfStock = !isRental && !isCheckingAvailability && (availableStock === null || availableStock <= 0);
-  const isQtyExceedingStock = !isRental && !isCheckingAvailability
-    && availableStock !== null && availableStock > 0 && quantity > availableStock;
-
-  const alternativeBranches = useMemo(() => {
-    if (isRental || isCheckingAvailability || !matchedVariant?._id || !sortedBranches.length) return [];
-    const currentKey = String(currentSelectedBranch?.locationId || currentSelectedBranch?.name || '');
-    return sortedBranches.filter((b) => {
-      const bKey = String(b.locationId || b.name);
-      if (bKey === currentKey) return false;
-      const qty = variantStock(b, matchedVariant._id);
-      return qty !== null && qty > 0;
-    });
-  }, [isRental, isCheckingAvailability, matchedVariant?._id, sortedBranches, currentSelectedBranch]);
 
   // Rule 5: Authoritative line totals multiplied by quantity using matched variant pricing
   const rentalTotals = useMemo(() => {
@@ -798,26 +752,14 @@ export default function ProductDetailPage() {
   const canAdd = Boolean(
     matchedVariant && hasValidPrice && selectedTotals.ok === true &&
     Number.isSafeInteger(quantity) && quantity >= 1 &&
-    (isRental ? dateRangeStatus.isValid :
-      (!availabilityError && currentSelectedBranch?.locationId && !isOutOfStock && !isQtyExceedingStock))
+    (isRental ? dateRangeStatus.isValid : quantity <= MAX_SALE_UNITS)
   );
-  // Retry handler if availability fetch failed
-  const handleRetryAvailability = () => {
-    setAvailabilityError(null);
-    setLoadedScheduleKey('');
-    setStockRefreshTick(value => value + 1);
-  };
   // Add to cart
   const handleAddToCart = () => {
     if (!product) return false;
     try {
-      if (!isRental && isCheckingAvailability) {
-        showToast('Đang kiểm tra lịch trống, vui lòng đợi trong giây lát.');
-        return false;
-      }
-
       if (!canAdd) {
-        showToast('Vui lòng kiểm tra biến thể, chi nhánh còn hàng và lịch thuê hợp lệ.');
+        showToast('Vui lòng kiểm tra biến thể, số lượng và lịch thuê nếu có.');
         return false;
       }
 
@@ -827,11 +769,6 @@ export default function ProductDetailPage() {
       }
 
       const qtyToAdd = quantity;
-      if (!isRental && qtyToAdd > availableStock) {
-        showToast(`Số lượng chọn vượt quá số lượng còn lại (${availableStock} sản phẩm).`);
-        return false;
-      }
-
       const isRentalItem = Boolean(isRental);
       let calculatedDueDate = '';
       if (isRentalItem && startDate) {
@@ -845,13 +782,6 @@ export default function ProductDetailPage() {
       const resolvedVariantId = String(matchedVariant._id);
       const resolvedSku = matchedVariant?.sku || product.productCode || product.sku || '';
 
-      const validBranchLocationId =
-        currentSelectedBranch?.locationId && isValidObjectId(currentSelectedBranch.locationId)
-          ? String(currentSelectedBranch.locationId)
-          : currentSelectedBranch?._id && isValidObjectId(currentSelectedBranch._id)
-            ? String(currentSelectedBranch._id)
-            : null;
-
       const cartItem = {
         productId: String(product._id || product.productCode || 'prod-default'),
         variantId: resolvedVariantId,
@@ -862,20 +792,12 @@ export default function ProductDetailPage() {
         thumbnailImage: images[0] || product.image || '',
         orderType: isRentalItem ? ORDER_TYPES.RENTAL : ORDER_TYPES.SALE,
         quantity: qtyToAdd,
-        availableStock: isRentalItem ? null : availableStock,
         rentalPricePerDay: isRentalItem ? rentalPricePerDay : 0,
         depositAmount: isRentalItem ? depositAmount : 0,
         startDate: isRentalItem ? startDate : '',
         dueDate: isRentalItem ? dueDate || calculatedDueDate : '',
         rentalDays: isRentalItem ? rentalDuration || 1 : 0,
         salePrice: !isRentalItem ? currentPrice : 0,
-        selectedBranch: !isRentalItem && validBranchLocationId
-          ? {
-            locationId: validBranchLocationId,
-            name: currentSelectedBranch?.name || 'Chi nhánh',
-            address: currentSelectedBranch?.address || '',
-          }
-          : null,
       };
 
       const result = useCartStore.getState().addItem(cartItem);
@@ -978,7 +900,7 @@ export default function ProductDetailPage() {
     else recommended = 'XL';
 
     setAiSuggestedSize(recommended);
-    const existsInColor = sizeOptions.some((s) => s.name === recommended);
+    const existsInColor = sizeOptions.includes(recommended);
     if (existsInColor) {
       setSelectedSize(recommended);
     }
@@ -990,13 +912,8 @@ export default function ProductDetailPage() {
   const hasRealRating = reviewsCount > 0 && displayRating > 0;
 
   // Primary CTA label
-  const primaryCtaLabel = !isRental && isCheckingAvailability
-    ? 'Đang kiểm tra...'
-    : isOutOfStock
-      ? 'Hết hàng'
-      : isRental
-        ? 'Thuê ngay'
-        : 'Mua ngay';
+  const primaryCtaLabel = isRental ? 'Thuê ngay' : 'Mua ngay';
+
 
   if (loading) {
     return (
@@ -1292,12 +1209,11 @@ export default function ProductDetailPage() {
               Màu sắc: <strong>{selectedColor || 'Mặc định'}</strong>
             </span>
             <div className="pdetail-size-buttons-row">
-              {colorOptions.map(({ name: color, available }) => (
+              {colorOptions.map(color => (
                 <button
                   key={color}
                   type="button"
-                  disabled={!available}
-                  title={available ? `Chọn màu ${color || 'Mặc định'}` : 'Hết hàng'}
+                  title={`Chọn màu ${color || 'Mặc định'}`}
                   className={`pdetail-size-btn ${selectedColor === color ? 'active' : ''}`}
                   onClick={() => handleSelectColor(color)}
                 >
@@ -1325,18 +1241,21 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="pdetail-size-buttons-row">
-              {sizeOptions.map((sz) => (
+              {sizeOptions.length > 0 ? sizeOptions.map(size => (
                 <button
-                  key={sz.name}
+                  key={size}
                   type="button"
-                  disabled={!sz.available}
-                  className={`pdetail-size-btn ${selectedSize === sz.name ? 'active' : ''}`}
-                  onClick={() => handleSelectSize(sz.name)}
-                  title={sz.available ? `Chọn size ${sz.name}` : 'Hết hàng'}
+                  className={`pdetail-size-btn ${selectedSize === size ? 'active' : ''}`}
+                  onClick={() => handleSelectSize(size)}
+                  title={`Chọn size ${size}`}
                 >
-                  {sz.name}
+                  {size}
                 </button>
-              ))}
+              )) : (
+                <span style={{ fontSize: '13px', color: '#71717a' }}>
+                  Hiện không còn kích thước nào khả dụng.
+                </span>
+              )}
             </div>
 
             {selectedColor && selectedSize && !matchedVariant && (
@@ -1348,107 +1267,6 @@ export default function ProductDetailPage() {
               </div>
             )}
           </div>
-
-          {/* Step 3: Compact Branch (expandable) */}
-          {!isRental && sortedBranches.length > 0 && (
-            <div className="pdetail-section-group">
-              <div className="pdetail-branch-compact">
-                <MapPin size={15} color="#C5A880" />
-                <span>Nhận tại:</span>
-                <span className="pdetail-branch-compact-name" title={currentSelectedBranch?.name}>
-                  {currentSelectedBranch?.name}
-                </span>
-                {currentSelectedBranch?.distanceKm != null && (
-                  <span className="pdetail-branch-compact-distance">
-                    (~{formatDistanceLabel(currentSelectedBranch.distanceKm)})
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="pdetail-branch-change-btn"
-                  aria-expanded={showBranchPicker}
-                  onClick={() => setShowBranchPicker((prev) => !prev)}
-                >
-                  {showBranchPicker ? 'Thu gọn' : 'Đổi chi nhánh'}
-                  {showBranchPicker ? (
-                    <ChevronUp size={13} style={{ verticalAlign: 'middle', marginLeft: 2 }} />
-                  ) : (
-                    <ChevronDown size={13} style={{ verticalAlign: 'middle', marginLeft: 2 }} />
-                  )}
-                </button>
-              </div>
-
-              {showBranchPicker && (
-                <div className="pdetail-branch-expanded">
-                  <div className="pdetail-branch-expanded-header">
-                    <label htmlFor="pdetail-branch-select" className="pdetail-branch-label">
-                      <MapPin size={14} color="#C5A880" />
-                      <span>Chọn chi nhánh ({sortedBranches.length})</span>
-                    </label>
-                    {userLoc?.shortCity && sortedBranches.length > 1 && (
-                      <span className="pdetail-branch-distance-pill">
-                        <Navigation size={11} />
-                        Gần {userLoc.shortCity}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="pdetail-branch-select-wrap">
-                    <select
-                      id="pdetail-branch-select"
-                      value={selectedBranchId || ''}
-                      onChange={(e) => setSelectedBranchId(e.target.value)}
-                    >
-                      {sortedBranches.map((b) => {
-                        const distText =
-                          b.distanceKm != null ? ` (~${formatDistanceLabel(b.distanceKm)})` : '';
-                        const bQty = isCheckingAvailability
-                          ? '...'
-                          : variantStock(b, matchedVariant?._id) ?? 'chưa xác định';
-                        return (
-                          <option
-                            key={b.locationId || b.name}
-                            value={String(b.locationId || b.name)}
-                          >
-                            {b.name} — Còn {bQty} cái{distText}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <ChevronDown size={14} className="pdetail-branch-select-icon" />
-                  </div>
-
-                  {currentSelectedBranch && (
-                    <div className="pdetail-branch-detail-card">
-                      <div className="pdetail-branch-detail-card-header">
-                        <strong className="pdetail-branch-detail-card-name">
-                          {currentSelectedBranch.name}
-                        </strong>
-                      </div>
-                      <div className="pdetail-branch-detail-card-address">
-                        <MapPin size={13} />
-                        <span>{currentSelectedBranch.address || 'Địa chỉ đang cập nhật'}</span>
-                      </div>
-                      <div className="pdetail-branch-detail-footer">
-                        {currentSelectedBranch.distanceKm != null && (
-                          <span className="pdetail-branch-detail-card-distance">
-                            <Navigation size={12} />
-                            Cách bạn {formatDistanceLabel(currentSelectedBranch.distanceKm)}
-                          </span>
-                        )}
-                        <Link
-                          to={`/shops?productId=${encodeURIComponent(product._id || '')}&variantId=${encodeURIComponent(matchedVariant?._id || '')}${isRental ? `&startDate=${encodeURIComponent(startDate)}&dueDate=${encodeURIComponent(dueDate)}` : ''}`}
-                          className="pdetail-branch-map-link"
-                        >
-                          Xem bản đồ chi nhánh
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Step 4: Rental Dates (only in rental mode) */}
           {isRental && (
@@ -1580,7 +1398,7 @@ export default function ProductDetailPage() {
             </div>
           )}
 
-          {/* Quantity (Always visible - Rule 3) + Single Authoritative Availability Status (Rule 2) */}
+          {/* Quantity is independent of stock; check fulfillment at checkout. */}
           <div className="pdetail-qty-date-container">
             <div className="pdetail-qty-date-row">
               <div className="pdetail-stepper-wrap">
@@ -1589,7 +1407,7 @@ export default function ProductDetailPage() {
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={!Number.isSafeInteger(quantity) || quantity <= 1 || (!isRental && isCheckingAvailability)}
+                    disabled={!Number.isSafeInteger(quantity) || quantity <= 1}
                     onClick={() => {
                       const next = Math.max(1, quantity - 1);
                       setQuantity(next);
@@ -1600,40 +1418,28 @@ export default function ProductDetailPage() {
                   >
                     -
                   </button>
-                  {isRental ? (
-                    <input
-                      className="pdetail-stepper-value pdetail-stepper-value--input"
-                      aria-label="Số lượng thuê"
-                      type="text"
-                      inputMode="numeric"
-                      value={quantityDraft}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setQuantityDraft(value);
-                        const parsed = /^\d+$/.test(value) ? Number(value) : NaN;
-                        const valid = Number.isSafeInteger(parsed) && parsed >= 1;
-                        setQuantityError(valid ? '' : 'Số lượng phải là số nguyên dương trong giới hạn an toàn.');
-                        setQuantity(valid ? parsed : NaN);
-                      }}
-                    />
-                  ) : <span className="pdetail-stepper-value">{quantity}</span>}
+                  <input
+                    className="pdetail-stepper-value pdetail-stepper-value--input"
+                    aria-label={isRental ? 'Số lượng thuê' : 'Số lượng mua'}
+                    type="text"
+                    inputMode="numeric"
+                    value={quantityDraft}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setQuantityDraft(value);
+                      const parsed = /^\d+$/.test(value) ? Number(value) : NaN;
+                      const valid = Number.isSafeInteger(parsed) && parsed >= 1;
+                      setQuantityError(valid ? '' : 'Số lượng phải là số nguyên dương trong giới hạn an toàn.');
+                      setQuantity(valid ? parsed : NaN);
+                    }}
+                  />
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={isRental ? (!Number.isSafeInteger(quantity) || quantity >= Number.MAX_SAFE_INTEGER) : (
-                      isCheckingAvailability || isOutOfStock || quantity >= Math.min(99, availableStock ?? 0)
-                    )}
+                    disabled={!Number.isSafeInteger(quantity) || quantity >= (isRental ? Number.MAX_SAFE_INTEGER : MAX_SALE_UNITS)}
                     onClick={() => {
-                      if (isRental) {
-                        if (Number.isSafeInteger(quantity) && quantity < Number.MAX_SAFE_INTEGER) {
-                          const next = quantity + 1;
-                          setQuantityDraft(String(next));
-                          setQuantity(next);
-                          setQuantityError('');
-                        }
-                      } else {
-                        setQuantity((current) => Math.min(99, availableStock ?? 1, current + 1));
-                      }
+                      setQuantity(quantity + 1);
+                      setQuantityError('');
                     }}
                     aria-label="Tăng số lượng"
                   >
@@ -1643,126 +1449,15 @@ export default function ProductDetailPage() {
               </div>
 
               {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
+              {!isRental && quantity > MAX_SALE_UNITS && <p className="pdetail-calculation-error" role="alert">{SALE_LIMIT_MESSAGE}</p>}
               {quantityError && <p className="pdetail-calculation-error" role="alert">{quantityError}</p>}
-              {!isRental && (isCheckingAvailability ? (
-                <div className="pdetail-checking-overlay" role="status" aria-live="polite">
-                  <Loader2 size={14} />
-                  <span>Đang kiểm tra lịch trống...</span>
-                </div>
-              ) : (
-                <div
-                  className={`pdetail-stock-indicator ${isOutOfStock || availabilityError ? 'out-of-stock' : ''
-                    }`}
-                >
-                  <span
-                    className={`pdetail-stock-dot ${isOutOfStock || availabilityError ? 'out-of-stock' : ''
-                      }`}
-                  />
-                  <span>
-                    {availabilityError
-                      ? 'Không kiểm tra được tồn kho'
-                      : availableStock === null
-                        ? 'Chưa xác định tồn kho'
-                        : !isOutOfStock
-                          ? systemStock
-                            ? `Còn ${branchStock || 0} tại ${currentSelectedBranch?.name || 'chi nhánh'} · ${availableStock} trên toàn hệ thống`
-                            : `Còn hàng (${availableStock} sản phẩm)`
-                          : 'Hết hàng'}
-                  </span>
-                </div>
-              ))}
-
               {!isRental && (
                 <div className="pdetail-shipping-badge">
                   <Truck size={14} />
-                  <span>Giao hàng toàn quốc (1 - 3 ngày)</span>
+                  <span>Miễn phí giao hàng. Chi nhánh tiếp nhận được xác định khi kiểm tra đơn.</span>
                 </div>
               )}
             </div>
-
-            {!isRental && availabilityError && (
-              <div className="pdetail-availability-warning" role="alert">
-                <AlertTriangle size={15} />
-                <div className="pdetail-availability-warning-body">
-                  <span>{availabilityError}</span>
-                  <button
-                    type="button"
-                    className="pdetail-branch-alt-btn"
-                    onClick={handleRetryAvailability}
-                    style={{ alignSelf: 'flex-start' }}
-                  >
-                    Kiểm tra lại
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Rule 1: Warn & suggest alternatives when selected branch is OOS — NEVER silently switch */}
-            {!isCheckingAvailability &&
-              !availabilityError &&
-              (!isRental || dateRangeStatus.isValid) &&
-              matchedVariant &&
-              currentSelectedBranch &&
-              isOutOfStock && (
-                <div className="pdetail-availability-warning" role="alert">
-                  <AlertTriangle size={15} />
-                  <div className="pdetail-availability-warning-body">
-                    <span>
-                      Chi nhánh <strong>{currentSelectedBranch.name}</strong> hiện hết hàng cho{' '}
-                      {isRental ? 'khoảng ngày và ' : ''}lựa chọn này.
-                    </span>
-                    {alternativeBranches.length > 0 ? (
-                      <div className="pdetail-branch-alt-list">
-                        {alternativeBranches.slice(0, 3).map((b) => {
-                          const qty = variantStock(b, matchedVariant._id);
-                          const dist =
-                            b.distanceKm != null ? ` (~${formatDistanceLabel(b.distanceKm)})` : '';
-                          return (
-                            <div key={b.locationId || b.name} className="pdetail-branch-alt-item">
-                              <span>
-                                <strong>{b.name}</strong>
-                                {dist} — Còn {qty} sản phẩm
-                              </span>
-                              <button
-                                type="button"
-                                className="pdetail-branch-alt-btn"
-                                onClick={() => setSelectedBranchId(String(b.locationId || b.name))}
-                              >
-                                Chọn chi nhánh này
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span>
-                        {isRental
-                          ? 'Gợi ý: Bạn có thể thử chọn khoảng ngày thuê khác hoặc đổi size/màu khác.'
-                          : 'Gợi ý: Bạn có thể thử chọn size hoặc màu khác.'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {!isCheckingAvailability && !isOutOfStock && !isQtyExceedingStock && needsConsolidation && (
-              <div className="pdetail-availability-warning" role="status">
-                <Truck size={15} />
-                <span>
-                  Chi nhánh chỉ còn {branchStock || 0} sản phẩm, phần còn lại sẽ được gom từ nơi khác nên đơn có thể giao
-                  muộn 1–2 ngày.{isRental ? ' Ngày nhận đồ phải cách hôm nay ít nhất 3 ngày.' : ''}
-                </span>
-              </div>
-            )}
-
-            {isQtyExceedingStock && (
-              <div className="pdetail-availability-warning" role="alert">
-                <AlertTriangle size={15} />
-                <span>
-                  Số lượng bạn chọn ({quantity}) vượt quá số lượng khả dụng ({availableStock}). Vui lòng giảm số lượng để tiếp tục.
-                </span>
-              </div>
-            )}
           </div>
 
           {/* Step 5: Clear Summary & Action Buttons */}
@@ -1819,19 +1514,9 @@ export default function ProductDetailPage() {
               className={`pdetail-btn-rent-now ${!canAdd ? 'pdetail-cta-disabled' : ''}`}
               onClick={handleRentNow}
               disabled={!canAdd}
-              title={
-                !isRental && isCheckingAvailability
-                  ? 'Đang kiểm tra lịch trống'
-                  : isOutOfStock
-                    ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
-                    : !matchedVariant
-                      ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
-                      : ''
-              }
+              title={!matchedVariant ? 'Vui lòng chọn kích thước và màu sắc khả dụng' : ''}
             >
-              {!isRental && isCheckingAvailability ? (
-                <Loader2 size={16} className="pdetail-loading-spinner" style={{ margin: 0, color: '#fff' }} />
-              ) : isRental ? (
+              {isRental ? (
                 <Sparkles size={16} />
               ) : (
                 <ShoppingBag size={16} />
@@ -1845,15 +1530,7 @@ export default function ProductDetailPage() {
               className={`pdetail-btn-add-cart ${!canAdd ? 'pdetail-cta-disabled' : ''}`}
               onClick={handleAddToCart}
               disabled={!canAdd}
-              title={
-                !isRental && isCheckingAvailability
-                  ? 'Đang kiểm tra lịch trống'
-                  : isOutOfStock
-                    ? 'Sản phẩm hiện đang hết hàng tại chi nhánh này'
-                    : !matchedVariant
-                      ? 'Vui lòng chọn kích thước và màu sắc khả dụng'
-                      : ''
-              }
+              title={!matchedVariant ? 'Vui lòng chọn kích thước và màu sắc khả dụng' : ''}
             >
               <ShoppingCart size={16} />
               <span>Thêm vào giỏ hàng</span>
@@ -1939,7 +1616,7 @@ export default function ProductDetailPage() {
                       <Check size={12} />
                     </span>
                     <span>
-                      <strong>Màu sắc:</strong> {colorOptions.map((c) => c.name || 'Mặc định').join(', ')}
+                      <strong>Màu sắc:</strong> {colorOptions.map(color => color || 'Mặc định').join(', ')}
                     </span>
                   </li>
                 )}
@@ -2374,7 +2051,7 @@ export default function ProductDetailPage() {
                       <div className="pdetail-ai-result-label">KÍCH CỠ GỢI Ý CHO BẠN</div>
                       <div className="pdetail-ai-result-size">SIZE {aiSuggestedSize}</div>
                       <div className="pdetail-ai-result-note">
-                        {sizeOptions.some((s) => s.name === aiSuggestedSize)
+                        {sizeOptions.includes(aiSuggestedSize)
                           ? `Đã chọn Size ${aiSuggestedSize} cho màu ${selectedColor || 'hiện tại'}.`
                           : `Màu ${selectedColor || 'hiện tại'} không có sẵn Size ${aiSuggestedSize}.`}
                       </div>
@@ -2398,9 +2075,7 @@ export default function ProductDetailPage() {
       >
         <div className="pdetail-mobile-bottom-price">
           <span className="pdetail-mobile-bottom-price-main">
-            {!isRental && isCheckingAvailability
-              ? 'Đang kiểm tra...'
-              : matchedVariant
+            {matchedVariant
                 ? formatVND(subtotalAmount)
                 : 'Chọn kích thước'}
           </span>

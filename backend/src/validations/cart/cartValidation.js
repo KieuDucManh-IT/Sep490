@@ -8,7 +8,7 @@ const price = z.number().finite().min(0).optional();
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-027 */
 export const cartValidateSaleItemSchema = z.object({
   ...base,
-  quantity: z.number().int().min(1).max(99),
+  quantity: z.number().int().min(1).max(500),
   clientSalePrice: price,
 });
 
@@ -32,4 +32,5 @@ export const validateCartSchema = z.object({
   rentalItems: z.array(cartValidateRentalItemSchema).max(50).default([]),
   saleItems: z.array(cartValidateSaleItemSchema).max(50).default([]),
 }).refine((v) => v.rentalItems.length + v.saleItems.length > 0, 'Giỏ hàng phải có ít nhất 1 sản phẩm.')
-  .refine((v) => v.rentalItems.length + v.saleItems.length <= 50, 'Giỏ hàng tối đa 50 dòng.');
+  .refine((v) => v.rentalItems.length + v.saleItems.length <= 50, 'Giỏ hàng tối đa 50 dòng.')
+  .refine((v) => v.saleItems.reduce((sum, row) => sum + row.quantity, 0) <= 500, 'Một đơn mua tối đa 500 sản phẩm.');

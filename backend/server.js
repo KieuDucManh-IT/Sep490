@@ -99,7 +99,7 @@ app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 app.use(cookieParser());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.post(
-  "/api/webhooks/payos",
+  "",
   asyncRoute(payosWebhook)
 );
 app.post(

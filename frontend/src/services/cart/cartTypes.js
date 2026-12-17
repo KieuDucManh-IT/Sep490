@@ -7,8 +7,10 @@
  */
 
 export const MAX_CART_ITEMS = 50;
-export const MAX_SALE_UNITS = 500;
+export const MAX_SALE_UNITS = 1000;
 export const SALE_LIMIT_MESSAGE = `Số lượng mua tối đa ${MAX_SALE_UNITS} sản phẩm cho một đơn.`;
+export const MAX_RENTAL_UNITS = 1000;
+export const RENTAL_LIMIT_MESSAGE = `Số lượng thuê tối đa ${MAX_RENTAL_UNITS} sản phẩm cho một đơn.`;
 export const MAX_RENTAL_DAYS = 30;
 export const MIN_RENTAL_DAYS = 1;
 export const CART_STORAGE_KEY = 'vestora_cart_state';
@@ -19,6 +21,8 @@ export const ORDER_TYPES = {
 };
 export const saleUnitCount = items => items.reduce((sum, item) =>
   item.orderType === ORDER_TYPES.SALE ? sum + item.quantity : sum, 0);
+export const rentalUnitCount = items => items.reduce((sum, item) =>
+  item.orderType === ORDER_TYPES.RENTAL ? sum + item.quantity : sum, 0);
 
 export const CART_ERROR_CODES = {
   ERR_CART_CAPACITY: 'ERR_CART_CAPACITY',

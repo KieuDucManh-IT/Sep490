@@ -49,7 +49,7 @@ import productService from '../../services/productService';
 import chatApi from '../../services/chatApi';
 import { useAuth } from '../../context/AuthContext';
 import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
-import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE } from '../../services/cart/cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, MAX_RENTAL_UNITS, RENTAL_LIMIT_MESSAGE } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
 import { calculateHaversineDistanceKm } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
@@ -752,7 +752,7 @@ export default function ProductDetailPage() {
   const canAdd = Boolean(
     matchedVariant && hasValidPrice && selectedTotals.ok === true &&
     Number.isSafeInteger(quantity) && quantity >= 1 &&
-    (isRental ? dateRangeStatus.isValid : quantity <= MAX_SALE_UNITS)
+    (isRental ? (dateRangeStatus.isValid && quantity <= MAX_RENTAL_UNITS) : quantity <= MAX_SALE_UNITS)
   );
   // Add to cart
   const handleAddToCart = () => {
@@ -1428,15 +1428,22 @@ export default function ProductDetailPage() {
                       const value = event.target.value;
                       setQuantityDraft(value);
                       const parsed = /^\d+$/.test(value) ? Number(value) : NaN;
-                      const valid = Number.isSafeInteger(parsed) && parsed >= 1;
-                      setQuantityError(valid ? '' : 'Số lượng phải là số nguyên dương trong giới hạn an toàn.');
+                      const maxUnits = isRental ? MAX_RENTAL_UNITS : MAX_SALE_UNITS;
+                      const valid = Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= maxUnits;
+                      setQuantityError(
+                        !Number.isSafeInteger(parsed) || parsed < 1
+                          ? 'Số lượng phải là số nguyên dương trong giới hạn an toàn.'
+                          : parsed > maxUnits
+                            ? (isRental ? RENTAL_LIMIT_MESSAGE : SALE_LIMIT_MESSAGE)
+                            : ''
+                      );
                       setQuantity(valid ? parsed : NaN);
                     }}
                   />
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={!Number.isSafeInteger(quantity) || quantity >= (isRental ? Number.MAX_SAFE_INTEGER : MAX_SALE_UNITS)}
+                    disabled={!Number.isSafeInteger(quantity) || quantity >= (isRental ? MAX_RENTAL_UNITS : MAX_SALE_UNITS)}
                     onClick={() => {
                       setQuantity(quantity + 1);
                       setQuantityError('');
@@ -1449,6 +1456,7 @@ export default function ProductDetailPage() {
               </div>
 
               {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
+              {isRental && quantity > MAX_RENTAL_UNITS && <p className="pdetail-calculation-error" role="alert">{RENTAL_LIMIT_MESSAGE}</p>}
               {!isRental && quantity > MAX_SALE_UNITS && <p className="pdetail-calculation-error" role="alert">{SALE_LIMIT_MESSAGE}</p>}
               {quantityError && <p className="pdetail-calculation-error" role="alert">{quantityError}</p>}
               {!isRental && (

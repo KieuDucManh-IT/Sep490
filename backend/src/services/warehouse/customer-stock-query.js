@@ -27,7 +27,7 @@ const fallbackRows = async (missing, session) => {
   }));
   const [items, reservations] = await Promise.all([
     groupedQuantities(InventoryItem, pairs,
-      { status: 'available', condition: { $nin: ['damaged', 'unrepairable', 'missing'] } }, 1, session),
+      { status: 'available' }, 1, session),
     groupedQuantities(InventoryReservation, pairs, { status: 'active' }, '$quantity', session),
   ]);
   const counts = new Map(items.map(row => [keyOf(row._id), row.quantity]));

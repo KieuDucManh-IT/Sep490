@@ -23,6 +23,7 @@ import {
 } from './transferForwardService.js';
 import { makeCode } from './shared/codes.js';
 import { isWarehouseManagerOrAdmin, normalizeRole } from './shared/roles.js';
+import { autoAssignTransferItems } from './transferAutoPick.js';
 
 const KINDS = ['all', 'order', 'replenishment'];
 const idOf = (value) => String(value?._id ?? value ?? '');
@@ -340,6 +341,8 @@ const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, it
   if (!skipHold) for (const item of items) {
     await holdSource({ orderId: transfer._id, fromLocationId, variantId: item.variantId, quantity: item.quantity, fromStore }, session);
   }
+  // Kho tổng duyệt luôn nên gán món ngay theo kệ, phần chưa có món trên kệ thì soạn bù sau
+  if (!fromStore && !skipHold) await autoAssignTransferItems(transfer, session);
   return transfer;
 };
 

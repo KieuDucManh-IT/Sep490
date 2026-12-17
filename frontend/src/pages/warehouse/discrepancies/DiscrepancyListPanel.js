@@ -1,7 +1,9 @@
 import React from 'react';
 import { Button } from 'react-bootstrap';
 import { discrepancyVariantLabel } from '../../../components/StockDiscrepancyDetail';
-import { EmptyState, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  EmptyState, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import {
   DISCREPANCY_STATUS_CLASS, DISCREPANCY_STATUS_LABELS, TRANSFER_DIRECTION_LABELS, labelOf,
 } from '../../../constants/warehouseLabels';
@@ -38,10 +40,10 @@ export default function DiscrepancyListPanel({ list, onOpen }) {
           </thead>
           <tbody>
             {list.loading && (
-              <tr className="wm-loading-row"><td colSpan="9">Đang tải phiếu chênh lệch...</td></tr>
+              <TableLoadingRows colSpan={9} />
             )}
             {!list.loading && list.items.map((row) => (
-              <tr key={row._id}>
+              <tr key={row._id} {...clickableRow(() => onOpen(row._id))}>
                 <td><strong>{row.discrepancyCode}</strong></td>
                 <td>{row.transferId?.transferCode || '—'}</td>
                 <td>{labelOf(TRANSFER_DIRECTION_LABELS, row.direction, row.direction)}</td>
@@ -53,7 +55,7 @@ export default function DiscrepancyListPanel({ list, onOpen }) {
                 </td>
                 <td>{formatDateTime(row.createdAt)}</td>
                 <td>
-                  <Button size="sm" variant="outline-secondary" onClick={() => onOpen(row._id)}>Mở phiếu</Button>
+                  <Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => onOpen(row._id))}>Mở phiếu</Button>
                 </td>
               </tr>
             ))}

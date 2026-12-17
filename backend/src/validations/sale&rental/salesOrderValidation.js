@@ -68,8 +68,12 @@ export const createSalesOrderSchema = legacySalesOrderSchema.extend({
   note: z.string().trim().max(500).nullish(),
 });
 
-export const salePreviewSchema = createSalesOrderSchema.omit({ requestKey: true, waitConsent: true })
-  .extend({ locationId: onlineId.optional() });
+export const salePreviewSchema = createSalesOrderSchema.omit({ requestKey: true, waitConsent: true });
+export const saleBranchesSchema = createSalesOrderSchema.pick({ items: true }).extend({
+  area: salePreviewSchema.shape.shippingAddress.pick({
+    latitude: true, longitude: true, provinceId: true, wardCode: true, city: true, ward: true,
+  }).partial().optional(),
+});
 
 export const updateSalesOrderStatusSchema = z.object({
   salesOrderId: objectIdSchema.optional(),

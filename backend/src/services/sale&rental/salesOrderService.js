@@ -2,7 +2,7 @@ import { assertPreparationReady, readCoverage, refreshOrderReadiness, readyPhase
 import { orderInbound } from '../warehouse/rental-deadline-stock.js';
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
-import { normalizeSaleItems, salesRequestFingerprint, resolveSaleCheckout } from './sales-checkout.js';
+import { normalizeSaleItems, salesRequestFingerprint, resolveSaleCheckout, listSaleBranches } from './sales-checkout.js';
 
 import {
   resolveProductPricing,
@@ -54,7 +54,7 @@ import {
 } from '../warehouse/orderStockService.js';
 
 import {
-  createSalesOrderSchema, legacySalesOrderSchema, salesRequestKeySchema, salePreviewSchema,
+  createSalesOrderSchema, legacySalesOrderSchema, salesRequestKeySchema, salePreviewSchema, saleBranchesSchema,
   updateSalesOrderStatusSchema,
 } from '../../validations/sale&rental/salesOrderValidation.js';
 
@@ -77,6 +77,7 @@ import User from '../../models/system/User.js';
 import {
   assertSalesInventoryManager,
   assertSalesInventoryReady,
+  assignSalesItems,
   commitSalesStock,
   isSalesBranchManager,
   selectSalesInventory,
@@ -687,6 +688,13 @@ function validateSaleInput(schema, input) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009 */
+export async function getSaleCheckoutBranches(input) {
+  const payload = validateSaleInput(saleBranchesSchema, input);
+  await calculateSalesOrderPrice(payload.items);
+  return listSaleBranches(payload);
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
 export async function previewSaleCheckout(input) {
   const payload = validateSaleInput(salePreviewSchema, input);
   const price = await calculateSalesOrderPrice(payload.items);
@@ -711,8 +719,7 @@ export async function createSalesOrder(input) {
     if (pricing.totalAmount !== expectedTotalAmount) {
       throw new ServiceError(409, 'Giá đã thay đổi. Vui lòng xác nhận lại tổng tiền.', 'ERR_PRICE_CHANGED');
     }
-    const { branch, level } = await resolveSaleCheckout(payload, session);
-    const saleAssessment = await assessSaleStock({ locationId: branch.locationId, items: normalizeSaleItems(payload.items) }, session);
+    const { branch, level, assessment: saleAssessment } = await resolveSaleCheckout(payload, session);
     const availabilityFingerprint = saleAssessmentFingerprint({ locationId: branch.locationId, plan: saleAssessment.plan, stock: saleAssessment.stock });
     const { order, items } = await writeSale({ customerId, deps: input.deps }, payload, pricing, {
       requestKey, requestFingerprint: fingerprint, locationId: branch.locationId,
@@ -765,8 +772,12 @@ export async function createLegacySalesOrder(input) {
     const result = await writeSale(input, payload, pricing, { locationId,
       orderStatus: plan.needsConsolidation ? 'awaiting_stock' : 'confirmed', confirmedAt: plan.needsConsolidation ? null : new Date(),
       consolidation: { required: plan.needsConsolidation } }, session);
-    if (localLines.length) await InventoryReservation.insertMany(localLines.map(line => ({ ...line, locationId,
-      orderType: 'sale', orderId: result.order._id, reservedAt: new Date(), status: 'active' })), { session });
+    if (localLines.length) {
+      await InventoryReservation.insertMany(localLines.map(line => ({ ...line, locationId,
+        orderType: 'sale', orderId: result.order._id, reservedAt: new Date(), status: 'active' })), { session });
+      const localByVariant = new Map(aggregateLines(localLines).map(line => [String(line.variantId), line.quantity]));
+      await assignSalesItems(result.order, localByVariant, session);
+    }
     if (plan.needsConsolidation) await holdConsolidationSources({ plan, locations, order: result.order, orderType: 'SalesOrder', session });
     return result;
   };

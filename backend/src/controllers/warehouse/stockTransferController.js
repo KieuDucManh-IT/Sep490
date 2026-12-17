@@ -40,6 +40,11 @@ export const saveTransferPick = asyncHandler(async (req, res) => {
   ok(res, data);
 }, errorOptions);
 
+export const swapTransferItem = asyncHandler(async (req, res) => {
+  const data = await transferService.swapTransferItem(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
 export const createTransferRequest = asyncHandler(async (req, res) => {
   const data = await transferService.createTransferRequest(req.body, req.user);
   ok(res, data, 201);

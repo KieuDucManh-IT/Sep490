@@ -11,8 +11,10 @@ import TransferDetailModal from './TransferDetailModal';
 import CreateRequestForm from './CreateRequestForm';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
+import '../../../styles/WarehouseShared.css';
 import '../../../styles/WarehouseUx.css';
 import './transfers.css';
+import useWarehouseScope from '../shared/useWarehouseScope';
 
 const PAGE_TEXT = {
   warehouse: { eyebrow: 'KHO TỔNG / XUẤT KHO', title: 'Yêu cầu và phiếu xuất kho', tab: 'Phiếu xuất kho', path: '/warehousemanager/outbound' },
@@ -32,6 +34,7 @@ const BRANCH_TABS = [
  * - `staff`: nhân viên kho chọn vị trí lấy hàng, soạn và xuất hàng.
  */
 export default function WarehouseTransfersPage({ mode = 'branch' }) {
+  useWarehouseScope();
   const transfers = useTransfers(mode);
   const { isWarehouse, isStaff, scope, selected, context, busy, error, notice, list, query } = transfers;
   const isBranch = !isWarehouse && !isStaff;
@@ -55,14 +58,12 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
 
   return <div className="shop-dashboard-layout">
     {isBranch ? <BranchSidebar /> : <WarehouseSidebar mode={isStaff ? 'staff' : 'manager'} />}
-    <main className={`shop-main-content ${isBranch ? 'wm-branch-transfer-page' : 'wm-stock-control-page'}`}>
+    <main className={`shop-main-content wh-scope ${isBranch ? 'wm-branch-transfer-page' : 'wm-stock-control-page'}`}>
       <PageHeader eyebrow={text.eyebrow} title={text.title} actions={createButton} />
-      <div className="wm-stock-tabs">
-        {isBranch
-          ? BRANCH_TABS.map((tab) => <Link key={tab.scope} className={scope === tab.scope ? 'active' : ''}
-            to={`${text.path}?tab=${tab.scope}`}><ArrowLeftRight size={16} />{tab.label}</Link>)
-          : <Link className="active" to={text.path}><ArrowLeftRight size={16} />{text.tab}</Link>}
-      </div>
+      {isBranch && <div className="wm-stock-tabs">
+        {BRANCH_TABS.map((tab) => <Link key={tab.scope} className={scope === tab.scope ? 'active' : ''}
+          to={`${text.path}?tab=${tab.scope}`}><ArrowLeftRight size={16} />{tab.label}</Link>)}
+      </div>}
       {!selected && !showCreate && error && <div className="wm-error">{error}</div>}
       {!selected && notice && <div className="wm-success">{notice}</div>}
 

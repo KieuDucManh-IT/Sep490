@@ -38,7 +38,7 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
 
   const saleTotals = new Map();
   for (const row of saleItems) saleTotals.set(String(row.variantId), (saleTotals.get(String(row.variantId)) || 0) + row.quantity);
-  // Only the address preview chooses the receiving store. A quote never reserves stock.
+  // Quote the chosen branch without reserving stock or assigning another store.
   const waitLevels = new Map();
   for (const [variantId, quantity] of saleTotals) {
     const network = activeLocations.reduce((sum, loc) => sum + stock(variantId, idOf(loc)), 0);

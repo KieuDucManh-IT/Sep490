@@ -2,6 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { quoteCheckout, submitCheckoutGroups, checkoutFingerprint, pendingCheckout, recoverPendingCheckout,
   retryPendingGroup, buildSalePayload } from '../../services/cart/checkoutFlow';
 import ConsolidationConfirmModal from '../../components/order/ConsolidationConfirmModal';
+import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
 /**
  * Sale Checkout Page — Dedicated Purchase Flow for Vestora
  * Haute Couture design tokens, zero native dialogs, zero emoji, zero axios.
@@ -43,8 +44,8 @@ export default function SaleCheckoutPage() {
   const ownerId = user?._id || user?.id;
   const activeOwner = useRef(ownerId);
   activeOwner.current = ownerId;
-  const [branchOptions, setBranchOptions] = useState([]);
-  const [manualBranch, setManualBranch] = useState('');
+  const [selectedBranch, setSelectedBranch] = useState(null);
+  const locationId = selectedBranch?.locationId;
   const [createdOrders, setCreatedOrders] = useState([]);
   const [confirmation, setConfirmation] = useState(null);
   const { items } = useCartStore();
@@ -85,8 +86,7 @@ export default function SaleCheckoutPage() {
   });
 
   const handleDivisionsChange = useCallback((divisionData) => {
-    setManualBranch('');
-    setBranchOptions([]);
+    setConfirmation(null);
     setShippingAddress((prev) => ({
       ...prev,
       provinceId: divisionData.provinceId,
@@ -107,7 +107,9 @@ export default function SaleCheckoutPage() {
   const [validationError, setValidationError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [successOrder, setSuccessOrder] = useState(null);
-  const formVersion = JSON.stringify([shippingAddress, paymentMethod, note, manualBranch]);
+  const formVersion = JSON.stringify([shippingAddress, paymentMethod, note, locationId]);
+  const { provinceId, city, wardCode, ward } = shippingAddress;
+  const saleArea = { provinceId: Number(provinceId) || null, city, wardCode: String(wardCode || ''), ward };
   const currentForm = useRef(formVersion);
   currentForm.current = formVersion;
 
@@ -146,6 +148,8 @@ export default function SaleCheckoutPage() {
     if (submissionLock.current || submitting) return;
     if (lastOwnerIdRef.current !== ownerId) {
       lastOwnerIdRef.current = ownerId;
+      setSelectedBranch(null);
+      setConfirmation(null);
       touchedFieldsRef.current = { receiverName: false, phone: false };
       seededFieldsRef.current = { receiverName: false, phone: false };
       setShippingAddress((prev) => ({ ...prev, receiverName: '', phone: '' }));
@@ -241,6 +245,11 @@ export default function SaleCheckoutPage() {
       return;
     }
 
+    if (!locationId) {
+      setValidationError('Vui lòng chọn chi nhánh tiếp nhận cho đơn mua.');
+      return;
+    }
+
     submissionLock.current = true;
     setSubmitting(true);
 
@@ -259,14 +268,18 @@ export default function SaleCheckoutPage() {
         return;
       }
       const fingerprint = checkoutFingerprint(saleItems);
-      const quote = await quoteCheckout(saleItems, { allowConsolidation: true });
+      const quote = await quoteCheckout(saleItems, { locationId, allowConsolidation: true });
+      if (quote.rows.some(row => row.errors?.some(error => error.code === 'ERR_BRANCH_UNAVAILABLE'))) {
+        setSelectedBranch(null);
+        throw new Error('Chi nhánh không còn hoạt động. Vui lòng chọn lại.');
+      }
       if (snapshotId() !== fingerprint) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra lại.');
       const applied = useCartStore.getState().applyQuote(quote.rows);
       if (applied && !applied.success) throw new Error(applied.errorMessage);
       if (!quote.valid) throw new Error(quote.errors.join(' '));
       if (quote.changed) throw new Error('Giá đã cập nhật. Vui lòng kiểm tra tổng tiền mới.');
       const group = { orderType: ORDER_TYPES.SALE, items: saleItems, paymentMethod, note: note.trim(),
-        locationId: manualBranch || undefined, shippingAddress: { ...shippingAddress,
+        locationId, shippingAddress: { ...shippingAddress,
           provinceId: Number(shippingAddress.provinceId), districtId: Number(shippingAddress.districtId) || null,
           wardCode: String(shippingAddress.wardCode) }, expectedTotalAmount: grandTotal };
       const { success, data } = await previewSaleCheckout(buildSalePayload(group));
@@ -275,20 +288,11 @@ export default function SaleCheckoutPage() {
         throw new Error('Chưa kiểm tra được khả năng đáp ứng. Vui lòng thử lại.');
       }
       if (snapshotId() !== fingerprint || activeOwner.current !== ownerId || currentForm.current !== formVersion) throw new Error('Thông tin đặt hàng đã thay đổi. Vui lòng kiểm tra lại.');
-      // A different server choice means the previous tie no longer applies.
-      const rerouted = manualBranch && data.locationId !== manualBranch;
-      if (rerouted) {
-        setManualBranch('');
-        setBranchOptions([]);
-      }
-      setConfirmation({ ownerId, formVersion: rerouted
-        ? JSON.stringify([shippingAddress, paymentMethod, note, '']) : formVersion, fingerprint, branchName: data.name,
-        group: { ...group, locationId: data.locationId, waitConsent: data.waitLevel } });
+      if (data.locationId !== locationId) throw new Error('Chi nhánh không khớp với lựa chọn. Vui lòng kiểm tra lại.');
+      setConfirmation({ ownerId, formVersion, fingerprint, branchName: data.name,
+        group: { ...group, waitConsent: data.waitLevel } });
     } catch (err) {
-      if (err.code === 'ERR_BRANCH_SELECTION_REQUIRED') {
-        setBranchOptions(err.data?.details?.branches || []);
-        setManualBranch('');
-      }
+      if (err.code === 'ERR_BRANCH_UNAVAILABLE') setSelectedBranch(null);
       setSubmitError(err.message || 'Đặt mua thất bại. Vui lòng thử lại.');
     } finally {
       submissionLock.current = false;
@@ -634,13 +638,21 @@ export default function SaleCheckoutPage() {
                       <MapPin size={14} style={{ color: '#C5A880' }} />
                       Chi nhánh tiếp nhận
                     </label>
-                    {branchOptions.length > 0 ? (
-                      <select aria-label="Chi nhánh tiếp nhận" value={manualBranch} disabled={submitting}
-                        onChange={event => setManualBranch(event.target.value)}>
-                        <option value="">Chọn chi nhánh tiếp nhận</option>
-                        {branchOptions.map(branch => <option key={branch.locationId} value={branch.locationId}>{branch.name}</option>)}
-                      </select>
-                    ) : <div style={styles.branchBox}>Hệ thống sẽ chọn một chi nhánh cho cả đơn khi bạn kiểm tra địa chỉ.</div>}
+                    {recovery ? <p role="status">Đang chờ kiểm tra đơn đã gửi. Không thể đổi chi nhánh.</p> : (
+                      <CheckoutBranchPicker
+                        key={JSON.stringify([ownerId, saleArea, checkoutFingerprint(saleItems)])}
+                        items={saleItems}
+                        saleArea={saleArea}
+                        selectedBranch={selectedBranch}
+                        disabled={submitting || Boolean(confirmation)}
+                        onBranchChange={branch => {
+                          setSelectedBranch(branch);
+                          setConfirmation(null);
+                          setValidationError('');
+                          setSubmitError('');
+                        }}
+                      />
+                    )}
                   </div>
 
                   {/* Shipping method badge */}
@@ -950,24 +962,6 @@ const styles = {
     background: '#FFFFFF',
     boxSizing: 'border-box',
     transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
-  },
-  branchBox: {
-    background: '#F8F7F4',
-    border: '1px solid #E5E0D8',
-    borderRadius: 10,
-    padding: '10px 14px',
-    fontSize: 13,
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  resolvingBranchBox: {
-    fontSize: 13,
-    color: '#71717A',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    padding: '8px 0',
   },
   shippingBadge: {
     background: '#FAF5EE',

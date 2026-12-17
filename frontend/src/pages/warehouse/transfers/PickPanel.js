@@ -7,6 +7,7 @@ import PickItemsModal from './PickItemsModal';
 import { idOf, itemCodeOf } from './transferHelpers';
 import usePickSuggestion from './usePickSuggestion';
 import PickSuggestionList from './PickSuggestionList';
+import PickChecklist from './PickChecklist';
 
 // Cửa hàng không có kệ nên mỗi dòng có sẵn một ô lấy đủ số được duyệt
 const initialAllocations = (transfer, fromStore) => Object.fromEntries((transfer.items || []).map((line) => {
@@ -22,6 +23,18 @@ const initialAllocations = (transfer, fromStore) => Object.fromEntries((transfer
 /** Ghi nhớ mã hàng theo id để hiển thị gọn danh sách món đã chọn. */
 const codesFromItems = (items = []) => Object.fromEntries(items.map((item) => [idOf(item), itemCodeOf(item)]));
 
+// Mã các món đã gán sẵn (backend populate pickAllocations.itemIds)
+const assignedCodes = (transfer) => codesFromItems((transfer.items || [])
+  .flatMap((line) => (line.pickAllocations || []).flatMap((allocation) => allocation.itemIds || []))
+  .filter((item) => item && typeof item === 'object'));
+
+// Mọi dòng đã duyệt đều đủ món gán sẵn thì chỉ cần lấy theo danh sách
+const fullyAssigned = (transfer) => {
+  const lines = (transfer.items || []).filter((line) => Number(line.quantityApproved) > 0);
+  return lines.length > 0 && lines.every((line) => (line.pickAllocations || [])
+    .reduce((sum, allocation) => sum + Number(allocation.quantity || 0), 0) === Number(line.quantityApproved));
+};
+
 const candidateKey = (lineId, storageId) => `${lineId}:${storageId}`;
 
 /**
@@ -32,13 +45,23 @@ const candidateKey = (lineId, storageId) => `${lineId}:${storageId}`;
  */
 // fromStore: phiếu chi nhánh sang chi nhánh, quản lý chi nhánh lấy hàng tại cửa hàng, không chọn kệ
 // Phiếu gom hàng của đơn được xuất phần đang có kèm lý do
-export default function PickPanel({ transfer, storages = [], fromStore = false, busy, onAction, onError, cancelButton }) {
+export default function PickPanel(props) {
+  const [manual, setManual] = useState(false);
+  // Phiếu đã gán đủ món khi duyệt thì lấy theo danh sách, muốn sửa tay mới mở màn soạn cũ
+  if (!manual && fullyAssigned(props.transfer)) {
+    return <PickChecklist {...props} onManual={() => setManual(true)} />;
+  }
+  return <PickEditor {...props} />;
+}
+
+// Màn soạn tay: phiếu còn dòng chưa đủ món (thiếu hàng trên kệ, đổi món hết món thay) hoặc người dùng muốn sửa
+function PickEditor({ transfer, storages = [], fromStore = false, busy, onAction, onError, cancelButton }) {
   const [allocations, setAllocations] = useState(() => initialAllocations(transfer, fromStore));
   const [partial, setPartial] = useState(false);
   const [reason, setReason] = useState('');
   const canShipPartial = Boolean(transfer.sourceOrderId);
   const [candidates, setCandidates] = useState({});
-  const [codes, setCodes] = useState({});
+  const [codes, setCodes] = useState(() => assignedCodes(transfer));
   const [picker, setPicker] = useState(null);
   const suggestion = usePickSuggestion(transfer._id);
   const [applied, setApplied] = useState(false);
@@ -167,11 +190,11 @@ export default function PickPanel({ transfer, storages = [], fromStore = false, 
           {shelves.map((storage) => <option key={storage._id} value={storage._id}>{storage.code} · {storage.name}</option>)}
         </select>}
         <input aria-label="Số món lấy" type="number" min={partial ? '0' : '1'} value={row.quantity} onChange={(event) => updateRow(line._id, index, { quantity: event.target.value })} />
-        <button className="secondary" type="button" onClick={() => openPicker(line, row, index)}>Đổi món</button>
-        {rows.length > 1 && <button className="danger" type="button" onClick={() => removeRow(line._id, index)}>Xóa</button>}
+        <button className="secondary wm-button-sm" type="button" onClick={() => openPicker(line, row, index)}>Đổi món</button>
+        {rows.length > 1 && <button className="danger wm-button-sm" type="button" onClick={() => removeRow(line._id, index)}>Xóa</button>}
         <div style={{ gridColumn: '1 / -1' }}>{renderRowItems(row)}</div>
       </div>)}
-      {!fromStore && <button className="secondary" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>}
+      {!fromStore && <button className="secondary wm-button-sm" type="button" onClick={() => addRow(line._id)}>+ Thêm kệ</button>}
       <small>Đã phân bổ: {allocated}/{line.quantityApproved} món</small>
     </div>;
   };

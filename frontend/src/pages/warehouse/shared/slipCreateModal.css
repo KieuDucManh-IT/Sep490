@@ -22,3 +22,11 @@
 
 .slip-create-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .slip-create-card .wm-checklist-items { max-height: 240px; min-height: 60px; }
+
+/* Dòng phiếu nhập: tên + nút xóa ở trên, số lượng / giá / thành tiền ở dưới */
+.slip-inbound-line { flex-direction: column; align-items: stretch; gap: 8px; }
+.slip-inbound-line-head { display: flex; align-items: flex-start; gap: 10px; }
+.slip-inbound-line-body { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.slip-inbound-line .slip-inbound-price { width: 150px; }
+.slip-inbound-line .slip-inbound-price .form-control { width: 100px; text-align: right; }
+.slip-inbound-total { flex: 1; min-width: 90px; color: #413a2d; font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; }

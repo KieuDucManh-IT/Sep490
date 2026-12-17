@@ -97,16 +97,20 @@ export const createOrder = async (req, res, next) => {
   }
 };
 
-export const previewCheckout = async (req, res, next) => {
+const checkoutRead = operation => async (req, res, next) => {
   try {
     if (!ensureCustomer(req, res)) return;
-    const data = await salesOrderService.previewSaleCheckout(req.body);
+    res.set('Cache-Control', 'no-store');
+    const data = await operation(req.body);
     return res.status(200).json({ success: true, data });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ success: false, message: error.message, code: error.code, details: error.details });
     return next(error);
   }
 };
+
+export const checkoutBranches = checkoutRead(salesOrderService.getSaleCheckoutBranches);
+export const previewCheckout = checkoutRead(salesOrderService.previewSaleCheckout);
 
 export const getByRequestKey = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;

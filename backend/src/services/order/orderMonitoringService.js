@@ -1155,7 +1155,7 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
   const salePaymentMethod = ['wallet', 'cod'].includes(paymentMethod) ? paymentMethod : 'cod';
 
   // Xác định chi nhánh cửa hàng đang hoạt động (không lấy kho tổng).
-  let locationId = data.locationId || items[0]?.selectedBranch?.locationId;
+  let locationId = online ? data.locationId : data.locationId || items[0]?.selectedBranch?.locationId;
   if (online && !mongoose.Types.ObjectId.isValid(locationId)) throw fail('Vui lòng xác nhận chi nhánh tiếp nhận.', 400);
   if (!locationId || !mongoose.Types.ObjectId.isValid(locationId)) {
     const activeStore = await InventoryLocation.findOne({ type: 'store', status: 'active', isDeleted: { $ne: true } }).lean();

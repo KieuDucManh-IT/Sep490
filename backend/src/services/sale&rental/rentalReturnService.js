@@ -23,6 +23,7 @@ import {
 } from '../shipping/shipmentHelpers.js';
 import {
   returnItems,
+  refillOrderHolds,
   closeReservations,
   releaseReserved,
   aggregateLines,
@@ -772,6 +773,39 @@ export async function getReturnFlow(user, id) {
     );
 
   const isBM = roleKey(user) === 'branchmanager';
+  const canSelectInventory = isBM &&
+    ['draft', 'confirmed'].includes(order.rentalStatus) &&
+    !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus);
+  const canLoadAvailableItems = isBM &&
+    Boolean(order.locationId) &&
+    (canSelectInventory || ['renting', 'overdue', 'partially_returned'].includes(order.rentalStatus));
+
+  const availableByVariant = new Map();
+  if (canLoadAvailableItems) {
+    const variantIds = [
+      ...new Set(progress.details.map(detail => String(detail.rawVariantId)).filter(Boolean)),
+    ];
+    if (variantIds.length) {
+      const availableItems = await InventoryItem.find({
+        locationId: order.locationId?._id || order.locationId,
+        variantId: { $in: variantIds },
+        storageId: null,
+        status: 'available',
+      })
+        .sort({ createdAt: 1 })
+        .select('_id itemCode variantId')
+        .lean();
+
+      for (const item of availableItems) {
+        const key = String(item.variantId);
+        if (!availableByVariant.has(key)) availableByVariant.set(key, []);
+        availableByVariant.get(key).push({
+          itemId: item._id,
+          itemCode: item.itemCode,
+        });
+      }
+    }
+  }
 
   const physicalRows = isBM
     ? await RentalOrderItem.find({
@@ -799,6 +833,7 @@ export async function getReturnFlow(user, id) {
         String(detail.rawVariantId),
       name: detail.variantId?.productId?.name || 'Trang phục',
       quantity: detail.quantity,
+      availableItems: availableByVariant.get(String(detail.rawVariantId)) || [],
     }))
     : [];
 
@@ -872,9 +907,7 @@ export async function getReturnFlow(user, id) {
     physicalDetails,
     inventoryReady,
     inventoryError,
-    canSelectInventory: isBM &&
-      ['draft', 'confirmed'].includes(order.rentalStatus) &&
-      !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus),
+    canSelectInventory,
     totalRemainingQuantity:
       progress.totalRemainingQuantity,
 
@@ -1757,6 +1790,14 @@ export async function completeSimulatedReturn(
       })),
       session
     );
+
+    // Món trả tốt về available: giữ ngay cho đơn thuê đang chờ ở chi nhánh để không bị bán mất (TASK-032 B5)
+    await refillOrderHolds({
+      locationId: order.locationId,
+      variantIds: entries
+        .filter(entry => entry.inspectionResult === 'ok')
+        .map(entry => entry.item.variantId),
+    }, session);
 
     await RentalReturnDetail.insertMany(
       entries.map(entry => ({

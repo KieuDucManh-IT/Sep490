@@ -3,6 +3,7 @@ import { Alert, Modal } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
+import { StatusBadge } from '../../../components/warehouse';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
 import { INBOUND_STATUS_LABELS, formatVariantName, labelOf } from '../../../constants/warehouseLabels';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
@@ -37,12 +38,12 @@ const waitingDispatch = (transfer) => isReplenishmentRequest(transfer)
 function guidanceFor(mode, transfer, outgoing) {
   const { status } = transfer;
   if (outgoing && status === 'requested') return 'Kiểm hàng tại cửa hàng, nhập số giao được từng dòng rồi xác nhận. Giao ít hơn hoặc từ chối thì ghi lý do để kho tổng điều phối lại.';
-  if (outgoing && status === 'approved') return 'Lấy hàng tại cửa hàng cho chi nhánh nhận, lưu phân bổ rồi xác nhận xuất.';
+  if (outgoing && status === 'approved') return 'Món đã được giữ sẵn khi duyệt: lấy theo danh sách, tích đủ rồi xác nhận, sau đó xuất.';
   if (outgoing && status === 'preparing') return 'Kiểm lại hàng đã soạn rồi xác nhận xuất sang chi nhánh nhận.';
   if (outgoing) return '';
   if (mode === 'warehouse' && waitingDispatch(transfer)) return 'Bấm "Điều phối" để chia yêu cầu cho kho tổng, chi nhánh khác hoặc nhập NCC.';
   if (mode === 'branch' && waitingDispatch(transfer)) return 'Yêu cầu đang chờ kho tổng điều phối nơi lấy hàng.';
-  if (mode === 'staff' && status === 'approved') return 'Bấm "Lấy theo gợi ý" để điền sẵn kệ và món, sửa nếu cần rồi lưu phân bổ.';
+  if (mode === 'staff' && status === 'approved') return 'Món đã được giữ sẵn theo kệ: đi lấy theo danh sách, tích đủ rồi xác nhận. Dòng còn thiếu thì soạn bù bằng "Lấy theo gợi ý".';
   if (mode === 'staff' && status === 'preparing') return 'Rà soát phân bổ trước khi xác nhận xuất hàng khỏi kho tổng.';
   if (mode === 'branch' && RECEIVING_STATUSES.includes(status)) return 'Mặc định mọi món đã xuất là Đạt; chỉ đánh dấu món cần xử lý hoặc mất rồi xác nhận.';
   return '';
@@ -97,7 +98,7 @@ function ReceiptReminder({ transfer }) {
   });
   return <Alert variant="warning" className="py-2 d-flex flex-wrap gap-2 align-items-center">
     Chưa tạo phiếu nhập cho {total} món ({lines.map((line) => formatVariantName(line.variant)).join(', ')}).
-    <button type="button" className="secondary" onClick={openForm}>Tạo tiếp</button>
+    <button type="button" className="secondary wm-button-sm" onClick={openForm}>Tạo tiếp</button>
   </Alert>;
 }
 
@@ -115,6 +116,34 @@ function AssignStaffControl({ transfer, staff, busy, onAction }) {
     </select>
     <button type="button" disabled={busy || !staffId} onClick={assign}>Giao nhân viên</button>
   </div>;
+}
+
+// Dòng phụ dưới tiêu đề: người tạo, nhân viên soạn, phiếu liên quan
+function headerFacts(transfer) {
+  const facts = [`Người tạo: ${transfer.createdBy?.FullName || '—'}`];
+  if (transfer.assignedStaffId && (transfer.sourceOrderId || transfer.childKind)) {
+    facts.push(`Nhân viên soạn: ${transfer.assignedStaffId.FullName || '—'}`);
+  }
+  if (transfer.sourceOrderId) facts.push(`Gom cho đơn ${transfer.sourceOrderId.orderCode || ''}`);
+  if (transfer.parentTransferId) {
+    const kind = transfer.childKind === 'dispatch' ? 'Phiếu con của' : 'Chuyển tiếp từ';
+    facts.push(`${kind} ${transfer.parentTransferId.transferCode}`);
+  }
+  return facts;
+}
+
+// Các cảnh báo gộp vào một khung vàng ở đầu thân cửa sổ
+function warningsOf(transfer) {
+  const warnings = [];
+  if (transfer.dispatch?.redispatch) {
+    warnings.push(`Điều phối lại${transfer.dispatch.redispatchReason ? `: ${transfer.dispatch.redispatchReason}` : ''}`);
+  }
+  if (transfer.shortShipReason) warnings.push(`Xuất thiếu: ${transfer.shortShipReason}`);
+  if (transfer.sourceDecisionReason) {
+    const label = transfer.status === 'rejected' ? 'Chi nhánh lấy từ chối' : 'Chi nhánh lấy giảm số';
+    warnings.push(`${label}: ${transfer.sourceDecisionReason}`);
+  }
+  return warnings;
 }
 
 /** Chi tiết một phiếu điều chuyển kèm panel thao tác theo vai trò. */
@@ -137,30 +166,21 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
   // Panel mount lại khi phiếu được tải lại để lấy số liệu mới nhất từ server.
   const panelKey = `${transfer._id}:${status}:${transfer.updatedAt || ''}`;
   const panelProps = { transfer, busy, onAction, onError, cancelButton };
+  const warnings = warningsOf(transfer);
 
   return <Modal show onHide={onHide} size="xl" centered scrollable dialogClassName="wm-transfer-modal">
     <Modal.Header closeButton>
       <div className="wm-stock-detail-heading mb-0">
         <div>
-          <small>{transfer.transferCode} · {transferStatusLabel(transfer)}
-            {transfer.hasDiscrepancy && <span className="wm-status-badge status-cancelled ms-2">Có chênh lệch</span>}</small>
-          <Modal.Title as="h2">{locationName(transfer.toLocationId)}</Modal.Title>
-          <p>{request ? 'Yêu cầu bổ sung' : `Kho xuất: ${locationName(transfer.fromLocationId)}`}
-            {' · '}Người tạo: {transfer.createdBy?.FullName || '—'}</p>
-          {transfer.parentTransferId && <p className="mb-0">
-            {transfer.childKind === 'dispatch' ? 'Phiếu con của yêu cầu' : 'Chuyển tiếp từ'} {transfer.parentTransferId.transferCode}
-          </p>}
-          {transfer.sourceOrderId && <p className="mb-0">Gom cho đơn {transfer.sourceOrderId.orderCode || ''}</p>}
-          {transfer.assignedStaffId && (transfer.sourceOrderId || transfer.childKind) && <p className="mb-0">
-            Nhân viên soạn: {transfer.assignedStaffId.FullName || '—'}
-          </p>}
-          {transfer.dispatch?.redispatch && <p className="mb-0 text-danger">
-            Điều phối lại{transfer.dispatch.redispatchReason ? ` · ${transfer.dispatch.redispatchReason}` : ''}
-          </p>}
-          {transfer.shortShipReason && <p className="mb-0 text-danger">Xuất thiếu: {transfer.shortShipReason}</p>}
-          {transfer.sourceDecisionReason && <p className="mb-0 text-danger">
-            {status === 'rejected' ? 'Chi nhánh lấy từ chối' : 'Chi nhánh lấy giảm số'}: {transfer.sourceDecisionReason}
-          </p>}
+          <Modal.Title as="h2" className="d-flex flex-wrap align-items-center gap-2">
+            {transfer.transferCode}
+            <StatusBadge status={status} labels={{ [status]: transferStatusLabel(transfer) }} fallback={status} />
+            {transfer.hasDiscrepancy && <span className="wm-status-badge status-cancelled">Có chênh lệch</span>}
+          </Modal.Title>
+          <p className="mb-0">{request
+            ? `Yêu cầu bổ sung cho ${locationName(transfer.toLocationId)}`
+            : `${locationName(transfer.fromLocationId)} → ${locationName(transfer.toLocationId)}`}</p>
+          <small className="text-muted">{headerFacts(transfer).join(' · ')}</small>
         </div>
       </div>
     </Modal.Header>
@@ -168,6 +188,9 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
       {error && <Alert variant="danger" className="py-2">{error}</Alert>}
       {notice && <Alert variant="success" className="py-2">{notice}</Alert>}
       <WarehouseWorkflowProgress flow={request && transfer.isRequest ? 'request' : 'transfer'} status={status} />
+      {warnings.length > 0 && <Alert variant="warning" className="py-2">
+        {warnings.map((text) => <div key={text}>{text}</div>)}
+      </Alert>}
       <WarehouseCancelledNote slip={transfer} />
       <LinkedDocuments transfer={transfer} />
       {mode === 'warehouse' && <ReceiptReminder transfer={transfer} />}

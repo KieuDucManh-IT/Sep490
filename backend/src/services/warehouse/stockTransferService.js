@@ -19,10 +19,12 @@ import { recordStockMovement } from './inventoryLedgerService.js';
 import { openTransferDiscrepancies } from './stockDiscrepancyService.js';
 import { adjustOrderReservation, moveItem, moveItems } from './itemStateService.js';
 import { getBalances, sumAvailable } from './balanceQueryService.js';
+import { refillOrderHolds } from './orderStockService.js';
 import { buildPickSuggestion } from './pickSuggestionRules.js';
+import { SWAP_REASONS, swapPickedItem, autoAssignTransferItems } from './transferAutoPick.js';
 import {
-  isDispatchedSource, notifyConsolidationProgress, notifyWarehouseManagers, onOrderTransferCompleted,
-  reconcileReceiptHolds,
+  branchManagerOf, isDispatchedSource, notify, notifyConsolidationProgress, notifyWarehouseManagers,
+  onOrderTransferCompleted, reconcileReceiptHolds,
 } from './orderConsolidationService.js';
 import { notifyRedispatch, reopenDispatch, supplierLinesOf } from './consolidationDispatchService.js';
 import {
@@ -96,6 +98,9 @@ const findDetails = (transferIds) => StockTransferDetail.find({ transferId: { $i
   })
   .populate('fromStorageId', 'code name type')
   .populate('itemIds', 'itemCode serialNumber status')
+  // Danh sách lấy hàng hiện mã món và mã kệ
+  .populate('pickAllocations.itemIds', 'itemCode serialNumber status')
+  .populate('pickAllocations.storageId', 'code name')
   .populate('discrepancyId', 'discrepancyCode status quantityMissing quantityResolved');
 
 const centralWarehouse = () => getCentralWarehouse(null, {
@@ -540,6 +545,7 @@ export const decideSourceTransfer = async (transferId, payload, user) => {
       transfer.sourceDecidedAt = now;
       transfer.sourceDecisionReason = data.reason;
       await transfer.save({ session });
+      if (anyApproved) await autoAssignTransferItems(transfer, session, { strict: true });
       if (reduced) reopened = await reopenAfterCut({ transfer, details, excluded, reason: data.reason }, session);
     });
   } finally {
@@ -800,9 +806,64 @@ export const saveTransferPick = async (transferId, payload, user) => {
   return getStockTransfer(transferId, user);
 };
 
+// Đổi một món trong danh sách lấy hàng (không tìm thấy / hỏng), món cũ chuyển sang chờ kiểm
+// Không gửi newItemId thì hệ thống tự chọn món khác cùng mẫu, ưu tiên cùng kệ
+export const swapTransferItem = async (transferId, payload, user) => {
+  if (!mongoose.isValidObjectId(transferId)) throw appError('Mã phiếu điều chuyển không hợp lệ.');
+  const { detailId, itemId, newItemId } = payload || {};
+  const reason = payload?.reason;
+  const note = String(payload?.note || '').trim().slice(0, 500);
+  if (!mongoose.isValidObjectId(detailId) || !mongoose.isValidObjectId(itemId)) {
+    throw appError('Thiếu dòng hàng hoặc món cần đổi.');
+  }
+  if (newItemId && !mongoose.isValidObjectId(newItemId)) throw appError('Món thay thế không hợp lệ.');
+  if (!SWAP_REASONS.includes(reason)) throw appError('Chọn lý do đổi món: không tìm thấy hoặc món hỏng.');
+  const session = await mongoose.startSession();
+  let transfer = null;
+  let result = null;
+  try {
+    await session.withTransaction(async () => {
+      transfer = await StockTransfer.findOne({ _id: transferId, ...NOT_RETURN, status: { $in: PICKABLE_STATUSES } })
+        .session(session);
+      if (!transfer) throw appError('Phiếu không còn ở bước lấy hàng.', 409);
+      await assertCanPickTransfer(transfer, user, 'Bạn không có quyền đổi món của phiếu này.');
+      const detail = await StockTransferDetail.findOne({ _id: detailId, transferId }).session(session);
+      if (!detail) throw appError('Không tìm thấy dòng hàng.', 404);
+      result = await swapPickedItem({ transfer, detail, itemId, reason, newItemId }, session);
+      const label = reason === 'damaged' ? 'hỏng' : 'không tìm thấy';
+      const replaced = result.newItem ? `, thay bằng ${result.newItem.itemCode}` : ', chưa có món thay';
+      transfer.note = appendNote(transfer.note, 'Đổi món', `${result.oldItem.itemCode} ${label}${replaced}${note ? ` (${note})` : ''}`);
+      // Thiếu món thì phiếu quay về chờ soạn để soạn bù trước khi xuất
+      if (!result.newItem) transfer.status = TRANSFER_STATUS.APPROVED;
+      await transfer.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  await notifySwap(transfer, result);
+  return getStockTransfer(transferId, user);
+};
+
+// Báo người quản lý nơi lấy kiểm lại món vừa bị đổi ra
+const notifySwap = async (transfer, result) => {
+  const label = result.reason === 'damaged' ? 'bị hỏng' : 'không tìm thấy';
+  const payload = {
+    title: 'Món bị đổi ra khi lấy hàng',
+    message: `Phiếu ${transfer.transferCode}: món ${result.oldItem.itemCode} ${label}, đã chuyển sang chờ kiểm. Vui lòng kiểm tra và xử lý món này.`,
+    referenceType: 'StockTransfer',
+    referenceId: transfer._id,
+  };
+  if (transfer.direction === 'branch_to_branch') {
+    await notify({ ...payload, userId: await branchManagerOf(transfer.fromLocationId) });
+  } else {
+    await notifyWarehouseManagers(payload);
+  }
+};
+
 // Xuất kho
 
 // Chuyển món đã soạn (reserved) sang đang vận chuyển và bỏ giữ món
+// Chỉ nhận món đang giữ cho chính phiếu này; món chưa có heldBy là dữ liệu cũ trước khi backfill
 // Phiếu soạn trước khi có giữ món thì món còn available, vẫn xuất được để chạy hết dữ liệu cũ
 const moveShippedItemsToInTransit = async ({ transfer, detail, allocation, storageId, user, session }) => {
   const items = await InventoryItem.find({
@@ -810,16 +871,23 @@ const moveShippedItemsToInTransit = async ({ transfer, detail, allocation, stora
     locationId: transfer.fromLocationId,
     storageId,
     variantId: detail.variantId,
-    status: { $in: ['reserved', 'available'] },
+    $or: [
+      { status: 'available' },
+      { status: 'reserved', 'heldBy.id': transfer._id },
+      { status: 'reserved', heldBy: null },
+    ],
   }).session(session);
   const sameState = new Set(items.map((item) => item.status)).size <= 1;
   if (items.length !== allocation.quantity || !sameState) {
     throw appError('Một số món hàng đã thay đổi vị trí hoặc trạng thái.', 409);
   }
+  // Món rời kệ nên bỏ storageId, kệ cũ không bị coi là còn hàng trong lúc vận chuyển
   await moveItems(items, (item) => ({
     status: 'in_transit',
+    storageId: null,
     warehouseHold: item.status === 'reserved' ? -1 : 0,
   }), session);
+
   for (const item of items) {
     await recordStockMovement({
       variantId: detail.variantId,
@@ -1114,6 +1182,13 @@ export const receiveTransfer = async (transferId, payload, user) => {
       if (transfer.sourceOrderId) {
         const received = await StockTransferDetail.find({ transferId }).session(session);
         consolidation = await onOrderTransferCompleted({ transfer, details: received, session });
+      }
+      // Ưu tiên đơn của phiếu trước khi bù phần giữ cho đơn thuê khác.
+      if (!transfer.sourceOrderId || receipt.complete || consolidation || transfer.sourceOrderType === 'RentalOrder') {
+        await refillOrderHolds({
+          locationId: transfer.toLocationId,
+          variantIds: receipt.items.map((line) => detailById.get(line.detailId).variantId),
+        }, session);
       }
       // Nhận xong phiếu con thì xét yêu cầu bổ sung đã xong hết chưa
       if (receipt.complete && transfer.parentTransferId) {

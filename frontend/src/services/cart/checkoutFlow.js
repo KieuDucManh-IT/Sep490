@@ -71,7 +71,7 @@ export function groupCheckoutItems(items, includeDates = true, options = {}) {
   const groups = new Map();
   for (const item of items || []) {
     const rental = item.orderType === ORDER_TYPES.RENTAL;
-    const locationId = rental ? commonLocationId || item.selectedBranch?.locationId : null;
+    const locationId = commonLocationId || (rental ? item.selectedBranch?.locationId : null);
     if ((rental && !isObjectId(locationId)) || !isObjectId(item.variantId)) throw new Error(`Vui lòng chọn lại biến thể và chi nhánh cho ${item.name || 'sản phẩm'}.`);
     if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) throw new Error(`Số lượng của ${item.name || 'sản phẩm'} không hợp lệ.`);
     if (rental) {

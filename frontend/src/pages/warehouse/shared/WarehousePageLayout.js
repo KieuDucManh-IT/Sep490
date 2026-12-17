@@ -4,6 +4,7 @@ import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
 import '../../../styles/WarehouseUx.css';
 import '../../../styles/WarehouseShared.css';
+import useWarehouseScope from './useWarehouseScope';
 
 /**
  * Khung chung của mọi trang kho: sidebar kho bên trái, nội dung bên phải.
@@ -15,10 +16,11 @@ import '../../../styles/WarehouseShared.css';
  * @param {React.ReactNode} props.children nội dung trang
  */
 export default function WarehousePageLayout({ mode, className = '', children }) {
+  useWarehouseScope();
   return (
     <div className="shop-dashboard-layout wh-layout">
       <WarehouseSidebar mode={mode} />
-      <main className={`shop-main-content wh-main ${className}`.trim()}>{children}</main>
+      <main className={`shop-main-content wh-main wh-scope ${className}`.trim()}>{children}</main>
     </div>
   );
 }

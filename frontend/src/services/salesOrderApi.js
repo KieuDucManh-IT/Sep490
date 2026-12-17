@@ -5,8 +5,8 @@ import apiClient from './api';
  */
 
 const getApiBaseUrl = () => {
-  const envUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
-  return envUrl.replace(/\/+$/, '');
+  const raw = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
 const getAuthHeaders = () => {
@@ -97,6 +97,7 @@ export async function getSalesOrderByRequestKey(requestKey) {
   return salesRequest(`/by-request-key?${new URLSearchParams({ requestKey })}`, { method: 'GET' });
 }
 
+export const getSaleCheckoutBranches = body => salesRequest('/branches', { method: 'POST', body });
 export const previewSaleCheckout = body => salesRequest('/preview', { method: 'POST', body });
 
 export async function getMySalesOrders(queryParams = {}) {

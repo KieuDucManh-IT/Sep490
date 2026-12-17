@@ -89,6 +89,7 @@ router.post(
 );
 
 // 1. Tạo đơn mua mới (Khách hàng)
+router.post('/branches', requireRole('customer'), salesOrderController.checkoutBranches);
 router.post('/preview', requireRole('customer'), salesOrderController.previewCheckout);
 router.post('/', requireRole('customer'), salesOrderController.createOrder);
 

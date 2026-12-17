@@ -3,8 +3,7 @@ import { validateCategory } from '../../validations/masterdata/categoryValidatio
 import { createCrudService } from '../../generic/crudService.js';
 import { appError as fail } from '../warehouse/shared/errors.js';
 
-// Danh mục phẳng: tạo và sửa chỉ kiểm dữ liệu rồi lưu, loại mới để model tự gán
-// parentCategoryId null và type lv1. Hai field này chỉ giữ cho dữ liệu cũ, không đọc nữa
+// Danh mục phẳng (không có loại cha, không có cấp): tạo và sửa chỉ kiểm dữ liệu rồi lưu
 export const categoryService = {
   ...createCrudService(Category, validateCategory),
   // Loại chưa xóa, sắp theo tên kiểu tiếng Việt để Á đứng cạnh A

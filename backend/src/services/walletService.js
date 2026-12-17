@@ -766,6 +766,12 @@ export async function syncWithdrawal(
     } else if (
       ["FAILED", "CANCELLED"].includes(entry.state)
     ) {
+      console.warn("[wallet-withdraw-provider-failed]", {
+        transactionId: String(transactionId),
+        payoutId: payout.id,
+        state: entry.state,
+      });
+
       await finishWithdrawal(
         transactionId,
         false,
@@ -790,15 +796,15 @@ export async function syncWithdrawal(
       "Chưa xác minh được kết quả rút tiền. " +
         "Giao dịch đang chờ đối soát.";
 
-    if (process.env.DEBUG_WALLET) {
-      console.warn("[wallet-withdraw]", {
-        transactionId: String(transactionId),
-        operation: error.operation,
-        httpStatus: error.httpStatus,
-        providerCode: error.providerCode,
-        providerMessage: error.message,
-      });
-    }
+    console.warn("[wallet-withdraw]", {
+      transactionId: String(transactionId),
+      operation: error.operation,
+      viaProxy: error.viaProxy,
+      errorCode: error.code,
+      httpStatus: error.httpStatus,
+      providerCode: error.providerCode,
+      providerMessage: error.message,
+    });
 
     const definitelyNotCreated =
       claimedHere &&

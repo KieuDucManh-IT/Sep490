@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getShopsListApi } from '../../../services/shopApi';
+import { getSaleCheckoutBranches } from '../../../services/salesOrderApi';
 import { pendingCheckout, uncertainMessage, groupCheckoutItems, rentalAssessmentGroups } from '../../../services/cart/checkoutFlow';
 import { checkRentalRequestApi } from '../../../services/rentalRequestApi';
 import { ORDER_TYPES } from '../../../services/cart/cartTypes';
@@ -56,18 +57,42 @@ export const loadRentalSelectionBranches = async (items) => {
   }
 };
 
+const saleLabels = { none: 'Đủ toàn bộ đơn', consolidation: 'Cần gom hàng', replenishment: 'Chờ bổ sung hàng' };
+
+async function loadSaleBranches(items, area) {
+  const { latitude, longitude, isExactGps } = getUserLocation();
+  const response = await getSaleCheckoutBranches({
+    items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
+    area: { ...area, ...(isExactGps === true && { latitude, longitude }) },
+  });
+  const branches = response?.data?.branches;
+  if (!response?.success || !Array.isArray(branches) || branches.some(branch =>
+    !/^[a-f0-9]{24}$/i.test(branch?.locationId) || !branch.name || !Object.hasOwn(saleLabels, branch.waitLevel))) {
+    throw new Error('Chưa kiểm tra được khả năng đáp ứng. Vui lòng thử lại.');
+  }
+  return branches;
+}
+
+function branchHint(first, sale) {
+  if (sale) return first.waitLevel === 'none' ? 'Ưu tiên chi nhánh đủ toàn bộ đơn mua. Bạn có thể chọn nơi khác.'
+    : 'Chưa có chi nhánh nào đủ toàn bộ đơn mua. Bạn vẫn có thể chọn nơi tiếp nhận.';
+  if (first.enough === undefined) return 'Chưa kiểm tra được khả năng đáp ứng theo kỳ thuê.';
+  return first.enough ? 'Ưu tiên chi nhánh đủ toàn bộ đơn trong kỳ thuê.'
+    : 'Chưa có chi nhánh nào đủ toàn bộ đơn trong kỳ thuê. Bạn vẫn có thể chọn nơi tiếp nhận.';
+}
+
 /** Branch changes always require explicit customer selection; never repair a variant silently. */
-export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = false, onBranchChange, selectedBranch = null }) {
+export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = false, onBranchChange, selectedBranch = null, saleArea }) {
   const [selection, setSelection] = useState(null);
   const [error, setError] = useState('');
   const request = useRef(0);
-  const isRentalCheckout = items.length > 0 && items.every(isRentalItem);
-  if (!isRentalCheckout) return null;
+  const sale = items.length > 0 && items.every(item => item.orderType === ORDER_TYPES.SALE);
+  if (!items.length || (!sale && !items.every(isRentalItem))) return null;
   const open = async () => {
     const token = ++request.current;
     setError(''); setSelection({ branches: null });
     try {
-      const branches = await loadRentalSelectionBranches(items);
+      const branches = sale ? await loadSaleBranches(items, saleArea) : await loadRentalSelectionBranches(items);
       if (token === request.current) setSelection({ branches });
     } catch (e) { if (token === request.current) { setSelection(null); setError(e.message); } }
   };
@@ -83,12 +108,12 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
     setSelection(null);
   };
 
-  return <section className="cart-branch-picker" aria-label="Chi nhánh nhận đơn">
+  return <section className={sale ? 'cart-branch-picker cart-branch-picker--sale' : 'cart-branch-picker'} aria-label="Chi nhánh nhận đơn">
     {pendingCheckout(items) && <div role="alert">
       <p>{uncertainMessage}</p>
       <Link to="/rental-orders" target="_blank" rel="noopener noreferrer">Mở lịch sử đơn hàng</Link>
     </div>}
-      <div className="cart-branch-picker__rental">
+      <div className={sale ? 'cart-branch-picker__sale' : 'cart-branch-picker__rental'}>
         <div className="cart-branch-picker__details">
           <strong>{selectedBranch?.name || 'Chưa chọn chi nhánh'}</strong>
           {selectedBranch?.address && <span>{selectedBranch.address}</span>}
@@ -97,12 +122,8 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
         <button type="button" disabled={disabled} onClick={open}>Chọn / đổi chi nhánh</button>
       </div>
     {selection && <div className="cart-branch-picker__selection">
-      {selection.branches?.length > 0 && <p className="cart-branch-picker__hint">{
-        selection.branches[0].enough === undefined ? 'Chưa kiểm tra được khả năng đáp ứng theo kỳ thuê.'
-          : selection.branches[0].enough ? 'Ưu tiên chi nhánh đủ toàn bộ đơn trong kỳ thuê.'
-            : 'Chưa có chi nhánh nào đủ toàn bộ đơn trong kỳ thuê. Bạn vẫn có thể chọn nơi tiếp nhận.'
-      }</p>}
-      <label>Chi nhánh cho đơn thuê
+      {selection.branches?.length > 0 && <p className="cart-branch-picker__hint">{branchHint(selection.branches[0], sale)}</p>}
+      <label>{sale ? 'Chi nhánh cho đơn mua' : 'Chi nhánh cho đơn thuê'}
         <select value="" disabled={disabled || !selection.branches} onChange={e => {
           const branch = selection.branches.find(b => String(b.locationId) === e.target.value);
           if (branch) applySelection(branch);
@@ -110,7 +131,7 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
           <option value="">{selection.branches ? 'Chọn chi nhánh' : 'Đang tải chi nhánh...'}</option>
           {(selection.branches || []).map(b => (
             <option value={String(b.locationId)} key={String(b.locationId)}>
-              {b.name}{b.enough === true && ' — Đủ toàn bộ đơn'}{b.enough === false && ' — Chưa đủ tại chi nhánh'}{b.distanceKm != null ? ` — khoảng ${formatDistanceLabel(b.distanceKm)}` : ' — chưa có khoảng cách'}
+              {b.name}{sale && ` — ${saleLabels[b.waitLevel]}`}{b.enough === true && ' — Đủ toàn bộ đơn'}{b.enough === false && ' — Chưa đủ tại chi nhánh'}{b.distanceKm != null ? ` — khoảng ${formatDistanceLabel(b.distanceKm)}` : ' — chưa có khoảng cách'}
             </option>
           ))}
         </select>

@@ -2,6 +2,7 @@ import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
+import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { orderError } from '../warehouse/orderStockService.js';
 
 const id = value => String(value?._id ?? value ?? '');
@@ -16,7 +17,7 @@ export function activeApproval(order) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-021 */
-export function destinationCoverage(order, details, holds, balances, now = new Date()) {
+export function destinationCoverage(order, details, holds, balances, now = new Date(), assignedItems = []) {
   const rental = Boolean(order.rentalStatus);
   const required = new Map();
   for (const row of details) {
@@ -33,6 +34,20 @@ export function destinationCoverage(order, details, holds, balances, now = new D
     const variant = id(row.variantId);
     if (!Number.isSafeInteger(row.quantity) || row.quantity < 1) return { ready: false, lines: [] };
     held.set(variant, (held.get(variant) || 0) + row.quantity);
+  }
+  // Khi gán món bán, phần giữ theo số tương ứng đã chuyển sang consumed.
+  if (!rental) {
+    const byId = new Map(assignedItems.map(item => [id(item), item]));
+    for (const detail of details) {
+      const variant = id(detail.variantId);
+      for (const itemId of detail.reservedItemIds || []) {
+        const item = byId.get(id(itemId));
+        if (!item || item.status !== 'reserved' || item.storageId || id(item.locationId) !== id(order.locationId)
+            || id(item.variantId) !== variant || item.heldBy?.type !== 'sale' || id(item.heldBy.id) !== id(order)) continue;
+        byId.delete(id(itemId));
+        held.set(variant, (held.get(variant) || 0) + 1);
+      }
+    }
   }
   const stock = new Map(balances.filter(row => !row.storageId && id(row.locationId) === id(order.locationId))
     .map(row => [id(row.variantId), row]));
@@ -54,13 +69,16 @@ export function destinationCoverage(order, details, holds, balances, now = new D
 export async function readCoverage(order, session = null, now = new Date()) {
   const rental = Boolean(order.rentalStatus);
   const details = await (rental ? RentalOrderDetail.find({ rentalOrderId: order._id })
-    : SalesOrderDetail.find({ salesOrderId: order._id })).select('variantId quantity').session(session).lean();
+    : SalesOrderDetail.find({ salesOrderId: order._id })).select('variantId quantity reservedItemIds').session(session).lean();
   const locationId = id(order.locationId);
   const holds = await InventoryReservation.find({ locationId, orderId: order._id, status: 'active', orderType: rental ? 'rental' : 'sale' })
     .select('variantId quantity locationId orderId status orderType holdMode').session(session).lean();
   const balances = await InventoryBalance.find({ locationId, storageId: null, variantId: { $in: details.map(row => row.variantId) } })
     .select('locationId variantId quantityOnHand quantityUnavailable quantityReserved').session(session).lean();
-  return destinationCoverage(order, details, holds, balances, now);
+  const ids = rental ? [] : details.flatMap(detail => detail.reservedItemIds || []);
+  const assignedItems = ids.length ? await InventoryItem.find({ _id: { $in: ids } })
+    .select('locationId variantId storageId status heldBy').session(session).lean() : [];
+  return destinationCoverage(order, details, holds, balances, now, assignedItems);
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-021

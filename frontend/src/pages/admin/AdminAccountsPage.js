@@ -51,7 +51,7 @@ export default function AdminAccountsPage() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [totalFilteredUsers, setTotalFilteredUsers] = useState(0);
   const [totalServerPages, setTotalServerPages] = useState(1);
 
@@ -120,8 +120,16 @@ export default function AdminAccountsPage() {
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
+      const queryParams = {
+        page: currentPage,
+        limit: pageSize,
+      };
+      if (roleFilter && roleFilter !== 'ALL') queryParams.role = roleFilter;
+      if (statusFilter && statusFilter !== 'ALL') queryParams.status = statusFilter;
+      if (searchQuery.trim()) queryParams.search = searchQuery.trim();
+
       const [usersJson, statsJson] = await Promise.all([
-        apiClient.get('/users'),
+        apiClient.get('/users', { params: queryParams }),
         apiClient.get('/users/stats')
       ]);
 
@@ -179,10 +187,6 @@ export default function AdminAccountsPage() {
       setIsLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {

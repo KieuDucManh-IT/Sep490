@@ -60,7 +60,7 @@ export const shippingAddressSchema = z.object({
 
 export const rentalOrderItemInputSchema = z.object({
   variantId: objectIdSchema,
-  quantity: z.number().int().min(1, 'Số lượng thuê tối thiểu là 1'),
+  quantity: z.number().int().min(1, 'Số lượng thuê tối thiểu là 1').max(1000, 'Số lượng thuê tối đa là 1000'),
   unitRentalFee: z.number().min(0, 'Đơn giá thuê không được âm').optional(),
   depositPerUnit: z.number().min(0, 'Tiền cọc không được âm').optional(),
   note: z.string().max(500, 'Ghi chú tối đa 500 ký tự').optional(),

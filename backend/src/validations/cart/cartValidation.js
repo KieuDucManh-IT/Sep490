@@ -8,7 +8,7 @@ const price = z.number().finite().min(0).optional();
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-027 */
 export const cartValidateSaleItemSchema = z.object({
   ...base,
-  quantity: z.number().int().min(1).max(500),
+  quantity: z.number().int().min(1).max(1000),
   clientSalePrice: price,
 });
 
@@ -19,7 +19,7 @@ export const cartValidateSaleItemSchema = z.object({
  */
 export const cartValidateRentalItemSchema = z.object({
   ...base,
-  quantity: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).refine(Number.isSafeInteger),
+  quantity: z.number().int().min(1).max(1000),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => Boolean(parseCalendarDate(v))),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => Boolean(parseCalendarDate(v))),
   clientRentalPricePerDay: price,

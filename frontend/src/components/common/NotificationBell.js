@@ -4,13 +4,13 @@ import {
   Bell,
   UserPlus,
   ShoppingBag,
-  Package,
   AlertTriangle,
   Info,
   CheckCircle,
   X,
 } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 import './NotificationBell.css';
 
 function formatRelativeTime(dateString) {
@@ -68,6 +68,59 @@ function getIconForType(type) {
   };
 }
 
+function normalizeUserRole(user) {
+  const clean = String(user?.Role || user?.role || '').trim().toUpperCase();
+  if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';
+  if (clean === 'BRANCHMANAGER' || clean === 'BRANCH-MANAGER') return 'BRANCH_MANAGER';
+  if (/^WAREHOUSE[\s_-]?MANAGER$/.test(clean)) return 'WAREHOUSE_MANAGER';
+  return clean;
+}
+
+function resolveNotificationLink(notif, userRole = '') {
+  const rawLink = String(notif?.link || '').trim();
+  const refType = String(notif?.referenceType || '');
+  const isRentalOrder =
+    refType === 'RentalOrder' ||
+    (!refType && rawLink.includes('rental-orders') && !rawLink.includes('tab=sale'));
+  const isSaleOrder =
+    refType === 'SalesOrder' ||
+    (!refType && (rawLink.includes('sale-orders') || rawLink.includes('tab=sale')));
+  const isOrderNotif =
+    isRentalOrder ||
+    isSaleOrder ||
+    String(notif?.type || '').toLowerCase().includes('order');
+
+  if (isOrderNotif && notif?.referenceId) {
+    const [, query = ''] = rawLink.split('?');
+    const params = new URLSearchParams(query);
+    let basePath = rawLink.split('?')[0];
+
+    if (userRole === 'CUSTOMER') {
+      basePath = '/rental-orders';
+      if (isSaleOrder) params.set('tab', 'sale');
+    } else if (userRole === 'BRANCH_MANAGER') {
+      basePath = isSaleOrder ? '/branch/sale-orders' : '/branch/rental-orders';
+    } else if (userRole === 'SHOP_OWNER' || userRole === 'OWNER') {
+      basePath = isSaleOrder ? '/owner/sale-orders' : '/owner/rental-orders';
+    } else if (userRole === 'ADMIN') {
+      return rawLink;
+    }
+
+    if (basePath) {
+      if (!params.has('orderId')) {
+        params.set('orderId', String(notif.referenceId));
+      }
+      if (notif?.metadata?.orderCode && !params.has('code')) {
+        params.set('code', String(notif.metadata.orderCode));
+      }
+      const qs = params.toString();
+      return qs ? `${basePath}?${qs}` : basePath;
+    }
+  }
+
+  return rawLink;
+}
+
 export default function NotificationBell({
   buttonClassName = '',
   align = 'right',
@@ -75,6 +128,8 @@ export default function NotificationBell({
   onCustomNavigate,
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userRole = normalizeUserRole(user);
   const {
     notifications,
     unreadCount,
@@ -127,19 +182,28 @@ export default function NotificationBell({
     }
     setIsOpen(false);
 
-    if (notif.link) {
+    const targetLink = resolveNotificationLink(notif, userRole);
+    if (targetLink) {
       if (typeof onCustomNavigate === 'function') {
-        onCustomNavigate(notif.link);
+        onCustomNavigate(targetLink);
       } else {
-        navigate(notif.link);
+        navigate(targetLink);
       }
     }
   };
 
   const handleToastClick = () => {
     if (newToast) {
-      if (newToast.link) {
-        navigate(newToast.link);
+      if (!newToast.isRead && newToast._id) {
+        markAsRead(newToast._id);
+      }
+      const targetLink = resolveNotificationLink(newToast, userRole);
+      if (targetLink) {
+        if (typeof onCustomNavigate === 'function') {
+          onCustomNavigate(targetLink);
+        } else {
+          navigate(targetLink);
+        }
       }
       dismissToast();
     }

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import storageLocationService from '../../../services/warehouse/storageLocationService';
 import { idOf } from './transferHelpers';
 
 const SEARCH_DELAY_MS = 350;
+
+// Tab của chi nhánh đọc từ ?tab=, mặc định là hàng về
+const scopeFromTab = (tab) => (tab === 'outgoing' ? 'outgoing' : 'incoming');
 
 /**
  * Trạng thái và thao tác của trang điều chuyển kho tổng → chi nhánh.
@@ -16,7 +20,9 @@ export default function useTransfers(mode) {
   const isWarehouse = mode === 'warehouse';
   const isStaff = mode === 'staff';
   const [list, setList] = useState({ items: [], total: 0 });
-  const [query, setQuery] = useState({ page: 1, limit: 10, status: '', search: '' });
+  const [searchParams] = useSearchParams();
+  const scope = mode === 'branch' ? scopeFromTab(searchParams.get('tab')) : '';
+  const [query, setQuery] = useState({ page: 1, limit: 10, status: '', search: '', scope });
   const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState(null);
   const [context, setContext] = useState({ storages: [], staff: [], branchId: '', branchName: '' });
@@ -64,6 +70,11 @@ export default function useTransfers(mode) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  // Đổi tab thì về trang 1, giữ trạng thái và từ khóa đang lọc
+  useEffect(() => {
+    setQuery((old) => (old.scope === scope ? old : { ...old, scope, page: 1 }));
+  }, [scope]);
+
   const setPage = (page) => setQuery((old) => ({ ...old, page }));
   const setLimit = (limit) => setQuery((old) => ({ ...old, limit, page: 1 }));
   const setStatus = (status) => setQuery((old) => ({ ...old, status, page: 1 }));
@@ -110,7 +121,7 @@ export default function useTransfers(mode) {
   };
 
   return {
-    isWarehouse, isStaff, list, query, searchInput, setSearchInput, setPage, setLimit, setStatus,
+    isWarehouse, isStaff, scope, list, query, searchInput, setSearchInput, setPage, setLimit, setStatus,
     selected, openTransfer, closeTransfer, clearMessages, context, loading, busy, error, setError, notice,
     runAction, cancelTransfer,
   };

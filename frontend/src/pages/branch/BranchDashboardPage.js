@@ -145,11 +145,13 @@ export default function BranchDashboardPage() {
 
   const isPositiveGrowth = typeof kpis.growthRate === 'number' && kpis.growthRate >= 0;
   const maxBucketTotal = Math.max(1, ...revenueSeries.map((b) => Number(b.totalRevenue || 0)));
-  const stockDenom = Math.max(1, (stock.totalItems || 0) + (stock.rentingCount || 0));
-  const availPct = Math.round(((stock.availableCount || 0) / stockDenom) * 100);
-  const rentingPct = Math.round(((stock.rentingCount || 0) / stockDenom) * 100);
-  const reservedPct = Math.round(((stock.reservedCount || 0) / stockDenom) * 100);
-  const unavailPct = Math.max(0, 100 - availPct - rentingPct - reservedPct);
+  // totalUnits từ API đã gồm sẵn sàng + đang thuê + bảo trì + giữ chỗ
+  const stockDenom = Math.max(1, stock.totalUnits || 0);
+  const pctOf = (value) => Math.round(((value || 0) / stockDenom) * 100);
+  const availPct = pctOf(stock.available);
+  const rentingPct = pctOf(stock.rented);
+  const reservedPct = pctOf(stock.reserved);
+  const unavailPct = Math.max(0, Math.min(pctOf(stock.maintenance), 100 - availPct - rentingPct - reservedPct));
 
   const kpiCards = [
     {
@@ -192,8 +194,8 @@ export default function BranchDashboardPage() {
     {
       title: 'Kho cửa hàng',
       icon: <Boxes size={17} />,
-      value: <>{stock.availableCount || 0} <span className="bd-kpi-unit">/ {stock.totalItems || 0}</span></>,
-      sub: <><span>{stock.rentingCount || 0} đang thuê</span><span>•</span><span>{stock.unavailableCount || 0} bảo trì</span></>,
+      value: <>{stock.available || 0} <span className="bd-kpi-unit">/ {stock.totalUnits || 0}</span></>,
+      sub: <><span>{stock.rented || 0} đang thuê</span><span>•</span><span>{stock.maintenance || 0} bảo trì</span></>,
     },
   ];
 
@@ -201,7 +203,7 @@ export default function BranchDashboardPage() {
     { label: 'Chờ xác nhận / bàn giao', count: ops.pendingHandoverCount || 0, to: '/branch/rental-orders', icon: <Clock size={14} />, tone: 'warn' },
     { label: 'Đơn thuê quá hạn trả', count: kpis.overdueRentalsCount || 0, to: '/branch/rental-orders', icon: <AlertTriangle size={14} />, tone: 'danger' },
     { label: 'Khiếu nại đang mở', count: ops.openDisputesCount || 0, to: '/branch/rental-orders', icon: <ShieldAlert size={14} />, tone: 'danger' },
-    { label: 'Chuyển kho sắp về', count: ops.incomingTransfersToReceiveCount || 0, to: isBranchManagerRole ? '/branch/stock-requests' : '/branch/settings', icon: <PackageCheck size={14} />, tone: 'warn' },
+    { label: 'Chuyển kho sắp về', count: ops.incomingTransfersToReceiveCount || 0, to: isBranchManagerRole ? '/branch/stock-requests?tab=incoming' : '/branch/settings', icon: <PackageCheck size={14} />, tone: 'warn' },
     { label: 'Vận đơn giao thất bại', count: ops.failedShipmentsCount || 0, to: '/branch/sale-orders', icon: <Truck size={14} />, tone: 'danger' },
   ];
 
@@ -371,9 +373,10 @@ export default function BranchDashboardPage() {
                       <div className="bd-stock-seg-unavail" style={{ width: `${unavailPct}%` }} />
                     </div>
                     <div className="bd-stock-inline-stats">
-                      <span>Sẵn sàng <strong>{stock.availableCount || 0}</strong></span>
-                      <span>Đang thuê <strong>{stock.rentingCount || 0}</strong></span>
-                      <span>Giữ chỗ/Bảo trì <strong>{(stock.reservedCount || 0) + (stock.unavailableCount || 0)}</strong></span>
+                      <span>Sẵn sàng <strong>{stock.available || 0}</strong></span>
+                      <span>Đang thuê <strong>{stock.rented || 0}</strong></span>
+                      <span>Giữ chỗ/Bảo trì <strong>{(stock.reserved || 0) + (stock.maintenance || 0)}</strong></span>
+                      {stock.inspecting > 0 && <span>Đang kiểm hàng trả <strong>{stock.inspecting}</strong></span>}
                     </div>
 
                     <div className="bd-section-micro-label">Đầu việc vận hành</div>

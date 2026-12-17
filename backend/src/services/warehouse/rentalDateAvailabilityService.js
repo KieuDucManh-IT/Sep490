@@ -37,7 +37,7 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
   const resQuery = InventoryReservation.find({
     locationId: { $in: locObjectIds },
     variantId: { $in: varObjectIds },
-    status: { $in: ['active', 'consumed'] },
+    status: { $in: ['active', 'consumed', 'committed'] },
   });
   withOptionalSession(resQuery, session);
   const reservations = typeof resQuery.lean === 'function' ? await resQuery.lean() : await resQuery;
@@ -65,15 +65,17 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
 
   for (const row of reservations || []) {
     const key = pairKey(row.variantId, row.locationId);
-    if (row.orderType === 'sale' && row.status === 'active') {
+    if (['sale', 'transfer'].includes(row.orderType) && row.status === 'active') {
       activeSaleByPair.set(key, (activeSaleByPair.get(key) || 0) + num(row.quantity));
       continue;
     }
     if (row.orderType !== 'rental') continue;
 
-    if (row.status === 'active') {
+    if (row.status === 'active' || row.status === 'committed') {
       if (!byPair.has(key)) byPair.set(key, []);
       byPair.get(key).push({
+        status: row.status,
+        holdMode: row.holdMode,
         orderId: row.orderId,
         variantId: row.variantId,
         locationId: row.locationId,
@@ -88,6 +90,7 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
       if (!order) continue;
       if (!byPair.has(key)) byPair.set(key, []);
       byPair.get(key).push({
+        holdMode: row.holdMode,
         orderId: row.orderId,
         variantId: row.variantId,
         locationId: row.locationId,
@@ -125,10 +128,13 @@ export const loadDateAvailabilityContext = async (
   const locKeys = new Set(uniqueLocations.map(idOf));
   const varKeys = new Set(uniqueVariants.map(idOf));
 
-  const [balancesRaw, { byPair: dbBookingsByPair, activeSaleByPair }] = await Promise.all([
-    getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
-    loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
-  ]);
+  const [balancesRaw, { byPair: dbBookingsByPair, activeSaleByPair }] = session
+    ? [await getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session),
+      await loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }, session)]
+    : await Promise.all([
+      getBalances({ locationIds: uniqueLocations, variantIds: uniqueVariants }),
+      loadRentalBookingsByPair({ locationIds: uniqueLocations, variantIds: uniqueVariants }),
+    ]);
 
   const balances = (balancesRaw || []).filter((r) => locKeys.has(idOf(r.locationId)) && varKeys.has(idOf(r.variantId)));
   const balanceAggByPair = new Map();

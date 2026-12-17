@@ -9,6 +9,7 @@ import {
   InventoryReservation as InventoryReservationModel,
 } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { RentalOrder as RentalOrderModel } from '../../models/sale&rental/RentalOrder.js';
+import { InventoryLocation as InventoryLocationModel } from '../../models/warehouse/location/InventoryLocation.js';
 import { idOf } from './itemBalanceRules.js';
 import {
   adjustOrderReservation as defaultAdjustOrderReservation, moveItems as defaultMoveItems,
@@ -35,6 +36,9 @@ const BALANCE_MISMATCH_MESSAGE = 'Tồn kho chi nhánh không khớp với đơn
   + 'Vui lòng báo quản lý kho đối soát tồn.';
 
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+
+// Món reserved của những người giữ này cộng 1 vào quantityReserved (TASK-032); đơn thuê vẫn giữ theo lịch
+const ITEM_COUNTED_HOLDERS = ['sale', 'relocation', 'transfer', 'branch_return'];
 
 // Hàm thuần
 
@@ -109,7 +113,7 @@ export const createOrderStockService = ({
       ? await lean(withSession(InventoryReservation.find({
           locationId,
           variantId,
-          status: { $in: ['active', 'consumed'] },
+          status: { $in: ['active', 'consumed', 'committed'] },
         }), session))
       : [];
 
@@ -135,11 +139,14 @@ export const createOrderStockService = ({
     let activeSaleQty = 0;
     const rentalBookings = [];
     for (const row of reservations || []) {
-      if (row.orderType === 'sale' && row.status === 'active') {
+      // Hàng giữ cho phiếu gom hàng ở chi nhánh lấy tính như phần giữ của đơn bán
+      if (['sale', 'transfer'].includes(row.orderType) && row.status === 'active') {
         activeSaleQty += num(row.quantity);
       } else if (row.orderType === 'rental') {
-        if (row.status === 'active') {
+        if (row.status === 'active' || row.status === 'committed') {
           rentalBookings.push({
+            status: row.status,
+            holdMode: row.holdMode,
             _id: row._id,
             orderId: row.orderId,
             variantId: row.variantId,
@@ -154,6 +161,7 @@ export const createOrderStockService = ({
           const ord = inFlightOrders.get(idOf(row.orderId));
           if (ord) {
             rentalBookings.push({
+              holdMode: row.holdMode,
               _id: row._id,
               orderId: row.orderId,
               variantId: row.variantId,
@@ -168,6 +176,13 @@ export const createOrderStockService = ({
         }
       }
     }
+
+    // Món reserved đã cộng 1 vào quantityReserved (phiếu kho, đơn bán); món gán cho đơn thuê vẫn theo lịch nên không tính
+    const itemHeld = canQuery(InventoryItem)
+      ? await withSession(InventoryItem.countDocuments({
+        locationId, variantId, storageId: null, status: 'reserved', 'heldBy.type': { $in: ITEM_COUNTED_HOLDERS },
+      }), session)
+      : 0;
 
     let onHand = 0;
     let unavailable = 0;
@@ -187,6 +202,7 @@ export const createOrderStockService = ({
       balanceReserved,
       renting,
       activeSaleQty,
+      itemHeld: num(itemHeld),
       rentalBookings,
     };
   };
@@ -194,7 +210,7 @@ export const createOrderStockService = ({
   // Giữ chỗ cho đơn thuê theo ngày
   // Hai đơn không trùng ngày thì dùng chung được một món, có tính ngày nghỉ giữa hai lần thuê
   // Tăng scheduleVersion để hai người đặt cùng lúc phải chờ nhau
-  const reserveRentalStock = async ({ locationId, startDate, dueDate, lines }, session) => {
+  const reserveRentalStock = async ({ locationId, startDate, dueDate, lines, turnaroundDays = RENTAL_TURNAROUND_DAYS }, session) => {
     requireSession(session);
     const now = new Date();
     const reserved = [];
@@ -273,10 +289,10 @@ export const createOrderStockService = ({
 
       const availableQuantity = computePeriodAvailability({
         pool,
-        bookings: ctx.rentalBookings,
+        bookings: turnaroundDays === 0 ? ctx.rentalBookings.map(booking => ({ ...booking, turnaroundDays: 0 })) : ctx.rentalBookings,
         startDate,
         dueDate,
-        turnaroundDays: RENTAL_TURNAROUND_DAYS,
+        turnaroundDays,
         now,
       });
 
@@ -298,7 +314,7 @@ export const createOrderStockService = ({
           quantity: line.quantity,
           startDate,
           dueDate,
-          turnaroundDays: RENTAL_TURNAROUND_DAYS,
+          turnaroundDays,
           isInFlight: false,
         },
       ];
@@ -350,9 +366,9 @@ export const createOrderStockService = ({
   };
 
   // Giữ chỗ cho đơn, có ngày thuê thì tính theo lịch, không có thì giữ luôn
-  const reserveStock = async ({ locationId, lines, startDate = null, dueDate = null }, session) => {
+  const reserveStock = async ({ locationId, lines, startDate = null, dueDate = null, turnaroundDays = RENTAL_TURNAROUND_DAYS }, session) => {
     if (startDate && dueDate) {
-      return reserveRentalStock({ locationId, startDate, dueDate, lines }, session);
+      return reserveRentalStock({ locationId, startDate, dueDate, lines, turnaroundDays }, session);
     }
     requireSession(session);
     const reserved = [];
@@ -395,15 +411,20 @@ export const createOrderStockService = ({
   // Chỗ này chưa trừ tồn, nơi gọi phải tự xử lý
   const closeReservations = async ({ orderId, orderType }, nextStatus, session) => {
     requireSession(session);
-    const filter = { orderId, status: 'active', ...(orderType ? { orderType } : {}) };
-    const active = await lean(withSession(InventoryReservation.find(filter), session));
+    const status = orderType === 'rental' && nextStatus === 'released'
+      ? { $in: ['active', 'committed'] }
+      : 'active';
+    const filter = { orderId, status, ...(orderType ? { orderType } : {}) };
+    const reservations = await lean(withSession(InventoryReservation.find(filter), session));
     const byVariant = new Map();
     const datedBookings = [];
-    for (const row of active || []) {
+    for (const row of reservations || []) {
+      if (row.status === 'committed') continue;
       const key = idOf(row.variantId);
       byVariant.set(key, (byVariant.get(key) || 0) + num(row.quantity));
       if (row.startDate && row.dueDate) {
         datedBookings.push({
+          holdMode: row.holdMode,
           variantId: row.variantId,
           locationId: row.locationId,
           quantity: num(row.quantity),
@@ -414,9 +435,9 @@ export const createOrderStockService = ({
         });
       }
     }
-    if (active?.length) {
+    if (reservations?.length) {
       await InventoryReservation.updateMany(
-        { _id: { $in: active.map((row) => row._id) }, status: 'active' },
+        { _id: { $in: reservations.map((row) => row._id) }, status },
         { $set: { status: nextStatus } },
         { session },
       );
@@ -493,16 +514,10 @@ export const createOrderStockService = ({
     }
   };
 
-  // Sau khi khách trả đồ, nếu có đơn thuê sắp tới thì giữ lại để không bị bán mất
-  const syncRentalHoldAfterReturn = async ({ orderId, locationId, variantIds = [] }, session) => {
+  // Tăng phần giữ trên balance cho đủ lịch thuê đang chờ
+  // Gọi khi lịch thuê vừa có thêm đơn, hoặc khi món vừa thành available ở chi nhánh (refillOrderHolds)
+  const raiseRentalHold = async ({ locationId, variantIds = [] }, session) => {
     requireSession(session);
-    if (orderId && canQuery(InventoryReservation)) {
-      await InventoryReservation.updateMany(
-        { orderId, orderType: 'rental', status: { $in: ['active', 'consumed'] } },
-        { $set: { status: 'released' } },
-        { session },
-      );
-    }
     if (!canQuery(InventoryReservation) || !canQuery(InventoryBalance)) return;
     const now = new Date();
     const uniqueVariants = [...new Set((variantIds || []).map(idOf).filter(Boolean))];
@@ -512,7 +527,7 @@ export const createOrderStockService = ({
       if (!activeRentals.length) continue;
       const storeRow = ctx.balanceRows.find((r) => r.storageId === null || r.storageId === undefined);
       if (!storeRow) continue;
-      const maxCap = Math.max(0, ctx.onHand - ctx.unavailable - ctx.activeSaleQty);
+      const maxCap = Math.max(0, ctx.onHand - ctx.unavailable - ctx.activeSaleQty - ctx.itemHeld);
       const neededRentalHold = computeRentalHoldOnHand({
         bookings: ctx.rentalBookings,
         rentingCount: ctx.renting,
@@ -520,7 +535,7 @@ export const createOrderStockService = ({
         turnaroundDays: RENTAL_TURNAROUND_DAYS,
         now,
       });
-      const expectedTotalReserved = ctx.activeSaleQty + neededRentalHold;
+      const expectedTotalReserved = ctx.activeSaleQty + ctx.itemHeld + neededRentalHold;
       const storeReserved = num(storeRow.quantityReserved);
       if (storeReserved < expectedTotalReserved) {
         const increase = Math.min(
@@ -534,8 +549,101 @@ export const createOrderStockService = ({
     }
   };
 
-  // Gán món cho đơn thuê
-  const reserveItemsForOrder = (items, session) => moveItems(items, { status: 'reserved' }, session);
+  // Gán món (TASK-032): mọi món reserved đều cộng 1 vào quantityReserved, giữ theo số chỉ còn cho phần chưa gán
+
+  // Chuyển tối đa quantity của phần giữ theo số (active) sang consumed, trả về số đã chuyển
+  // Dòng giữ bị tách đôi nếu chỉ dùng một phần, để sau này mở lại đúng số đó
+  const takeOrderHold = async ({ orderType, orderId, locationId, variantId, quantity }, session) => {
+    requireSession(session);
+    if (!canQuery(InventoryReservation) || quantity <= 0) return 0;
+    const holds = await withSession(InventoryReservation.find({
+      orderType, orderId, locationId, variantId, status: 'active',
+    }).sort({ reservedAt: 1, _id: 1 }), session);
+    let left = quantity;
+    for (const hold of holds || []) {
+      if (left <= 0) break;
+      const used = Math.min(left, num(hold.quantity));
+      if (!used) continue;
+      if (used === num(hold.quantity)) {
+        await InventoryReservation.updateOne({ _id: hold._id, status: 'active' }, { $set: { status: 'consumed' } }, { session });
+      } else {
+        await InventoryReservation.updateOne({ _id: hold._id, status: 'active' }, { $inc: { quantity: -used } }, { session });
+        const { _id, createdAt, updatedAt, __v, ...rest } = typeof hold.toObject === 'function' ? hold.toObject() : hold;
+        await InventoryReservation.create([{ ...rest, quantity: used, status: 'consumed' }], { session });
+      }
+      left -= used;
+    }
+    return quantity - left;
+  };
+
+  // Mở lại phần giữ theo số đã chuyển sang món (consumed → active), dùng khi bỏ món khỏi đơn mà đơn vẫn cần giữ
+  // Không cộng balance ở đây: nơi gọi tự cộng cùng lúc với việc nhả món để tổng không đổi
+  const reopenOrderHold = async ({ orderType, orderId, locationId, variantId, quantity }, session) => {
+    requireSession(session);
+    if (!canQuery(InventoryReservation) || quantity <= 0) return 0;
+    const holds = await withSession(InventoryReservation.find({
+      orderType, orderId, locationId, variantId, status: 'consumed',
+    }).sort({ reservedAt: -1, _id: -1 }), session);
+    let left = quantity;
+    for (const hold of holds || []) {
+      if (left <= 0) break;
+      const used = Math.min(left, num(hold.quantity));
+      if (!used) continue;
+      if (used === num(hold.quantity)) {
+        await InventoryReservation.updateOne({ _id: hold._id, status: 'consumed' }, { $set: { status: 'active' } }, { session });
+      } else {
+        await InventoryReservation.updateOne({ _id: hold._id, status: 'consumed' }, { $inc: { quantity: -used } }, { session });
+        const { _id, createdAt, updatedAt, __v, ...rest } = typeof hold.toObject === 'function' ? hold.toObject() : hold;
+        await InventoryReservation.create([{ ...rest, quantity: used, status: 'active' }], { session });
+      }
+      left -= used;
+    }
+    return quantity - left;
+  };
+
+  // Gán món cho đơn: chọn món sẵn sàng cũ nhất ở chi nhánh, chuyển sang reserved (+1, heldBy),
+  // phần giữ theo số tương ứng chuyển sang consumed nên tổng quantityReserved không đổi
+  // Không đủ món thì báo 409 và cả transaction bị hủy
+  const assignItemsToOrder = async ({
+    orderType, orderId, locationId, variantId, quantity, sku, excludeItemIds = [],
+  }, session) => {
+    requireSession(session);
+    if (!quantity) return [];
+    const query = InventoryItem.find({
+      locationId, variantId, storageId: null, status: 'available',
+      ...(excludeItemIds.length ? { _id: { $nin: excludeItemIds } } : {}),
+    }).sort({ createdAt: 1, _id: 1 }).limit(quantity);
+    const items = await withSession(query, session);
+    if ((items || []).length < quantity) {
+      throw orderError(
+        409,
+        `Sản phẩm ${sku || variantId} chỉ còn ${(items || []).length} món dùng được tại chi nhánh, không đủ ${quantity} để giữ cho đơn.`,
+        'ERR_OUT_OF_STOCK',
+        { variantId: idOf(variantId), requestedQuantity: quantity, availableQuantity: (items || []).length },
+      );
+    }
+    const taken = await takeOrderHold({ orderType, orderId, locationId, variantId, quantity }, session);
+    const adjustments = taken ? [{ locationId, storageId: null, variantId, quantityReserved: -taken }] : [];
+    await moveItems(items, { status: 'reserved', hold: 1, heldBy: { type: orderType, id: orderId } }, session, { adjustments });
+    return items;
+  };
+
+  // Món vừa thành available ở chi nhánh (khách trả đồ, nhận điều chuyển, nhả phiếu, hủy đơn...):
+  // nâng phần giữ cho đơn thuê đang chờ trước khi người khác bán / cho thuê mất. Kho tổng thì bỏ qua
+  // Gọi cuối transaction của luồng đó để không ai chen vào giữa
+  const refillOrderHolds = async ({ locationId, variantIds = [] }, session) => {
+    requireSession(session);
+    if (!locationId || !variantIds?.length || !canQuery(InventoryBalance)) return;
+    const location = await withSession(InventoryLocationModel.findById(locationId).select('type'), session);
+    if ((location?.type ?? location?.toObject?.()?.type) !== 'store') return;
+    await raiseRentalHold({ locationId, variantIds }, session);
+  };
+
+  // Gán món cho đơn thuê, ghi lại món giữ cho đơn nào
+  const reserveItemsForOrder = (items, session, { orderId } = {}) => {
+    if (!orderId) throw new Error('reserveItemsForOrder cần orderId của đơn thuê.');
+    return moveItems(items, { status: 'reserved', heldBy: { type: 'rental', id: orderId } }, session);
+  };
 
   // Bỏ gán món khi hủy đơn thuê
   const releaseItemsFromOrder = (items, session) =>
@@ -597,7 +705,8 @@ export const createOrderStockService = ({
   };
 
   return {
-    reserveStock, reserveRentalStock, closeReservations, releaseReserved, syncRentalHoldAfterReturn,
+    reserveStock, reserveRentalStock, closeReservations, releaseReserved,
+    raiseRentalHold, refillOrderHolds, takeOrderHold, reopenOrderHold, assignItemsToOrder,
     reserveItemsForOrder, releaseItemsFromOrder, handoverItems, returnItems, sellItems,
   };
 };
@@ -613,6 +722,14 @@ const defaultService = createOrderStockService({
 
 // Các hàm dùng chung cho phần đơn hàng
 export const {
-  reserveStock, reserveRentalStock, closeReservations, releaseReserved, syncRentalHoldAfterReturn,
+  reserveStock,
+  reserveRentalStock,
+  closeReservations,
+  releaseReserved,
+  raiseRentalHold,
+  refillOrderHolds,
+  takeOrderHold,
+  reopenOrderHold,
+  assignItemsToOrder,
   reserveItemsForOrder, releaseItemsFromOrder, handoverItems, returnItems, sellItems,
 } = defaultService;

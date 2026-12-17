@@ -8,7 +8,10 @@ import { InboundReceiptDetail } from '../../models/warehouse/inbound/InboundRece
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
 import { RentalOrderItem } from '../../models/sale&rental/RentalOrderItem.js';
+import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
+import { StockRelocation } from '../../models/warehouse/transfer/StockRelocation.js';
+import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 import { getBalances } from './balanceQueryService.js';
 import {
   EMPTY_SUMMARY,
@@ -63,11 +66,12 @@ export const getInventoryReport = async ({
     .populate('managerId', 'FullName Email')
     .sort({ name: 1 })
     .lean();
+  // Không chọn kho thì xem tất cả kho tổng và kho cửa hàng
   const selectedLocations = locationId
     ? locations.filter((location) => String(location._id) === String(locationId))
     : locations;
   const locationIds = selectedLocations.map((location) => location._id);
-  const storageLocations = await StorageLocation.find(locationId ? { locationId } : {})
+  const storageLocations = await StorageLocation.find({ locationId: { $in: locationIds } })
     .select('_id code name type parentStorageId')
     .lean();
   const locationById = new Map(selectedLocations.map((location) => [String(location._id), location]));
@@ -126,12 +130,37 @@ const attachSoldOrders = async (rows) => {
   return rows;
 };
 
+// Mã phiếu / đơn đang giữ món reserved, để modal hiện "Giữ cho: <mã>"
+const HOLDER_SOURCES = {
+  sale: { model: () => SalesOrder, field: 'orderCode', label: 'Đơn bán' },
+  rental: { model: () => RentalOrder, field: 'orderCode', label: 'Đơn thuê' },
+  relocation: { model: () => StockRelocation, field: 'relocationCode', label: 'Phiếu chuyển kệ' },
+  transfer: { model: () => StockTransfer, field: 'transferCode', label: 'Phiếu điều chuyển' },
+  branch_return: { model: () => StockTransfer, field: 'transferCode', label: 'Phiếu trả về kho' },
+};
+
+const attachHolders = async (rows) => {
+  const held = rows.filter((row) => row.status === 'reserved' && row.heldBy?.type);
+  for (const [type, source] of Object.entries(HOLDER_SOURCES)) {
+    const ids = [...new Set(held.filter((row) => row.heldBy.type === type).map((row) => String(row.heldBy.id)))];
+    if (!ids.length) continue;
+    const docs = await source.model().find({ _id: { $in: ids } }).select(source.field).lean();
+    const codeOf = new Map(docs.map((doc) => [String(doc._id), doc[source.field]]));
+    for (const row of held.filter((item) => item.heldBy.type === type)) {
+      row.heldBy = { ...row.heldBy, code: codeOf.get(String(row.heldBy.id)) || null, label: source.label };
+    }
+  }
+  return rows;
+};
+
 // Xem từng món của một sản phẩm hoặc biến thể
 export const getIndividualItemDetails = async ({
   locationId, storageId, variantId, productId, itemLevel = 'variant', availableOnly = false, statuses,
 }) => {
   if (!mongoose.isValidObjectId(locationId)) throw invalid('Kho/cửa hàng không hợp lệ.');
-  if (storageId && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) {
+  // storageId = 'all': mọi vị trí trong kho / cửa hàng (xem món theo biến thể)
+  const allStorages = storageId === 'all';
+  if (storageId && !allStorages && storageId !== 'none' && !mongoose.isValidObjectId(storageId)) {
     throw invalid('Vị trí lưu trữ không hợp lệ.');
   }
   if (!['product', 'variant'].includes(itemLevel)) throw invalid('Cấp mặt hàng không hợp lệ.');
@@ -153,7 +182,9 @@ export const getIndividualItemDetails = async ({
   if (wanted.length) status = { $in: wanted };
   if (onlyAvailable) status = 'available';
   const query = { locationId, variantId: { $in: variantIds }, status };
-  if (storageId === 'none' || !storageId) query.storageId = null;
+  if (allStorages) {
+    // không lọc theo vị trí
+  } else if (storageId === 'none' || !storageId) query.storageId = null;
   else {
     const storageLocations = await StorageLocation.find({ locationId }).select('_id parentStorageId').lean();
     const storageById = new Map(storageLocations.map((storage) => [String(storage._id), storage]));
@@ -171,7 +202,7 @@ export const getIndividualItemDetails = async ({
     query.storageId = { $in: descendantIds };
   }
   const rows = await InventoryItem.find(query)
-    .select('itemCode serialNumber status inboundReceiptDetail storageId')
+    .select('itemCode serialNumber status inboundReceiptDetail storageId heldBy')
     .populate('variantId', 'sku size color')
     .populate({
       path: 'inboundReceiptDetail',
@@ -224,5 +255,5 @@ export const getIndividualItemDetails = async ({
     }
     if (updates.length) await InboundReceiptDetail.bulkWrite(updates);
   }
-  return attachSoldOrders(rows);
+  return attachHolders(await attachSoldOrders(rows));
 };

@@ -45,7 +45,7 @@ export default function RentalDatePickerModal({
     item.rentalPricePerDay,
     item.depositAmount,
     rentalDays,
-    item.quantity || 1
+    item.quantity
   );
 
   const handleStartDateChange = (e) => {
@@ -70,6 +70,10 @@ export default function RentalDatePickerModal({
       return;
     }
 
+    if (!lineTotals.ok) {
+      setValidationError(lineTotals.errorMessage);
+      return;
+    }
     onSave(startDate, dueDate);
   };
 
@@ -135,17 +139,17 @@ export default function RentalDatePickerModal({
             />
           </div>
 
-          {validationError && (
+          {(validationError || !lineTotals.ok) && (
             <div className="vestora-date-error-msg">
               <AlertCircle size={14} />
-              <span>{validationError}</span>
+              <span role="alert">{validationError || lineTotals.errorMessage}</span>
             </div>
           )}
 
           <div className="vestora-date-summary-box">
             <div className="vestora-date-summary-row">
               <span>Thời gian thuê tính toán:</span>
-              <strong>{rentalDays} ngày</strong>
+              <strong>{lineTotals.ok ? rentalDays : 'Không hợp lệ'}</strong>
             </div>
             <div className="vestora-date-summary-row">
               <span>Đơn giá thuê:</span>
@@ -174,7 +178,7 @@ export default function RentalDatePickerModal({
             type="button"
             className="vestora-cart-btn-primary"
             onClick={handleSave}
-            disabled={!validation.isValid}
+            disabled={!validation.isValid || !lineTotals.ok}
           >
             <Check size={16} />
             Cập nhật ngày thuê

@@ -19,8 +19,8 @@ export const listTransferStaff = asyncHandler(async (_req, res) => {
   ok(res, data);
 }, errorOptions);
 
-export const approveWithShortageInbound = asyncHandler(async (req, res) => {
-  const data = await transferService.approveWithShortageInbound(req.params.id, req.body, req.user);
+export const assignTransferStaff = asyncHandler(async (req, res) => {
+  const data = await transferService.assignTransferStaff(req.params.id, req.body, req.user);
   ok(res, data);
 }, errorOptions);
 
@@ -40,6 +40,11 @@ export const saveTransferPick = asyncHandler(async (req, res) => {
   ok(res, data);
 }, errorOptions);
 
+export const swapTransferItem = asyncHandler(async (req, res) => {
+  const data = await transferService.swapTransferItem(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
 export const createTransferRequest = asyncHandler(async (req, res) => {
   const data = await transferService.createTransferRequest(req.body, req.user);
   ok(res, data, 201);
@@ -52,6 +57,12 @@ export const getStockTransfer = asyncHandler(async (req, res) => {
 
 export const decideTransferRequest = asyncHandler(async (req, res) => {
   const data = await transferService.decideTransferRequest(req.params.id, req.body, req.user);
+  ok(res, data);
+}, errorOptions);
+
+// Chi nhánh lấy hàng xác nhận hoặc từ chối phiếu gom
+export const decideSourceTransfer = asyncHandler(async (req, res) => {
+  const data = await transferService.decideSourceTransfer(req.params.id, req.body, req.user);
   ok(res, data);
 }, errorOptions);
 

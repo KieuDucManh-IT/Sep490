@@ -41,6 +41,14 @@ export const createOrder = async (req, res, next) => {
       });
     }
 
+    if (normalizedRole(req.user) === 'customer') {
+      return res.status(409).json({
+        success: false,
+        code: 'ERR_RENTAL_REQUEST_REQUIRED',
+        message: 'Vui lòng gửi yêu cầu thuê qua /api/rental-requests để cửa hàng xác nhận.',
+      });
+    }
+
     const customerId = req.user._id;
     const {
       locationId,
@@ -51,6 +59,7 @@ export const createOrder = async (req, res, next) => {
       paymentMethod = 'wallet',
       shippingAddress,
       expectedTotalAmount,
+      acceptConsolidation,
     } = req.body;
 
     const result = await service.createRentalOrder({
@@ -64,6 +73,7 @@ export const createOrder = async (req, res, next) => {
       paymentMethod,
       shippingAddress,
       expectedTotalAmount,
+      acceptConsolidation: acceptConsolidation === true,
     });
 
     return res.status(201).json({

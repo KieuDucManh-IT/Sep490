@@ -6,10 +6,9 @@ import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { StockAdjustment } from '../../models/warehouse/adjustment/StockAdjustment.js';
 import { StockAdjustmentDetail } from '../../models/warehouse/adjustment/StockAdjustmentDetail.js';
-import { StockRelocation } from '../../models/warehouse/transfer/StockRelocation.js';
-import { StockRelocationDetail } from '../../models/warehouse/transfer/StockRelocationDetail.js';
 import { createNotification } from '../system/notificationService.js';
 import { recordStockMovement } from './inventoryLedgerService.js';
+import { releaseItemHold, releaseMessage } from './holdReleaseService.js';
 import { createItems, generateItemCodes, moveItem } from './itemStateService.js';
 import { refreshOutOfStockStatus } from './productStockStatusService.js';
 import {
@@ -106,10 +105,16 @@ export const createAdjustmentFromStocktake = async (stocktake, lines, user, sess
   return adjustment;
 };
 
+// Id phiếu sai định dạng thì báo 400 thay vì để CastError thành 500
+const assertAdjustmentId = (adjustmentId) => {
+  if (!mongoose.isValidObjectId(adjustmentId)) throw appError('Mã phiếu điều chỉnh không hợp lệ.');
+};
+
 // Quản lý kho duyệt hoặc từ chối, chưa thay đổi tồn
 export const decideStockAdjustment = async (adjustmentId, user, decision, note = '') => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được duyệt điều chỉnh.', 403);
   if (!['approve', 'reject'].includes(decision)) throw appError('Quyết định không hợp lệ.');
+  assertAdjustmentId(adjustmentId);
   const adjustment = await StockAdjustment.findOne({
     _id: adjustmentId,
     status: ADJUSTMENT_STATUS.REQUESTED,
@@ -128,64 +133,14 @@ export const decideStockAdjustment = async (adjustmentId, user, decision, note =
 
 // Áp dụng
 
-const OPEN_RELOCATION_STATUSES = ['assigned', 'in_progress'];
-
-// Bỏ món ra khỏi phiếu chuyển kệ đang giữ nó
-// Phiếu không còn món nào thì tự hủy
-const releaseFromHoldingSlip = async (item, slipCode, session) => {
-  const rows = await StockRelocationDetail.find({ itemIds: item._id }).session(session);
-  const relocations = rows.length
-    ? await StockRelocation.find({
-      _id: { $in: rows.map((row) => row.relocationId) },
-      status: { $in: OPEN_RELOCATION_STATUSES },
-    })
-      .session(session)
-    : [];
-  const relocation = relocations[0];
-  const row = relocation && rows.find((line) => String(line.relocationId) === String(relocation._id));
-  if (!row) {
-    throw appError(
-      `Món ${item.itemCode} đang giữ nhưng không tìm thấy phiếu kho đang giữ; báo quản lý kho đối soát tồn.`,
-      409,
-    );
-  }
-  if (row.quantity <= 1) await StockRelocationDetail.deleteOne({ _id: row._id }, { session });
-  else await StockRelocationDetail.updateOne(
-    { _id: row._id },
-    { $pull: { itemIds: item._id }, $inc: { quantity: -1 } },
-    { session },
-  );
-  const remaining = await StockRelocationDetail.countDocuments({ relocationId: relocation._id })
-    .session(session);
-  if (!remaining) {
-    relocation.status = 'cancelled';
-    relocation.cancelledAt = new Date();
-    relocation.note = [relocation.note, `Tự hủy: món cuối cùng bị bỏ ra khi áp dụng điều chỉnh ${slipCode}.`]
-      .filter(Boolean)
-      .join('\n');
-    await relocation.save({ session });
-  }
-  return {
-    userIds: [relocation.assignedStaffId, relocation.createdBy].filter(Boolean).map(String),
-    relocationId: relocation._id,
-    relocationCode: relocation.relocationCode,
-    itemCode: item.itemCode,
-    cancelled: !remaining,
-  };
-};
-
 // Báo cho người phụ trách biết món đã bị bỏ khỏi phiếu
 const notifyReleasedHolds = async (releases, slipCode) => {
   for (const release of releases) {
-    const removed =
-      `Điều chỉnh ${slipCode}: món ${release.itemCode} đã bỏ khỏi phiếu ${release.relocationCode}`;
-    const message = release.cancelled
-      ? `${removed}; phiếu không còn món nên đã tự hủy.`
-      : `${removed}. Vui lòng chọn món khác nếu cần.`;
+    const message = releaseMessage(release, slipCode);
     for (const userId of new Set(release.userIds)) {
       await createNotification({
-        userId, title: 'Món bị bỏ khỏi phiếu di chuyển kệ', message, type: 'system',
-        referenceType: 'StockRelocation', referenceId: release.relocationId,
+        userId, title: release.title, message, type: 'system',
+        referenceType: release.referenceType, referenceId: release.slipId,
       });
     }
   }
@@ -205,13 +160,11 @@ const refreshStockStatusForVariants = async (variantIds) => {
   }
 };
 
-// Kiểm tra kho và kệ có đủ chỗ sau khi điều chỉnh không
+// Kiểm tra kệ có đủ chỗ sau khi điều chỉnh không
 const assertAdjustmentCapacity = async (adjustment, details, session) => {
   const snapshot = await capacitySnapshot(adjustment.locationId, session, null);
   const violations = capacityViolations(snapshot, adjustmentCapacityDeltas(details));
   if (!violations.length) return;
-  const overLocation = violations.find((row) => row.code === (snapshot.location?.code || 'kho'));
-  if (overLocation) throw appError('Điều chỉnh vượt sức chứa tối đa của kho.', 409);
   throw appError(`Điều chỉnh vượt sức chứa vị trí ${violations.map((row) => row.code).join(', ')}.`, 409);
 };
 
@@ -291,16 +244,18 @@ const applyAdjustmentLine = async ({ adjustment, detail, user, session }) => {
     await movement({ itemId: item._id, storageId: from, movementType: 'adjustment', quantityChange: -1 });
     return null;
   }
-  const release = detail.releaseHold
-    ? await releaseFromHoldingSlip(item, adjustment.adjustmentCode, session)
-    : null;
+  // Món đang giữ: bỏ khỏi phiếu giữ nó trước, phần việc cần làm sau khi món đổi trạng thái thì để afterMove
+  const { release = null, afterMove = null } = detail.releaseHold
+    ? await releaseItemHold(item, adjustment.adjustmentCode, session)
+    : {};
   const change = {
     status: detail.targetStatus,
     locationId: detail.targetLocationId,
     storageId: detail.targetStorageId,
   };
-  if (detail.warehouseHold) change.warehouseHold = detail.warehouseHold;
+  if (detail.warehouseHold) change.hold = detail.warehouseHold;
   await moveItem(item, change, session);
+  if (afterMove) await afterMove();
   const to = detail.targetStorageId || null;
   if (action === 'lost') await movement({
     itemId: item._id,
@@ -324,6 +279,7 @@ const applyAdjustmentLine = async ({ adjustment, detail, user, session }) => {
 // Áp dụng phiếu đã duyệt, có một dòng lỗi thì không áp dụng dòng nào
 export const applyStockAdjustment = async (adjustmentId, user) => {
   if (!isWarehouseManagerOrAdmin(user)) throw appError('Chỉ quản lý kho mới được áp dụng điều chỉnh.', 403);
+  assertAdjustmentId(adjustmentId);
   const session = await mongoose.startSession();
   let releases = [];
   let adjustmentCode = '';

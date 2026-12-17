@@ -3,7 +3,8 @@ import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js'
 import {
   createTransferRequest,
   decideTransferRequest,
-  approveWithShortageInbound,
+  decideSourceTransfer,
+  assignTransferStaff,
   getBranchTransferContext,
   getStockTransfer,
   listStockTransfers,
@@ -11,6 +12,7 @@ import {
   getTransferPickCandidates,
   getTransferPickSuggestion,
   saveTransferPick,
+  swapTransferItem,
   receiveTransfer,
   shipTransfer,
   cancelTransfer,
@@ -33,18 +35,32 @@ router.get(
 );
 router.get(
   '/:id/pick-candidates',
-  requireRoles('warehouse_staff', 'warehouse_manager'),
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
   getTransferPickCandidates,
 );
 router.get(
   '/:id/pick-suggestion',
-  requireRoles('warehouse_staff', 'warehouse_manager'),
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
   getTransferPickSuggestion,
 );
-router.post('/:id/pick', requireRoles('warehouse_staff', 'warehouse_manager'), saveTransferPick);
-router.post('/:id/approve-with-inbound', requireRoles('warehouse_manager'), approveWithShortageInbound);
+router.post(
+  '/:id/pick',
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
+  saveTransferPick,
+);
+router.post(
+  '/:id/pick-swap',
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
+  swapTransferItem,
+);
 router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequest);
-router.post('/:id/ship', requireRoles('warehouse_staff', 'warehouse_manager'), shipTransfer);
+router.post('/:id/source-decision', requireRoles('branch_manager'), decideSourceTransfer);
+router.post(
+  '/:id/ship',
+  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
+  shipTransfer,
+);
+router.post('/:id/assign-staff', requireRoles('warehouse_manager'), assignTransferStaff);
 router.post('/:id/receive', requireRoles('branch_manager'), receiveTransfer);
 router.post('/:id/cancel', requireRoles('warehouse_manager', 'branch_manager'), cancelTransfer);
 

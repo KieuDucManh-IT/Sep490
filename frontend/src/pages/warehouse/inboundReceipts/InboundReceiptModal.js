@@ -8,7 +8,6 @@ import InboundPutawayForm from './InboundPutawayForm';
 import InboundReceiveForm from './InboundReceiveForm';
 
 function modalTitle(mode, receipt) {
-  if (mode === 'create') return 'Tạo phiếu nhập từ nhà cung cấp';
   if (mode === 'receive') return 'Ghi nhận hàng thực nhận';
   if (mode === 'putaway') return 'Xếp hàng lên kệ';
   return receipt?.receiptCode || 'Chi tiết phiếu nhập';
@@ -20,12 +19,25 @@ function modalTitle(mode, receipt) {
  * `receipt` phải là phiếu đầy đủ chi tiết (GET /:id), không phải dòng trong danh sách.
  */
 export default function InboundReceiptModal({
-  mode, role, receipt, centralLocation, suppliers, staff, shelves, hidden, error,
+  mode, role, receipt, centralLocation, suppliers, staff, shelves, hidden, error, prefill = null,
   onClose, onCreate, onReceive, onApprove, onRecount, onPutaway, onCancel,
 }) {
   const [activeMode, setActiveMode] = useState(mode);
-  const showProgress = receipt && activeMode !== 'create';
+  const showProgress = Boolean(receipt);
   const backToView = () => setActiveMode('view');
+
+  // Tạo phiếu dùng modal riêng cùng kiểu "Tạo yêu cầu bổ sung hàng"
+  if (activeMode === 'create') {
+    return <InboundCreateForm
+      show={!hidden}
+      centralLocation={centralLocation}
+      suppliers={suppliers}
+      staff={staff}
+      prefill={prefill}
+      onCreate={onCreate}
+      onClose={onClose}
+    />;
+  }
 
   return (
     <Modal show={!hidden} onHide={onClose} size="xl" centered scrollable>
@@ -41,15 +53,6 @@ export default function InboundReceiptModal({
           <WarehouseCancelledNote slip={receipt} />
           {error && activeMode === 'view' && <div className="wm-error">{error}</div>}
         </div>
-      )}
-      {activeMode === 'create' && (
-        <InboundCreateForm
-          centralLocation={centralLocation}
-          suppliers={suppliers}
-          staff={staff}
-          onCreate={onCreate}
-          onClose={onClose}
-        />
       )}
       {activeMode === 'view' && receipt && (
         <InboundDetailView

@@ -22,16 +22,33 @@ import ConfirmRemoveModal from '../../components/customer/cart/ConfirmRemoveModa
 import '../../styles/Cart.css';
 
 export default function CartPage() {
-  const { items, totalItemCount, clearCart } = useCartStore();
+  const { items, totalItemCount, clearCart, cartError, storageError, hasCorruptStorage, confirmResetCorruptStorage } = useCartStore();
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const hasItems = items && items.length > 0;
   const rentalItems = (items || []).filter((it) => it.orderType === ORDER_TYPES.RENTAL);
   const saleItems = (items || []).filter((it) => it.orderType === ORDER_TYPES.SALE);
 
   const handleConfirmClear = () => {
-    clearCart();
+    const result = clearCart();
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể làm trống giỏ hàng.');
+      return;
+    }
+    setActionError('');
     setIsClearModalOpen(false);
+  };
+
+  const handleConfirmReset = () => {
+    const result = confirmResetCorruptStorage();
+    if (result?.success === false) {
+      setActionError(result.errorMessage || 'Không thể xóa dữ liệu giỏ hàng bị lỗi.');
+      return;
+    }
+    setActionError('');
+    setIsResetModalOpen(false);
   };
 
   return (
@@ -68,7 +85,13 @@ export default function CartPage() {
       <div className={`cart-main-grid${hasItems ? '' : ' cart-main-grid--empty'}`}>
         {/* LEFT COLUMN: Cart Items Panel */}
         <div className="cart-items-panel">
-          {!hasItems ? (
+          {(cartError || storageError || actionError) && <p role="alert">{actionError || storageError || cartError}</p>}
+          {hasCorruptStorage && (
+            <button type="button" className="vestora-cart-btn-danger" onClick={() => setIsResetModalOpen(true)}>
+              Xóa dữ liệu giỏ bị lỗi
+            </button>
+          )}
+          {!hasItems && !hasCorruptStorage ? (
             <div
               style={{
                 background: '#FFFFFF',
@@ -159,7 +182,7 @@ export default function CartPage() {
                   Danh sách trang phục ({items.length} món độc lập)
                 </span>
 
-                <button
+                {!hasCorruptStorage && <button
                   type="button"
                   onClick={() => setIsClearModalOpen(true)}
                   style={{
@@ -177,7 +200,7 @@ export default function CartPage() {
                 >
                   <Trash2 size={15} />
                   <span>Làm trống giỏ hàng</span>
-                </button>
+                </button>}
               </div>
 
               {/* Items List Split */}
@@ -268,6 +291,13 @@ export default function CartPage() {
 
       <Footer />
 
+      <ConfirmRemoveModal
+        isOpen={isResetModalOpen}
+        title="Xóa dữ liệu giỏ bị lỗi"
+        message="Dữ liệu giỏ hiện có sẽ bị xóa và không thể khôi phục. Quý khách có muốn tiếp tục?"
+        onConfirm={handleConfirmReset}
+        onCancel={() => setIsResetModalOpen(false)}
+      />
       {/* Modal xác nhận làm trống giỏ hàng */}
       <ConfirmRemoveModal
         isOpen={isClearModalOpen}

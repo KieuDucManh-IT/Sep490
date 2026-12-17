@@ -14,8 +14,10 @@ Nhập kho (NCC → kho tổng)          awaiting_receiving → received → app
   stockTransferService               (requested → rejected; requested/approved/preparing → cancelled)
                                      Trừ kho tổng lúc shipped, cộng chi nhánh lúc nhận (nhận một phần vẫn ở shipped).
                                      Chốt nhận thiếu → phiếu chênh lệch.
-                                     Thiếu hàng: duyệt phần đang có kèm phiếu nhập cho phần thiếu (`forTransferId`).
-                                     Xếp kệ phiếu nhập xong thì tự tạo phiếu chuyển tiếp `approved` (`parentTransferId`)
+                                     Yêu cầu bổ sung: requested → dispatched → completed (màn gom hàng).
+                                     Mỗi nguồn là một phiếu con `childKind: dispatch` (`parentTransferId`).
+                                     Cột NCC tạo phiếu nhập gắn yêu cầu (`forTransferId`).
+                                     Xếp kệ phiếu nhập xong thì tạo phiếu chuyển tiếp `approved` (`forward`)
                                      và giữ hàng bằng InventoryReservation `transfer`; xuất thì consumed, hủy thì released.
 
 Trả hàng (chi nhánh → kho tổng)    requested → approved → shipped → receipt_submitted → receipt_approved → completed
@@ -45,7 +47,7 @@ Thanh lý                           requested → completed | rejected
 | `shared/errors.js` | `appError(message, statusCode, code)` — lỗi nghiệp vụ có mã HTTP. |
 | `shared/roles.js` | `normalizeRole` (bỏ khoảng trắng, `_`, `-`), `isWarehouseManager`, `isWarehouseStaff`, `isBranchManager`, `isBranchManagerOrAdmin`, `isAdmin`, `requireRole`. |
 | `shared/locations.js` | `getCentralWarehouse(session)` — đúng một kho tổng đang hoạt động, nếu không thì 409. |
-| `shared/capacity.js` | Sức chứa: `assertBranchCapacity` (chi nhánh), `capacitySnapshot` (kho tổng, gồm phần đã cam kết cho phiếu đang mở), `addToStorageChain`. |
+| `shared/capacity.js` | Sức chứa khu / dãy / kệ: `capacitySnapshot` (số đang chứa của kho và từng vị trí), `addToStorageChain`. Kho không có sức chứa. |
 | `shared/pagination.js` | `parsePaging`, `pagedResult`, `searchRegex` — hàm thuần, có unit test. |
 | `shared/listing.js` | `listSlips`: danh sách phiếu có phân trang, tìm kiếm, gom chi tiết bằng một truy vấn `$in` (không N+1). |
 | `inventoryLedgerService.js` | Ghi sổ biến động `StockMovement`; không ghi balance. |

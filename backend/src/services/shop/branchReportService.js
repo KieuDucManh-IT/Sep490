@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { OPERATIONAL_STATUSES, REVENUE_STATUSES } from '../../utils/rentalStatus.js';
 import { Shop } from '../../models/shop/Shop.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
@@ -492,7 +493,7 @@ export async function getBranchPerformanceReportData({
     RentalOrder.find({
       locationId: { $in: locationIds },
       createdAt: { $gte: start, $lte: end },
-      rentalStatus: { $nin: ['draft', 'cancelled'] },
+      rentalStatus: { $in: [...REVENUE_STATUSES] },
     })
       .select('_id rentalFee createdAt rentalStatus')
       .lean(),
@@ -508,7 +509,7 @@ export async function getBranchPerformanceReportData({
         $match: {
           locationId: { $in: locationIds },
           createdAt: { $gte: start, $lte: end },
-          rentalStatus: { $ne: 'draft' },
+          rentalStatus: { $in: OPERATIONAL_STATUSES.filter(status => status !== 'draft') },
         },
       },
       { $group: { _id: '$rentalStatus', count: { $sum: 1 } } },
@@ -528,7 +529,7 @@ export async function getBranchPerformanceReportData({
         $match: {
           locationId: { $in: locationIds },
           createdAt: { $gte: prevStart, $lte: prevEnd },
-          rentalStatus: { $nin: ['draft', 'cancelled'] },
+          rentalStatus: { $in: [...REVENUE_STATUSES] },
         },
       },
       { $group: { _id: null, total: { $sum: '$rentalFee' } } },
@@ -548,7 +549,7 @@ export async function getBranchPerformanceReportData({
         $match: {
           locationId: { $in: locationIds },
           depositStatus: 'held',
-          rentalStatus: { $nin: ['draft', 'cancelled'] },
+          rentalStatus: { $in: [...REVENUE_STATUSES] },
         },
       },
       { $group: { _id: null, total: { $sum: '$depositAmount' } } },
@@ -564,7 +565,7 @@ export async function getBranchPerformanceReportData({
         { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: now } },
       ],
     }),
-    RentalOrder.find({ locationId: { $in: locationIds } }).select('_id').lean(),
+    RentalOrder.find({ locationId: { $in: locationIds }, rentalStatus: { $in: [...OPERATIONAL_STATUSES] } }).select('_id').lean(),
     RentalOrder.countDocuments({
       locationId: { $in: locationIds },
       rentalStatus: 'confirmed',

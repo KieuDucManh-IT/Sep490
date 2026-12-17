@@ -23,6 +23,8 @@ import { authMiddleware } from '../middlewares/errorMiddleware.js';
 import { trackPublicShipmentHandler } from '../controllers/shipping/shipmentController.js';
 
 import rentalOrderRoutes from './rentalOrderRoutes.js';
+import rentalRequestRoutes from './rentalRequestRoutes.js';
+import rentalFulfillmentRoutes from './rental-fulfillment-routes.js';
 import rentalReturnRoutes from './rentalReturnRoutes.js';
 import rentalDisputeRoutes from './rentalDisputeRoutes.js';
 import salesOrderRoutes from './salesOrderRoutes.js';
@@ -62,6 +64,8 @@ router.use('/shipping', shipmentRoutes);
 router.use('/shipper', shipperRoutes);
 router.get('/public/shipping/track/:trackingCode', authMiddleware, trackPublicShipmentHandler);
 router.use('/rental-orders', rentalOrderRoutes);
+router.use('/rental-requests', rentalRequestRoutes);
+router.use('/rental-fulfillment', rentalFulfillmentRoutes);
 router.use('/rental-returns', rentalReturnRoutes);
 router.use('/rental-disputes', rentalDisputeRoutes);
 router.use('/sales-orders', salesOrderRoutes);

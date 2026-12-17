@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
@@ -20,6 +20,12 @@ export default function ChatPage() {
   const [onlineUserIds, setOnlineUserIds] = useState([]);
 
   const currentUserId = user?._id || user?.id;
+  const activeConversationIdRef = useRef(null);
+  activeConversationIdRef.current = activeConversation?._id || null;
+  const currentUserIdRef = useRef(currentUserId);
+  currentUserIdRef.current = currentUserId;
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
 
   // 1. Tải danh sách cuộc trò chuyện của khách hàng
   const fetchConversations = useCallback(async () => {
@@ -80,10 +86,18 @@ export default function ChatPage() {
       }
     };
 
-    const handleConversationUpdated = ({ conversationId, lastMessage }) => {
+    const handleConversationUpdated = async ({ conversationId, lastMessage }) => {
+      const existsInList = conversationsRef.current.some(
+        (c) => String(c._id) === String(conversationId)
+      );
+      const isActive = String(activeConversationIdRef.current) === String(conversationId);
+      const senderId = lastMessage?.senderId?._id || lastMessage?.senderId;
+      const isFromOther = Boolean(senderId) && String(senderId) !== String(currentUserIdRef.current);
+
       setConversations((prev) => {
         const index = prev.findIndex((c) => String(c._id) === String(conversationId));
         if (index !== -1) {
+          const prevUnread = prev[index].unreadCount || 0;
           const updated = {
             ...prev[index],
             lastMessage: {
@@ -92,6 +106,7 @@ export default function ChatPage() {
               createdAt: lastMessage.createdAt,
             },
             lastMessageAt: lastMessage.createdAt,
+            unreadCount: isActive ? 0 : isFromOther ? prevUnread + 1 : prevUnread,
           };
           const nextList = [...prev];
           nextList.splice(index, 1);
@@ -99,21 +114,57 @@ export default function ChatPage() {
         }
         return prev;
       });
+
+      if (!existsInList && conversationId) {
+        try {
+          const detailRes = await chatApi.getConversationDetail(conversationId);
+          if (detailRes?.conversation) {
+            setConversations((prev) => {
+              if (prev.some((c) => String(c._id) === String(conversationId))) return prev;
+              return [detailRes.conversation, ...prev];
+            });
+          }
+        } catch (_) {}
+      }
+
+      if (!isActive && isFromOther) {
+        window.dispatchEvent(new CustomEvent('vestora:chat:unread_changed'));
+      }
+    };
+
+    const handleUnreadUpdate = ({ conversationId }) => {
+      if (!conversationId) return;
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c._id) === String(conversationId) ? { ...c, unreadCount: 0 } : c
+        )
+      );
+      window.dispatchEvent(new CustomEvent('vestora:chat:unread_changed'));
     };
 
     socket.on('user:presence', handlePresence);
     socket.on('users:online:list', handleOnlineList);
     socket.on('conversation:updated', handleConversationUpdated);
+    socket.on('unread:update', handleUnreadUpdate);
+
+    // Xin lại danh sách đang online vì socket có thể đã kết nối trước khi vào trang chat
+    socket.emit('users:online:get');
 
     return () => {
       socket.off('user:presence', handlePresence);
       socket.off('users:online:list', handleOnlineList);
       socket.off('conversation:updated', handleConversationUpdated);
+      socket.off('unread:update', handleUnreadUpdate);
     };
   }, []);
 
   const handleSelectConversation = (conv) => {
     setActiveConversation(conv);
+    setConversations((prev) =>
+      prev.map((c) =>
+        String(c._id) === String(conv._id) ? { ...c, unreadCount: 0 } : c
+      )
+    );
     navigate(`/chat/${conv._id}`, { replace: true });
   };
 
@@ -122,7 +173,7 @@ export default function ChatPage() {
     navigate('/chat', { replace: true });
   };
 
-  const handleConversationUpdated = (convId, msg) => {
+  const handleConversationUpdated = useCallback((convId, msg) => {
     setConversations((prev) => {
       const idx = prev.findIndex((c) => String(c._id) === String(convId));
       if (idx !== -1) {
@@ -134,6 +185,7 @@ export default function ChatPage() {
             createdAt: msg.createdAt,
           },
           lastMessageAt: msg.createdAt,
+          unreadCount: 0,
         };
         const nextList = [...prev];
         nextList.splice(idx, 1);
@@ -141,7 +193,7 @@ export default function ChatPage() {
       }
       return prev;
     });
-  };
+  }, []);
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 868;
 

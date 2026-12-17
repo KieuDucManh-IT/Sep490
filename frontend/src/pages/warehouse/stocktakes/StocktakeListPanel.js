@@ -1,6 +1,8 @@
 import React from 'react';
 import { Button } from 'react-bootstrap';
-import { EmptyState, Pagination, StatusBadge } from '../../../components/warehouse';
+import {
+  EmptyState, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
+} from '../../../components/warehouse';
 import { STOCKTAKE_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import SlipListToolbar, { statusOptionsFrom } from '../shared/SlipListToolbar';
 import { codeAndName, formatDateTime } from '../shared/slipHelpers';
@@ -37,10 +39,10 @@ export default function StocktakeListPanel({ list, onOpen }) {
           </thead>
           <tbody>
             {list.loading && (
-              <tr className="wm-loading-row"><td colSpan="8">Đang tải phiếu kiểm kê...</td></tr>
+              <TableLoadingRows colSpan={8} />
             )}
             {!list.loading && list.items.map((row) => (
-              <tr key={row._id}>
+              <tr key={row._id} {...clickableRow(() => onOpen(row._id))}>
                 <td><strong>{row.stocktakeCode}</strong></td>
                 <td>{codeAndName(row.locationId)}</td>
                 <td>{scopeLabel(row)}</td>
@@ -49,7 +51,7 @@ export default function StocktakeListPanel({ list, onOpen }) {
                 <td><StatusBadge status={row.status} labels={STOCKTAKE_STATUS_LABELS} /></td>
                 <td>{formatDateTime(row.createdAt)}</td>
                 <td>
-                  <Button size="sm" variant="outline-secondary" onClick={() => onOpen(row._id)}>Chi tiết</Button>
+                  <Button size="sm" variant="outline-secondary" onClick={stopRowClick(() => onOpen(row._id))}>Mở phiếu</Button>
                 </td>
               </tr>
             ))}

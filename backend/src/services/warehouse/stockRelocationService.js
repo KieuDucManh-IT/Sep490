@@ -131,7 +131,7 @@ const addMoveDeltas = (delta, byId, lines) => {
 // Kiểm tra kệ còn đủ chỗ không, tính cả các phiếu khác đang mở
 const checkCapacity = async (locationId, lines, session) => {
   const storages = await StorageLocation.find({ locationId })
-    .select('_id parentStorageId maxCapacity')
+    .select('_id code parentStorageId maxCapacity')
     .session(session || null)
     .lean();
   const byId = new Map(storages.map((x) => [String(x._id), x]));
@@ -160,7 +160,7 @@ const checkCapacity = async (locationId, lines, session) => {
     const projected = (used.get(String(storage._id)) || 0) + (delta.get(String(storage._id)) || 0);
     if (projected > storage.maxCapacity) {
       throw appError(
-        `Kệ hoặc khu vực ${storage._id} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`,
+        `Kệ hoặc khu vực ${storage.code} vượt sức chứa tối đa (${projected}/${storage.maxCapacity}).`,
         409,
       );
     }
@@ -187,7 +187,7 @@ const assertVariantsActive = async (items, session) => {
 };
 
 // Giữ hàng ở kệ đi, món cũ lấy trước
-const holdSourceStock = async ({ central, line, session }) => {
+const holdSourceStock = async ({ central, line, relocationId, session }) => {
   const place = { locationId: central._id, storageId: line.fromStorageId, variantId: line.variantId };
   const balance = await InventoryBalance.findOne(place).session(session);
   const available = availableOf(balance);
@@ -206,7 +206,9 @@ const holdSourceStock = async ({ central, line, session }) => {
     });
   }
   line.itemIds = items.map((x) => x._id);
-  await moveItems(items, { status: 'reserved', warehouseHold: 1 }, session);
+  await moveItems(items, {
+    status: 'reserved', hold: 1, heldBy: { type: 'relocation', id: relocationId },
+  }, session);
 };
 
 // Quản lý kho tạo phiếu chuyển kệ
@@ -229,14 +231,18 @@ export const createStockRelocation = async (payload, user, validated) => {
         .session(session);
       if (!staff) throw appError('Nhân viên kho được giao không tồn tại hoặc đã ngừng hoạt động.');
       await assertVariantsActive(validated.items, session);
+      // Tạo sẵn id phiếu để ghi người giữ cho món ngay lúc giữ
+      const relocationId = new mongoose.Types.ObjectId();
       for (const line of validated.items) {
         await storageChain(line.fromStorageId, central._id, session);
         await storageChain(line.toStorageId, central._id, session);
-        await holdSourceStock({ central, line, session });
+        await holdSourceStock({ central, line, relocationId, session });
       }
       await checkCapacity(central._id, validated.items, session);
       const [doc] = await StockRelocation.create([{
+        _id: relocationId,
         relocationCode: makeCode('DC'),
+
         locationId: central._id,
         createdBy: user._id,
         assignedStaffId: staff._id,

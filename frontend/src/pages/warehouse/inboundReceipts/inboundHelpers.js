@@ -7,6 +7,9 @@ export const CANCELLABLE_STATUSES = ['awaiting_receiving', 'received', 'approved
 
 export const emptyLine = () => ({ variantId: '', quantityExpected: '', unitCost: '' });
 
+/** Màn phiếu nhập của chủ kho; gửi kèm state.inboundPrefill để mở form tạo phiếu nhập điền sẵn cho yêu cầu bổ sung. */
+export const INBOUND_PREFILL_PATH = '/warehousemanager/inbound-receipts';
+
 /** Tên mặt hàng của một dòng phiếu: "Tên · SKU · size · màu". */
 export const lineName = (line) => formatVariantName(line.variantId) || 'Mặt hàng';
 
@@ -33,12 +36,13 @@ export function validateCreate({ centralLocation, supplierId, assignedStaffId, l
   return '';
 }
 
-export function buildCreatePayload({ centralLocation, supplierId, assignedStaffId, note, lines }) {
+export function buildCreatePayload({ centralLocation, supplierId, assignedStaffId, note, lines, forTransferId }) {
   return {
     locationId: centralLocation._id,
     supplierId,
     assignedStaffId,
     note,
+    ...(forTransferId ? { forTransferId } : {}),
     items: lines.map((line) => ({
       variantId: line.variantId,
       quantityExpected: Number(line.quantityExpected),

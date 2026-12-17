@@ -1,66 +1,98 @@
 import React, { useState } from 'react';
-import { Button, Modal } from 'react-bootstrap';
-import { Trash2 } from 'lucide-react';
+import { Badge, Button, Col, Form, InputGroup, Row } from 'react-bootstrap';
+import { ClipboardList, Minus, PackagePlus, Plus, Trash2, Warehouse } from 'lucide-react';
 import { VariantQuantityPicker, mergeQuantityLines } from '../../../components/warehouse';
-import { formatVariantName } from '../../../constants/warehouseLabels';
 import { codeAndName } from '../shared/slipHelpers';
+import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';
 import { buildCreatePayload, validateCreate } from './inboundHelpers';
+
+const money = (value) => `${Number(value).toLocaleString('vi-VN')} đ`;
+const isPositiveInt = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
+const isPrice = (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
 
 /** Dòng mới từ picker; `variant` chỉ để hiển thị, buildCreatePayload chỉ lấy variantId / số lượng / giá. */
 const lineFromPick = (pick) => ({ variantId: pick.variantId, variant: pick.variant, quantityExpected: pick.quantity, unitCost: '' });
 
-function LineRow({ line, index, onChange, onRemove }) {
+// Dòng điền sẵn từ phần nhập NCC của yêu cầu bổ sung: được tăng số, không giảm dưới số đã điều phối
+const lineFromPrefill = (line) => ({
+  variantId: line.variantId,
+  variant: line.variant,
+  quantityExpected: line.quantityExpected,
+  unitCost: '',
+  minQuantity: Number(line.quantityExpected) || 1,
+});
+
+/** Một dòng hàng nhập: tên mẫu, nút xóa; số lượng − / +, giá nhập, thành tiền. */
+function InboundLine({ line, busy, onChange, onRemove }) {
+  const quantity = Number(line.quantityExpected) || 0;
+  const min = line.minQuantity || 1;
+  const name = line.variant?.sku || 'mặt hàng';
+  const lineTotal = isPositiveInt(line.quantityExpected) && isPrice(line.unitCost)
+    ? money(Number(line.quantityExpected) * Number(line.unitCost)) : '—';
   return (
-    <div className="wm-inbound-line wh-inbound-line">
-      <div>
-        <small>Sản phẩm / biến thể</small>
-        <strong className="d-block">{formatVariantName(line.variant) || line.variantId}</strong>
+    <div className="slip-create-line slip-inbound-line">
+      <div className="slip-inbound-line-head">
+        <VariantTitle variant={line.variant} fallback={line.variantId} />
+        {!line.minQuantity && <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng"
+          aria-label={`Xóa ${name}`} onClick={onRemove}><Trash2 size={16} /></button>}
       </div>
-      <label>
-        Số lượng dự kiến
-        <input required type="number" min="1" step="1" value={line.quantityExpected}
-          onChange={(event) => onChange(index, 'quantityExpected', event.target.value)} />
-      </label>
-      <label>
-        Giá nhập / cái
-        <input required type="number" min="0" step="1" value={line.unitCost}
-          onChange={(event) => onChange(index, 'unitCost', event.target.value)} />
-      </label>
-      <button type="button" className="wm-icon-button danger" aria-label="Xóa dòng hàng" onClick={() => onRemove(index)}>
-        <Trash2 size={16} />
-      </button>
+      <div className="slip-inbound-line-body">
+        <InputGroup size="sm" className="slip-inbound-qty">
+          <Button variant="outline-secondary" disabled={busy || quantity <= min} aria-label={`Giảm số lượng ${name}`}
+            onClick={() => onChange({ quantityExpected: quantity - 1 })}><Minus size={14} /></Button>
+          <Form.Control inputMode="numeric" value={line.quantityExpected} disabled={busy} aria-label={`Số lượng dự kiến ${name}`}
+            isInvalid={!isPositiveInt(line.quantityExpected)} onChange={(event) => onChange({ quantityExpected: event.target.value.trim() })} />
+          <Button variant="outline-secondary" disabled={busy} aria-label={`Tăng số lượng ${name}`}
+            onClick={() => onChange({ quantityExpected: quantity + 1 })}><Plus size={14} /></Button>
+        </InputGroup>
+        <InputGroup size="sm" className="slip-inbound-price">
+          <Form.Control inputMode="numeric" placeholder="Giá nhập / cái" value={line.unitCost} disabled={busy}
+            aria-label={`Giá nhập ${name}`} isInvalid={line.unitCost !== '' && !isPrice(line.unitCost)}
+            onChange={(event) => onChange({ unitCost: event.target.value.trim() })} />
+          <InputGroup.Text>đ</InputGroup.Text>
+        </InputGroup>
+        <span className="slip-inbound-total">{lineTotal}</span>
+      </div>
+      {line.minQuantity && <small className="text-muted">Dòng của yêu cầu: tối thiểu {line.minQuantity} món.</small>}
     </div>
   );
 }
 
 /**
- * Form tạo phiếu nhập từ nhà cung cấp (chủ kho). Kho nhận luôn là kho tổng duy nhất;
- * chọn sản phẩm một lần rồi nhập số lượng cho nhiều biến thể (VariantQuantityPicker, TASK-014 B);
- * biến thể đã có trong phiếu được cộng dồn. Payload tạo phiếu giữ nguyên.
+ * Form tạo phiếu nhập từ nhà cung cấp (chủ kho), cùng kiểu modal với "Tạo yêu cầu bổ sung hàng":
+ * trái chọn sản phẩm, phải là các dòng nhập. Kho nhận luôn là kho tổng duy nhất.
+ * prefill { forTransferId, transferCode, lines } là phiếu nhập cho yêu cầu bổ sung.
  */
-export default function InboundCreateForm({ centralLocation, suppliers, staff, onCreate, onClose }) {
+export default function InboundCreateForm({ show = true, centralLocation, suppliers, staff, prefill = null, onCreate, onClose }) {
   const [supplierId, setSupplierId] = useState('');
   const [assignedStaffId, setAssignedStaffId] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState([]);
+  const [lines, setLines] = useState(() => (prefill?.lines || []).map(lineFromPrefill));
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const updateLine = (index, key, value) => {
-    setLines((old) => old.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
-  };
-  const removeLine = (index) => setLines((old) => old.filter((_, i) => i !== index));
+  const updateLine = (variantId, changes) => setLines((old) => old
+    .map((line) => (line.variantId === variantId ? { ...line, ...changes } : line)));
+  const removeLine = (variantId) => setLines((old) => old.filter((line) => line.variantId !== variantId));
   const addPicked = (picked) => setLines((old) => mergeQuantityLines(old, picked, { quantityKey: 'quantityExpected', createLine: lineFromPick }));
 
-  const submit = async (event) => {
-    event.preventDefault();
-    const form = { centralLocation, supplierId, assignedStaffId, note, lines };
+  const validLines = lines.filter((line) => isPositiveInt(line.quantityExpected));
+  const totalQuantity = validLines.reduce((sum, line) => sum + Number(line.quantityExpected), 0);
+  const totalMoney = validLines.filter((line) => isPrice(line.unitCost))
+    .reduce((sum, line) => sum + Number(line.quantityExpected) * Number(line.unitCost), 0);
+
+  const submit = async () => {
+    const form = { centralLocation, supplierId, assignedStaffId, note, lines, forTransferId: prefill?.forTransferId };
     const message = lines.length ? validateCreate(form) : 'Hãy thêm ít nhất một mặt hàng vào phiếu.';
+    if (!message && lines.some((line) => line.minQuantity && Number(line.quantityExpected) < line.minQuantity)) {
+      setError('Dòng của yêu cầu bổ sung không được ít hơn số đã điều phối.');
+      return;
+    }
     if (message) {
       setError(message);
       return;
     }
-    setSaving(true);
+    setBusy(true);
     setError('');
     try {
       await onCreate(buildCreatePayload(form));
@@ -68,61 +100,82 @@ export default function InboundCreateForm({ centralLocation, suppliers, staff, o
     } catch (createError) {
       setError(createError.message);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
   return (
-    <form onSubmit={submit}>
-      <Modal.Body className="wm-inbound-modal">
-        {error && <div className="wm-error">{error}</div>}
-        <div className="wm-form">
-          <div className="wm-central-warehouse">
-            <small>Kho nhận hàng (kho tổng)</small>
-            <strong>{centralLocation ? codeAndName(centralLocation) : 'Chưa xác định duy nhất kho tổng'}</strong>
-          </div>
-          <label>
-            Nhà cung cấp
-            <select required value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
-              <option value="">Chọn nhà cung cấp</option>
-              {suppliers.map((supplier) => (
-                <option key={supplier._id} value={supplier._id}>{supplier.supplierCode} — {supplier.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Nhân viên kho được giao
-            <select required value={assignedStaffId} onChange={(event) => setAssignedStaffId(event.target.value)}>
-              <option value="">Chọn nhân viên</option>
-              {staff.map((person) => (
-                <option key={person._id} value={person._id}>{person.FullName} — {person.Email}</option>
-              ))}
-            </select>
-          </label>
-          <div className="wm-inbound-lines">
-            <div className="wm-inbound-lines-heading">
-              <strong>Mặt hàng dự kiến</strong>
-              <small>{lines.length} dòng</small>
-            </div>
+    <SlipCreateModal
+      show={show}
+      title="Tạo phiếu nhập từ nhà cung cấp"
+      description="Chọn nhà cung cấp, sản phẩm, số lượng và giá nhập."
+      icon={Warehouse}
+      branchLabel="Kho nhận hàng"
+      branchName={centralLocation ? codeAndName(centralLocation) : ''}
+      missingText="chưa xác định duy nhất kho tổng"
+      error={error}
+      summary={<>Tổng cộng: <strong>{validLines.length}</strong> mặt hàng, <strong>{totalQuantity}</strong> món · Dự kiến <strong>{money(totalMoney)}</strong></>}
+      submitText="Tạo phiếu nhập"
+      canSubmit={lines.length > 0}
+      busy={busy}
+      onSubmit={submit}
+      onHide={onClose}
+    >
+      {prefill?.forTransferId && <div className="slip-create-branch">
+        <ClipboardList size={18} aria-hidden="true" />
+        <span>Nhập cho yêu cầu <strong>{prefill.transferCode || prefill.forTransferId}</strong>
+          <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh xin theo số đã điều phối.
+            Số tăng thêm hoặc mẫu thêm vào chỉ thành tồn kho tổng.</small></span>
+      </div>}
+      <Row className="g-3 mb-3">
+        <Col md={6}>
+          <Form.Label className="small fw-semibold">Nhà cung cấp</Form.Label>
+          <Form.Select value={supplierId} disabled={busy} onChange={(event) => setSupplierId(event.target.value)}>
+            <option value="">Chọn nhà cung cấp</option>
+            {suppliers.map((supplier) => (
+              <option key={supplier._id} value={supplier._id}>{supplier.supplierCode} — {supplier.name}</option>
+            ))}
+          </Form.Select>
+        </Col>
+        <Col md={6}>
+          <Form.Label className="small fw-semibold">Nhân viên kho được giao</Form.Label>
+          <Form.Select value={assignedStaffId} disabled={busy} onChange={(event) => setAssignedStaffId(event.target.value)}>
+            <option value="">Chọn nhân viên</option>
+            {staff.map((person) => (
+              <option key={person._id} value={person._id}>{person.FullName} — {person.Email}</option>
+            ))}
+          </Form.Select>
+        </Col>
+      </Row>
+      <Row className="g-3">
+        <Col lg={7}>
+          <div className="slip-create-card">
+            <h6>1. Chọn sản phẩm</h6>
             <VariantQuantityPicker
               onAdd={addPicked}
               existingLines={lines.map((line) => ({ variantId: line.variantId, quantity: line.quantityExpected }))}
+              disabled={busy}
             />
-            {!lines.length && <small>Chưa có mặt hàng. Chọn sản phẩm, nhập số lượng từng biến thể rồi bấm "Thêm vào phiếu".</small>}
-            {lines.map((line, index) => (
-              <LineRow key={line.variantId} line={line} index={index} onChange={updateLine} onRemove={removeLine} />
+          </div>
+        </Col>
+        <Col lg={5}>
+          <div className="slip-create-card">
+            <h6>2. Hàng nhập <Badge bg="dark" pill>{lines.length}</Badge></h6>
+            {!lines.length && <SlipCreateEmpty icon={PackagePlus} title="Chưa có mặt hàng"
+              hint="Chọn sản phẩm, nhập số lượng từng biến thể rồi bấm “Thêm vào phiếu”." />}
+            {lines.map((line) => (
+              <InboundLine key={line.variantId} line={line} busy={busy}
+                onChange={(changes) => updateLine(line.variantId, changes)}
+                onRemove={() => removeLine(line.variantId)} />
             ))}
           </div>
-          <label className="wm-full-row">
-            Ghi chú
-            <textarea maxLength={1000} rows="2" value={note} onChange={(event) => setNote(event.target.value)} />
-          </label>
-        </div>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" type="button" onClick={onClose}>Hủy</Button>
-        <Button variant="dark" type="submit" disabled={saving}>{saving ? 'Đang tạo...' : 'Tạo phiếu nhập'}</Button>
-      </Modal.Footer>
-    </form>
+          <Form.Group className="mt-3">
+            <Form.Label className="small fw-semibold">Ghi chú</Form.Label>
+            <Form.Control as="textarea" rows={2} maxLength={1000} value={note} disabled={busy}
+              onChange={(event) => setNote(event.target.value)} />
+          </Form.Group>
+        </Col>
+      </Row>
+    </SlipCreateModal>
   );
 }

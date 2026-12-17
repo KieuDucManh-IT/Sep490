@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button, ProgressBar } from 'react-bootstrap';
 import inventoryInsightService from '../../../services/warehouse/inventoryInsightService';
 import { STORAGE_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
@@ -26,8 +27,9 @@ function CapacityNode({ node, depth }) {
     <li className="wm-capacity-node">
       <div className="wm-capacity-row">
         {hasChildren ? (
-          <button type="button" className="wm-text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? '▾' : '▸'}
+          <button type="button" className="wm-toggle-button" aria-expanded={open}
+            aria-label={open ? `Thu gọn ${node.code}` : `Mở rộng ${node.code}`} onClick={() => setOpen(!open)}>
+            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </button>
         ) : <span className="wm-capacity-leaf" />}
         <span className="wm-capacity-name">
@@ -46,7 +48,7 @@ function CapacityNode({ node, depth }) {
 }
 
 /**
- * Sức chứa kho tổng: thẻ tổng "Đang chứa / Sức chứa tối đa" và cây Khu → Dãy → Kệ.
+ * Sức chứa kho tổng: số đang chứa của cả kho và cây Khu → Dãy → Kệ theo sức chứa từng vị trí.
  * Số "đang chứa" là tổng tồn trên kệ (không tính hàng đang cho thuê / đang vận chuyển), cùng cách
  * hệ thống kiểm sức chứa khi nhập hàng.
  */
@@ -79,12 +81,7 @@ export default function CentralCapacityPanel() {
       </header>
       {state.error && <div className="wm-error">{state.error}</div>}
       {state.loading && !state.data && <div className="wm-tree-empty">Đang tải sức chứa...</div>}
-      {summary && <UsageBar {...summary} />}
-      {summary?.committed > 0 && (
-        <small className="wm-stock-subline">
-          Phiếu nhập / hàng trả đang về đã đặt trước {number(summary.committed)} chỗ (chưa tính vào đang chứa).
-        </small>
-      )}
+      {summary && <span className="wm-capacity-text">Đang chứa: {number(summary.used)} cái</span>}
       {expanded && state.data && (
         <ul className="wm-capacity-tree">
           {state.data.tree.map((node) => <CapacityNode key={node._id} node={node} depth={0} />)}

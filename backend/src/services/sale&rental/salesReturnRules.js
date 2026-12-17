@@ -12,6 +12,7 @@ const badRequest = (message) => Object.assign(new Error(message), { statusCode: 
 const conflict = (message) => Object.assign(new Error(message), { statusCode: 409, status: 409 });
 const idOf = (value) => String(value?._id || value || '');
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value || ''));
+export const DEFAULT_RETURN_WINDOW_DAYS = 1;
 
 /**
  * Chia các món đã bán của MỘT biến thể cho các dòng đơn cùng biến thể, theo thứ tự dòng và `quantity` của từng dòng.

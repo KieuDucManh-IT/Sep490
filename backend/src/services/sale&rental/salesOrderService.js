@@ -36,7 +36,11 @@ import {
   inTransaction,
 } from '../walletService.js';
 
-import { checkSalesAvailability } from '../warehouse/productInventoryHelper.js';
+import {
+  holdConsolidationSources,
+  notifyDispatchPending,
+  planOrderStock,
+} from '../warehouse/orderConsolidationService.js';
 
 import {
   reserveStock,
@@ -68,6 +72,7 @@ import User from '../../models/system/User.js';
 import {
   assertSalesInventoryManager,
   assertSalesInventoryReady,
+  assignSalesItems,
   commitSalesStock,
   isSalesBranchManager,
   selectSalesInventory,
@@ -620,12 +625,10 @@ export const createSalesOrder = async ({
   shippingAddress,
   note = '',
   expectedTotalAmount,
+  acceptConsolidation = false,
   session: externalSession = null,
   deps = {},
 }) => {
-  const stockChecker =
-    deps.checkSalesAvailability || checkSalesAvailability;
-
   const getWallet = deps.readyWallet || readyWallet;
   const getBalances = deps.readBalances || readBalances;
   const modifyFunds = deps.changeFunds || changeFunds;
@@ -683,28 +686,6 @@ export const createSalesOrder = async ({
 
   const itemsToCheck = [...aggregatedItems.values()];
 
-  for (const item of itemsToCheck) {
-    const stockCheck = await stockChecker(
-      item.variantId,
-      locationId,
-      item.quantity
-    );
-
-    if (!stockCheck.available) {
-      throw new ServiceError(
-        409,
-        stockCheck.code === 'ERR_OUT_OF_STOCK'
-          ? `Sản phẩm ${item.sku || item.variantId} chỉ còn ${stockCheck.availableQty ?? 0}.`
-          : `Chi nhánh không đủ số lượng khả dụng cho sản phẩm [${item.sku || item.variantId}]: ${stockCheck.message}`,
-        stockCheck.code || 'ERR_OUT_OF_STOCK',
-        {
-          requestedQuantity: item.quantity,
-          availableQuantity: stockCheck.availableQty ?? 0,
-        }
-      );
-    }
-  }
-
   const session =
     externalSession || (await mongoose.startSession());
 
@@ -715,15 +696,17 @@ export const createSalesOrder = async ({
   }
 
   try {
-    await reserveStock(
-      {
-        locationId,
-        lines: itemsToCheck,
-      },
+    // Kiểm tồn trong transaction; chi nhánh giao không đủ thì lập kế hoạch gom hàng từ nơi khác
+    const { plan, localLines, locations } = await planOrderStock(
+      { locationId, lines: itemsToCheck, acceptConsolidation },
       session
     );
 
-    let orderStatus = 'confirmed';
+    if (localLines.length) {
+      await reserveStock({ locationId, lines: localLines }, session);
+    }
+
+    let orderStatus = plan.needsConsolidation ? 'awaiting_stock' : 'confirmed';
     let paymentStatus = 'unpaid';
     let paymentRefId = null;
 
@@ -804,7 +787,8 @@ export const createSalesOrder = async ({
             paymentMethod === 'wallet'
               ? priceCalc.totalAmount
               : 0,
-          confirmedAt: new Date(),
+          confirmedAt: plan.needsConsolidation ? null : new Date(),
+          consolidation: { required: plan.needsConsolidation },
           note,
         },
       ],
@@ -825,7 +809,8 @@ export const createSalesOrder = async ({
       { session }
     );
 
-    const reservationDocs = priceCalc.itemsDetail.map(item => ({
+    // Chỉ giữ phần đang có ở chi nhánh giao, phần gom về sẽ được giữ khi chi nhánh nhận hàng
+    const reservationDocs = localLines.map(item => ({
       variantId: item.variantId,
       locationId,
       orderType: 'sale',
@@ -835,16 +820,32 @@ export const createSalesOrder = async ({
       status: 'active',
     }));
 
-    await InventoryReservation.insertMany(
-      reservationDocs,
-      { session }
-    );
+    if (reservationDocs.length) {
+      await InventoryReservation.insertMany(
+        reservationDocs,
+        { session }
+      );
+      // Giữ luôn món cụ thể cho phần có sẵn: phần giữ theo số vừa tạo chuyển sang món, tổng giữ không đổi
+      const localByVariant = new Map();
+      for (const line of localLines) {
+        const key = String(line.variantId);
+        localByVariant.set(key, (localByVariant.get(key) || 0) + line.quantity);
+      }
+      await assignSalesItems(order, localByVariant, session);
+    }
+
+    const dispatchHolds = plan.needsConsolidation
+      ? await holdConsolidationSources({ plan, locations, order, orderType: 'SalesOrder', session })
+      : [];
 
     if (isInternalSession) {
       await session.commitTransaction();
     }
 
     notifyNewSalesOrder(order, customerId);
+    if (dispatchHolds.length) {
+      await notifyDispatchPending(order);
+    }
 
     return {
       order,
@@ -2461,6 +2462,37 @@ export async function getSalesReturnFlow(user, id) {
   );
 
   const isBM = isSalesBranchManager(user);
+  const canSelectInventory = isBM &&
+    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    !order.outboundCreationPending &&
+    !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus);
+
+  const availableByVariant = new Map();
+  if (canSelectInventory && order.locationId) {
+    const variantIds = [
+      ...new Set(details.map(detail => saleId(detail.variantId)).filter(Boolean)),
+    ];
+    if (variantIds.length) {
+      const availableItems = await InventoryItem.find({
+        locationId: saleId(order.locationId),
+        variantId: { $in: variantIds },
+        storageId: null,
+        status: 'available',
+      })
+        .sort({ createdAt: 1 })
+        .select('_id itemCode variantId')
+        .lean();
+
+      for (const item of availableItems) {
+        const key = saleId(item.variantId);
+        if (!availableByVariant.has(key)) availableByVariant.set(key, []);
+        availableByVariant.get(key).push({
+          itemId: item._id,
+          itemCode: item.itemCode,
+        });
+      }
+    }
+  }
 
   let inventoryReady = false;
   let inventoryError = '';
@@ -2484,15 +2516,13 @@ export async function getSalesReturnFlow(user, id) {
     orderStatus: order.orderStatus,
     inventoryReady,
     inventoryError,
-    canSelectInventory: isBM &&
-      ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
-      !order.outboundCreationPending &&
-      !['preparing', 'shipped', 'delivered'].includes(outboundShipment?.shipmentStatus),
+    canSelectInventory,
     physicalDetails: details.map(detail => ({
       detailId: detail._id,
       sku: detail.variantId?.sku || '',
       name: detail.variantId?.productId?.name || 'Trang phục',
       quantity: detail.quantity,
+      availableItems: availableByVariant.get(saleId(detail.variantId)) || [],
     })),
     physicalItems: details.flatMap(detail =>
       (detail.itemIds?.length ? detail.itemIds : detail.reservedItemIds || []).map(id => ({

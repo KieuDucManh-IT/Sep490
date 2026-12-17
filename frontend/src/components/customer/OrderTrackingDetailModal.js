@@ -29,6 +29,8 @@ import {
   Star,
 } from 'lucide-react';
 import ProductReviewModal from './ProductReviewModal';
+import ConsolidationPanel from '../order/ConsolidationPanel';
+import RentalCancellationSummary from '../order/rental-cancellation-summary';
 import {
   sanitizeTimelineText,
   normalizeShipmentDisplayItems,
@@ -559,7 +561,7 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
             `Trang phục #${idx + 1}`;
 
           const prodSize =
-            item.size || item.variantId?.size || 'M';
+            item.size || item.variantId?.size || 'Chưa cập nhật';
 
           const unitPrice =
             item.rentalPrice ??
@@ -814,6 +816,7 @@ function OrderFinancialSummary({ order, isRental }) {
 /** 9. Form hủy đơn */
 function CancelOrderForm({
   isRental = true,
+  isRequested = false,
   cancelReason,
   setCancelReason,
   isSubmitting,
@@ -836,7 +839,7 @@ function CancelOrderForm({
           lineHeight: 1.6,
         }}
       >
-        {isRental ? <>Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
+        {isRental && isRequested ? <>Cửa hàng chưa xác nhận đơn. Khi hủy, bạn được hoàn 100% tiền thuê và tiền cọc đã thanh toán về ví Vestora, không thu phí hủy.</> : isRental ? <>Đơn đã xác nhận và chưa bàn giao được hủy tự động. Hủy trước
         thời điểm bắt đầu thuê từ 24 giờ trở lên: hoàn toàn bộ tiền
         thuê và tiền cọc vào ví Vestora. Hủy khi còn dưới 24 giờ: giữ
         phí một ngày thuê, hoàn phần tiền thuê còn lại và toàn bộ
@@ -1309,8 +1312,11 @@ export default function OrderTrackingDetailModal({
     (shipment) => shipment?.shipmentType === 'outbound'
   );
   const canCancelSale = !isRental && !saleCancellationBlocked && order.canCancel === true &&
-    ['draft', 'confirmed', 'processing'].includes(order.orderStatus) &&
+    ['draft', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) &&
     !saleHasOutbound && !order.outboundCreationPending;
+
+  // Đơn thuê đang gom hàng vẫn hủy được, backend chặn khi đã có phiếu gom xuất kho
+  const canCancelRental = isRental && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus);
 
   const orderItems =
     order.items || order.orderDetails || order.details || [];
@@ -1341,7 +1347,7 @@ export default function OrderTrackingDetailModal({
 
     const reason = cancelReason.trim();
 
-    if ((!isRental && !canCancelSale) || (isRental && order.rentalStatus !== 'confirmed')) {
+    if ((!isRental && !canCancelSale) || (isRental && !canCancelRental)) {
       setActionError('Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại.');
       return;
     }
@@ -1527,6 +1533,7 @@ export default function OrderTrackingDetailModal({
       {viewMode === 'cancel' && !actionSuccess && (
         <CancelOrderForm
           isRental={isRental}
+          isRequested={order.rentalStatus === 'requested'}
           cancelReason={cancelReason}
           setCancelReason={setCancelReason}
           isSubmitting={isSubmitting}
@@ -1559,6 +1566,9 @@ export default function OrderTrackingDetailModal({
             gap: '20px',
           }}
         >
+          {isRental && <RentalCancellationSummary order={order} />}
+          <ConsolidationPanel orderType={isRental ? 'rental' : 'sale'} orderId={order._id}
+            status={isRental ? order.rentalStatus : order.orderStatus} required={order.consolidation?.required} />
           {loading && !trackingData ? (
             <div
               style={{
@@ -2000,7 +2010,7 @@ export default function OrderTrackingDetailModal({
             }}
           >
             <div>
-              {((isRental && order.rentalStatus === 'confirmed') || canCancelSale) && (
+              {(canCancelRental || canCancelSale) && (
                 <button
                   type="button"
                   onClick={() => setViewMode('cancel')}

@@ -145,6 +145,13 @@ export function initSocket(httpServer, allowedOrigins) {
     const onlineUserIds = Array.from(userConnections.keys());
     socket.emit('users:online:list', { onlineUserIds });
 
+    // Cho phép client chủ động xin lại danh sách user đang online khi chuyển sang trang chat
+    socket.on('users:online:get', () => {
+      socket.emit('users:online:list', {
+        onlineUserIds: Array.from(userConnections.keys()),
+      });
+    });
+
     // 3. Đăng ký các sự kiện Chat
     registerChatHandlers(io, socket);
 

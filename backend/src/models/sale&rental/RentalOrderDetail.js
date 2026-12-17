@@ -17,6 +17,8 @@ const rentalOrderDetailSchema = new mongoose.Schema({
   startDate: { type: Date },
   dueDate: { type: Date },
   note: { type: String, trim: true },
+  // Phần thiếu đã hoàn tiền khi giao một phần, không đổi quantity gốc
+  quantityShortCancelled: { type: Number, min: 0, default: 0 },
 }, { timestamps: true });
 
 export const RentalOrderDetail = mongoose.models.RentalOrderDetail || mongoose.model('RentalOrderDetail', rentalOrderDetailSchema);

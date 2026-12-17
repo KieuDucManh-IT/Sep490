@@ -16,7 +16,7 @@ const LABELS = {
 };
 const STATUSES = {
   rental: [REQUEST_STATUS, 'awaiting_stock', 'confirmed', 'shipped', 'delivery_failed', 'renting', 'overdue', 'returning', 'partially_returned', 'completed', 'cancelled'],
-  sale: ['awaiting_stock', 'confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
+  sale: [REQUEST_STATUS, 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'delivery_failed', 'completed', 'returning', 'returned', 'cancelled'],
 };
 const RENTAL_HISTORY_GROUPS = {
   awaiting_receipt: ['awaiting_stock', 'confirmed', 'shipped', 'delivery_failed'],
@@ -24,7 +24,7 @@ const RENTAL_HISTORY_GROUPS = {
   returns: ['returning', 'partially_returned'],
 };
 const SALE_HISTORY_GROUPS = {
-  awaiting_processing: ['awaiting_stock', 'confirmed', 'processing'],
+  awaiting_processing: [REQUEST_STATUS, 'awaiting_stock', 'confirmed', 'processing'],
   awaiting_receipt: ['shipped', 'delivery_failed'],
   returns: ['returning', 'returned'],
 };
@@ -32,7 +32,7 @@ const SALE_HISTORY_GROUPS = {
 export function resolveCustomerOrderStatus(order, type, shipments = [], completedRentalStatus = null, rentalQuantity = 0) {
   let raw = type === 'rental' ? order.rentalStatus : order.orderStatus;
   // Approval and stock collection precede shipping, even with stale shipment records.
-  if (type === 'rental' && [REQUEST_STATUS, 'awaiting_stock'].includes(raw)) {
+  if (raw === REQUEST_STATUS || (type === 'rental' && raw === 'awaiting_stock')) {
     return { id: raw, text: LABELS[raw], chipClass: raw };
   }
   // Completed orders stay terminal even when legacy receipt details are incomplete.

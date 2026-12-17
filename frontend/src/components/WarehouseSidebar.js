@@ -36,8 +36,7 @@ const DISPATCH_PATH = '/warehousemanager/consolidation-dispatch';
 const COUNT_CACHE_MS = 60 * 1000;
 let cachedDiscrepancyCount = null;
 let cachedDiscrepancyAt = 0;
-let cachedDispatchCount = null;
-let cachedDispatchAt = 0;
+let dispatchCache = null;
 
 const MANAGER_NAV_GROUPS = [
   {
@@ -130,43 +129,41 @@ async function loadOpenDiscrepancyCount(force) {
   return cachedDiscrepancyCount;
 }
 
-/** Đếm đơn khách và yêu cầu bổ sung chờ điều phối, lỗi thì trả null để ẩn số. */
-async function loadDispatchCount(force) {
-  const cacheIsFresh = Date.now() - cachedDispatchAt < COUNT_CACHE_MS;
-  if (!force && cachedDispatchAt > 0 && cacheIsFresh) return cachedDispatchCount;
-  try {
-    const res = await getDispatchQueueApi({ page: 1, limit: 1 });
-    cachedDispatchCount = Number(res?.data?.total || 0);
-  } catch {
-    cachedDispatchCount = null;
+/** Hàng đợi của quản lý kho và admin khác nhau. Chỉ dùng lại lần tải mới nhất của cùng tài khoản và vai trò. */
+function loadDispatchCount(force, scope) {
+  if (!force && dispatchCache?.scope === scope && Date.now() - dispatchCache.at < COUNT_CACHE_MS) {
+    return dispatchCache.promise;
   }
-  cachedDispatchAt = Date.now();
-  return cachedDispatchCount;
+  const promise = getDispatchQueueApi({ page: 1, limit: 1 })
+    .then(res => Number(res?.data?.total || 0))
+    .catch(() => null);
+  dispatchCache = { scope, at: Date.now(), promise };
+  return promise;
 }
 
 /** Số đếm trên sidebar (chỉ có ở sidebar Quản lý kho), tải lại khi nhận event tương ứng. */
-function useSidebarCount(enabled, loader, eventName, initial) {
-  const [count, setCount] = useState(enabled ? initial : null);
+function useSidebarCount(enabled, loader, eventName, initial, scope) {
+  const [result, setResult] = useState({ scope, count: enabled ? initial : null });
 
   useEffect(() => {
     if (!enabled) return undefined;
-    let active = true;
+    let latest = 0;
     const refresh = async (force) => {
-      const value = await loader(force);
-      if (active) setCount(value);
+      const request = ++latest;
+      const count = await loader(force, scope);
+      if (request === latest) setResult({ scope, count });
     };
     const handleChanged = () => refresh(true);
 
     refresh(false);
     window.addEventListener(eventName, handleChanged);
     return () => {
-      active = false;
+      latest += 1;
       window.removeEventListener(eventName, handleChanged);
     };
-  }, [enabled, loader, eventName]);
+  }, [enabled, loader, eventName, scope]);
 
-  if (!enabled) return null;
-  return count;
+  return enabled && result.scope === scope ? result.count : null;
 }
 
 function formatCount(count) {
@@ -184,9 +181,12 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   const navigate = useNavigate();
   const { logout, user } = useAuth();
   const isManager = mode !== 'staff';
+  const role = String(user?.Role || user?.role || '').toLowerCase().replace(/[\s_-]/g, '');
+  const canDispatch = mode === 'manager' && ['warehousemanager', 'admin'].includes(role);
+  const dispatchScope = `${user?._id || user?.id || ''}:${role}`;
   const [isCollapsed, setIsCollapsed] = useState(readCollapsed);
   const openDiscrepancies = useSidebarCount(isManager, loadOpenDiscrepancyCount, DISCREPANCY_CHANGED_EVENT, cachedDiscrepancyCount);
-  const pendingDispatch = useSidebarCount(isManager, loadDispatchCount, DISPATCH_CHANGED_EVENT, cachedDispatchCount);
+  const pendingDispatch = useSidebarCount(canDispatch, loadDispatchCount, DISPATCH_CHANGED_EVENT, null, dispatchScope);
 
   const navGroups = isManager ? MANAGER_NAV_GROUPS : STAFF_NAV_GROUPS;
   const homePath = isManager ? '/warehousemanager' : '/warehousestaff/inbound-receipts';
@@ -230,6 +230,7 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   };
 
   const renderItem = (item) => {
+    if (item.path === DISPATCH_PATH && !canDispatch) return null;
     const active = isActive(item.path);
     const Icon = item.icon;
     return (

@@ -28,7 +28,11 @@ import {
   CART_ERROR_MESSAGES,
   getCartMergeKey,
   normalizeCartItems,
-  stripLegacyRentalBranch,
+  stripCartBranch,
+  matchesCartItemId,
+  saleUnitCount,
+  MAX_SALE_UNITS,
+  SALE_LIMIT_MESSAGE,
 } from '../services/cart/cartTypes';
 import {
   calculateRentalDays,
@@ -36,7 +40,6 @@ import {
   calculateRentalLineTotals,
   calculateSaleLineTotals,
   calculateCartSubtotals,
-  parseDateOnly,
 } from '../services/cart/cartCalculations';
 
 /**
@@ -84,7 +87,7 @@ const invalidQuantityResult = () => ({
   errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_QUANTITY],
 });
 const safeItemTotals = (items) => {
-  const normalizedItems = items.map(stripLegacyRentalBranch);
+  const normalizedItems = items.map(stripCartBranch);
   const next = normalizedItems.map(refreshItemTotals);
   const failed = next.find((result) => !result.ok);
   if (failed) return { ok: false, errorCode: failed.errorCode, errorMessage: failed.errorMessage };
@@ -98,10 +101,12 @@ const safeItemTotals = (items) => {
 const decrementSnapshotItems = (items, snapshotItems) => {
   const submitted = new Map();
   for (const row of snapshotItems || []) {
-    const prior = submitted.get(row.cartItemId) || 0;
+    const target = items.find(item => matchesCartItemId(item, row.cartItemId));
+    if (!target || (row.variantId && target.variantId !== row.variantId)) continue;
+    const prior = submitted.get(target.cartItemId) || 0;
     const next = prior + Number(row.quantity);
     if (!Number.isSafeInteger(next) || next < 1) return { ok: false, errorCode: CART_ERROR_CODES.ERR_INVALID_QUANTITY, errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_QUANTITY] };
-    submitted.set(row.cartItemId, next);
+    submitted.set(target.cartItemId, next);
   }
   const output = [];
   for (const item of items) {
@@ -196,9 +201,7 @@ const syncCartFromStorageEvent = (event, set, get) => {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (event) => syncCartFromStorageEvent(event, useCartStore.setState, useCartStore.getState));
 }
-const itemQuantityIsValid = (item, quantity) => item?.orderType === ORDER_TYPES.RENTAL
-  ? Number.isSafeInteger(quantity) && quantity >= 1
-  : Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 99;
+const itemQuantityIsValid = quantity => Number.isSafeInteger(quantity) && quantity >= 1;
 
 /**
  * Generate a deterministic or random client unique ID for cart line items
@@ -209,44 +212,9 @@ function generateCartItemId(item) {
   return `cart-${prefix}-${item.variantId}-${Date.now()}-${randomSuffix}`;
 }
 
-const RENTAL_TURNAROUND_DAYS = 5;
-const DAY_MS = 86400000;
-const rentalPeriodsOverlap = (a, b) => {
-  const sA = parseDateOnly(a?.startDate);
-  const eA = parseDateOnly(a?.dueDate);
-  const sB = parseDateOnly(b?.startDate);
-  const eB = parseDateOnly(b?.dueDate);
-  if (!sA || !eA || !sB || !eB) return true;
-  const endA = eA.getTime() + RENTAL_TURNAROUND_DAYS * DAY_MS;
-  const endB = eB.getTime() + RENTAL_TURNAROUND_DAYS * DAY_MS;
-  return sA.getTime() <= endB && sB.getTime() <= endA;
-};
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-027 */
+const saleLimitFailure = () => ({ ...invalidQuantityResult(), errorMessage: SALE_LIMIT_MESSAGE });
 
-const branchId = (item) => String(item?.selectedBranch?.locationId || '');
-const sameBranch = (a, b) => {
-  const bA = branchId(a);
-  const bB = branchId(b);
-  if (!bA && !bB) return true;
-  return isValidObjectId(bA) && bA === bB;
-};
-const stockError = (items, input, newQuantity, replacingId = null) => {
-  if (input.orderType === ORDER_TYPES.RENTAL) return null;
-  const stock = input.availableStock;
-  const isRentalInput = input.orderType === ORDER_TYPES.RENTAL && input.startDate && input.dueDate;
-  const total = items
-    .filter((it) => {
-      if (it.cartItemId === replacingId || it.variantId !== input.variantId || !sameBranch(it, input)) return false;
-      if (isRentalInput && it.orderType === ORDER_TYPES.RENTAL) {
-        return rentalPeriodsOverlap(it, input);
-      }
-      return true;
-    })
-    .reduce((sum, it) => sum + it.quantity, newQuantity);
-  if (typeof stock === 'number' && Number.isFinite(stock) && total > stock) return {
-    success: false, errorCode: 'ERR_INSUFFICIENT_STOCK', errorMessage: 'Tổng số lượng trong giỏ vượt tồn khả dụng (' + stock + ' sản phẩm).',
-  };
-  return null;
-};
 const initialSubtotals = calculateCartSubtotals([]);
 const nullMonetaryTotals = {
   rentalFeeSubtotal: null,
@@ -392,23 +360,8 @@ export const useCartStore = create(
         const isRental = orderType === ORDER_TYPES.RENTAL;
         if (orderType !== ORDER_TYPES.RENTAL && orderType !== ORDER_TYPES.SALE) return invalidQuantityResult();
 
-        if (
-          !isRental && inputItem.selectedBranch?.locationId &&
-          !isValidObjectId(inputItem.selectedBranch.locationId)
-        ) {
-          return {
-            success: false,
-            errorCode: 'ERR_INVALID_LOCATION',
-            errorMessage: 'Thông tin chi nhánh không hợp lệ.',
-          };
-        }
-
-        const rawQuantity = Number(inputItem.quantity !== undefined ? inputItem.quantity : 1);
-        const quantityIsValid = isRental
-          ? Number.isSafeInteger(rawQuantity) && rawQuantity >= 1
-          : Number.isSafeInteger(rawQuantity) && rawQuantity >= 1 && rawQuantity <= 99;
-        if (!quantityIsValid) return invalidQuantityResult();
-        const quantityToAdd = rawQuantity;
+        const quantityToAdd = inputItem.quantity === undefined ? 1 : Number(inputItem.quantity);
+        if (!itemQuantityIsValid(quantityToAdd)) return invalidQuantityResult();
 
         const state = get();
         const currentItems = [...state.items];
@@ -427,20 +380,13 @@ export const useCartStore = create(
           rentalDays = dateValidation.rentalDays;
         }
 
-        // Rental merges by variant/date only; sale merges by variant/branch.
-        const candidate = {
-          ...inputItem,
-          orderType,
-          ...(isRental ? { selectedBranch: null, availableStock: null } : {}),
-          quantity: quantityToAdd,
-        };
+        const candidate = { ...inputItem, orderType, quantity: quantityToAdd };
         const mergeKey = getCartMergeKey(candidate);
         const existingIndex = currentItems.findIndex((it) => getCartMergeKey(it) === mergeKey);
         const existing = currentItems[existingIndex];
         const mergedQuantity = (existing?.quantity || 0) + quantityToAdd;
-        if (!itemQuantityIsValid(candidate, mergedQuantity)) return invalidQuantityResult();
-        const stockFailure = isRental ? null : stockError(currentItems, candidate, quantityToAdd);
-        if (stockFailure) return stockFailure;
+        if (!itemQuantityIsValid(mergedQuantity)) return invalidQuantityResult();
+        if (!isRental && saleUnitCount(currentItems) + quantityToAdd > MAX_SALE_UNITS) return saleLimitFailure();
         let updatedItems;
 
         if (existingIndex > -1) {
@@ -448,7 +394,6 @@ export const useCartStore = create(
           const refreshed = refreshItemTotals({
             ...existingItem,
             quantity: mergedQuantity,
-            availableStock: isRental ? null : (inputItem.availableStock ?? existingItem.availableStock ?? null),
           });
           if (!refreshed.ok) return calculationFailure(refreshed);
           updatedItems = [...currentItems];
@@ -476,8 +421,6 @@ export const useCartStore = create(
             thumbnailImage: inputItem.thumbnailImage || '',
             orderType,
             quantity: quantityToAdd,
-            availableStock: isRental ? null : (inputItem.availableStock ?? null),
-            selectedBranch: isRental ? null : (inputItem.selectedBranch || null),
             salePrice: Number(inputItem.salePrice) || 0,
             rentalPricePerDay: Number(inputItem.rentalPricePerDay) || 0,
             depositAmount: Number(inputItem.depositAmount) || 0,
@@ -525,11 +468,10 @@ export const useCartStore = create(
         }
 
         const target = state.items[itemIndex];
-        if (!itemQuantityIsValid(target, qty)) return invalidQuantityResult();
-        const stockFailure = target.orderType === ORDER_TYPES.RENTAL
-          ? null
-          : stockError(state.items, target, qty, cartItemId);
-        if (stockFailure) return stockFailure;
+        if (!itemQuantityIsValid(qty)) return invalidQuantityResult();
+        // A legacy cart over the limit must remain reducible, even in several steps.
+        if (target.orderType === ORDER_TYPES.SALE && qty > target.quantity &&
+            saleUnitCount(state.items) - target.quantity + qty > MAX_SALE_UNITS) return saleLimitFailure();
         const updatedItem = refreshItemTotals({ ...target, quantity: qty });
         if (!updatedItem.ok) return calculationFailure(updatedItem);
 
@@ -594,10 +536,8 @@ export const useCartStore = create(
         return { success: true };
       },
 
-      /**
-       * Cập nhật chi nhánh (và biến thể nếu cần sửa) cho một món đồ trong giỏ
-       */
-      updateItemBranch: (cartItemId, branchData) => {
+      // Legacy callers cannot change the variant or attach a branch to one row.
+      updateItemBranch: (cartItemId) => {
         const storageFailure = corruptStorageFailure(get());
         if (storageFailure) return storageFailure;
         const state = get();
@@ -610,19 +550,18 @@ export const useCartStore = create(
         if (target.orderType === ORDER_TYPES.RENTAL) {
           return { success: false, errorCode: CART_ERROR_CODES.ERR_INVALID_LOCATION, errorMessage: 'Trang phục thuê chọn chi nhánh chung tại bước Kiểm tra đơn.' };
         }
-        const { variantId, ...branchInfo } = branchData || {};
-        if (!isValidObjectId(branchInfo.locationId) || (variantId && !isValidObjectId(variantId))) return { success: false, errorMessage: 'Biến thể hoặc chi nhánh không hợp lệ.' };
-        const updatedItems = [...state.items];
-        updatedItems[itemIndex] = { ...target, availableStock: null, selectedBranch: branchInfo, ...(variantId ? { variantId } : {}) };
-        const safeResult = safeItemTotals(updatedItems);
-        if (!safeResult.ok) return calculationFailure(safeResult);
-        set({ items: safeResult.items, ...safeResult.subtotals });
-        return { success: true };
+        return { success: false, errorCode: 'ERR_INVALID_LOCATION', errorMessage: 'Chi nhánh tiếp nhận được xác định khi kiểm tra đơn mua.' };
       },
 
-      /**
-       * Xóa nhiều món đồ khỏi giỏ hàng
-       */
+      // A storage event may still be queued when another tab finishes checkout.
+      refreshSaleSnapshot: () => {
+        const raw = localStorage.getItem(CART_STORAGE_KEY);
+        syncCartFromStorageEvent({ key: CART_STORAGE_KEY, newValue: raw }, set, get);
+        const state = get();
+        if (state.hasCorruptStorage || state.hasInvalidCalculation) throw new Error(state.cartError);
+        return state.items.filter(item => item.orderType === ORDER_TYPES.SALE);
+      },
+
       // Only apply authoritative quote fields; never change variant/branch identity.
       applyQuote: (rows) => {
         const storageFailure = corruptStorageFailure(get());
@@ -634,7 +573,6 @@ export const useCartStore = create(
           if (!row || row.variantId !== item.variantId || !row.authoritative) return item;
           const price = row.authoritative;
           const refreshed = refreshItemTotals({ ...item,
-            availableStock: item.orderType === ORDER_TYPES.SALE ? row.availableQty : null,
             ...(item.orderType === ORDER_TYPES.SALE ? { salePrice: price.salePrice } : {
               rentalPricePerDay: price.rentalPricePerDay, depositAmount: price.depositPerUnit, rentalDays: price.rentalDays,
             }),
@@ -757,8 +695,6 @@ export const useCartStore = create(
           .filter((it) => it.orderType === ORDER_TYPES.SALE)
           .map((it) => ({
             cartItemId: it.cartItemId,
-            selectedBranch: it.selectedBranch || null,
-            locationId: it.selectedBranch?.locationId || null,
             productId: it.productId,
             variantId: it.variantId,
             sku: it.sku,
@@ -813,7 +749,7 @@ export const useCartStore = create(
         try {
           const normalized = normalizeCartItems(state.items);
           const safeResult = safeItemTotals(normalized.items);
-          state.items = normalized.items;
+          state.items = safeResult.ok ? safeResult.items : normalized.items;
           state.hasCorruptStorage = false;
           if (safeResult.ok) {
             Object.assign(state, safeResult.subtotals);

@@ -113,9 +113,9 @@ export const getCustomerSalesOrdersHandler = async (req, res, next) => {
 export const createCustomerRentalOrderHandler = async (req, res, next) => {
   try {
     const order = await createCustomerRentalOrder(req.user, req.body);
-    return res.status(201).json({
+    return res.status(order.replayed ? 200 : 201).json({
       success: true,
-      message: 'Đặt đơn thuê thành công!',
+      message: order.salesOrder && !order.rentalOrder ? 'Đã tiếp nhận đơn mua.' : 'Đặt đơn thuê thành công!',
       data: order,
     });
   } catch (error) {

@@ -11,6 +11,7 @@ export const RENTAL_STATUS_MAP = {
 };
 
 export const SALES_STATUS_MAP = {
+  requested: { text: 'Chờ duyệt', chipClass: 'draft' },
   draft: { text: 'Đơn mới', chipClass: 'draft' },
   awaiting_stock: { text: 'Đang gom hàng', chipClass: 'processing' },
   confirmed: { text: 'Chờ đóng gói', chipClass: 'confirmed' },
@@ -100,6 +101,51 @@ export const truncateText = (val, maxLength = 24) => {
   return `${text.slice(0, maxLength).trimEnd()}...`;
 };
 
+export function canPrepareOrder(order) {
+  return order.approvalDecision === 'accepted' && order.fulfillmentPhase === 'ready_for_handover'
+    && order.fulfillment?.lockPhase !== 'deferred' && order.canPrepare !== false
+    && ['confirmed', 'processing'].includes(order.orderStatus || order.rentalStatus);
+}
+
+export async function printCheckedOrder({ order, orderId, load, onAction, setDetailData, setError }) {
+  const status = order.orderStatus || order.rentalStatus;
+  if (['shipped', 'ready_to_ship', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(status)) {
+    return onAction('print', order);
+  }
+  if (!canPrepareOrder(order)) return;
+  try {
+    const response = await load(orderId);
+    const current = response?.data?.order || response?.data;
+    if (!response?.success || !current || String(current._id) !== String(orderId)) {
+      setError('Không thể kiểm tra lại đơn trước khi in.');
+      return;
+    }
+    setDetailData(response.data);
+    if (canPrepareOrder(current)) onAction('print', current);
+    else onAction('updated');
+  } catch (err) {
+    setError(err.message || 'Không thể kiểm tra lại đơn trước khi in.');
+  }
+}
+
+export function customerSalePhase(order) {
+  const status = order.customerStatus?.id || order.orderStatus;
+  if (status === 'cancelled') return 'Đã hủy';
+  if (status === 'requested') return 'Đang chờ cửa hàng xác nhận';
+  if (!['awaiting_stock', 'confirmed'].includes(status)) return null;
+  if (order.fulfillmentPhase === 'ready_for_handover') return 'Sẵn sàng chuẩn bị hàng';
+  if (order.fulfillmentPhase === 'awaiting_consolidation' || status === 'awaiting_stock') return 'Đang gom hàng';
+  return null;
+}
+
+export function customerSalePayment(order) {
+  const method = { wallet: 'Ví Vestora', cod: 'COD', bank_transfer: 'Chuyển khoản', cash: 'Tiền mặt' }[order.paymentMethod]
+    || 'Thanh toán';
+  const state = { unpaid: 'Chưa thu tiền', paid: 'Đã thanh toán', partial: 'Đã thu một phần',
+    partially_refunded: 'Đã hoàn một phần', refunded: 'Đã hoàn tiền' }[order.paymentStatus];
+  return state ? method + ' · ' + state : method;
+}
+
 /**
  * Xác định nhãn và màu sắc trạng thái hiển thị thông minh đồng bộ giữa Khách hàng và Branch Manager
  * Tự động cập nhật theo trạng thái vận đơn GHN (Chờ lấy hàng, Đang giao hàng, Đang thuê, Đã hoàn tất, Đã hủy)
@@ -150,11 +196,17 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
   }
 
   // Approval and stock collection precede the delivery lifecycle.
-  if (!isSale && currentStatus === 'requested') {
+  if (currentStatus === 'requested') {
     return isBranch
       ? RENTAL_STATUS_MAP.requested
       : { ...RENTAL_STATUS_MAP.requested, text: 'Đang chờ cửa hàng xác nhận' };
   }
+  if (isBranch && currentStatus === 'confirmed' && !order.shipments?.some(s => ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus))) {
+    if (canPrepareOrder(order)) return { text: 'Sẵn sàng chuẩn bị', chipClass: 'confirmed' };
+    if (order.fulfillment?.lockPhase === 'deferred') return { text: 'Chờ khóa hàng', chipClass: 'processing' };
+    return { text: 'Chưa sẵn sàng', chipClass: 'draft' };
+  }
+  if (isSale && currentStatus === 'awaiting_stock') return { text: 'Đang gom hàng', chipClass: 'processing' };
   if (!isSale && currentStatus === 'awaiting_stock') {
     if (isBranch && order.fulfillment?.approvedAt && !order.fulfillment?.requestStatus) {
       return { ...RENTAL_STATUS_MAP.awaiting_stock, text: 'Chờ gửi yêu cầu gom' };

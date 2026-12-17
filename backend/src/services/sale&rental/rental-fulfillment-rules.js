@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { computePeriodAvailability, toCalendarDayIndex } from '../warehouse/rentalScheduleRules.js';
 
 const DAY = 86400000;
@@ -53,6 +54,17 @@ export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+export function fulfillmentAssessmentFingerprint(assessment) {
+  const rows = (assessment?.lines || []).map(line => [
+    String(line.variantId), line.quantity, line.branchAvailable, line.systemAvailable,
+    line.branchMissing, line.missing, line.readyAtBranch, line.outstandingInbound,
+    (line.dependencies || []).map(row => [String(row.orderId), row.quantity, row.startDate, row.dueDate]).sort(),
+  ]).sort((a, b) => a[0].localeCompare(b[0]));
+  return createHash('sha256').update(JSON.stringify({
+    branchEnough: Boolean(assessment?.branchEnough), systemEnough: Boolean(assessment?.systemEnough), rows,
+  })).digest('hex');
+}
+
 export function validateApproval({ dependencies, riskAccepted }) {
   if (dependencies.length && riskAccepted !== true) {
     throw Object.assign(new Error('Cần xác nhận đã đọc cảnh báo phụ thuộc lịch thuê.'), { status: 422, code: 'ERR_BUFFER_RISK_REQUIRED' });

@@ -1,6 +1,7 @@
 // Xử lý đơn gom hàng bị thiếu: quản lý chi nhánh giao chọn giao phần đang có hoặc hủy đơn
 // Giao một phần: hoàn tiền phần thiếu (đơn thuê hoàn cả cọc), đơn về confirmed
 // Hủy đơn: hoàn 100% vì lỗi thuộc về cửa hàng, nhả hàng đã giữ ở chi nhánh giao
+import { refreshOrderReadiness } from './order-readiness.js';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
@@ -178,8 +179,22 @@ const cancelByStore = async (order, type, session) => {
   return refund;
 };
 
+const normalizeConsentQuantities = (rows) => {
+  if (!Array.isArray(rows) || !rows.length) throw fail(422, 'Cần ghi nhận số lượng khách đã đồng ý.', 'ERR_CUSTOMER_CONSENT_REQUIRED');
+  const result = new Map();
+  for (const row of rows) {
+    const variantId = idOf(row?.variantId);
+    const quantity = Number(row?.quantity);
+    if (!mongoose.isValidObjectId(variantId) || !Number.isSafeInteger(quantity) || quantity < 0) {
+      throw fail(422, 'Số lượng khách đồng ý không hợp lệ.', 'ERR_CUSTOMER_CONSENT_INVALID');
+    }
+    result.set(variantId, (result.get(variantId) || 0) + quantity);
+  }
+  return result;
+};
+
 // Quản lý chi nhánh giao xử lý đơn thiếu hàng: decision là 'partial' (giao phần đang có) hoặc 'cancel'
-export const settleConsolidationShortage = async ({ orderType, orderId, decision, user }) => {
+export const settleConsolidationShortage = async ({ orderType, orderId, decision, user, customerConfirmed = false, agreementNote = '', agreedQuantities = [] }) => {
   const config = TYPES[orderType];
   if (!config) throw fail(400, 'Loại đơn không hợp lệ.', 'INVALID_INPUT');
   if (!['partial', 'cancel'].includes(decision)) throw fail(400, 'Cách xử lý không hợp lệ.', 'INVALID_INPUT');
@@ -196,15 +211,33 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
       }
       let refund;
       if (decision === 'partial') {
+        if (!customerConfirmed || typeof agreementNote !== 'string' || !agreementNote.trim() || agreementNote.trim().length > 500) {
+          throw fail(422, 'Cần xác nhận đã liên hệ khách và ghi chú thỏa thuận giao phần đang có.', 'ERR_CUSTOMER_CONSENT_REQUIRED');
+        }
+        const agreed = normalizeConsentQuantities(agreedQuantities);
         const { short } = await shortageOfOrder(order, session);
         const details = await config.Detail.find({ [config.parentField]: order._id }).session(session);
         const rows = splitShortage(details, short);
         const kept = details.reduce((total, detail) => total + (detail.quantity || 0), 0)
           - rows.reduce((total, row) => total + row.quantity, 0);
         if (kept <= 0) throw fail(409, 'Không còn hàng nào để giao, hãy chọn hủy đơn.', 'NOTHING_TO_DELIVER');
+        const keptByVariant = new Map();
+        for (const detail of details) keptByVariant.set(idOf(detail.variantId), (keptByVariant.get(idOf(detail.variantId)) || 0) + detail.quantity);
+        for (const { detail, quantity } of rows) keptByVariant.set(idOf(detail.variantId), (keptByVariant.get(idOf(detail.variantId)) || 0) - quantity);
+        if ([...keptByVariant].some(([variantId, quantity]) => agreed.get(variantId) !== quantity)
+          || [...agreed].some(([variantId]) => !keptByVariant.has(variantId))) {
+          throw fail(409, 'Số lượng thỏa thuận không khớp phần có thể giao. Vui lòng kiểm tra lại.', 'ERR_SHORTAGE_CHANGED');
+        }
         refund = orderType === 'sale'
           ? await settleSalePartial(order, rows, session)
           : await settleRentalPartial(order, rows, session);
+        order.consolidation.shortageCustomerConsent = {
+          confirmed: true,
+          confirmedBy: user._id,
+          confirmedAt: new Date(),
+          note: agreementNote.trim(),
+          agreedQuantities: [...agreed].map(([variantId, quantity]) => ({ variantId, quantity })),
+        };
       } else {
         refund = await cancelByStore(order, orderType, session);
         if (orderType === 'rental') {
@@ -214,7 +247,9 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
         }
       }
       order.consolidation.shortage = false;
+      if (decision === 'partial') await refreshOrderReadiness(order, session);
       order.consolidation.shortageResolution = decision;
+      order.consolidation.shortageResolvedBy = user._id;
       order.consolidation.shortageResolvedAt = new Date();
       await order.save({ session });
       result = { order, refund };

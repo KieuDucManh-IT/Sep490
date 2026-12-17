@@ -10,7 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import OrderTrackingDetailModal from '../../components/customer/OrderTrackingDetailModal';
-import { resolveOrderDisplayStatus } from '../orders/orderUtils';
+import { resolveOrderDisplayStatus, customerSalePhase, customerSalePayment } from '../orders/orderUtils';
 import { getRentalOrders, submitRentalDispute } from '../../services/rentalOrderApi';
 import { getMyRentalRequestsApi, getRentalRequestByIdApi } from '../../services/rentalRequestApi';
 import RentalRequestCard from '../../components/customer/RentalRequestCard';
@@ -74,7 +74,7 @@ function getOrderSmartStatus(order, type = 'rental') {
   };
   const theme = colorMap[displayed.chipClass] || { color: '#4B5563', bg: '#F3F4F6' };
   return {
-    label: displayed.text,
+    label: type === 'sale' ? customerSalePhase(order) || displayed.text : displayed.text,
     color: theme.color,
     bg: theme.bg,
     chipClass: displayed.chipClass,
@@ -700,7 +700,7 @@ export default function RentalOrdersHistoryPage() {
                               />
 
                               <span className="rental-order-card__payment--wallet">
-                                Ví Vestora (Đã trừ ví)
+                                {customerSalePayment(o)}
                               </span>
                             </>
                           ) : (
@@ -711,7 +711,7 @@ export default function RentalOrdersHistoryPage() {
                               />
 
                               <span className="rental-order-card__payment--cod">
-                                Thanh toán khi nhận hàng (COD)
+                                {customerSalePayment(o)}
                               </span>
                             </>
                           )}
@@ -734,12 +734,15 @@ export default function RentalOrdersHistoryPage() {
                       <div className="rental-order-card__footer">
                         <div className="rental-order-card__price-block">
                           <span className="rental-order-card__price-label">
-                            Tổng thanh toán
+                            {o.consolidation?.shortageResolution === 'partial' ? 'Tổng sau điều chỉnh' : 'Tổng thanh toán'}
                           </span>
 
                           <span className="rental-order-card__price-value rental-order-card__price-value--gold">
                             {formatCurrencyVND(o.totalAmount)}
                           </span>
+                          {o.refundedAmount > 0 && <span className="rental-order-card__price-deposit">
+                            Đã hoàn {formatCurrencyVND(o.refundedAmount)}
+                          </span>}
 
                           <span className="rental-order-card__price-deposit rental-order-card__price-deposit--free">
                             Miễn phí giao hàng

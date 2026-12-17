@@ -7,6 +7,7 @@ import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransf
 import { availableOf } from './balanceQueryService.js';
 import { adjustOrderReservation } from './itemStateService.js';
 import { aggregateLines, orderError, reserveStock } from './orderStockService.js';
+import { isOrderSupplierParent, supplierPendingOf } from './transferForwardService.js';
 
 const openStates = ['requested', 'approved', 'preparing', 'shipped', 'dispatched'];
 const id = value => String(value);
@@ -33,13 +34,17 @@ export const rentalInbound = (order, session) => orderInbound(order, session, 'R
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-020 */
 export async function orderInbound(order, session, sourceOrderType) {
   const roots = await StockTransfer.find({ sourceOrderId: order._id, sourceOrderType,
-    toLocationId: order.locationId }).select('_id status parentTransferId').session(session).lean();
+    toLocationId: order.locationId }).select('_id status parentTransferId sourceOrderId dispatch').session(session).lean();
   const children = roots.length ? await StockTransfer.find({ parentTransferId: { $in: roots.map(row => row._id) },
     $or: [{ sourceOrderId: null }, { sourceOrderId: order._id, sourceOrderType }],
     toLocationId: order.locationId, status: { $nin: ['rejected', 'cancelled'] } })
     .select('_id status parentTransferId').session(session).lean() : [];
+  // Phiếu cha NCC của đơn (TASK-034) tính phần chưa có phiếu con; phiếu con tính như phiếu gom thường
+  const supplierParents = roots.filter(row => isOrderSupplierParent(row) && row.status === 'dispatched');
+  const supplierIds = new Set(roots.filter(isOrderSupplierParent).map(row => id(row._id)));
   const parents = new Set(children.map(row => id(row.parentTransferId)));
-  const stages = new Map([...roots, ...children].filter(row => openStates.includes(row.status) && !parents.has(id(row._id)))
+  const stages = new Map([...roots, ...children].filter(row => openStates.includes(row.status)
+    && !parents.has(id(row._id)) && !supplierIds.has(id(row._id)))
     .map(row => [id(row._id), row.status]));
   const details = stages.size ? await StockTransferDetail.find({ transferId: { $in: [...stages.keys()] } }).session(session).lean() : [];
   const byVariant = new Map();
@@ -49,7 +54,14 @@ export async function orderInbound(order, session, sourceOrderType) {
     const remaining = Math.max(0, (sent || 0) - (line.quantityReceived || 0) - (line.quantityMissing || 0));
     byVariant.set(id(line.variantId), (byVariant.get(id(line.variantId)) || 0) + remaining);
   }
-  return { byVariant, open: stages.size > 0 };
+  let supplierOpen = false;
+  for (const parent of supplierParents) {
+    for (const [variantId, quantity] of await supplierPendingOf(parent, session)) {
+      byVariant.set(variantId, (byVariant.get(variantId) || 0) + quantity);
+      supplierOpen = true;
+    }
+  }
+  return { byVariant, open: stages.size > 0 || supplierOpen };
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-033 */

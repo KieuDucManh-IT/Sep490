@@ -229,10 +229,21 @@ export const getStockTransfer = async (transferId, user = null) => {
 };
 
 // Tiến độ của yêu cầu bổ sung: phần còn chờ điều phối, phần NCC và các mẫu chưa tạo phiếu nhập
+// Phiếu cha NCC của đơn khách (TASK-034) chỉ có phần NCC, không phải yêu cầu của chi nhánh
 const requestProgressOf = async (transfer) => {
-  const request = transfer.direction === 'central_to_branch' && !transfer.parentTransferId
-    && !transfer.sourceOrderId && isDispatchRequest(transfer);
-  if (!request) return {};
+  const parent = transfer.direction === 'central_to_branch' && !transfer.parentTransferId
+    && isDispatchRequest(transfer);
+  if (!parent) return {};
+  if (transfer.sourceOrderId) {
+    const progress = await supplierProgress(transfer);
+    return {
+      isOrderSupplier: true,
+      supplierProgress: progress,
+      supplierLines: progress.uncovered && transfer.status === TRANSFER_STATUS.DISPATCHED
+        ? await supplierLinesOf(transfer)
+        : [],
+    };
+  }
   const missing = await missingOfRequest(transfer);
   const progress = await supplierProgress(transfer);
   return {

@@ -68,82 +68,261 @@ async function safeReplicateRun(modelVersion, options, maxRetries = 2) {
 }
 
 /**
- * Chuyển đổi và làm giàu mô tả trang phục sang tiếng Anh chuyên ngành thời trang.
- * Mô hình Diffusion (CLIP Text Encoder) của IDM-VTON hiểu tiếng Anh sâu sắc hơn,
- * giúp nhận diện chính xác các chi tiết kết cấu như: xếp ly (pleats), vải rủ, nếp gấp...
+ * Trích xuất URL ảnh từ các dạng output khác nhau của Replicate SDK.
  */
-export function enhanceGarmentDescription(rawName = '', category = 'upper_body') {
+function extractReplicateOutputUrl(output) {
+  if (!output) return '';
+  if (typeof output === 'string') return output;
+  if (typeof output.url === 'function') {
+    const resolvedUrl = output.url();
+    return typeof resolvedUrl === 'string' ? resolvedUrl : resolvedUrl?.href || String(resolvedUrl);
+  }
+  if (Array.isArray(output) && output.length > 0) {
+    const item = output[0];
+    return typeof item === 'string' ? item : item?.url ? String(item.url()) : String(item);
+  }
+  if (typeof output.toString === 'function') {
+    return output.toString();
+  }
+  return '';
+}
+
+/**
+ * Phân biệt chi tiết nhóm trang phục bên trong category 'dresses'
+ * để tách riêng Đầm/Váy liền (không ống quần) với Bộ Suit/Jumpsuit (có ống quần).
+ */
+export function detectGarmentSubType(rawName = '', categoryStr = '') {
+  const combined = `${rawName} ${categoryStr}`.toLowerCase();
+
+  // Kiểm tra Áo dài trước (tránh bị từ khóa chung lấn át)
+  if (/áo dài|ao dai/.test(combined)) {
+    return 'traditional_ao_dai';
+  }
+
+  // Kiểm tra Jumpsuit trước (tránh bị tính từ như "cổ điển" hoặc "dài" kéo sang đầm)
+  if (/jumpsuit/.test(combined)) {
+    return 'jumpsuit_or_set';
+  }
+
+  // Kiểm tra Đầm/Váy liền trước khi bắt "combo/set" (vd: "Combo đầm dạ hội" vẫn là đầm)
+  if (
+    !/chân váy|chan vay/.test(combined) &&
+    /đầm|dam|váy liền|vay lien|váy ngắn|vay ngan|váy mini|vay mini|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
+      combined
+    )
+  ) {
+    return 'full_dress';
+  }
+
+  if (
+    /jumpsuit|bộ vest|bộ suit|bo vest|bo suit|set vest|cả bộ|ca bo|nguyên bộ|nguyen bo|bộ quần áo|set đồ|combo|two-piece|suit set/.test(
+      combined
+    )
+  ) {
+    return 'jumpsuit_or_set';
+  }
+
+  return 'other';
+}
+
+/**
+ * Helper khớp từ điển: trả về token đầu tiên (single) hoặc tất cả token khớp (multi).
+ */
+function matchDictionary(text, entries, multiple = false) {
+  const matched = [];
+  for (const [regex, token] of entries) {
+    if (regex.test(text)) {
+      if (!multiple) return token;
+      if (!matched.includes(token)) matched.push(token);
+    }
+  }
+  return multiple ? matched : null;
+}
+
+/**
+ * Ghép thông tin từ Product (name + material + description + selectedColor)
+ * để bộ từ điển 4 trục trích xuất đầy đủ phom dáng, độ dài, cổ/tay và chất liệu.
+ */
+function buildProductPromptSource(product, selectedColor = '', existingDescription = '') {
+  if (!product) return existingDescription || '';
+  const baseName = existingDescription || product.name || '';
+  const cleanDesc =
+    typeof product.description === 'string'
+      ? product.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 350)
+      : '';
+  const material = typeof product.material === 'string' ? product.material.trim() : '';
+
+  const parts = [baseName];
+  if (material && !baseName.toLowerCase().includes(material.toLowerCase())) {
+    parts.push(material);
+  }
+  if (cleanDesc) {
+    parts.push(cleanDesc);
+  }
+  let combined = parts.filter(Boolean).join('. ');
+  if (selectedColor && !combined.toLowerCase().includes(`màu ${selectedColor.toLowerCase()}`)) {
+    combined = `${combined} màu ${selectedColor}`;
+  }
+  return combined;
+}
+
+const SILHOUETTE_LENGTH_DICT = [
+  [/maxi|chạm gót|cham got|dài thướt tha|floor-length|dạ hội|da hoi|evening gown|gown/, 'floor-length'],
+  [/midi|qua gối|qua goi|dáng dài|dang dai|đầm dài|dam dai|váy dài|vay dai/, 'midi-length'],
+  [/ngắn|ngan|mini|dáng lửng|dang lung|cropped|croptop/, 'short mini length'],
+  [/xòe|xoe|chữ a|chu a|a-line|công chúa|cong chua/, 'flared A-line silhouette'],
+  [/ôm|om|body|bút chì|but chi|pencil|fitted/, 'fitted silhouette'],
+  [/suông|suong|oversize|rộng|rong|babydoll|loose/, 'relaxed loose silhouette'],
+  [/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/, 'sharp pleated'],
+  [/xẻ tà|xe ta|slit/, 'side slit'],
+  [/cạp cao|cap cao|high-waisted/, 'high-waisted'],
+  [/ống rộng|ong rong|ống suông|ong suong|culottes|wide-leg/, 'wide-leg'],
+];
+
+const DETAILS_DICT = [
+  [/cổ vuông|co vuong|square neck/, 'square neckline'],
+  [/cổ chữ v|co chu v|\bcổ v\b|\bv-neck/, 'V-neckline'],
+  [/cổ tròn|co tron|crew neck/, 'round neckline'],
+  [/cổ trụ|co tru|cổ tàu|co tau|mandarin collar/, 'mandarin collar'],
+  [/cổ đức|co duc|cổ sơ mi|shirt collar/, 'pointed shirt collar'],
+  [/cổ yếm|co yem|halter/, 'halter neckline'],
+  [/trễ vai|tre vai|off-shoulder/, 'off-shoulder'],
+  [/hai dây|hai day|spaghetti strap/, 'spaghetti straps'],
+  [/cúp ngực|cup nguc|strapless/, 'strapless sweetheart neckline'],
+  [/tay dài|tay dai|dài tay|dai tay|long sleeve/, 'long sleeves'],
+  [/tay lỡ|tay lo|three-quarter/, 'three-quarter sleeves'],
+  [/tay ngắn|tay ngan|cộc tay|coc tay|short sleeve/, 'short sleeves'],
+  [/tay bồng|tay bong|tay phồng|tay phong|puff sleeve/, 'puff sleeves'],
+  [/sát nách|sat nach|không tay|khong tay|sleeveless/, 'sleeveless'],
+  [/cúc ngọc|đính cúc|dinh cuc|button/, 'buttoned front'],
+  [/thắt eo|that eo|chiết eo|chiet eo|belted|cinched/, 'cinched waist'],
+  [/nơ|bow/, 'bow detail'],
+  [/bèo nhún|beo nhun|ruffle/, 'ruffle trim'],
+];
+
+const MATERIAL_DICT = [
+  [/nhung|velvet/, 'velvet fabric'],
+  [/lụa|lua|satin|silk/, 'silk satin fabric'],
+  [/ren|lace/, 'lace fabric'],
+  [/tweed|dạ|da\b/, 'tweed wool fabric'],
+  [/voan|chiffon/, 'sheer chiffon fabric'],
+  [/linen|đũi|dui/, 'linen fabric'],
+  [/cotton|thun/, 'soft cotton fabric'],
+  [/jean|jeans|denim|bò/, 'denim fabric'],
+  [/kaki|khaki|twill/, 'structured twill khaki fabric'],
+  [/len|dệt kim|det kim|knit/, 'knitted fabric'],
+  [/da\b|leather/, 'leather fabric'],
+];
+
+const PATTERN_DICT = [
+  [/hoa nhí|hoa văn|hoa van|floral/, 'floral print'],
+  [/kẻ sọc|ke soc|sọc|striped/, 'striped pattern'],
+  [/caro|plaid|checkered/, 'plaid checkered pattern'],
+  [/chấm bi|cham bi|polka/, 'polka dot pattern'],
+  [/trơn|tron|solid/, 'solid color'],
+];
+
+const COLOR_DICT = [
+  [/trắng|white/, 'white'],
+  [/đen|black/, 'black'],
+  [/be|beige|kem|cream/, 'beige cream'],
+  [/xanh navy|navy/, 'navy blue'],
+  [/xanh rêu|olive|xanh lá|green/, 'green'],
+  [/xanh|blue/, 'blue'],
+  [/đỏ đô|rượu vang|burgundy|wine/, 'burgundy'],
+  [/đỏ|red/, 'red'],
+  [/hồng|pink/, 'pink'],
+  [/vàng|gold|yellow/, 'gold yellow'],
+  [/nâu|brown/, 'brown'],
+  [/tím|purple/, 'purple'],
+  [/xám|ghi|grey|gray/, 'grey'],
+];
+
+/**
+ * Bộ từ điển 4 trục chuyển đổi mô tả sản phẩm sang prompt tiếng Anh chuẩn thời trang:
+ * Trục 1: Loại trang phục | Trục 2: Phom dáng & Độ dài | Trục 3: Cổ/Tay/Chi tiết | Trục 4: Chất liệu, Họa tiết & Màu sắc
+ */
+export function enhanceGarmentDescription(rawName = '', category = 'upper_body', subType = null) {
   const lower = (rawName || '').toLowerCase();
+  const resolvedSubType = subType || detectGarmentSubType(rawName, category);
   const tokens = [];
 
-  // 1. Chi tiết kết cấu đặc biệt (Xếp ly / Dập ly / Xếp nếp)
-  if (/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/.test(lower)) {
-    tokens.push('short pleated tennis skirt with sharp vertical accordion pleats, elegant pleated skirt');
-  } else if (/chữ a|chu a|a-line/.test(lower)) {
-    tokens.push('A-line silhouette skirt');
-  } else if (/bút chì|but chi|pencil/.test(lower)) {
-    tokens.push('pencil fitted skirt');
-  } else if (/chân váy|chan vay|skirt/.test(lower)) {
-    tokens.push('short fashion skirt');
+  // Trục 1: Loại trang phục (Garment Type)
+  if (category === 'accessories') {
+    const accToken = matchDictionary(lower, [
+      [/túi|tui|bag|clutch|handbag|tote/, 'luxury designer leather handbag accessory carried by model'],
+      [/kính|kinh|glasses|sunglasses|eyewear/, 'stylish designer fashion sunglasses eyewear on face'],
+      [/mũ|nón|hat|cap|beret/, 'fashion elegant hat headwear'],
+      [/khuyên|vòng|dây chuyền|jewelry|necklace|earrings/, 'luxury sparkling jewelry fashion accessory'],
+      [/giày|giay|shoes|heels|sneakers|boots/, 'designer high-end footwear shoes'],
+      [/khăn|scarf/, 'silk luxury scarf wrapped around neck'],
+    ]);
+    tokens.push(accToken || 'luxury fashion accessory');
+  } else if (category === 'lower_body' || /chân váy|chan vay/.test(lower)) {
+    const lowerToken = matchDictionary(lower, [
+      [/chân váy|chan vay|skirt/, 'fashion skirt'],
+      [/quần âu|quan au|quần tây|quan tay|trousers|slacks/, 'tailored formal trousers'],
+      [/quần đùi|quần short|shorts/, 'stylish shorts'],
+      [/jean|jeans|quần bò/, 'denim jeans'],
+      [/legging/, 'fitted leggings'],
+      [/quần|quan|pants/, 'tailored pants'],
+    ]);
+    if (lowerToken) tokens.push(lowerToken);
+  } else if (resolvedSubType === 'jumpsuit_or_set') {
+    if (/jumpsuit/.test(lower)) {
+      tokens.push('one-piece tailored jumpsuit with separated trouser legs');
+    } else {
+      tokens.push('complete matching tailored two-piece suit with blazer jacket and trousers');
+    }
+  } else if (resolvedSubType === 'traditional_ao_dai') {
+    tokens.push(
+      'traditional Vietnamese Ao Dai with long flowing front and back tunic panels extending down to the ankles over wide-leg silk trousers'
+    );
+  } else if (resolvedSubType === 'full_dress' || category === 'dresses') {
+    const dressBase = matchDictionary(lower, [
+      [/sườn xám|suon xam|cheongsam/, 'traditional fitted cheongsam dress'],
+      [/dạ hội|da hoi|evening gown|gown|cưới|cuoi/, 'evening gown dress'],
+      [/babydoll/, 'babydoll dress'],
+      [/yếm|yem/, 'pinafore overall dress'],
+    ]);
+    tokens.push(dressBase || 'one-piece dress');
+    tokens.push('continuous skirt hem covering legs, single-piece dress, no trousers, no jumpsuit');
+  } else {
+    const upperToken = matchDictionary(lower, [
+      [/vest|blazer/, 'tailored blazer suit jacket'],
+      [/măng tô|mang to|trench coat|coat/, 'long tailored trench coat outerwear'],
+      [/áo khoác|ao khoac|jacket|cardigan/, 'tailored fashion jacket outerwear'],
+      [/gile|gilet/, 'tailored vest waistcoat'],
+      [/sơ mi|so mi|shirt/, 'formal buttoned shirt'],
+      [/áo len|ao len|sweater|knit/, 'knitted sweater'],
+      [/áo polo|polo/, 'polo collared shirt'],
+      [/áo thun|t-shirt|tee/, 'cotton t-shirt'],
+      [/croptop|crop top/, 'cropped top'],
+      [/áo kiểu|blouse/, 'fashion blouse'],
+    ]);
+    if (upperToken) tokens.push(upperToken);
   }
 
-  // 2. Quần
-  if (/quần âu|quan au|quần tây|quan tay|trousers|slacks/.test(lower)) {
-    tokens.push('tailored formal trousers');
-  } else if (/quần đùi|quần short|shorts/.test(lower)) {
-    tokens.push('stylish shorts');
-  } else if (/jean|jeans|quần bò/.test(lower)) {
-    tokens.push('denim jeans');
-  }
+  // Trục 2 & Trục 3 & Trục 4 (không áp dụng vào phụ kiện)
+  if (category !== 'accessories') {
+    tokens.push(...matchDictionary(lower, SILHOUETTE_LENGTH_DICT, true));
+    tokens.push(...matchDictionary(lower, DETAILS_DICT, true));
+    tokens.push(...matchDictionary(lower, MATERIAL_DICT, true));
+    tokens.push(...matchDictionary(lower, PATTERN_DICT, true));
 
-  // 3. Áo / Vest / Bộ
-  if (/bộ vest|bộ suit|bo vest|bo suit|set vest|cả bộ|nguyên bộ/.test(lower)) {
-    tokens.push('complete matching tailored suit with blazer and trousers');
-  } else if (/vest|blazer/.test(lower)) {
-    tokens.push('tailored blazer suit jacket');
-  } else if (/áo dài|ao dai/.test(lower)) {
-    tokens.push('traditional Vietnamese Ao Dai dress');
-  } else if (/dạ hội|evening gown|maxi/.test(lower)) {
-    tokens.push('luxury evening gown dress');
-  } else if (/đầm|dam|váy liền|dress/.test(lower)) {
-    tokens.push('elegant dress');
-  } else if (/sơ mi|so mi|shirt/.test(lower)) {
-    tokens.push('formal buttoned shirt');
-  } else if (/áo thun|t-shirt|tee/.test(lower)) {
-    tokens.push('cotton t-shirt');
-  }
-
-  // 4. Nhận diện màu sắc
-  if (/trắng|white/.test(lower)) tokens.push('white');
-  if (/đen|black/.test(lower)) tokens.push('black');
-  if (/be|beige|kem|cream/.test(lower)) tokens.push('beige cream');
-  if (/xanh navy|navy/.test(lower)) tokens.push('navy blue');
-  else if (/xanh|blue/.test(lower)) tokens.push('blue');
-  if (/đỏ|red/.test(lower)) tokens.push('red');
-  if (/hồng|pink/.test(lower)) tokens.push('pink');
-  if (/xám|ghi|grey|gray/.test(lower)) tokens.push('grey');
-
-  // 5. Phụ kiện thời trang (Túi xách, Kính, Nón, Giày, Khăn...)
-  if (/túi|tui|bag|clutch|handbag|tote/.test(lower)) {
-    tokens.push('luxury designer leather handbag accessory carried by model');
-  } else if (/kính|kinh|glasses|sunglasses|eyewear/.test(lower)) {
-    tokens.push('stylish designer fashion sunglasses eyewear on face');
-  } else if (/mũ|nón|hat|cap|beret/.test(lower)) {
-    tokens.push('fashion elegant hat headwear');
-  } else if (/khuyên|vòng|dây chuyền|jewelry|necklace|earrings/.test(lower)) {
-    tokens.push('luxury sparkling jewelry fashion accessory');
-  } else if (/giày|giay|shoes|heels|sneakers|boots/.test(lower)) {
-    tokens.push('designer high-end footwear shoes');
-  } else if (/khăn|scarf/.test(lower)) {
-    tokens.push('silk luxury scarf wrapped around neck');
-  } else if (category === 'accessories') {
-    tokens.push('luxury fashion accessory');
+    // Ưu tiên màu người dùng chọn (hậu tố "màu <tên màu>") trước màu nằm trong tên gốc sản phẩm
+    const explicitColorMatch = lower.match(/\bmàu\s+([^\n,]+)/);
+    const colorTarget = explicitColorMatch ? explicitColorMatch[1] : lower;
+    let matchedColor = matchDictionary(colorTarget, COLOR_DICT);
+    if (!matchedColor && explicitColorMatch) {
+      matchedColor = matchDictionary(lower, COLOR_DICT);
+    }
+    if (matchedColor) tokens.push(matchedColor);
   }
 
   if (tokens.length === 0) {
     if (category === 'lower_body') return 'skirt, trousers, lower body garment';
-    if (category === 'dresses') return 'full body dress outfit';
-    if (category === 'accessories') return 'fashion luxury accessory';
+    if (category === 'dresses') return 'full body dress outfit, continuous skirt hem, no trousers';
     return 'upper body clothing';
   }
 
@@ -166,22 +345,25 @@ export function detectGarmentCategory(name = '', categoryStr = '') {
     return 'accessories';
   }
 
-  // Đầm, váy liền thân, áo dài, jumpsuit, cả bộ vest/suit nguyên bộ -> 'dresses'
+  // Quần dài, quần short, chân váy -> 'lower_body' (kiểm tra trước 'dresses' để "chân váy" không bị dính từ "váy")
   if (
-    /đầm|dam|váy|vay|áo dài|ao dai|dress|gown|jumpsuit|maxi|cả bộ|ca bo|nguyên bộ|nguyen bo|bộ vest|bo vest|bộ suit|bo suit|set vest|combo|outfit/.test(
+    /chân váy|chan vay|quần|quan|pants|trouser|trousers|skirt|short|shorts|jean|jeans/.test(
       combined
-    )
-  ) {
-    return 'dresses';
-  }
-
-  // Quần dài, quần short, chân váy -> 'lower_body'
-  if (
-    /quần|quan|chân váy|chan vay|pants|trouser|trousers|skirt|short|shorts|jean|jeans/.test(
+    ) &&
+    !/đầm|dam|váy liền|vay lien|áo dài|ao dai|jumpsuit|bộ vest|bo vest|bộ suit|bo suit|cả bộ|ca bo|nguyên bộ|nguyen bo/.test(
       combined
     )
   ) {
     return 'lower_body';
+  }
+
+  // Đầm, váy liền thân, áo dài, jumpsuit, cả bộ vest/suit nguyên bộ -> 'dresses'
+  if (
+    /đầm|dam|váy|vay|áo dài|ao dai|dress|gown|jumpsuit|maxi|cả bộ|ca bo|nguyên bộ|nguyen bo|bộ vest|bo vest|bộ suit|bo suit|set vest|combo|outfit|sườn xám|suon xam|cheongsam|babydoll/.test(
+      combined
+    )
+  ) {
+    return 'dresses';
   }
 
   // Mặc định: vest, suit, áo sơ mi, blazer, áo khoác -> 'upper_body'
@@ -223,18 +405,7 @@ export async function isolateGarmentImage(imageUrl, category = 'upper_body') {
       },
     });
 
-    let extractedUrl = '';
-    if (typeof output === 'string') {
-      extractedUrl = output;
-    } else if (output && typeof output.url === 'function') {
-      const resolvedUrl = output.url();
-      extractedUrl = typeof resolvedUrl === 'string' ? resolvedUrl : resolvedUrl?.href || String(resolvedUrl);
-    } else if (Array.isArray(output) && output.length > 0) {
-      const item = output[0];
-      extractedUrl = typeof item === 'string' ? item : item?.url ? String(item.url()) : String(item);
-    } else if (output && typeof output.toString === 'function') {
-      extractedUrl = output.toString();
-    }
+    const extractedUrl = extractReplicateOutputUrl(output);
 
     if (!extractedUrl || !extractedUrl.startsWith('http')) {
       console.warn('[TryOnService] Không lấy được URL sau khi tách trang phục, dùng lại ảnh gốc');
@@ -317,78 +488,126 @@ export async function generateTryOn({
     processedGarmentUrl = await isolateGarmentImage(garmentImageUrl, normalizedCategory);
   }
 
-  // Làm giàu prompt mô tả bằng tiếng Anh chuẩn thời trang để định hướng U-Net diffusion
-  const promptDescription = enhanceGarmentDescription(garmentDescription, normalizedCategory);
+  // Phân tích trang phục theo bộ từ điển 4 trục (không gọi thêm AI ngoài)
+  const garmentSubType = detectGarmentSubType(garmentDescription, normalizedCategory);
+  const promptDescription = enhanceGarmentDescription(
+    garmentDescription,
+    normalizedCategory,
+    garmentSubType
+  );
 
-  // IDM-VTON: với lower_body (chân váy, quần) và dresses BẮT BUỘC dùng DressCode (force_dc: true)
-  // để mô hình nạp đúng trọng số giải phẫu học thân dưới thay vì VITON-HD (chỉ có áo thân trên)
-  const isDressCode = normalizedCategory === 'lower_body' || normalizedCategory === 'dresses';
+  // Với Đầm/Váy liền ('full_dress'), Áo dài ('traditional_ao_dai'), và Áo khoác/Blazer ('upper_body' outerwear),
+  // IDM-VTON dễ bị cắt cụt tà váy hoặc nhét gấu áo blazer vào trong quần.
+  // Ưu tiên dùng model mask-free 'prunaai/p-image-try-on' trên Replicate và tự fallback về IDM-VTON nếu lỗi.
+  const isOuterwear =
+    normalizedCategory === 'upper_body' &&
+    /blazer|vest|áo khoác|ao khoac|jacket|coat|cardigan|măng tô|mang to|outerwear/.test(
+      `${garmentDescription} ${promptDescription}`.toLowerCase()
+    );
 
-  const input = {
-    human_img: humanImageUrl,
-    garm_img: processedGarmentUrl,
-    garment_des: promptDescription,
-    category: normalizedCategory,
-    crop: crop === false ? false : true, // Mặc định auto-crop 3:4 để tránh méo xệch thân người
-    force_dc: isDressCode,
-    steps: Math.min(Math.max(Number(steps) || 35, 20), 40),
-  };
-
-  console.log('[TryOnService] Starting AI IDM-VTON generation with params:', {
-    category: input.category,
-    garment_des: input.garment_des,
-    crop: input.crop,
-    force_dc: input.force_dc,
-    steps: input.steps,
-    human_img: input.human_img,
-    garm_img: input.garm_img,
-    original_garm_img: garmentImageUrl,
-  });
-
-  const modelVersion =
-    'cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985';
+  const useMaskFreeModel =
+    ((normalizedCategory === 'dresses' &&
+      (garmentSubType === 'full_dress' || garmentSubType === 'traditional_ao_dai')) ||
+      isOuterwear) &&
+    process.env.TRYON_DRESS_MODEL !== 'idm-vton';
 
   let rawOutput;
-  try {
-    rawOutput = await safeReplicateRun(modelVersion, { input });
-  } catch (runErr) {
-    const errText = String(runErr?.message || runErr || '');
-    console.warn('[TryOnService] Replicate run lần 1 gặp lỗi:', errText);
+  let modelUsed = 'cuuupid/idm-vton';
 
-    // Nếu lỗi "list index out of range", thường do tính năng crop=true cắt sai khung người
-    // hoặc OpenPose không nhận diện được. Thử tự động retry 1 lần với crop = false
-    if (/list index out of range/i.test(errText) && input.crop) {
-      console.log('[TryOnService] Thử lại tự động với crop = false...');
-      try {
-        rawOutput = await safeReplicateRun(modelVersion, {
-          input: { ...input, crop: false },
-        });
-      } catch (retryErr) {
-        throw new Error(
-          'Mô hình AI không nhận diện được vóc dáng người mẫu trong ảnh (OpenPose pose detection failed). Vui lòng chọn hoặc tải ảnh chụp đứng thẳng người, rõ toàn thân, không bị che khuất ngực/eo.'
-        );
-      }
-    } else if (/list index out of range/i.test(errText)) {
-      throw new Error(
-        'Mô hình AI không nhận diện được vóc dáng người mẫu trong ảnh (OpenPose pose detection failed). Vui lòng chọn hoặc tải ảnh chụp đứng thẳng người, rõ toàn thân, không bị che khuất ngực/eo.'
+  if (useMaskFreeModel) {
+    const dressModel = process.env.TRYON_DRESS_MODEL || 'prunaai/p-image-try-on';
+    const maskFreePrompt = isOuterwear
+      ? `Dress the person's upper body in ${promptDescription}, worn naturally open or buttoned over the waist and hips (do not tuck the jacket into the pants), while preserving the person's exact face, pose, lower body pants/skirt, footwear, and background.`
+      : `Dress the person in ${promptDescription}, replacing the entire previous outfit while preserving the person's face, pose, body proportions, footwear, and background.`;
+
+    const dressInput = {
+      person_image: humanImageUrl,
+      garment_images: [processedGarmentUrl],
+      prompt: maskFreePrompt,
+      preserve_input_size: true,
+      turbo: false,
+    };
+
+    console.log(`[TryOnService] Starting mask-free try-on (${dressModel}):`, {
+      normalizedCategory,
+      garmentSubType,
+      isOuterwear,
+      promptDescription,
+      person_image: humanImageUrl,
+      garment_image: processedGarmentUrl,
+    });
+
+    try {
+      rawOutput = await safeReplicateRun(dressModel, { input: dressInput });
+      modelUsed = dressModel;
+    } catch (dressErr) {
+      console.warn(
+        `[TryOnService] Model ${dressModel} gặp lỗi, tự động fallback về IDM-VTON:`,
+        dressErr.message
       );
-    } else {
-      throw runErr;
     }
   }
 
-  let rawUrl = '';
-  if (typeof rawOutput === 'string') {
-    rawUrl = rawOutput;
-  } else if (rawOutput && typeof rawOutput.url === 'function') {
-    const resolvedUrl = rawOutput.url();
-    rawUrl = typeof resolvedUrl === 'string' ? resolvedUrl : resolvedUrl?.href || String(resolvedUrl);
-  } else if (Array.isArray(rawOutput) && rawOutput.length > 0) {
-    const item = rawOutput[0];
-    rawUrl = typeof item === 'string' ? item : item?.url ? String(item.url()) : String(item);
-  } else if (rawOutput && typeof rawOutput.toString === 'function') {
-    rawUrl = rawOutput.toString();
+  if (!rawOutput) {
+    // IDM-VTON: với lower_body (chân váy, quần) và dresses BẮT BUỘC dùng DressCode (force_dc: true)
+    // để mô hình nạp đúng trọng số giải phẫu học thân dưới thay vì VITON-HD (chỉ có áo thân trên)
+    const isDressCode = normalizedCategory === 'lower_body' || normalizedCategory === 'dresses';
+
+    const input = {
+      human_img: humanImageUrl,
+      garm_img: processedGarmentUrl,
+      garment_des: promptDescription,
+      category: normalizedCategory,
+      crop: crop === false ? false : true, // Mặc định auto-crop 3:4 để tránh méo xệch thân người
+      force_dc: isDressCode,
+      steps: Math.min(Math.max(Number(steps) || 35, 20), 40),
+    };
+
+    console.log('[TryOnService] Starting AI IDM-VTON generation with params:', {
+      category: input.category,
+      garmentSubType,
+      garment_des: input.garment_des,
+      crop: input.crop,
+      force_dc: input.force_dc,
+      steps: input.steps,
+      human_img: input.human_img,
+      garm_img: input.garm_img,
+      original_garm_img: garmentImageUrl,
+    });
+
+    const modelVersion =
+      'cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985';
+
+    try {
+      rawOutput = await safeReplicateRun(modelVersion, { input });
+    } catch (runErr) {
+      const errText = String(runErr?.message || runErr || '');
+      console.warn('[TryOnService] Replicate run lần 1 gặp lỗi:', errText);
+
+      // Nếu lỗi "list index out of range", thường do tính năng crop=true cắt sai khung người
+      // hoặc OpenPose không nhận diện được. Thử tự động retry 1 lần với crop = false
+      if (/list index out of range/i.test(errText) && input.crop) {
+        console.log('[TryOnService] Thử lại tự động với crop = false...');
+        try {
+          rawOutput = await safeReplicateRun(modelVersion, {
+            input: { ...input, crop: false },
+          });
+        } catch (retryErr) {
+          throw new Error(
+            'Mô hình AI không nhận diện được vóc dáng người mẫu trong ảnh (OpenPose pose detection failed). Vui lòng chọn hoặc tải ảnh chụp đứng thẳng người, rõ toàn thân, không bị che khuất ngực/eo.'
+          );
+        }
+      } else if (/list index out of range/i.test(errText)) {
+        throw new Error(
+          'Mô hình AI không nhận diện được vóc dáng người mẫu trong ảnh (OpenPose pose detection failed). Vui lòng chọn hoặc tải ảnh chụp đứng thẳng người, rõ toàn thân, không bị che khuất ngực/eo.'
+        );
+      } else {
+        throw runErr;
+      }
+    }
   }
+
+  const rawUrl = extractReplicateOutputUrl(rawOutput);
 
   if (!rawUrl || !rawUrl.startsWith('http')) {
     throw new Error('Mô hình AI không trả về liên kết ảnh hợp lệ');
@@ -421,6 +640,8 @@ export async function generateTryOn({
     garmentImageUrl,
     isolatedGarmentUrl: processedGarmentUrl,
     category: normalizedCategory,
+    garmentSubType,
+    modelUsed,
     processingTimeMs: durationMs,
   };
 }
@@ -530,9 +751,7 @@ export async function executePhotoTryOn({ file, body }) {
         throw err;
       }
       if (product) {
-        if (!garmentDescription) {
-          garmentDescription = product.name;
-        }
+        garmentDescription = buildProductPromptSource(product, selectedColor, garmentDescription);
         if (!category) {
           const catStr = Array.isArray(product.category) ? product.category.join(' ') : '';
           category = detectGarmentCategory(product.name, catStr);
@@ -541,9 +760,6 @@ export async function executePhotoTryOn({ file, body }) {
         if (selectedColor) {
           const colorImg = imageUrlForColor(records, selectedColor);
           if (colorImg) garmentImageUrl = colorImg;
-          if (!garmentDescription.toLowerCase().includes(selectedColor.toLowerCase())) {
-            garmentDescription = `${garmentDescription} màu ${selectedColor}`;
-          }
         }
         if (!garmentImageUrl) {
           garmentImageUrl =
@@ -591,14 +807,15 @@ export async function executePhotoTryOn({ file, body }) {
         pairedProd = await Product.findOne({ productCode: pairedId }).lean();
       }
       if (pairedProd) {
-        pairedGarmentDescription = pairedGarmentDescription || pairedProd.name;
+        pairedGarmentDescription = buildProductPromptSource(
+          pairedProd,
+          pairedGarmentColor,
+          pairedGarmentDescription
+        );
         const pairedRecords = await ProductImage.find({ productId: pairedProd._id }).lean();
         if (pairedGarmentColor) {
           const colorImg = imageUrlForColor(pairedRecords, pairedGarmentColor);
           if (colorImg) pairedGarmentImageUrl = colorImg;
-          if (!pairedGarmentDescription.toLowerCase().includes(pairedGarmentColor.toLowerCase())) {
-            pairedGarmentDescription = `${pairedGarmentDescription} màu ${pairedGarmentColor}`;
-          }
         }
         if (!pairedGarmentImageUrl) {
           pairedGarmentImageUrl =

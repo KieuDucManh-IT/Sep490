@@ -1,32 +1,52 @@
-import React from 'react';
-import { Button, Modal } from 'react-bootstrap';
-import { Eye, ListTree } from 'lucide-react';
-import { EmptyState, TableLoadingRows } from '../../../components/warehouse';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronRight, Eye } from 'lucide-react';
+import { EmptyState, TableLoadingRows, clickableRow } from '../../../components/warehouse';
 
 const number = (value) => Number(value || 0).toLocaleString('vi-VN');
 const QUANTITY_FIELDS = ['quantityOnHand', 'quantityAvailable', 'quantityReserved', 'quantityUnavailable',
-  'quantityRenting', 'quantityOverdue'];
+  'quantityRenting'];
 const emptyQuantities = () => Object.fromEntries(QUANTITY_FIELDS.map((field) => [field, 0]));
 const addQuantities = (target, source) => {
   for (const field of QUANTITY_FIELDS) target[field] += Number(source[field]) || 0;
 };
+const NO_STORAGE = 'Chưa gán vị trí';
+const COL_SPAN = 7;
 
 /** Thẻ số liệu đầu trang. Tồn chỉ tính hàng đang ở kho, hàng cho thuê đếm riêng. */
 export function summaryCards(summary = {}, { firstLabel = 'Tồn trong kho' } = {}) {
-  const overdue = Number(summary.totalOverdue) || 0;
   return [
     { key: 'onHand', label: firstLabel, value: summary.totalOnHand, unit: 'cái', hint: 'Không gồm hàng đang cho thuê' },
     { key: 'available', label: 'Có thể sử dụng', value: summary.totalAvailable, unit: 'cái' },
     { key: 'reserved', label: 'Đang giữ chỗ', value: summary.totalReserved, unit: 'cái' },
     { key: 'unavailable', label: 'Không khả dụng', value: summary.totalUnavailable, unit: 'cái' },
     { key: 'renting', label: 'Đang cho thuê', value: summary.totalRenting, unit: 'cái', hint: 'Hàng đang ở chỗ khách' },
-    { key: 'overdue', label: 'Trong đó quá hạn trả', value: summary.totalOverdue, unit: 'cái', tone: overdue > 0 ? 'danger' : 'default' },
   ];
+}
+
+/** Cộng số lượng các dòng đang xem, dùng cho dòng tổng theo bộ lọc. */
+export function totalsOf(rows = []) {
+  const total = emptyQuantities();
+  for (const row of rows) addQuantities(total, row);
+  return total;
+}
+
+const variantLabel = (variant) =>
+  [variant.size && `Size ${variant.size}`, variant.color].filter(Boolean).join(' · ') || variant.sku;
+
+// Mã vị trí cuối của đường dẫn, ví dụ "A / A-01 / A-01-03" thành "A-01-03"
+const shelfCode = (row) => (row.storageId ? String(row.storagePath || '').split(' / ').pop() : NO_STORAGE);
+
+/** Dòng báo cáo khớp từ khóa: tên, mã, loại, SKU / size / màu, kho, vị trí. */
+export function rowMatches(row, query) {
+  if (!query) return true;
+  const text = [row.productName, row.productCode, row.categoryName, row.sku, row.size, row.color,
+    row.locationCode, row.locationName, row.storagePath].join(' ');
+  return text.toLowerCase().includes(query.toLowerCase());
 }
 
 /**
  * Gom các dòng báo cáo (biến thể theo kho / kệ) thành danh sách sản phẩm.
- * Mỗi sản phẩm có danh sách biến thể theo từng kho / cửa hàng (cộng dồn mọi kệ).
+ * Mỗi biến thể tính theo từng kho / cửa hàng, cộng dồn mọi kệ; places giữ số tồn trên từng kệ.
  */
 export function groupByProduct(rows = []) {
   const products = new Map();
@@ -59,16 +79,29 @@ export function groupByProduct(rows = []) {
         locationId: row.locationId,
         locationCode: row.locationCode,
         locationName: row.locationName,
+        places: new Map(),
         ...emptyQuantities(),
       });
     }
-    addQuantities(product.variants.get(variantKey), row);
+    const variant = product.variants.get(variantKey);
+    addQuantities(variant, row);
+    const onHand = Number(row.quantityOnHand) || 0;
+    if (onHand > 0) {
+      const code = shelfCode(row);
+      variant.places.set(code, (variant.places.get(code) || 0) + onHand);
+    }
   }
   return [...products.values()]
     .map((product) => ({
       ...product,
-      variants: [...product.variants.values()].sort((a, b) =>
-        `${a.sku} ${a.locationCode}`.localeCompare(`${b.sku} ${b.locationCode}`, 'vi')),
+      variants: [...product.variants.values()]
+        .map((variant) => ({
+          ...variant,
+          places: [...variant.places.entries()]
+            .map(([code, quantity]) => ({ code, quantity }))
+            .sort((a, b) => a.code.localeCompare(b.code, 'vi')),
+        }))
+        .sort((a, b) => `${a.sku} ${a.locationCode}`.localeCompare(`${b.sku} ${b.locationCode}`, 'vi')),
       variantCount: new Set([...product.variants.values()].map((variant) => String(variant.variantId))).size,
     }))
     .sort((a, b) => String(a.productName).localeCompare(String(b.productName), 'vi'));
@@ -84,6 +117,48 @@ export function productMatches(product, query) {
   return text.toLowerCase().includes(query.toLowerCase());
 }
 
+/** Hiển thị vị trí của một dòng: kho tổng chưa xếp kệ thì ghi rõ, cửa hàng không chia kệ. */
+export const storageText = (row) => {
+  if (row.storageId) return row.storagePath;
+  return row.locationType === 'warehouse' ? NO_STORAGE : '—';
+};
+
+/**
+ * Gom các dòng báo cáo thành dòng "sản phẩm tại một vị trí" (kho + kệ).
+ * Mỗi dòng giữ danh sách biến thể của sản phẩm trên đúng vị trí đó.
+ */
+export function groupByProductAtStorage(rows = []) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = `${row.locationId}:${row.storageId || 'none'}`;
+    if (!groups.has(key)) groups.set(key, { rows: [], sample: row });
+    groups.get(key).rows.push(row);
+  }
+  const result = [];
+  for (const [key, group] of groups) {
+    const { sample } = group;
+    for (const product of groupByProduct(group.rows)) {
+      result.push({
+        ...product,
+        key: `${key}:${product.key}`,
+        locationId: sample.locationId,
+        locationCode: sample.locationCode,
+        locationName: sample.locationName,
+        locationType: sample.locationType,
+        storageId: sample.storageId || null,
+        storagePath: sample.storagePath,
+        storageLabel: storageText(sample),
+      });
+    }
+  }
+  // Theo kho, rồi vị trí ("Chưa gán vị trí" / "—" để cuối), rồi tên sản phẩm
+  return result.sort((a, b) =>
+    String(a.locationCode).localeCompare(String(b.locationCode), 'vi')
+      || (!a.storageId) - (!b.storageId)
+      || String(a.storagePath).localeCompare(String(b.storagePath), 'vi')
+      || String(a.productName).localeCompare(String(b.productName), 'vi'));
+}
+
 /** Ghi chú cách đọc số tồn, hiện ngay trên bảng. */
 export function StockLegend() {
   return <p className="wm-stock-legend">
@@ -92,13 +167,30 @@ export function StockLegend() {
   </p>;
 }
 
-const QUANTITY_HEADERS = [
-  <th key="onHand" className="wm-nowrap">Tồn trong kho<small className="d-block fw-normal">không gồm cho thuê</small></th>,
-  <th key="available">Khả dụng</th>,
-  <th key="reserved">Đang giữ</th>,
-  <th key="unavailable">Không khả dụng</th>,
-  <th key="renting">Đang cho thuê</th>,
-];
+// Dòng tổng theo bộ lọc, nằm ngay dưới tiêu đề cột
+function TotalRow({ totals, labelSpan, label = 'Tổng theo bộ lọc' }) {
+  if (!totals) return null;
+  return <tr className="wm-total-row">
+    <th colSpan={labelSpan}>{label}</th>
+    <QuantityCells row={totals} />
+    <th />
+  </tr>;
+}
+
+function TableHead({ firstLabel, totals }) {
+  return <thead>
+    <tr>
+      <th>{firstLabel}</th>
+      <th className="wm-nowrap">Tồn trong kho<small className="d-block fw-normal">không gồm cho thuê</small></th>
+      <th>Khả dụng</th>
+      <th>Đang giữ</th>
+      <th>Không khả dụng</th>
+      <th>Đang cho thuê</th>
+      <th />
+    </tr>
+    <TotalRow totals={totals} labelSpan={1} />
+  </thead>;
+}
 
 function QuantityCells({ row }) {
   return <>
@@ -110,93 +202,166 @@ function QuantityCells({ row }) {
   </>;
 }
 
-/** Bảng tồn theo sản phẩm; bấm "Xem chi tiết" để mở danh sách biến thể. */
-export default function InventoryReportTable({ products, loading, onShowDetail }) {
+// Thụt lề theo cấp của dòng trong cây
+const indent = (depth) => ({ paddingLeft: `${8 + depth * 22}px` });
+
+function Toggle({ open, label }) {
+  return <span className="wm-toggle-button" aria-hidden="true" title={open ? `Thu gọn ${label}` : `Mở rộng ${label}`}>
+    {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+  </span>;
+}
+
+function useExpanded() {
+  const [expanded, setExpanded] = useState(() => new Set());
+  const toggle = (key) => setExpanded((old) => {
+    const next = new Set(old);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
+  return [expanded, toggle];
+}
+
+/**
+ * Các dòng của một sản phẩm: dòng sản phẩm bấm được, mở ra các dòng biến thể kèm nút "Xem món".
+ * showLocation: hiện kho / cửa hàng dưới tên biến thể; showPlaces: hiện số tồn trên từng kệ.
+ */
+function ProductRows({ product, depth, open, onToggle, showLocation, showPlaces, onShowItems }) {
+  const label = product.productName;
+  return <>
+    <tr {...clickableRow(onToggle)} aria-expanded={open}>
+      <td style={indent(depth)}>
+        <span className="wm-tree-cell">
+          <Toggle open={open} label={label} />
+          <span>
+            <strong>{label}</strong>
+            <small className="d-block">
+              {[product.productCode, product.categoryName, `${product.variantCount} biến thể`].filter(Boolean).join(' · ')}
+            </small>
+          </span>
+        </span>
+      </td>
+      <QuantityCells row={product} />
+      <td />
+    </tr>
+    {open && product.variants.map((variant) => (
+      <tr key={variant.key} className="wm-tree-child-row">
+        <td style={indent(depth + 1)}>
+          <strong>{variantLabel(variant)}</strong>
+          <small className="d-block">
+            {[variant.sku, showLocation && variant.locationCode].filter(Boolean).join(' · ')}
+          </small>
+          {showPlaces && variant.places.some((place) => place.code !== NO_STORAGE) && <small className="d-block text-muted">
+            {variant.places.map((place) => `${place.code}: ${number(place.quantity)}`).join(' · ')}
+          </small>}
+        </td>
+        <QuantityCells row={variant} />
+        <td>
+          <button type="button" className="secondary wm-button-sm" onClick={() => onShowItems(variant)}>
+            <Eye />Xem món
+          </button>
+        </td>
+      </tr>
+    ))}
+  </>;
+}
+
+/**
+ * Bảng tồn theo sản phẩm: bấm dòng sản phẩm để mở các biến thể ngay bên dưới.
+ * onShowItems(variant) mở danh sách mã hàng của biến thể tại một kho.
+ */
+export default function InventoryReportTable({
+  products, loading, totals, showLocation = true, showPlaces = true, onShowItems,
+}) {
+  const [expanded, toggle] = useExpanded();
   return (
     <div className="wm-table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Sản phẩm</th>
-            <th className="wm-nowrap">Số biến thể</th>
-            {QUANTITY_HEADERS}
-            <th />
-          </tr>
-        </thead>
+      <table className="wm-tree-table">
+        <TableHead firstLabel="Sản phẩm / biến thể" totals={totals} />
         <tbody>
-          {loading && <TableLoadingRows colSpan={8} />}
+          {loading && <TableLoadingRows colSpan={COL_SPAN} />}
           {!loading && products.map((product) => (
-            <tr key={product.key}>
-              <td>
-                <strong>{product.productName}</strong><br />
-                <small>{[product.productCode, product.categoryName].filter(Boolean).join(' · ')}</small>
-              </td>
-              <td className="wm-nowrap">{product.variantCount}</td>
-              <QuantityCells row={product} />
-              <td>
-                <button type="button" className="secondary wm-button-sm" onClick={() => onShowDetail(product)}>
-                  <ListTree />Xem chi tiết
-                </button>
-              </td>
-            </tr>
+            <ProductRows key={product.key} product={product} depth={0} open={expanded.has(product.key)}
+              onToggle={() => toggle(product.key)} showLocation={showLocation} showPlaces={showPlaces}
+              onShowItems={onShowItems} />
           ))}
         </tbody>
       </table>
+      {!loading && !products.length && <EmptyState title="Không có tồn kho phù hợp." />}
     </div>
   );
 }
 
 /**
- * Danh sách biến thể của một sản phẩm kèm số lượng; bấm "Xem món" để xem các mã hàng.
- * showLocation: báo cáo kho tổng có nhiều kho / cửa hàng nên hiện thêm cột kho.
+ * Bảng tồn kho tổng: mỗi dòng là một sản phẩm tại một kho / vị trí.
+ * Bấm dòng để mở các biến thể trên đúng vị trí đó; "Xem món" chỉ lấy món ở vị trí này.
  */
-export function ProductStockModal({ product, showLocation = true, onShowItems, onClose }) {
-  const colSpan = showLocation ? 8 : 7;
+export function StorageProductTable({ rows, loading, totals, onShowItems }) {
+  const [expanded, toggle] = useExpanded();
+  const colSpan = 9;
   return (
-    <Modal show onHide={onClose} size="xl" centered scrollable>
-      <Modal.Header closeButton>
-        <div>
-          <small className="text-muted">{[product.productCode, product.categoryName].filter(Boolean).join(' · ')}</small>
-          <Modal.Title as="h5">{product.productName}</Modal.Title>
-        </div>
-      </Modal.Header>
-      <Modal.Body>
-        <StockLegend />
-        <div className="wm-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Biến thể</th>
-                {showLocation && <th>Kho / cửa hàng</th>}
-                {QUANTITY_HEADERS}
-                <th />
+    <div className="wm-table-wrap">
+      <table className="wm-tree-table">
+        <thead>
+          <tr>
+            <th>Kho / cửa hàng</th>
+            <th>Vị trí</th>
+            <th>Sản phẩm / biến thể</th>
+            <th className="wm-nowrap">Tồn trong kho<small className="d-block fw-normal">không gồm cho thuê</small></th>
+            <th>Khả dụng</th>
+            <th>Đang giữ</th>
+            <th>Không khả dụng</th>
+            <th>Đang cho thuê</th>
+            <th />
+          </tr>
+          <TotalRow totals={totals} labelSpan={3} />
+        </thead>
+        <tbody>
+          {loading && <TableLoadingRows colSpan={colSpan} />}
+          {!loading && rows.map((row) => {
+            const open = expanded.has(row.key);
+            return <React.Fragment key={row.key}>
+              <tr {...clickableRow(() => toggle(row.key))} aria-expanded={open}>
+                <td><strong>{row.locationCode}</strong><small className="d-block">{row.locationName}</small></td>
+                <td className="wm-nowrap">{row.storageLabel}</td>
+                <td>
+                  <span className="wm-tree-cell">
+                    <Toggle open={open} label={row.productName} />
+                    <span>
+                      <strong>{row.productName}</strong>
+                      <small className="d-block">
+                        {[row.productCode, row.categoryName, `${row.variantCount} biến thể`].filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
+                  </span>
+                </td>
+                <QuantityCells row={row} />
+                <td />
               </tr>
-            </thead>
-            <tbody>
-              {product.variants.map((variant) => (
-                <tr key={variant.key}>
-                  <td>
-                    <strong>{[variant.size && `Size ${variant.size}`, variant.color].filter(Boolean).join(' · ') || variant.sku}</strong>
+              {open && row.variants.map((variant) => (
+                <tr key={variant.key} className="wm-tree-child-row">
+                  <td />
+                  <td />
+                  <td style={indent(1)}>
+                    <strong>{variantLabel(variant)}</strong>
                     <small className="d-block">{variant.sku}</small>
                   </td>
-                  {showLocation && <td><strong>{variant.locationCode}</strong><br />{variant.locationName}</td>}
                   <QuantityCells row={variant} />
                   <td>
-                    <button type="button" className="secondary wm-button-sm" onClick={() => onShowItems(variant)}>
+                    <button type="button" className="secondary wm-button-sm" onClick={() => onShowItems({
+                      ...variant, itemLevel: 'variant', storageId: row.storageId, storagePath: row.storageLabel,
+                    })}>
                       <Eye />Xem món
                     </button>
                   </td>
                 </tr>
               ))}
-              {!product.variants.length && <tr><td colSpan={colSpan}><EmptyState title="Không có biến thể nào." /></td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" onClick={onClose}>Đóng</Button>
-      </Modal.Footer>
-    </Modal>
+            </React.Fragment>;
+          })}
+        </tbody>
+      </table>
+      {!loading && !rows.length && <EmptyState title="Không có tồn kho phù hợp." />}
+    </div>
   );
 }
 

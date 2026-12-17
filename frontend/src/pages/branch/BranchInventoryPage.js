@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import BranchSidebar from '../../components/BranchSidebar';
 import InventorySerialsModal from '../../components/InventorySerialsModal';
-import { ConfirmModal, EmptyState, KpiCards, PageHeader, Pagination } from '../../components/warehouse';
+import { ConfirmModal, KpiCards, PageHeader, Pagination } from '../../components/warehouse';
 import branchReturnService from '../../services/warehouse/branchReturnService';
 import inventoryReportService from '../../services/warehouse/inventoryReportService';
 import '../../styles/WarehouseManager.css';
 import '../../styles/WarehouseShared.css';
 import useWarehouseScope from '../warehouse/shared/useWarehouseScope';
 import InventoryReportTable, {
-  ProductStockModal, StockLegend, groupByProduct, itemsOfVariant, productMatches, summaryCards,
+  StockLegend, groupByProduct, itemsOfVariant, productMatches, summaryCards, totalsOf,
 } from '../warehouse/inventory/InventoryReportTable';
 
 const pageSizes = [10, 20, 50];
@@ -23,7 +23,6 @@ export default function BranchInventoryPage() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [productDetail, setProductDetail] = useState(null);
   const [serialDetail, setSerialDetail] = useState(null);
   // Món đang báo "cần xử lý" (TASK-019); tạm ẩn danh sách món khi mở hộp nhập lý do.
   const [serviceItem, setServiceItem] = useState(null);
@@ -50,6 +49,7 @@ export default function BranchInventoryPage() {
 
   const products = useMemo(() => groupByProduct(report.items), [report.items]);
   const filtered = useMemo(() => products.filter((product) => productMatches(product, query)), [products, query]);
+  const totals = useMemo(() => totalsOf(filtered), [filtered]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
@@ -81,15 +81,11 @@ export default function BranchInventoryPage() {
           </label>
         </div>
         <StockLegend />
-        <InventoryReportTable products={visible} loading={loading} onShowDetail={setProductDetail} />
-        {!loading && !visible.length && <EmptyState title="Chi nhánh hiện chưa có tồn kho phù hợp." />}
+        <InventoryReportTable products={visible} loading={loading} totals={totals} showLocation={false} showPlaces={false}
+          onShowItems={(variant) => setSerialDetail(itemsOfVariant(variant, { branchId }))} />
         <Pagination page={page} limit={pageSize} total={filtered.length} onChange={setPage}
           onLimitChange={setPageSize} limitOptions={pageSizes} disabled={loading} />
       </section>
-      {/* Mở danh sách món thì tạm ẩn cửa sổ biến thể */}
-      {productDetail && !serialDetail && <ProductStockModal product={productDetail} showLocation={false}
-        onShowItems={(variant) => setSerialDetail(itemsOfVariant(variant, { branchId }))}
-        onClose={() => setProductDetail(null)} />}
       {serialDetail && !serviceItem && <InventorySerialsModal item={serialDetail} onClose={() => setSerialDetail(null)}
         onNeedsService={(serial) => { setNotice(''); setServiceItem(serial); }} />}
       {serviceItem && <ConfirmModal

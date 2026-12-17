@@ -56,6 +56,7 @@ import {
   getNewProvinces,
   getNewWards,
 } from "./src/services/shipping/ghnService.js";
+import { syncAllProductsOutOfStockStatus } from "./src/services/warehouse/productStockStatusService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -177,6 +178,7 @@ async function startServer() {
     startRentalFulfillmentJob();
     startShipmentSyncJob();
     syncAllProductRatings().catch(() => {});
+    syncAllProductsOutOfStockStatus().catch(() => {});
     if (process.env.GHN_API_TOKEN) {
       getNewProvinces().catch(() => {});
       getNewWards(1000000).catch(() => {});

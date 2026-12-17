@@ -4,7 +4,7 @@
    ============================================ */
 
 .vestora-home-wrapper {
-  background-color: #ffffff;
+  background-color: #fcfbf9;
   min-height: 100vh;
   color: #2b2b2b;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -12,33 +12,37 @@
 }
 
 .vestora-main-content {
-  max-width: 1360px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 0 32px;
+  padding: 0 24px;
 }
 
 /* ============================================
-   1. HERO SECTION (Organic curve background)
+   1. HERO SECTION (Editorial banner card)
    ============================================ */
 .hero-banner-section {
   position: relative;
-  padding: 30px 0 36px 0;
-  margin-bottom: 24px;
+  margin: 14px 0 24px 0;
+  padding: 28px 40px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #faf8f3 0%, #f2f5ee 100%);
+  border: 1px solid #eae5dc;
+  overflow: hidden;
 }
 
-/* Soft ambient lavender backdrop that dissolves seamlessly with no hard lines */
+/* Soft ambient backdrop that dissolves seamlessly with no hard lines */
 .hero-organic-curve-bg {
   position: absolute;
   top: 50%;
-  right: 0%;
+  right: -40px;
   transform: translateY(-50%);
-  width: 580px;
-  height: 520px;
-  background: radial-gradient(ellipse at 50% 50%, #dbe6d3 0%, #e7eee1 38%, #f4f7f1 65%, rgba(255, 255, 255, 0) 100%);
+  width: 440px;
+  height: 380px;
+  background: radial-gradient(ellipse at 50% 50%, #dbe6d3 0%, #e7eee1 45%, rgba(242, 245, 238, 0) 100%);
   border-radius: 46% 54% 50% 50% / 40% 60% 40% 60%;
   pointer-events: none;
   z-index: 0;
-  filter: blur(20px);
+  filter: blur(18px);
 }
 
 .hero-layout-grid {
@@ -58,27 +62,27 @@
 .hero-badge-tagline {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 2px;
+  letter-spacing: 1.8px;
   text-transform: uppercase;
   color: #888d99;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .hero-main-title {
   font-family: var(--font-display, 'Newsreader', serif);
-  font-size: 52px;
+  font-size: 44px;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.14;
   color: #1a1a1a;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
   letter-spacing: -0.5px;
 }
 
 .hero-subtext {
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.55;
   color: #555555;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   max-width: 500px;
 }
 
@@ -92,8 +96,8 @@
 .hero-features-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 28px;
+  gap: 8px;
+  margin-bottom: 20px;
 }
 
 .hero-pill-item {
@@ -206,19 +210,20 @@
 .hero-right-stage {
   position: relative;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
-  height: 500px;
+  height: 350px;
 }
 
 .hero-video-card-container {
   position: relative;
-  width: 440px;
-  height: 480px;
-  border-radius: 36px;
+  width: 100%;
+  max-width: 420px;
+  height: 340px;
+  border-radius: 24px;
   overflow: hidden;
   background: #1f1828;
-  box-shadow: 0 20px 48px rgba(78, 48, 110, 0.16);
+  box-shadow: 0 14px 34px rgba(78, 48, 110, 0.14);
   border: 4px solid #ffffff;
   display: flex;
   align-items: center;
@@ -320,8 +325,11 @@
    2. QUICK MODES TABS BAR
    ============================================ */
 .quick-modes-section {
-  padding: 16px 0;
+  padding: 10px 16px;
   margin-bottom: 24px;
+  background: #ffffff;
+  border: 1px solid #eae5dc;
+  border-radius: 16px;
 }
 
 .quick-modes-container {
@@ -387,14 +395,14 @@
    3. SẢN PHẨM NỔI BẬT (FEATURED PRODUCTS)
    ============================================ */
 .featured-products-section {
-  margin-bottom: 56px;
+  margin-bottom: 32px;
 }
 
 .section-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .header-left-group {
@@ -468,11 +476,11 @@
   color: #ffffff;
 }
 
-/* Products Cards Grid: 5 columns */
+/* Products Cards Grid: responsive 5 columns */
 .products-carousel-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
 }
 
 .home-products-message {
@@ -608,7 +616,7 @@
 }
 
 .card-info-box {
-  padding: 14px 14px 16px 14px;
+  padding: 12px 12px 14px 12px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -705,21 +713,21 @@
 .dual-split-section {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 56px;
+  gap: 16px;
+  margin-bottom: 32px;
 }
 
 .dual-column-box {
   background: #ffffff;
   border: 1px solid #eae5dc;
-  border-radius: 18px;
-  padding: 22px;
+  border-radius: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
 }
 
 .column-head {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .column-title {
@@ -1169,18 +1177,18 @@
    5. BANNER: MUA ĐỒ CŨ - THỜI TRANG BỀN VỮNG
    ============================================ */
 .sustainability-banner-section {
-  margin-bottom: 56px;
+  margin-bottom: 32px;
 }
 
 .sustainability-card-container {
-  background: #fbf9f6;
-  border: 1px solid #eee8df;
-  border-radius: 18px;
-  padding: 24px;
+  background: #f8f5ef;
+  border: 1px solid #eae3d7;
+  border-radius: 16px;
+  padding: 18px 22px;
   display: grid;
   grid-template-columns: 0.9fr 1.3fr 1fr;
   align-items: center;
-  gap: 28px;
+  gap: 22px;
 }
 
 .sustain-media-col {
@@ -1273,21 +1281,21 @@
    7. QUY TRÌNH ĐƠN GIẢN, TRẢI NGHIỆM TỐI ƯU
    ============================================ */
 .how-it-works-section {
-  margin-bottom: 60px;
+  margin-bottom: 32px;
 }
 
 .how-it-works-title {
   font-size: 18px;
   font-weight: 700;
   color: #1a1a1a;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .steps-flow-container {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .step-item-card {
@@ -1295,11 +1303,11 @@
   background: #ffffff;
   border: 1px solid #eae5dc;
   border-radius: 14px;
-  padding: 18px 14px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  min-height: 135px;
+  min-height: 112px;
 }
 
 .step-icon-bubble {

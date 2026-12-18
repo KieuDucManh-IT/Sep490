@@ -30,6 +30,7 @@ export const getRentalOrdersHandler = async (req, res, next) => {
       data: result.orders,
       pagination: result.pagination,
       scope: result.scope,
+      ...(result.worklist && { worklist: result.worklist }),
     });
   } catch (error) {
     handleError(error, res, next);
@@ -56,6 +57,7 @@ export const getSalesOrdersHandler = async (req, res, next) => {
       data: result.orders,
       pagination: result.pagination,
       scope: result.scope,
+      ...(result.worklist && { worklist: result.worklist }),
     });
   } catch (error) {
     handleError(error, res, next);

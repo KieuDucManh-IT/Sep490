@@ -107,6 +107,7 @@ router.get(
 router.get('/:id/fulfillment', requireRole('branchmanager'), salesOrderController.getSalesFulfillment);
 router.post('/:id/approve', requireRole('branchmanager'), salesOrderController.approveSalesOrder);
 router.post('/:id/reject', requireRole('branchmanager'), salesOrderController.rejectSalesOrder);
+router.post('/:id/cancel-approved', requireRole('branchmanager'), salesOrderController.cancelApprovedSalesOrder);
 
 // TASK-015/016: trả hàng bán theo món (quản lý chi nhánh của đơn / admin; service kiểm chi nhánh).
 router.get('/:id/returns', requireRole('branchmanager', 'admin'), salesReturnController.listReturns);

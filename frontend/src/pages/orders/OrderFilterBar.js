@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Search,
+  X,
   RotateCw,
   ChevronLeft,
   ChevronRight,
@@ -230,6 +231,7 @@ export function OrderPagination({
 export default function OrderFilterBar({
   type = 'rental',
   statusTabs = [],
+  children,
   activeTab = 'all',
   onTabChange = () => {},
   searchQuery = '',
@@ -252,11 +254,12 @@ export default function OrderFilterBar({
     <div className="unified-branches-taskbar mb-3">
       {/* 1. Left: Search & Custom Branch Filter Dropdown */}
       <div className="taskbar-actions-group">
-        <div className="taskbar-search-wrapper" style={{ minWidth: '260px' }}>
+        <div className="taskbar-search-wrapper">
           <Search size={14} className="taskbar-search-icon" />
           <input
             type="text"
             className="taskbar-search-input"
+            aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -268,7 +271,7 @@ export default function OrderFilterBar({
               onClick={() => onSearchChange('')}
               title="Xóa tìm kiếm"
             >
-              ✕
+              <X size={14} />
             </button>
           )}
         </div>
@@ -284,6 +287,7 @@ export default function OrderFilterBar({
           />
         )}
 
+        {children}
         {/* 2. Status Segmented Tabs */}
         <div className="taskbar-status-segmented">
           {listTabs.map((tab) => {
@@ -291,6 +295,7 @@ export default function OrderFilterBar({
             return (
               <button
                 key={tab.key}
+                aria-pressed={isActive}
                 type="button"
                 className={`taskbar-status-btn ${isActive ? 'active' : ''}`}
                 onClick={() => onTabChange(tab.key)}

@@ -125,6 +125,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
         const local = assessPeriod({ pool: context.poolByPair.get(key) || 0,
           bookings: [...(context.bookingsByPair.get(key) || []), ...(extra.get(key) || [])],
           quantity: item.quantity, startDate: group.startDate, dueDate: group.dueDate });
+        const periodAvailable = local.available;
         if (requirePhysical && target === deliveryId) {
           const own = (allBookings.get(key) || []).filter(row => row.status === 'active' && idOf(row.orderId) === idOf(excludeOrderId))
             .reduce((sum, row) => sum + row.quantity, 0);
@@ -162,6 +163,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
           remainingStock = { branch, system: branch + otherAvailable, held };
         }
         return { variantId, quantity: item.quantity, branchAvailable: local.available, systemAvailable, inTransit,
+          ...(requirePhysical && target === deliveryId && { periodAvailable }),
           ...(remainingStock && { remainingStock }),
           readyAtBranch: Math.min(item.quantity, Math.max(0, (physical?.onHand || 0) - (physical?.unavailable || 0))),
           branchMissing: Math.max(0, item.quantity - local.available), missing: Math.max(0, item.quantity - systemAvailable),

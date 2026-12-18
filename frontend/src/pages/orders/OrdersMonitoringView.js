@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   CalendarRange,
   ShoppingBag,
@@ -17,6 +17,7 @@ import BranchSidebar from '../../components/BranchSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import OrderFilterBar, { OrderPagination } from './OrderFilterBar';
 import OrderKpiCards from './OrderKpiCards';
+import { BranchOverview, BranchOrderRow, WorkFilters } from './branch-order-worklist';
 import RentalPriorityAudit from '../../components/order/rental-priority-audit';
 import RentalOrderDetailModal from './RentalOrderDetailModal';
 import SaleOrderDetailModal from './SaleOrderDetailModal';
@@ -37,11 +38,22 @@ import '../../styles/OrderMonitoring.css';
 
 export default function OrdersMonitoringView({ type = 'rental', isBranch = false }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const toggleSidebar = () => {
+    if (isBranch && window.matchMedia?.('(max-width: 800px)').matches) setDrawerOpen(open => !open);
+    else setIsSidebarCollapsed(prev => !prev);
+  };
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const close = e => { if (e.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [drawerOpen]);
   const Sidebar = isBranch ? BranchSidebar : OwnerSidebar;
 
   const {
     orders,
-    metrics,
+    metrics, worklist, filters, updateFilter, resetFilters,
     scopeInfo,
     loading,
     error,
@@ -64,8 +76,17 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
     refetch,
   } = useOrders(type, '', isBranch);
 
+  const rental = type === 'rental';
+  const hasFilters = searchQuery || activeTab !== 'all' || (!isBranch && selectedBranchId) ||
+    (isBranch && (filters.period !== 'all' || filters.warning !== 'all'));
   // Status tabs config with friendly customer-centric terminology
   const statusTabs = useMemo(() => {
+    if (isBranch) {
+      const labels = { all: 'Tất cả', attention: 'Cần xử lý', requested: 'Chờ duyệt', awaiting_stock: 'Đang gom hàng',
+        ...(rental ? { confirmed: 'Chờ giao', renting: 'Đang thuê', overdue: 'Quá hạn trả', partially_returned: 'Trả một phần', returned: 'Đã trả đồ' }
+          : { confirmed: 'Chờ đóng gói', processing: 'Đang chuẩn bị', shipped: 'Đang giao', completed: 'Đã giao' }), cancelled: 'Đã hủy' };
+      return Object.entries(labels).map(([key, label]) => ({ key, label, count: worklist ? worklist.counts[key] ?? 0 : undefined }));
+    }
     if (type === 'rental') {
       const m = metrics || {};
       return [
@@ -91,7 +112,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
       { key: 'completed', label: 'Giao Thành Công', count: m.completed },
       { key: 'cancelled', label: 'Đã Hủy', count: m.cancelled },
     ];
-  }, [type, metrics]);
+  }, [type, metrics, worklist, isBranch, rental]);
 
   // Page title & subtitle with friendly terms
   const pageTitle = useMemo(() => {
@@ -124,11 +145,12 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
   }, [type, isBranch]);
 
   return (
-    <div className="shop-dashboard-layout">
+    <div className={isBranch ? `shop-dashboard-layout bm-layout${drawerOpen ? ' bm-layout--open' : ''}` : 'shop-dashboard-layout'}>
+      {drawerOpen && <button type="button" className="bm-layout__shade" aria-label="Đóng thanh bên" onClick={() => setDrawerOpen(false)} />}
       {/* 1. Left Sidebar */}
       <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
+        isCollapsed={isSidebarCollapsed && !drawerOpen}
+        onToggle={toggleSidebar}
       />
 
       {/* 2. Main Viewport */}
@@ -136,13 +158,13 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
         {/* Top Header */}
         <OwnerTopHeader
           isSidebarCollapsed={isSidebarCollapsed}
-          onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
+          onToggleSidebar={toggleSidebar}
           breadcrumb={breadcrumbText}
         />
 
         {/* Content Container */}
         <main className="owner-branches-main-content">
-          <div className="store-mgmt-container">
+          <div className={isBranch ? 'store-mgmt-container bm-orders' : 'store-mgmt-container'}>
             {/* Page Hero Bar */}
             <div className="admin-page-hero d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
               <div>
@@ -170,20 +192,21 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                   </span>
                 )}
                 <span className="badge bg-light text-dark border px-3 py-2">
-                  Hiển thị <strong>{orders.length}</strong> / {pagination?.totalItems || orders.length} đơn
+                  {isBranch && loading ? 'Đang tải…' : <>Hiển thị <strong>{orders.length}</strong> / {error ? '—' : pagination?.totalItems || orders.length} đơn</>}
                 </span>
               </div>
             </div>
 
             {/* Clean KPI Cards */}
             {type === 'rental' && !isBranch && <RentalPriorityAudit />}
-            <OrderKpiCards
+            {isBranch ? <BranchOverview rental={rental} worklist={worklist} activeTab={activeTab}
+              changeTab={changeTab} openOrderDetail={openOrderDetail} /> : <OrderKpiCards
               type={type}
               metrics={metrics}
               isChainScope={isChainScope}
               branchName={activeBranchName || scopeInfo?.shop?.name}
               loading={loading && !metrics}
-            />
+            />}
 
             {/* Unified Taskbar */}
             <OrderFilterBar
@@ -200,7 +223,9 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
               activeBranch={activeBranch}
               onRefresh={refetch}
               loading={loading}
-            />
+            >
+              {isBranch && <WorkFilters rental={rental} filters={filters} update={updateFilter} />}
+            </OrderFilterBar>
 
             {/* Error Banner */}
             {error && (
@@ -215,7 +240,10 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
               <div className="order-table-responsive">
                 <table className="order-table">
                   <thead>
-                    {type === 'rental' ? (
+                    {isBranch ? <tr>
+                      <th>Mã đơn</th><th>Khách hàng</th>{rental && <th>Kỳ thuê</th>}<th>Đã giữ / Cần</th>
+                      <th>{rental ? 'Tiền thuê & cọc' : 'Thanh toán'}</th><th>Trạng thái</th><th>Cảnh báo</th><th>Thao tác</th>
+                    </tr> : type === 'rental' ? (
                       <tr>
                         <th>MÃ ĐƠN</th>
                         <th>KHÁCH HÀNG</th>
@@ -224,7 +252,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                         <th style={{ textAlign: 'center' }}>TIỀN THUÊ & CỌC (VND)</th>
                         <th style={{ textAlign: 'center' }}>TRẠNG THÁI CỌC</th>
                         <th style={{ textAlign: 'center' }}>TRẠNG THÁI</th>
-                        <th style={{ textAlign: 'center' }}>{isBranch ? 'XỬ LÝ' : 'CHI TIẾT'}</th>
+                        <th style={{ textAlign: 'center' }}>CHI TIẾT</th>
                       </tr>
                     ) : (
                       <tr>
@@ -234,7 +262,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                         <th style={{ textAlign: 'center' }}>TỔNG TIỀN (VND)</th>
                         <th style={{ textAlign: 'center' }}>THANH TOÁN</th>
                         <th style={{ textAlign: 'center' }}>TRẠNG THÁI</th>
-                        <th style={{ textAlign: 'center' }}>{isBranch ? 'XỬ LÝ' : 'CHI TIẾT'}</th>
+                        <th style={{ textAlign: 'center' }}>CHI TIẾT</th>
                       </tr>
                     )}
                   </thead>
@@ -259,17 +287,16 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                               {type === 'rental' ? 'Không Tìm Thấy Đơn Thuê Nào' : 'Không Tìm Thấy Đơn Bán Nào'}
                             </h5>
                             <p className="empty-desc text-muted small mb-0">
-                              {searchQuery || activeTab !== 'all' || (!isBranch && selectedBranchId)
+                              {hasFilters
                                 ? 'Hãy điều chỉnh từ khóa tìm kiếm, tab trạng thái hoặc chi nhánh.'
                                 : 'Hiện chưa có đơn hàng nào được ghi nhận.'}
                             </p>
-                            {(searchQuery || activeTab !== 'all' || (!isBranch && selectedBranchId)) && (
+                            {hasFilters && (
                               <button
                                 type="button"
                                 className="btn-modal-secondary d-inline-flex align-items-center gap-1 mt-3 mx-auto"
                                 onClick={() => {
-                                  setSearchQuery('');
-                                  changeTab('all');
+                                  resetFilters();
                                   if (!isBranch) changeBranch('');
                                 }}
                               >
@@ -298,6 +325,8 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                           o.orderCode ||
                           `#${type === 'rental' ? 'THUE' : 'BAN'}-${String(o._id || '').slice(-6).toUpperCase()}`;
 
+                        if (isBranch) return <BranchOrderRow key={o._id} order={o} code={orderCodeText} rental={rental}
+                          customerName={customerName} customerPhone={customerPhone} open={openOrderDetail} />;
                         if (type === 'rental') {
                           const statusDef = resolveOrderDisplayStatus(o, 'rental', isBranch);
                           const depositDef = DEPOSIT_STATUS_MAP[o.depositStatus] || {
@@ -383,10 +412,10 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                                   type="button"
                                   className="order-action-btn"
                                   onClick={() => openOrderDetail(o._id)}
-                                  title={isBranch ? 'Xử lý đơn thuê' : 'Xem chi tiết đơn thuê'}
+                                  title="Xem chi tiết đơn thuê"
                                 >
                                   <Eye size={13} />
-                                  <span>{isBranch ? 'Xử Lý' : 'Xem'}</span>
+                                  <span>Xem</span>
                                 </button>
                               </td>
                             </tr>
@@ -457,10 +486,10 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
                                 type="button"
                                 className="order-action-btn"
                                 onClick={() => openOrderDetail(o._id)}
-                                title={isBranch ? 'Xử lý đơn bán' : 'Xem chi tiết đơn bán'}
+                                title="Xem chi tiết đơn bán"
                               >
                                 <Eye size={13} />
-                                <span>{isBranch ? 'Xử Lý' : 'Xem'}</span>
+                                <span>Xem</span>
                               </button>
                             </td>
                           </tr>

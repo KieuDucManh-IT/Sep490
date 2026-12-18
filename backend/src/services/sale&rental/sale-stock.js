@@ -1,3 +1,4 @@
+import { decisionSnapshot } from './decision-context.js';
 import { createHash } from 'node:crypto';
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { loadSystemStock, earliestConsolidationStart } from '../warehouse/orderConsolidationService.js';
@@ -20,6 +21,24 @@ export async function assessSaleStock({ locationId, items }, session = null) {
     String(item.variantId), protection.get(`${String(item.variantId)}:${String(locationId)}`) || 0,
   ]));
   return { plan, stock, locations, localLines, protectedQuantityByVariant };
+}
+
+/** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-022 */
+export function saleDecisionSnapshot(order, assessment, session = null, displayLines = null) {
+  const { plan, stock, locations, protectedQuantityByVariant } = assessment;
+  const lines = displayLines || plan.lines.map(({ variantId, quantity }) => {
+    const branchAvailable = stock[variantId][String(order.locationId)] || 0;
+    const systemAvailable = Object.values(stock[variantId]).reduce((sum, n) => sum + n, 0);
+    return { variantId, quantity, branchAvailable, systemAvailable,
+      branchMissing: Math.max(0, quantity - branchAvailable), missing: Math.max(0, quantity - systemAvailable) };
+  });
+  const decisionLines = lines.map(line => ({
+    ...line,
+    protectedRental: protectedQuantityByVariant.get(String(line.variantId)) || 0,
+    sources: locations.map(({ locationId, type }) => ({ locationId, type,
+      quantity: stock[line.variantId]?.[String(locationId)] || 0 })),
+  }));
+  return decisionSnapshot(order, { lines: decisionLines }, saleAssessmentFingerprint({ locationId: order.locationId, plan, stock }), session);
 }
 
 /** Fingerprint of the stock data shown for a decision, independent of the server-revised route.

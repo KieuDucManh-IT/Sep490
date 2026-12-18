@@ -1,0 +1,16 @@
+[Unit]
+Description=Vestora backend
+After=network.target
+
+[Service]
+Type=simple
+User=vestora
+WorkingDirectory=/var/www/vestora/backend
+Environment=NODE_ENV=production
+Environment=PORT=5001
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

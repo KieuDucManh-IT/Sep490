@@ -337,10 +337,10 @@ export default function SaleOrderDetailModal({
           </div>
         ) : (
           <>
-            {!isReadOnly && ['requested', 'awaiting_stock', 'confirmed'].includes(order.orderStatus) && order.approvalDecision && (
+            {!isReadOnly && ['requested', 'awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus) && order.approvalDecision && (
               <OrderFulfillmentPanel key={order._id} sale order={order} items={items} onUpdated={refetchOrder} onWait={onClose} />
             )}
-            <ConsolidationPanel orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
+            <ConsolidationPanel key={'settle-' + order._id} items={items} orderType="sale" orderId={order._id} status={order.orderStatus || order.status}
               required={order.orderStatus !== 'requested' && order.consolidation?.required} allowSettle={!isReadOnly}
               onSettled={refetchOrder} />
             {(order.orderStatus === 'cancelled' || order.status === 'cancelled') && (

@@ -1,0 +1,85 @@
+.bm-orders {
+  --bm-line: #e5e0d8;
+  --bm-gold: #c5a880;
+  --bm-paper: #fbf9f5;
+  --bm-ink: #171717;
+  --bm-soft: #625c55;
+  --bm-red: #a72d42;
+  color: var(--bm-ink);
+  font-family: 'Hanken Grotesk', Inter, sans-serif;
+  container-type: inline-size;
+  min-width: 0;
+}
+.bm-work__cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.bm-work__card { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 16px; background: white; border: 1px solid var(--bm-line); border-radius: 10px; color: var(--bm-ink); }
+.bm-work__card--gold { --mark: #a66a04; }
+.bm-work__card--purple { --mark: #7043ad; }
+.bm-work__card--blue { --mark: #0078ac; }
+.bm-work__card--orange { --mark: #cf641b; }
+.bm-work__card--red { --mark: var(--bm-red); }
+.bm-work__card svg { color: var(--mark); }
+.bm-work__card span { font-size: 14px; font-weight: 600; }
+.bm-work__card strong { grid-column: 2; font-size: 26px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.bm-work__card:hover, .bm-work__card[aria-pressed=true] { border-color: var(--bm-gold); background: var(--bm-paper); }
+.bm-work__card[aria-pressed=true] { box-shadow: inset 0 -3px var(--bm-gold); }
+.bm-orders :is(button, select, summary):focus-visible { outline: 2px solid var(--bm-ink); outline-offset: 2px; }
+.bm-work__totals { display: flex; gap: 5px 24px; flex-wrap: wrap; padding: 12px 2px 16px; color: var(--bm-soft); font-size: 13px; }
+.bm-work__totals strong { color: var(--bm-ink); }
+.bm-work__urgent { padding: 0 18px; border: 1px solid var(--bm-line); border-left: 3px solid var(--bm-gold); background: var(--bm-paper); border-radius: 10px; margin-bottom: 16px; }
+.bm-work__urgent summary { cursor: pointer; padding-block: 12px; font: 600 20px 'Newsreader', Georgia, serif; }
+.bm-work__urgent ul { margin: 0; padding: 0; }
+.bm-work__urgent li { display: grid; grid-template-columns: 100px minmax(145px, 1fr) 2fr auto; gap: 12px; align-items: center; padding: 8px 0; list-style: none; border-top: 1px solid var(--bm-line); font-size: 13px; overflow-wrap: anywhere; }
+.bm-work__urgent button, .bm-orders .order-action-btn { background: white; color: var(--bm-ink); padding: 6px 10px; border: 1px solid var(--bm-line); border-radius: 6px; min-height: 36px; font-size: 13px; font-weight: 600; }
+.bm-work__urgent > button { margin: 5px 0 12px; }
+.bm-work__urgent button:hover, .bm-orders .order-action-btn:hover { border-color: var(--bm-gold); }
+.bm-work__critical, .bm-work__notice { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; font-size: 12px; color: #785318; }
+.bm-work__critical { color: var(--bm-red); }
+.bm-work__notice svg, .bm-work__critical svg { flex: none; }
+.bm-work__filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.bm-work__filters label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bm-soft); }
+.bm-work__filters select { padding: 7px; border: 1px solid var(--bm-line); border-radius: 6px; color: var(--bm-ink); background: white; font-size: 13px; min-height: 36px; }
+.bm-orders .taskbar-status-segmented { order: 3; flex-basis: 100%; }
+.bm-orders .taskbar-search-wrapper { flex: 1; min-width: min(245px, 100%); }
+.bm-orders .order-table { table-layout: fixed; }
+.bm-orders .order-table :is(th, td) { padding: 12px 9px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.bm-orders .order-table th:first-child { width: 16%; }
+.bm-orders .order-table th:last-child { width: 11%; }
+.bm-work__row small { display: block; color: var(--bm-soft); font-size: 12px; margin-top: 3px; }
+.bm-work__row .order-badge, .bm-work__row .order-action-btn { white-space: normal; max-width: 100%; }
+@container (max-width: 980px) {
+  .bm-work__cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bm-orders .order-table thead { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bm-orders :is(.order-table, .order-table tbody, .order-table tr) { display: block; width: 100%; }
+  .bm-orders .order-table tr { padding: 12px; border-bottom: 1px solid var(--bm-line); }
+  .bm-orders .order-table td { display: block; padding: 5px; border: none; text-align: right; }
+  .bm-work__row td[data-label]::before { content: attr(data-label); float: left; color: var(--bm-soft); font-size: 12px; margin-right: 8px; }
+  .bm-orders .order-table td::after { content: ''; display: block; clear: both; }
+}
+@container (max-width: 680px) {
+  .bm-work__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bm-work__card { padding: 10px; column-gap: 6px; }
+  .bm-work__card span { font-size: 13px; }
+  .bm-work__card:last-child { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; }
+  .bm-work__card:last-child strong { grid-column: 3; }
+  .bm-work__urgent li { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .bm-work__urgent li strong { grid-row: 1; }
+  .bm-work__filters, .bm-work__filters label { width: 100%; }
+  .bm-work__filters select { margin-left: auto; max-width: 65%; }
+  .bm-orders .unified-branches-taskbar { padding: 12px; }
+  .bm-orders .taskbar-status-btn { padding: 8px; }
+  .bm-orders .order-pagination-wrap { flex-wrap: wrap; }
+}
+
+.bm-layout__shade { display: none; }
+@media (max-width: 800px) {
+  .bm-layout .shop-sidebar { display: none; position: fixed; inset: 0 auto 0 0; z-index: 1032; }
+  .bm-layout--open .shop-sidebar { display: flex; }
+  .bm-layout .bm-layout__shade { display: block; position: fixed; inset: 0; border: 0; background: rgb(23 23 23 / 40%); z-index: 1031; }
+  .bm-layout .owner-branches-main-content { padding: 16px !important; }
+  .bm-layout .store-mgmt-container.bm-orders { padding: 0 0 24px !important; }
+  .bm-layout .owner-topbar { padding-inline: 16px; }
+  .bm-layout .owner-topbar-breadcrumb, .bm-layout .owner-topbar-status-pill { display: none; }
+  .bm-layout .owner-branch-switcher-pill { max-width: 54vw; overflow: hidden; }
+  .bm-layout .admin-page-title { font-size: 20px; }
+  .bm-work__urgent { padding: 0 12px; }
+}

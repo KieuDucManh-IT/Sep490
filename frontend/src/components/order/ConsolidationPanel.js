@@ -1,8 +1,9 @@
 // Khung gom hàng trong chi tiết đơn: phiếu gom đang chạy, phần thiếu, nút xử lý cho quản lý chi nhánh giao
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Truck } from 'lucide-react';
 import { getOrderConsolidationApi, settleConsolidationApi } from '../../services/orderApi';
 import { TRANSFER_STATUS_LABELS } from '../../constants/warehouseLabels';
+import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import { useAuth } from '../../context/AuthContext';
 
 const DECISIONS = {
@@ -41,7 +42,7 @@ const sourceName = (location) => {
 
 // orderType là sale hoặc rental; allowSettle là màn hình cho phép thao tác (không phải chỉ xem)
 // Nút xử lý thiếu hàng chỉ hiện cho quản lý chi nhánh, backend còn kiểm đúng chi nhánh giao
-export default function ConsolidationPanel({ orderType, orderId, status, required, fulfillment, allowSettle = false, onSettled }) {
+export default function ConsolidationPanel({ orderType, orderId, status, required, fulfillment, items = [], allowSettle = false, onSettled }) {
   const { user } = useAuth() || {};
   const role = String(user?.Role || user?.role || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
   const canSettle = allowSettle && role === 'BRANCHMANAGER';
@@ -51,17 +52,23 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const [asking, setAsking] = useState('');
   const [customerConfirmed, setCustomerConfirmed] = useState(false);
   const [agreementNote, setAgreementNote] = useState('');
+  const [version, setVersion] = useState(0);
+  const sale = orderType === 'sale';
   const [busy, setBusy] = useState(false);
   const visible = Boolean(orderId) && (status === 'awaiting_stock' || required);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    let active = true;
+    setData(null);
+    setAsking('');
+    setAgreementNote('');
+    setCustomerConfirmed(false);
     if (!visible) return;
     getOrderConsolidationApi(orderType, orderId)
-      .then((res) => { setData(res?.data || null); setError(''); })
-      .catch((err) => setError(err?.message || 'Không tải được thông tin gom hàng.'));
-  }, [visible, orderType, orderId]);
-
-  useEffect(() => { load(); }, [load]);
+      .then(res => { if (active) setData(res?.data || null); })
+      .catch(err => { if (active) setError(err?.message || 'Không tải được thông tin gom hàng.'); });
+    return () => { active = false; };
+  }, [visible, orderType, orderId, version, status]);
 
   if (!visible || (!data && !error)) return null;
 
@@ -69,10 +76,15 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const shortage = data?.shortage || [];
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
-  const agreedQuantities = (data?.items || []).map(item => ({
-    variantId: String(item.variantId?._id || item.variantId),
-    quantity: Math.max(0, Number(item.quantity || 0) - (shortage.find(row => String(row.variantId) === String(item.variantId?._id || item.variantId))?.missing || 0)),
-  }));
+  const adjustment = data?.adjustment;
+  const agreedQuantities = adjustment?.agreedQuantities || [];
+  const hasItems = agreedQuantities.some(row => row.quantity > 0);
+  const canConfirm = customerConfirmed && agreementNote.trim() && hasItems &&
+    (!sale || Number.isSafeInteger(adjustment?.adjustedTotalAmount));
+  const variantName = (row, index) => {
+    const item = items.find(it => String(it.variantId?._id || it.variantId) === row.variantId);
+    return item?.variantId?.sku || item?.sku || ('Biến thể ' + (index + 1));
+  };
   if (orderType === 'rental' && fulfillment?.approvedAt && !transfers.length && !waitingDecision && !error) return null;
   // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
   const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
@@ -81,18 +93,20 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
     setBusy(true);
     setError('');
     try {
-      if (decision === 'partial' && (!customerConfirmed || !agreementNote.trim())) {
+      if (decision === 'partial' && !canConfirm) {
         setError('Cần xác nhận đã liên hệ khách và ghi chú thỏa thuận.');
         return;
       }
       await settleConsolidationApi(orderType, orderId, decision, decision === 'partial' ? {
         customerConfirmed, agreementNote: agreementNote.trim(), agreedQuantities,
+        ...(sale && { expectedTotalAmount: adjustment.adjustedTotalAmount }),
       } : {});
-      setNotice(DECISIONS[decision].done);
+      setNotice(sale ? 'Đã điều chỉnh đơn mua theo thỏa thuận.' : DECISIONS[decision].done);
       setAsking('');
-      load();
+      setVersion(value => value + 1);
       if (onSettled) onSettled(decision);
     } catch (err) {
+      if (err.status === 409) setVersion(value => value + 1);
       setError(err?.message || 'Không xử lý được đơn thiếu hàng.');
     } finally {
       setBusy(false);
@@ -143,15 +157,15 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
 
       {waitingDecision && canSettle && !asking && (
         <div className="d-flex flex-wrap gap-2">
-          {Object.entries(DECISIONS).map(([key, row]) => (
+          {Object.entries(DECISIONS).filter(([key]) => !sale || key === 'partial').map(([key, row]) => (
             <button
               key={key}
               type="button"
-              disabled={busy}
+              disabled={busy || (key === 'partial' && !hasItems)}
               className={`btn btn-sm ${key === 'cancel' ? 'btn-outline-danger' : 'btn-dark'}`}
-              onClick={() => setAsking(key)}
+              onClick={() => { setCustomerConfirmed(false); setAgreementNote(''); setError(''); setAsking(key); }}
             >
-              {row.label}
+              {sale ? 'Điều chỉnh đơn mua' : row.label}
             </button>
           ))}
         </div>
@@ -160,11 +174,19 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
       {asking && (
         <div className="d-flex flex-wrap align-items-center gap-2 small">
           {asking === 'partial' && <>
+            <div className="w-100">
+              {agreedQuantities.map((row, index) => <p key={row.variantId}>{variantName(row, index)}: {row.quantity}/{row.originalQuantity} món, thiếu {row.originalQuantity - row.quantity}.</p>)}
+              {sale && <>
+                <p>Tổng sau điều chỉnh: {formatCurrencyVND(adjustment.adjustedTotalAmount)}</p>
+                <strong>{adjustment.paymentMethod === 'cod' ? 'COD còn thu: ' + formatCurrencyVND(adjustment.adjustedTotalAmount)
+                  : 'Hoàn ví: ' + formatCurrencyVND(adjustment.refundAmount)}</strong>
+              </>}
+            </div>
             <label><input type="checkbox" checked={customerConfirmed} disabled={busy} onChange={event => setCustomerConfirmed(event.target.checked)} /> Khách đã đồng ý nhận phần có thể giao</label>
             <textarea rows={2} maxLength={500} value={agreementNote} disabled={busy} onChange={event => setAgreementNote(event.target.value)} placeholder="Ghi chú thỏa thuận với khách" />
           </>}
-          <span>{DECISIONS[asking].confirm}</span>
-          <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => settle(asking)}>
+          <span>{sale ? 'Chỉ xác nhận khi khách đã đồng ý đúng số lượng và số tiền trên.' : DECISIONS[asking].confirm}</span>
+          <button type="button" className="btn btn-sm btn-dark" disabled={busy || (asking === 'partial' && !canConfirm)} onClick={() => settle(asking)}>
             {busy ? 'Đang xử lý...' : 'Xác nhận'}
           </button>
           <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}
@@ -177,7 +199,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
       {consolidation.shortageResolution && (
         <div className="small text-muted mt-2">
           {consolidation.shortageResolution === 'partial'
-            ? 'Đơn thiếu hàng, cửa hàng đã giao phần đang có và hoàn tiền phần thiếu.'
+            ? (sale ? 'Đơn mua đã được điều chỉnh theo thỏa thuận.' : 'Đơn thiếu hàng, cửa hàng đã giao phần đang có và hoàn tiền phần thiếu.')
             : 'Đơn thiếu hàng, cửa hàng đã hủy đơn và hoàn tiền.'}
         </div>
       )}

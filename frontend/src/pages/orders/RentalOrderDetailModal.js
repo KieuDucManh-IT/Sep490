@@ -270,7 +270,7 @@ export default function RentalOrderDetailModal({
           <>
             {order.requestConfirmation?.paymentConfirmed && ['requested', 'confirmed', 'awaiting_stock'].includes(order.rentalStatus) &&
               <RentalFulfillmentPanel key={order._id} onWait={onClose} order={order} items={items} readOnly={isReadOnly} onUpdated={refetchOrder} />}
-            <ConsolidationPanel orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
+            <ConsolidationPanel key={'settle-' + order._id} items={items} orderType="rental" orderId={order._id} status={order.rentalStatus || order.status}
               fulfillment={order.fulfillment}
               required={order.consolidation?.required} allowSettle={!isReadOnly}
               onSettled={refetchOrder} />

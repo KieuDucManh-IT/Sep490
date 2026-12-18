@@ -1,10 +1,10 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { StatusBadge } from '../../../components/warehouse';
+import { StatusBadge, VariantCell } from '../../../components/warehouse';
 import { INBOUND_STATUS_DETAIL_LABELS } from '../../../constants/warehouseLabels';
 import { codeAndName } from '../shared/slipHelpers';
 import RecountNotice from './RecountNotice';
-import { CANCELLABLE_STATUSES, lineName, money, storedPositions } from './inboundHelpers';
+import { CANCELLABLE_STATUSES, money, storedPositions } from './inboundHelpers';
 
 function ReceiptInfo({ receipt }) {
   return (
@@ -51,7 +51,7 @@ function ReceiptLines({ items }) {
         <tbody>
           {items.map((item) => (
             <tr key={item._id}>
-              <td>{lineName(item)}</td>
+              <td><VariantCell variant={item.variantId} /></td>
               <td>{item.quantityExpected}</td>
               <td>{money(item.unitCost)}</td>
               <td>{money(item.quantityExpected * (item.unitCost || 0))}</td>

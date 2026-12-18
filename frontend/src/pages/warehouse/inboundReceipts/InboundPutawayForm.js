@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { Plus, Trash2 } from 'lucide-react';
 import { idOf } from '../shared/slipHelpers';
-import useShelfRemaining, { shelfCapacityText } from '../shared/useShelfRemaining';
+import useShelfRemaining, { shelfIsFull, shelfOptionText } from '../shared/useShelfRemaining';
 import {
-  buildPutawayPayload, initialPutawayLines, lineName, sumAllocated, validatePutaway,
+  buildPutawayPayload, initialPutawayLines, sumAllocated, validatePutaway,
 } from './inboundHelpers';
+import { VariantCell } from '../../../components/warehouse';
 
 // Chỗ trống hiện trên ô chọn kệ: số còn lại của kho trừ phần các dòng khác trong form đã xếp vào kệ đó
 const remainingFor = (remaining, formUsed, ownShelfId, ownQuantity) => {
   if (!remaining) return null;
-  const next = new Map(remaining);
+  const next = new Map(remaining.left);
   for (const [shelfId, quantity] of formUsed) {
     const left = next.get(shelfId);
     if (left == null) continue;
@@ -30,8 +30,9 @@ function AllocationRow({ allocation, shelves, usedIds, remaining, formUsed, canR
         <select required value={allocation.storageId} onChange={(event) => onChange('storageId', event.target.value)}>
           <option value="">Chọn kệ</option>
           {choices.map((shelf) => (
-            <option key={shelf._id} value={shelf._id}>
-              {shelf.code} — {shelf.name} ({shelfCapacityText(shelf, left)})
+            <option key={shelf._id} value={shelf._id}
+              disabled={shelf._id !== allocation.storageId && shelfIsFull(shelf, left)}>
+              {shelfOptionText(shelf, left, remaining?.used)}
             </option>
           ))}
         </select>
@@ -43,11 +44,20 @@ function AllocationRow({ allocation, shelves, usedIds, remaining, formUsed, canR
       </label>
       {canRemove && (
         <button type="button" className="wm-icon-button danger" aria-label="Xóa vị trí" onClick={onRemove}>
-          <Trash2 size={15} />
+          Xóa
         </button>
       )}
     </div>
   );
+}
+
+// Nhãn số đã xếp: đủ xanh, thiếu cam, vượt đỏ
+function AllocatedBadge({ allocated, total }) {
+  if (allocated === total) return <span className="wm-allocated is-full">✓ Đã xếp đủ {allocated}/{total} món</span>;
+  if (allocated < total) {
+    return <span className="wm-allocated is-short">Còn {total - allocated} món chưa xếp ({allocated}/{total})</span>;
+  }
+  return <span className="wm-allocated is-over">Xếp vượt {allocated - total} món ({allocated}/{total})</span>;
 }
 
 /**
@@ -78,9 +88,9 @@ function AllocationList({ title, total, allocations, shelves, remaining, formUse
         />
       ))}
       <button type="button" className="wm-add-allocation" disabled={allocated >= total} onClick={add}>
-        <Plus size={14} />Thêm vị trí
+        Thêm vị trí
       </button>
-      <small>Đã phân bổ {allocated} / {total} món</small>
+      <AllocatedBadge allocated={allocated} total={total} />
     </div>
   );
 }
@@ -133,7 +143,7 @@ export default function InboundPutawayForm({ receipt, shelves, onPutaway, onBack
         {error && <div className="wm-error">{error}</div>}
         <p>
           Chọn kệ cho từng dòng hàng. Mỗi món nhận được sẽ có mã hàng riêng; món hỏng cũng xếp lên kệ (không bán / cho thuê)
-          để xử lý tiếp. Số "còn trống" đã tính cả dãy và khu chứa kệ, trừ phần bạn đã chọn ở các dòng khác.
+          để xử lý tiếp. Số "đang có" là số món đang nằm trên kệ; "còn trống" đã tính cả dãy và khu chứa kệ, trừ phần bạn đã chọn ở các dòng khác.
         </p>
         {receipt.items.map((item, index) => {
           const line = lines[index] || { accepted: 0, damaged: 0, allocations: [], damagedAllocations: [] };
@@ -141,7 +151,7 @@ export default function InboundPutawayForm({ receipt, shelves, onPutaway, onBack
           return (
             <div className="wm-putaway-row" key={item._id}>
               <strong>
-                {lineName(item)}
+                <VariantCell variant={item.variantId} />
                 <small>{line.accepted} món tốt{line.damaged > 0 ? ` · ${line.damaged} món hỏng` : ''} cần xếp</small>
               </strong>
               {nothing && <span>Không có hàng cần xếp.</span>}

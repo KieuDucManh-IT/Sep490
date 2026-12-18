@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Button, Col, Form, InputGroup, Row } from 'react-bootstrap';
-import { Minus, PackagePlus, Plus, Trash2 } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import { VariantQuantityPicker, mergeQuantityLines } from '../../../components/warehouse';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
@@ -16,12 +16,12 @@ function RequestLine({ line, busy, onQuantity, onRemove }) {
     <div className="slip-create-line">
       <VariantTitle variant={line.variant} fallback={line.variantId} />
       <InputGroup size="sm">
-        <Button variant="outline-secondary" disabled={busy || quantity <= 1} aria-label={`Giảm số lượng ${name}`} onClick={() => onQuantity(quantity - 1)}><Minus size={14} /></Button>
+        <Button variant="outline-secondary" disabled={busy || quantity <= 1} aria-label={`Giảm số lượng ${name}`} onClick={() => onQuantity(quantity - 1)}>−</Button>
         <Form.Control inputMode="numeric" value={line.quantityRequested} disabled={busy} aria-label={`Số lượng cần bổ sung ${name}`}
           isInvalid={!isValidQuantity(line.quantityRequested)} onChange={(event) => onQuantity(event.target.value.trim())} />
-        <Button variant="outline-secondary" disabled={busy} aria-label={`Tăng số lượng ${name}`} onClick={() => onQuantity(quantity + 1)}><Plus size={14} /></Button>
+        <Button variant="outline-secondary" disabled={busy} aria-label={`Tăng số lượng ${name}`} onClick={() => onQuantity(quantity + 1)}>+</Button>
       </InputGroup>
-      <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label={`Xóa ${name}`} onClick={onRemove}><Trash2 size={16} /></button>
+      <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label={`Xóa ${name}`} onClick={onRemove}>Xóa</button>
     </div>
   );
 }

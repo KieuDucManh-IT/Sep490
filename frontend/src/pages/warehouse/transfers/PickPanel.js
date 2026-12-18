@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Alert } from 'react-bootstrap';
-import { CheckCircle2, ChevronDown, ChevronRight, PackageCheck } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
-import { idOf, itemCodeOf, lineName } from './transferHelpers';
+import { idOf, itemCodeOf } from './transferHelpers';
+import { VariantCell } from '../../../components/warehouse';
 
 const STORE_KEY = 'store';
 const keyOfStorage = (storageId) => (storageId ? idOf(storageId) : STORE_KEY);
@@ -191,7 +192,7 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
         const isOpen = openLine === line._id;
         return <React.Fragment key={line._id}>
           <tr className={partial && !full ? 'wm-transfer-row-partial' : undefined}>
-            <td>{lineName(line)}</td>
+            <td><VariantCell variant={line.variantId} /></td>
             <td>{approved}</td>
             <td className="wm-nowrap">
               <strong className={full ? 'text-success' : ''}>{count}/{approved}</strong>
@@ -211,7 +212,7 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
       {cancelButton}
       {onBack && <button type="button" className="secondary" disabled={busy} onClick={onBack}>Thôi chọn lại</button>}
       <button type="button" disabled={busy || !canConfirm} onClick={confirm}>
-        <PackageCheck size={16} /> {partial ? 'Xác nhận xuất phần đang có' : 'Xác nhận đã lấy đủ'}
+        {partial ? 'Xác nhận xuất phần đang có' : 'Xác nhận đã lấy đủ'}
       </button>
     </div>
   </>;

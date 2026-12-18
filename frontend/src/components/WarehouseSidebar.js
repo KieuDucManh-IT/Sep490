@@ -21,6 +21,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './common/NotificationBell';
 import stockDiscrepancyService, { DISCREPANCY_CHANGED_EVENT } from '../services/warehouse/stockDiscrepancyService';
 import { DISPATCH_CHANGED_EVENT, getDispatchQueueApi } from '../services/orderApi';
 import '../styles/ShopDashboard.css';
@@ -301,6 +302,10 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
               </div>
             </div>
           )}
+          {/* Chuông thông báo, danh sách mở sang phải sidebar */}
+          <div className="wh-sidebar-bell">
+            <NotificationBell align="left" />
+          </div>
         </div>
 
         <nav className="shop-nav-menu">

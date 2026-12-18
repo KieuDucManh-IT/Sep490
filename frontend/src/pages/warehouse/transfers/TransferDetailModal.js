@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
 import { StatusBadge } from '../../../components/warehouse';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
@@ -274,7 +273,7 @@ export default function TransferDetailModal({ mode, transfer, branchId = '', sta
       <LinkedDocuments transfer={transfer} />
       {mode === 'warehouse' && <ReceiptReminder transfer={transfer} />}
       {canAssign && <AssignStaffControl transfer={transfer} staff={staff} busy={busy} onAction={onAction} />}
-      {guidance && <div className="wm-action-guidance"><PackageCheck size={17} /><div><strong>Bước tiếp theo</strong>{guidance}</div></div>}
+      {guidance && <div className="wm-action-guidance"><div><strong>Bước tiếp theo</strong>{guidance}</div></div>}
       {panel === 'pick' && <PickPanel key={panelKey} {...panelProps} fromStore={outgoing}
         onDone={() => setRepick(false)} onBack={repick ? () => setRepick(false) : null} />}
       {panel === 'receive' && <ReceivePanel key={panelKey} {...panelProps} />}

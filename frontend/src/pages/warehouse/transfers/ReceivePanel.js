@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { AlertTriangle, PackageCheck } from 'lucide-react';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import { DISCREPANCY_CHANGED_EVENT } from '../../../services/warehouse/stockDiscrepancyService';
 import { ItemReceiptModal, defaultReceipt, receiptCounts } from '../../../components/warehouse';
@@ -50,7 +49,7 @@ export default function ReceivePanel({ transfer, busy, onAction, cancelButton })
     return <div>
       <small className="wm-stock-subline mt-0">Đạt {counts.good} · Cần xử lý {counts.damaged} · Mất {counts.missing}</small>
       <button type="button" className="secondary wm-button-sm mt-1" onClick={() => setPickerLineId(line._id)}>
-        <AlertTriangle /> Đánh dấu món cần xử lý / mất
+        Đánh dấu món cần xử lý / mất
       </button>
     </div>;
   };
@@ -61,8 +60,8 @@ export default function ReceivePanel({ transfer, busy, onAction, cancelButton })
     <TransferLinesTable transfer={transfer} receivedHeader="Kết quả nhận" renderReceived={renderReceived} />
     <div className="wm-stock-actions">
       {cancelButton}
-      <button type="button" className="secondary" disabled={busy} onClick={() => confirm(false)}><PackageCheck size={16} /> Ghi nhận nhận một phần</button>
-      <button type="button" disabled={busy} onClick={() => confirm(true)}><PackageCheck size={16} /> Hoàn tất nhận hàng</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => confirm(false)}>Ghi nhận nhận một phần</button>
+      <button type="button" disabled={busy} onClick={() => confirm(true)}>Hoàn tất nhận hàng</button>
     </div>
     {pickerLine && <ItemReceiptModal
       title={lineName(pickerLine)}

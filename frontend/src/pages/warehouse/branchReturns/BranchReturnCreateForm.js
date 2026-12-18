@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Badge, Button, Spinner } from 'react-bootstrap';
-import { PackageOpen, RefreshCw, Trash2 } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import WarehouseItemChecklist from '../../../components/WarehouseItemChecklist';
 import { ProductVariantPicker } from '../../../components/warehouse';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
@@ -25,8 +25,8 @@ function ReturnLine({ line, busy, onToggle, onSelect, onReload, onRemove }) {
             {allSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
           </Button>
         )}
-        <Button size="sm" variant="outline-secondary" disabled={busy || line.loading} title="Tải lại món" aria-label="Tải lại món" onClick={onReload}><RefreshCw size={14} /></Button>
-        <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label="Xóa dòng" onClick={onRemove}><Trash2 size={16} /></button>
+        <Button size="sm" variant="outline-secondary" disabled={busy || line.loading} title="Tải lại món" aria-label="Tải lại món" onClick={onReload}>Tải lại</Button>
+        <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng" aria-label="Xóa dòng" onClick={onRemove}>Xóa</button>
       </div>
       {line.loading && <div className="text-muted small"><Spinner size="sm" className="me-2" />Đang tải các món của chi nhánh...</div>}
       {line.error && <div className="wm-error">{line.error}</div>}

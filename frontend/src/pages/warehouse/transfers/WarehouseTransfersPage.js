@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight } from 'lucide-react';
 import BranchSidebar from '../../../components/BranchSidebar';
 import WarehouseSidebar from '../../../components/WarehouseSidebar';
 import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
@@ -62,7 +61,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
       <PageHeader eyebrow={text.eyebrow} title={text.title} actions={createButton} />
       {isBranch && <div className="wm-stock-tabs">
         {BRANCH_TABS.map((tab) => <Link key={tab.scope} className={scope === tab.scope ? 'active' : ''}
-          to={`${text.path}?tab=${tab.scope}`}><ArrowLeftRight size={16} />{tab.label}</Link>)}
+          to={`${text.path}?tab=${tab.scope}`}>{tab.label}</Link>)}
       </div>}
       {!selected && !showCreate && error && <div className="wm-error">{error}</div>}
       {!selected && notice && <div className="wm-success">{notice}</div>}

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Badge, Button, Col, Form, InputGroup, Row } from 'react-bootstrap';
-import { ClipboardList, Minus, PackagePlus, Plus, Trash2, Warehouse } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import { VariantQuantityPicker, mergeQuantityLines } from '../../../components/warehouse';
 import { codeAndName } from '../shared/slipHelpers';
 import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';
 import { buildCreatePayload, validateCreate } from './inboundHelpers';
+import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 
 const money = (value) => `${Number(value).toLocaleString('vi-VN')} đ`;
 const isPositiveInt = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
@@ -34,16 +35,16 @@ function InboundLine({ line, busy, onChange, onRemove }) {
       <div className="slip-inbound-line-head">
         <VariantTitle variant={line.variant} fallback={line.variantId} />
         {!line.minQuantity && <button type="button" className="slip-create-remove" disabled={busy} title="Xóa dòng"
-          aria-label={`Xóa ${name}`} onClick={onRemove}><Trash2 size={16} /></button>}
+          aria-label={`Xóa ${name}`} onClick={onRemove}>Xóa</button>}
       </div>
       <div className="slip-inbound-line-body">
         <InputGroup size="sm" className="slip-inbound-qty">
           <Button variant="outline-secondary" disabled={busy || quantity <= min} aria-label={`Giảm số lượng ${name}`}
-            onClick={() => onChange({ quantityExpected: quantity - 1 })}><Minus size={14} /></Button>
+            onClick={() => onChange({ quantityExpected: quantity - 1 })}>−</Button>
           <Form.Control inputMode="numeric" value={line.quantityExpected} disabled={busy} aria-label={`Số lượng dự kiến ${name}`}
             isInvalid={!isPositiveInt(line.quantityExpected)} onChange={(event) => onChange({ quantityExpected: event.target.value.trim() })} />
           <Button variant="outline-secondary" disabled={busy} aria-label={`Tăng số lượng ${name}`}
-            onClick={() => onChange({ quantityExpected: quantity + 1 })}><Plus size={14} /></Button>
+            onClick={() => onChange({ quantityExpected: quantity + 1 })}>+</Button>
         </InputGroup>
         <InputGroup size="sm" className="slip-inbound-price">
           <Form.Control inputMode="numeric" placeholder="Giá nhập / cái" value={line.unitCost} disabled={busy}
@@ -71,6 +72,21 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
   const [lines, setLines] = useState(() => (prefill?.lines || []).map(lineFromPrefill));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Tồn kho tổng theo biến thể, lấy từ báo cáo tồn một lần rồi dùng lại (chỉ để xem, không giới hạn số nhập)
+  const stockRef = useRef(null);
+  const centralId = centralLocation?._id || '';
+  const centralStock = useCallback(async (variantIds) => {
+    if (!stockRef.current) {
+      stockRef.current = inventoryReportService.get({ locationId: centralId, storageLevel: 'zone', itemLevel: 'variant' })
+        .then((data) => (data?.items || []).reduce((map, row) => {
+          const key = String(row.variantId?._id || row.variantId);
+          return map.set(key, (map.get(key) || 0) + (Number(row.quantityOnHand) || 0));
+        }, new Map()))
+        .catch((loadError) => { stockRef.current = null; throw loadError; });
+    }
+    const totals = await stockRef.current;
+    return new Map(variantIds.map((id) => [String(id), totals.get(String(id)) || 0]));
+  }, [centralId]);
 
   const updateLine = (variantId, changes) => setLines((old) => old
     .map((line) => (line.variantId === variantId ? { ...line, ...changes } : line)));
@@ -110,7 +126,6 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
       show={show}
       title="Tạo phiếu nhập từ nhà cung cấp"
       description="Chọn nhà cung cấp, sản phẩm, số lượng và giá nhập."
-      icon={Warehouse}
       branchLabel="Kho nhận hàng"
       branchName={centralLocation ? codeAndName(centralLocation) : ''}
       missingText="chưa xác định duy nhất kho tổng"
@@ -121,9 +136,9 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
       busy={busy}
       onSubmit={submit}
       onHide={onClose}
+      requiredNote
     >
       {prefill?.forTransferId && <div className="slip-create-branch">
-        <ClipboardList size={18} aria-hidden="true" />
         {prefill.orderCode
           ? <span>Nhập cho đơn <strong>{prefill.orderCode}</strong>
             <small className="d-block">Hàng về sẽ chuyển tiếp cho chi nhánh {prefill.locationName || 'giao'} và giữ cho đơn.
@@ -134,7 +149,7 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
       </div>}
       <Row className="g-3 mb-3">
         <Col md={6}>
-          <Form.Label className="small fw-semibold">Nhà cung cấp</Form.Label>
+          <Form.Label className="small fw-semibold wm-required">Nhà cung cấp</Form.Label>
           <Form.Select value={supplierId} disabled={busy} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">Chọn nhà cung cấp</option>
             {suppliers.map((supplier) => (
@@ -143,7 +158,7 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
           </Form.Select>
         </Col>
         <Col md={6}>
-          <Form.Label className="small fw-semibold">Nhân viên kho được giao</Form.Label>
+          <Form.Label className="small fw-semibold wm-required">Nhân viên kho được giao</Form.Label>
           <Form.Select value={assignedStaffId} disabled={busy} onChange={(event) => setAssignedStaffId(event.target.value)}>
             <option value="">Chọn nhân viên</option>
             {staff.map((person) => (
@@ -160,6 +175,8 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
               onAdd={addPicked}
               existingLines={lines.map((line) => ({ variantId: line.variantId, quantity: line.quantityExpected }))}
               disabled={busy}
+              stockResolver={centralId ? centralStock : undefined}
+              stockLabel="Tồn kho tổng"
             />
           </div>
         </Col>

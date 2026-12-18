@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Shuffle } from 'lucide-react';
 import WarehouseSidebar from '../../../components/WarehouseSidebar';
 import { dispatchConsolidationRequestApi } from '../../../services/rental-fulfillment-api';
 import {
@@ -209,7 +208,7 @@ export default function ConsolidationDispatchPage() {
         {TABS.map((tab) => <Link key={tab.kind} className={kind === tab.kind ? 'active' : ''}
           to={tab.kind === 'all' ? PATH : `${PATH}?kind=${tab.kind}`}
           onClick={(event) => { event.preventDefault(); changeTab(tab.kind); }}>
-          <Shuffle size={16} />{tab.label}
+          {tab.label}
         </Link>)}
       </div>
       {error && <div className="wm-error" role="alert">{error}</div>}

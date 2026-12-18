@@ -28,8 +28,17 @@ export const isWarehouseLocation = (loc) => String(loc?.type || '').toLowerCase(
 export const isActiveStoreLocation = (loc) => Boolean(loc && loc.type === 'store' && loc.status === 'active' && !loc.isDeleted &&
   (!loc.shopId || !loc.shopId._id ||
     (!loc.shopId.isDeleted && (!loc.shopId.status || String(loc.shopId.status).toLowerCase() === 'active'))));
+/** Màn hiển thị khách tính cả kho tổng (`type: 'warehouse'`) lẫn chi nhánh (`type: 'store'`) đang hoạt động. */
+export const isActiveCustomerInventoryLocation = (loc) => {
+  if (!loc || loc.status !== 'active' || loc.isDeleted) return false;
+  if (isWarehouseLocation(loc)) return true;
+  return isActiveStoreLocation(loc);
+};
 export const loadCustomerStoreLocations = async () =>
   (await InventoryLocation.find({ type: 'store', status: 'active' }).populate('shopId').lean()).filter(isActiveStoreLocation);
+export const loadCustomerInventoryLocations = async () =>
+  (await InventoryLocation.find({ type: { $in: ['store', 'warehouse'] }, status: 'active', isDeleted: { $ne: true } })
+    .populate('shopId').lean()).filter(isActiveCustomerInventoryLocation);
 export const validateActiveStoreLocation = async (locationId, session = null) => {
   const query = locationId ? InventoryLocation.findById(locationId) : null;
   if (query && session) query.session(session);
@@ -46,7 +55,9 @@ export const validateActiveStoreLocation = async (locationId, session = null) =>
 export const enrichProductsWithInventory = async (products = [], variants = [], { startDate = null, dueDate = null, stores: suppliedStores = null, summary = false, compact = false } = {}) => {
   if (!products.length) return [];
   const variantIds = variants.map(v => v._id);
-  const stores = suppliedStores ? suppliedStores.filter(isActiveStoreLocation) : variantIds.length ? await loadCustomerStoreLocations() : [];
+  const stores = suppliedStores
+    ? suppliedStores.filter(isActiveCustomerInventoryLocation)
+    : variantIds.length ? await loadCustomerInventoryLocations() : [];
   const storeById = new Map(stores.map(loc => [idOf(loc), loc]));
   const hasDateRange = Boolean(startDate && dueDate);
   const storeIds = stores.map(loc => loc._id);
@@ -126,10 +137,11 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
     if (!compact) for (const branch of branches) for (const v of pVariants) branch.variantQuantities[idOf(v)] ??= 0;
     const quantity = branches.reduce((sum, b) => sum + b.quantity, 0);
     const effectiveRentalPool = hasDateRange ? quantity : rentalPoolQuantity;
+    const firstStore = branches.find(b => String(b.type || '').toLowerCase() === 'store');
     return { ...product, branches, variantAvailability, inventoryKnown: true, quantity, quantityAvailable: quantity,
       rentalPoolQuantity: effectiveRentalPool,
       quantityOnHand: branches.reduce((sum, b) => sum + b.quantityOnHand, 0), inStock: quantity > 0 || (String(product.tag).toLowerCase() !== 'sale' && effectiveRentalPool > 0),
-      branchAddress: branches[0]?.address || 'Chưa có hàng tại chi nhánh', branchName: branches[0]?.name || '',
+      branchAddress: firstStore?.address || branches[0]?.address || 'Chưa có hàng tại chi nhánh', branchName: firstStore?.name || branches[0]?.name || '',
     };
   });
 };

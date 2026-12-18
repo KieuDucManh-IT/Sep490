@@ -47,8 +47,5 @@ export const toHomeProductCards = (products = []) => products.map(product => {
     rating: typeof product.rating === 'number' ? product.rating.toFixed(1) : null,
     reviews: Number(product.reviewsCount || 0),
     image: product.image || '',
-    availability: product.availability,
-    stockLabel: isRental ? (product.inStock ? 'Chọn ngày để kiểm tra' : 'Chưa sẵn hàng')
-      : product.availability === 'available_now' ? 'Còn hàng' : 'Chưa sẵn hàng',
   };
 });

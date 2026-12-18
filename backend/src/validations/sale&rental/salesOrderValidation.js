@@ -18,7 +18,7 @@ export const objectIdSchema = z
 
 export const salesOrderItemInputSchema = z.object({
   variantId: objectIdSchema,
-  quantity: z.number().int().min(1, 'Số lượng mua tối thiểu là 1'),
+  quantity: z.number().int().min(1, 'Số lượng mua tối thiểu là 1').max(1000, 'Số lượng mua tối đa là 1000'),
   note: z.string().max(500, 'Ghi chú tối đa 500 ký tự').optional(),
 });
 

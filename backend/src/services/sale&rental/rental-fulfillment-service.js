@@ -7,6 +7,7 @@ import { InventoryReservation } from '../../models/warehouse/inventory/Inventory
 import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransferDetail.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
+import Notification from '../../models/system/Notification.js';
 import { Wallet } from '../../models/finance/Wallet.js';
 import { WalletTransaction } from '../../models/finance/WalletTransaction.js';
 import { MONEY_SELECT, changeFunds } from '../walletService.js';
@@ -92,6 +93,36 @@ async function notify(order, recipients, message, session, notifications, link =
     title: `Đơn thuê ${order.orderCode}`, message, type: 'rental_fulfillment', link,
     referenceType: 'RentalOrder', referenceId: order._id, metadata: { orderId: idOf(order) } })), session));
 }
+
+const alertKeyFromMessage = (msg = '') => {
+  if (msg.startsWith('Đã đến hạn khóa')) return 'deadline_shortage';
+  if (msg.startsWith('Cần bổ sung')) return 'upcoming_shortage';
+  if (msg.startsWith('Chi nhánh đủ hàng')) return 'branch_enough';
+  if (msg.startsWith('Toàn hệ thống đủ')) return 'system_enough';
+  if (msg.startsWith('Toàn hệ thống chưa đủ')) return 'system_shortage';
+  return null;
+};
+
+const ALERT_COOLDOWN_MS = 15 * 60 * 1000;
+
+async function lastOrderAlert(orderId, session) {
+  const latest = await Notification.findOne({
+    referenceType: 'RentalOrder',
+    referenceId: orderId,
+    type: 'rental_fulfillment',
+  }).sort({ createdAt: -1 }).select('message createdAt').session(session).lean();
+  return {
+    key: alertKeyFromMessage(latest?.message || ''),
+    createdAt: latest?.createdAt ? new Date(latest.createdAt).getTime() : 0,
+  };
+}
+
+const canSendAlert = (lastAlert, nextKey, now) => {
+  if (!nextKey) return false;
+  if (lastAlert.key === nextKey) return false;
+  if (lastAlert.createdAt && (now.getTime() - lastAlert.createdAt) < ALERT_COOLDOWN_MS) return false;
+  return true;
+};
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
 export async function getFulfillment(orderId, user) {
@@ -581,30 +612,38 @@ export async function refreshFulfillmentAvailability(orderId, now = new Date()) 
     order.fulfillment.lastAvailabilityCheck = fingerprint;
     if (deadlineLock && now < order.fulfillment.lockDeadline) order.consolidation.required = !assessment.branchEnough;
     if (warnShortage) {
-      const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId ownerId').session(session).lean();
-      const missingSkus = assessment.lines.filter(line => line.branchMissing && !line.sku).map(line => line.variantId);
-      const variants = missingSkus.length ? await ProductVariant.find({ _id: { $in: missingSkus } })
-        .select('_id sku').session(session).lean() : [];
-      const shortages = assessment.lines.filter(line => line.branchMissing).map(line => {
-        const causes = overdueCauses.get(idOf(line.variantId)) || [];
-        const reason = causes.map(cause => `đơn ${cause.orderCode || cause.orderId} quá hạn trả còn ${cause.quantity} món`).join(', ');
-        const sku = line.sku || variants.find(row => idOf(row) === idOf(line.variantId))?.sku || line.variantId;
-        return `${sku} thiếu ${line.branchMissing}${reason ? ` (cùng SKU, ${reason})` : ''}`;
-      }).join(', ');
-      const deadline = lockDeadline.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-      const label = now >= lockDeadline ? 'Đã đến hạn khóa' : 'Cần bổ sung';
-      await notify(order, [location?.shopId?.managerId, location?.shopId?.ownerId],
-        `${label} cho đơn ${order.orderCode}. ${shortages}. Hạn bổ sung ${deadline}.`, session, notifications);
-      order.fulfillment.autoLockNotifiedAt = now;
+      const alertKey = now >= lockDeadline ? 'deadline_shortage' : 'upcoming_shortage';
+      const lastAlert = await lastOrderAlert(order._id, session);
+      if (canSendAlert(lastAlert, alertKey, now)) {
+        const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId ownerId').session(session).lean();
+        const missingSkus = assessment.lines.filter(line => line.branchMissing && !line.sku).map(line => line.variantId);
+        const variants = missingSkus.length ? await ProductVariant.find({ _id: { $in: missingSkus } })
+          .select('_id sku').session(session).lean() : [];
+        const shortages = assessment.lines.filter(line => line.branchMissing).map(line => {
+          const causes = overdueCauses.get(idOf(line.variantId)) || [];
+          const reason = causes.map(cause => `đơn ${cause.orderCode || cause.orderId} quá hạn trả còn ${cause.quantity} món`).join(', ');
+          const sku = line.sku || variants.find(row => idOf(row) === idOf(line.variantId))?.sku || line.variantId;
+          return `${sku} thiếu ${line.branchMissing}${reason ? ` (cùng SKU, ${reason})` : ''}`;
+        }).join(', ');
+        const deadline = lockDeadline.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+        const label = now >= lockDeadline ? 'Đã đến hạn khóa' : 'Cần bổ sung';
+        await notify(order, [location?.shopId?.managerId, location?.shopId?.ownerId],
+          `${label} cho đơn ${order.orderCode}. ${shortages}. Hạn bổ sung ${deadline}.`, session, notifications);
+        order.fulfillment.autoLockNotifiedAt = now;
+      }
+    } else if (previous && !deadlineLock && !warnShortage) {
+      const alertKey = assessment.branchEnough ? 'branch_enough' : assessment.systemEnough ? 'system_enough' : 'system_shortage';
+      const lastAlert = await lastOrderAlert(order._id, session);
+      const hadShortageAlert = ['deadline_shortage', 'upcoming_shortage', 'system_shortage', 'system_enough'].includes(lastAlert.key);
+      if ((alertKey !== 'branch_enough' || hadShortageAlert) && canSendAlert(lastAlert, alertKey, now)) {
+        const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
+        const message = (assessment.branchEnough ? 'Chi nhánh đủ hàng theo lịch thuê.' : assessment.systemEnough
+          ? 'Toàn hệ thống đủ — Cần gom về chi nhánh.' : `Toàn hệ thống chưa đủ. ${assessment.lines.filter(line => line.missing).map(line => `${line.variantId}: thiếu ${line.missing}`).join('; ')}`)
+          + (assessment.lines.some(line => line.dependencies.length) ? ' Có thay đổi phụ thuộc lịch trả, cần kiểm tra đơn liên quan.' : '');
+        await notify(order, [location?.shopId?.managerId], message, session, notifications);
+      }
     }
     await order.save({ session });
-    if (previous && !deadlineLock && !warnShortage) {
-      const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
-      const message = (assessment.branchEnough ? 'Chi nhánh đủ hàng theo lịch thuê.' : assessment.systemEnough
-        ? 'Toàn hệ thống đủ — Cần gom về chi nhánh.' : `Toàn hệ thống chưa đủ. ${assessment.lines.filter(line => line.missing).map(line => `${line.variantId}: thiếu ${line.missing}`).join('; ')}`)
-        + (assessment.lines.some(line => line.dependencies.length) ? ' Có thay đổi phụ thuộc lịch trả, cần kiểm tra đơn liên quan.' : '');
-      await notify(order, [location?.shopId?.managerId], message, session, notifications);
-    }
     return assessment;
   });
 }

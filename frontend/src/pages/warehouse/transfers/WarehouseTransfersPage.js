@@ -87,6 +87,7 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
         scope={scope}
         onSearch={transfers.setSearchInput}
         onStatus={transfers.setStatus}
+        onState={transfers.setState}
         onPage={transfers.setPage}
         onLimit={transfers.setLimit}
         onOpen={openRow}
@@ -97,13 +98,13 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
         transfer={selected}
         branchId={context.branchId}
         staff={context.staff}
-        storages={context.storages}
         busy={busy}
         error={error}
         notice={notice}
         onAction={transfers.runAction}
         onError={transfers.setError}
         onCancel={() => setShowCancel(true)}
+        onOpenTransfer={openRow}
         onHide={transfers.closeTransfer}
       />}
       <WarehouseCancelSlipModal

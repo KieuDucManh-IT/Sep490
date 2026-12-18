@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
-import storageLocationService from '../../../services/warehouse/storageLocationService';
 import { idOf } from './transferHelpers';
 
 const SEARCH_DELAY_MS = 350;
@@ -22,10 +21,10 @@ export default function useTransfers(mode) {
   const [list, setList] = useState({ items: [], total: 0 });
   const [searchParams] = useSearchParams();
   const scope = mode === 'branch' ? scopeFromTab(searchParams.get('tab')) : '';
-  const [query, setQuery] = useState({ page: 1, limit: 10, status: '', search: '', scope });
+  const [query, setQuery] = useState({ page: 1, limit: 10, status: '', state: '', search: '', scope });
   const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState(null);
-  const [context, setContext] = useState({ storages: [], staff: [], branchId: '', branchName: '' });
+  const [context, setContext] = useState({ staff: [], branchId: '', branchName: '' });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -45,14 +44,11 @@ export default function useTransfers(mode) {
 
   useEffect(() => { load(); }, [load]);
 
-  // Dữ liệu phụ theo vai trò: kệ (nhân viên soạn hàng), nhân viên kho (chủ kho duyệt), chi nhánh đang thao tác (BM).
+  // Dữ liệu phụ theo vai trò: nhân viên kho (chủ kho giao việc), chi nhánh đang thao tác (BM).
   useEffect(() => {
     let active = true;
     const loadContext = async () => {
-      if (isStaff) {
-        const storages = await storageLocationService.list();
-        return { storages: storages.filter((storage) => storage.status === 'active') };
-      }
+      if (isStaff) return {};
       if (isWarehouse) return { staff: await stockTransferService.listStaff() };
       const branch = await stockTransferService.getBranchContext();
       return { branchId: branch.selectedBranch?.inventoryLocation ? idOf(branch.selectedBranch._id) : '', branchName: branch.selectedBranch?.name || '' };
@@ -70,14 +66,15 @@ export default function useTransfers(mode) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // Đổi tab thì về trang 1, giữ trạng thái và từ khóa đang lọc
+  // Đổi tab thì về trang 1, giữ từ khóa; bộ lọc trạng thái mỗi tab khác nhau nên xóa
   useEffect(() => {
-    setQuery((old) => (old.scope === scope ? old : { ...old, scope, page: 1 }));
+    setQuery((old) => (old.scope === scope ? old : { ...old, scope, status: '', state: '', page: 1 }));
   }, [scope]);
 
   const setPage = (page) => setQuery((old) => ({ ...old, page }));
   const setLimit = (limit) => setQuery((old) => ({ ...old, limit, page: 1 }));
   const setStatus = (status) => setQuery((old) => ({ ...old, status, page: 1 }));
+  const setState = (state) => setQuery((old) => ({ ...old, state, page: 1 }));
 
   const openTransfer = async (id) => {
     if (!id) return;
@@ -121,7 +118,7 @@ export default function useTransfers(mode) {
   };
 
   return {
-    isWarehouse, isStaff, scope, list, query, searchInput, setSearchInput, setPage, setLimit, setStatus,
+    isWarehouse, isStaff, scope, list, query, searchInput, setSearchInput, setPage, setLimit, setStatus, setState,
     selected, openTransfer, closeTransfer, clearMessages, context, loading, busy, error, setError, notice,
     runAction, cancelTransfer,
   };

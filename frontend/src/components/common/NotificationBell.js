@@ -4,7 +4,6 @@ import {
   Bell,
   UserPlus,
   ShoppingBag,
-  Package,
   AlertTriangle,
   Info,
   CheckCircle,

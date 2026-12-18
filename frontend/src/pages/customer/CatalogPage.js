@@ -12,15 +12,9 @@ import {
   ChevronRight,
   Sparkles,
   Tag,
-  Ruler,
-  Palette,
-  Check,
-  Award,
-  ArrowRight,
   AlertTriangle,
   Heart,
   Star,
-  Package,
   MapPin,
   ShieldCheck,
   CreditCard,
@@ -184,13 +178,6 @@ export default function CatalogPage() {
     );
   };
 
-  const toggleColor = (colorKey) => {
-    setCurrentPage(1);
-    setSelectedColors((prev) =>
-      prev.includes(colorKey) ? prev.filter((c) => c !== colorKey) : [...prev, colorKey]
-    );
-  };
-
   const toggleCondition = (cond) => {
     setCurrentPage(1);
     setSelectedConditions((prev) =>
@@ -245,17 +232,6 @@ export default function CatalogPage() {
     }
     return filteredCategoryItems.slice(0, 6);
   }, [filteredCategoryItems, showAllCategories, categorySearchQuery]);
-
-  // Sizes with real counts from backend
-  const sizeItems = useMemo(() => {
-    if (filterMeta?.sizeCounts && typeof filterMeta.sizeCounts === 'object') {
-      return Object.entries(filterMeta.sizeCounts).map(([name, count]) => ({
-        name,
-        count,
-      }));
-    }
-    return [];
-  }, [filterMeta]);
 
   // Condition items with real counts from backend
   const conditionItems = useMemo(() => {
@@ -733,16 +709,12 @@ export default function CatalogPage() {
 
                 let isBoth = false;
                 let isSale = false;
-                let isRental = false;
 
-                if (activeTab === 'rental') {
-                  isRental = true;
-                } else if (activeTab === 'sale') {
+                if (activeTab === 'sale') {
                   isSale = true;
-                } else {
+                } else if (activeTab !== 'rental') {
                   isBoth = item.tag === 'both' || (item.tag !== 'rental' && item.tag !== 'sale' && hasRentalPrice && hasSalePrice);
                   isSale = !isBoth && (item.tag === 'sale' || (hasSalePrice && !hasRentalPrice));
-                  isRental = !isBoth && !isSale;
                 }
 
                 let badgeText = 'Cho thuê';

@@ -33,7 +33,6 @@ import SharedLookbookPage from './pages/customer/SharedLookbookPage';
 import RentalOrdersHistoryPage from './pages/customer/RentalOrdersHistoryPage';
 
 // 3. Role Branch Manager (UC-43..UC-52)
-import BranchDashboardPage from './pages/branch/BranchDashboardPage';
 import BranchRentalOrdersPage from './pages/branch/BranchRentalOrdersPage';
 import BranchSaleOrdersPage from './pages/branch/BranchSaleOrdersPage';
 import BranchReturnsPage from './pages/branch/BranchReturnsPage';

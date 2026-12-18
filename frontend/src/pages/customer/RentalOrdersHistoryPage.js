@@ -12,7 +12,7 @@ import Footer from '../../components/Footer';
 import OrderTrackingDetailModal from '../../components/customer/OrderTrackingDetailModal';
 import { resolveOrderDisplayStatus, customerSalePhase, customerSalePayment } from '../orders/orderUtils';
 import { getRentalOrders, submitRentalDispute } from '../../services/rentalOrderApi';
-import { getMyRentalRequestsApi, getRentalRequestByIdApi } from '../../services/rentalRequestApi';
+import { getMyRentalRequestsApi } from '../../services/rentalRequestApi';
 import RentalRequestCard from '../../components/customer/RentalRequestCard';
 import OrderHistoryItems from '../../components/customer/order-history-items';
 import { getMySalesOrders } from '../../services/salesOrderApi';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, X } from 'lucide-react';
 import '../../styles/PhotoTryOn.css';
@@ -49,7 +49,7 @@ export default function PhotoTryOnPage() {
     );
   };
 
-  const isAccessory = (item) => {
+  const isAccessory = useCallback((item) => {
     if (!item) return false;
     if (isJewelry(item)) return true;
     const text = `${item.name || ''} ${
@@ -58,7 +58,7 @@ export default function PhotoTryOnPage() {
     return /túi|tui|bag|kính|kinh|glasses|khăn|khan|scarf|giày|giay|shoes|cao gót|sneaker|boot|sandal|phụ kiện|accessory|nón|mũ|hat|clutch|thắt lưng|that lung|belt|cà vạt|ca vat|tie/.test(
       text
     );
-  };
+  }, []);
 
   // Sample Models & User Photo state
   const [sampleModels, setSampleModels] = useState([]);
@@ -77,7 +77,6 @@ export default function PhotoTryOnPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState('');
   const [resultImage, setResultImage] = useState(null);
-  const [showOriginal, setShowOriginal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isSavingWardrobe, setIsSavingWardrobe] = useState(false);
@@ -398,7 +397,7 @@ export default function PhotoTryOnPage() {
       const catStr = (`${item.name || ''} ${(Array.isArray(item.category) ? item.category.join(' ') : (item.category || ''))}`).toLowerCase();
       return /(^|[\s_-])(áo|ao|sơ mi|so mi|vest|blazer|shirt|jacket|coat|hoodie|sweater)([\s_-]|$)/i.test(catStr) && !/áo dài|ao dai/.test(catStr);
     });
-  }, [catalogProducts, product?._id]);
+  }, [catalogProducts, product?._id, isAccessory]);
 
   const bottomCatalogProducts = useMemo(() => {
     return catalogProducts.filter((item) => {
@@ -407,7 +406,7 @@ export default function PhotoTryOnPage() {
       const catStr = (`${item.name || ''} ${(Array.isArray(item.category) ? item.category.join(' ') : (item.category || ''))}`).toLowerCase();
       return /quần|quan|chân váy|chan vay|skirt|pants|trouser|short/.test(catStr);
     });
-  }, [catalogProducts, product?._id]);
+  }, [catalogProducts, product?._id, isAccessory]);
 
   const accessoryCatalogProducts = useMemo(() => {
     return catalogProducts.filter((item) => {
@@ -415,7 +414,7 @@ export default function PhotoTryOnPage() {
       if (isJewelry(item)) return false;
       return isAccessory(item);
     });
-  }, [catalogProducts, product?._id]);
+  }, [catalogProducts, product?._id, isAccessory]);
 
   const dressCatalogProducts = useMemo(() => {
     return catalogProducts.filter((item) => {
@@ -424,7 +423,7 @@ export default function PhotoTryOnPage() {
       const catStr = (`${item.name || ''} ${(Array.isArray(item.category) ? item.category.join(' ') : (item.category || ''))}`).toLowerCase();
       return /đầm|dam|váy|vay|áo dài|ao dai|dress|gown|jumpsuit|set|bộ|bo|suit|outfit/.test(catStr);
     });
-  }, [catalogProducts, product?._id]);
+  }, [catalogProducts, product?._id, isAccessory]);
 
   // Gợi ý trang phục chính phối cùng
   const currentOutfitSuggestions = useMemo(() => {
@@ -439,7 +438,7 @@ export default function PhotoTryOnPage() {
       list = dressCatalogProducts.length > 0 ? dressCatalogProducts : topCatalogProducts;
     }
     return list.filter((p) => p && p._id !== product?._id && !isAccessory(p));
-  }, [category, bottomCatalogProducts, topCatalogProducts, dressCatalogProducts, product?._id]);
+  }, [category, bottomCatalogProducts, topCatalogProducts, dressCatalogProducts, product?._id, isAccessory]);
 
   // Gợi ý phụ kiện thật từ cơ sở dữ liệu
   const currentAccessorySuggestions = useMemo(() => {
@@ -559,7 +558,6 @@ export default function PhotoTryOnPage() {
         const finalUrl = response.data?.resultImageUrl || response.resultImageUrl;
         setResultImage(finalUrl);
         setLastSavedImageUrl(''); // Reset trạng thái lưu khi có ảnh ghép mới
-        setShowOriginal(false);
         setSuccessMessage(
           totalSetItems === 2
             ? 'Ghép thành công set 2 món phối!'

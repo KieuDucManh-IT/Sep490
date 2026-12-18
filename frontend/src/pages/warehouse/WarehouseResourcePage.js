@@ -87,11 +87,6 @@ function WarehouseResourceList({ config }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [query, filters, pageSize]);
 
-  const matchesQuery = (row) => {
-    const matchesSearch = !query || (config.searchFields || config.fields.map((field) => field[0])).some((field) => String(display(row[field])).toLowerCase().includes(query.toLowerCase()));
-    const matchesFilters = Object.entries(filters).every(([field, value]) => !value || String(row[field]) === value);
-    return matchesSearch && matchesFilters;
-  };
   const filteredRows = useMemo(() => {
     const matchesQuery = (row) => {
       const searchFields =

@@ -46,6 +46,20 @@ jobs:
           REACT_APP_GOOGLE_CLIENT_ID: ${{ vars.REACT_APP_GOOGLE_CLIENT_ID }}
         run: npm run build
 
+      - name: Validate deployment configuration
+        env:
+          DEPLOY_HOST: ${{ secrets.VPS_HOST }}
+          DEPLOY_USER: ${{ secrets.VPS_USER }}
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          DEPLOY_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          DEPLOY_DIR: ${{ vars.VESTORA_DEPLOY_DIR }}
+        run: |
+          test -n "$DEPLOY_HOST" || { echo "Missing repository secret: VPS_HOST"; exit 1; }
+          test -n "$DEPLOY_USER" || { echo "Missing repository secret: VPS_USER"; exit 1; }
+          test -n "$DEPLOY_KEY" || { echo "Missing repository secret: VPS_SSH_PRIVATE_KEY"; exit 1; }
+          test -n "$DEPLOY_FINGERPRINT" || { echo "Missing repository secret: VPS_SSH_FINGERPRINT"; exit 1; }
+          test -n "$DEPLOY_DIR" || { echo "Missing repository variable: VESTORA_DEPLOY_DIR"; exit 1; }
+
       - name: Deploy through SSH
         uses: appleboy/ssh-action@v1.2.2
         env:
@@ -59,8 +73,6 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
           fingerprint: ${{ secrets.VPS_SSH_FINGERPRINT }}
           envs: VESTORA_DEPLOY_DIR,VESTORA_PRODUCTION_BRANCH,VESTORA_BACKEND_PORT
-          env: VESTORA_DEPLOY_DIR=${{ vars.VESTORA_DEPLOY_DIR }},VESTORA_PRODUCTION_BRANCH=${{ vars.VESTORA_PRODUCTION_BRANCH }},VESTORA_BACKEND_PORT=${{ vars.VESTORA_BACKEND_PORT }}
-          script_stop: true
           script: |
             set -eu
             cd "${VESTORA_DEPLOY_DIR:?VESTORA_DEPLOY_DIR is required}"

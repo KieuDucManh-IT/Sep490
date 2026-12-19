@@ -23,7 +23,22 @@ export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId)
  * Nhãn trạng thái; phiếu lấy hàng từ chi nhánh đang chờ thì chờ chi nhánh lấy xác nhận, không phải kho tổng duyệt.
  * Yêu cầu bổ sung chờ kho tổng điều phối, bị giảm thì chờ điều phối lại.
  */
+/** Phiếu cha giao phần thiếu của đơn khách cho NCC: trỏ về đơn và có thông tin điều phối. */
+export const isOrderSupplierParent = (transfer) => Boolean(transfer?.sourceOrderId && transfer?.dispatch?.status
+  && !transfer?.parentTransferId);
+
+/** Phiếu cha: yêu cầu bổ sung của chi nhánh hoặc phiếu cha NCC của đơn khách. */
+export const isParentRequest = (transfer) => isReplenishmentRequest(transfer) || isOrderSupplierParent(transfer);
+
+/** Dòng tiến độ của phiếu cha từ khối progress backend trả về. */
+export const progressText = (transfer, progress) => {
+  if (!progress) return '';
+  if (isOrderSupplierParent(transfer)) return `Chờ hàng NCC · đã chuyển ${progress.shipped}/${progress.requested}`;
+  return `Đã gửi ${progress.shipped}/${progress.requested} · Đã nhận ${progress.received}`;
+};
+
 export const transferStatusLabel = (transfer) => {
+  if (isOrderSupplierParent(transfer) && transfer?.status === 'dispatched') return 'Chờ hàng NCC';
   if (transfer?.status === 'requested' && transfer?.direction === 'branch_to_branch' && isDispatchedSource(transfer)) {
     return 'Chờ chi nhánh lấy xác nhận';
   }

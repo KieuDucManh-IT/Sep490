@@ -18,7 +18,7 @@ function buildUrl(endpoint, params) {
   const fullUrl = cleanUrl.startsWith('http') ? cleanUrl : `${API_BASE}${cleanUrl}`;
 
   if (params && Object.keys(params).length > 0) {
-    const urlObj = new URL(fullUrl);
+    const urlObj = new URL(fullUrl, window.location.origin);
     Object.entries(params).forEach(([key, val]) => {
       if (val !== undefined && val !== null && val !== '') {
         urlObj.searchParams.append(key, val);

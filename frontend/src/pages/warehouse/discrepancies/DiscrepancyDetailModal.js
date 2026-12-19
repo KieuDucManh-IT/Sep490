@@ -1,6 +1,5 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { AlertTriangle } from 'lucide-react';
 import { StockDiscrepancyDetailBody, discrepancyVariantLabel } from '../../../components/StockDiscrepancyDetail';
 import { StatusBadge } from '../../../components/warehouse';
 import {
@@ -27,7 +26,6 @@ export default function DiscrepancyDetailModal({ discrepancy, onClose, onResolve
         </p>
         {unresolved && (
           <div className="wm-action-guidance">
-            <AlertTriangle size={17} />
             <div>
               <strong>Còn {remainingQuantity(discrepancy)} đang điều tra</strong>
               Có thể kết luận nhiều lần, mỗi lần cho một phần số lượng hoặc một số món.

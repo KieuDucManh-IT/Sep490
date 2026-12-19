@@ -26,6 +26,9 @@ draff/
 *.plan.md
 plan.md
 docs/
+!docs/
+docs/*
+!docs/deployment-guide.md
 scripts/
 AGENTS.md
 CLAUDE.md

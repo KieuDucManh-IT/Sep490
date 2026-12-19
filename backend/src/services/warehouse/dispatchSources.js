@@ -43,7 +43,8 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
     Model,
     modelName,
     statusField,
-    hasSupplierColumn: false,
+    // Đơn khách được nhập NCC (TASK-034), trừ đơn thuê theo đợt gom vì đợt gom duyệt ở module thuê
+    supplierAllowed: doc => !doc?.fulfillment?.lockPhase,
     isPending,
     // Lấy đơn đang chờ điều phối, không có thì 404, đổi trạng thái rồi thì 409
     load: async (id, session = null) => {
@@ -91,7 +92,9 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
         }
         return suggested;
       }
+      // Cột NCC của đơn khách luôn gợi ý 0, quản lý kho tự gõ
       for (const row of doc.consolidation?.plan || []) {
+        if (row.sourceType === SUPPLIER || !row.fromLocationId) continue;
         addTo(suggested, `${idOf(row.fromLocationId)}|${idOf(row.variantId)}`, row.quantity);
       }
       return suggested;
@@ -121,13 +124,19 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
       note: `Gom hàng cho đơn ${doc.orderCode}.`,
     }),
     // Ghi kết quả điều phối lên đơn, không còn gì phải lấy thì xét luôn đơn đã đủ hàng chưa
-    onConfirmed: async (doc, { rows, transfers, user }, session) => {
+    onConfirmed: async (doc, { rows, supplierRows = [], transfers, user }, session) => {
       const redispatch = doc.consolidation.redispatch;
       doc.consolidation.dispatchStatus = 'confirmed';
       doc.consolidation.dispatchedBy = user._id;
       doc.consolidation.dispatchedAt = new Date();
       doc.consolidation.redispatch = false;
-      doc.consolidation.plan = rows;
+      // Phần NCC chỉ ghi ở plan, không đưa vào fulfillment.sources của đơn thuê
+      doc.consolidation.plan = [
+        ...rows.map(row => ({ ...row, sourceType: 'location' })),
+        ...supplierRows.map(row => ({
+          variantId: row.variantId, fromLocationId: null, sourceType: SUPPLIER, quantity: row.quantity,
+        })),
+      ];
       if (isFulfillmentRental(doc)) {
         doc.fulfillment.requestStatus = 'dispatched';
         doc.fulfillment.dispatchedAt = doc.consolidation.dispatchedAt;
@@ -165,7 +174,7 @@ const replenishmentSource = {
   kind: 'replenishment',
   group: 'replenishment',
   modelName: 'StockTransfer',
-  hasSupplierColumn: true,
+  supplierAllowed: () => true,
   isPending: isRequestPending,
   load: async (id, session = null) => {
     const request = await withSession(StockTransfer.findOne({ _id: id, ...REQUEST_FILTER }), session);

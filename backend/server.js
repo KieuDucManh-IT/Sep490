@@ -48,6 +48,7 @@ import {
   startWalletReconcileJob,
 } from "./src/jobs/walletReconcileJob.js";
 import { startRentalFulfillmentJob } from "./src/jobs/rental-fulfillment-job.js";
+import { runSaleReminders } from "./src/jobs/sale-approval-reminders.js";
 
 import {
   startShipmentSyncJob,
@@ -176,6 +177,7 @@ async function startServer() {
 
     startWalletReconcileJob();
     startRentalFulfillmentJob();
+    setInterval(() => runSaleReminders().catch(error => console.error('[SaleReminders]', error.message)), 60000).unref();
     startShipmentSyncJob();
     syncAllProductRatings().catch(() => {});
     syncAllProductsOutOfStockStatus().catch(() => {});

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ImagePlus, X } from 'lucide-react';
 import MultiSelect from './MultiSelect';
 import productService from '../services/masterdata/productService';
 import { categoryOptions } from '../utils/categoryOptions';
@@ -17,6 +16,16 @@ const getInitialValues = (config, record) => Object.fromEntries(config.fields.ma
   return [key, key === 'aiTryOn' && initial !== '' ? String(initial) : initial];
 }));
 const display = (value) => value && typeof value === 'object' ? value.FullName || value.name || value.code || value._id : value ?? '—';
+// Ô chi tiết: trường select hiện nhãn tiếng Việt
+const detailText = ([key, , type, , options], record) => {
+  const value = record?.[key];
+  if (key === 'aiTryOn') return value ? 'Có' : 'Không';
+  if (type === 'select' && value != null && value !== '') {
+    const match = (options || []).map((option) => option.split(':')).find(([optionValue]) => optionValue === String(value));
+    return match ? match[1] : String(value);
+  }
+  return Array.isArray(value) ? value.map(display).join(', ') : display(value) || '—';
+};
 
 let imageKeySeed = 0;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -100,7 +109,7 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
     const fieldRequired = required;
     const selectItems = type === 'select' || type === 'relation' ? optionsFor({ key, type, optionOrResource, displayKey, choices, form }) : [];
     if (multiple) {
-      return <div className="wm-form-field" key={key}><span>{label}</span>
+      return <div className="wm-form-field" key={key}><span className={fieldRequired ? 'wm-required' : undefined}>{label}</span>
         <MultiSelect options={selectItems} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} placeholder="Chọn loại sản phẩm..." />
       </div>;
     }
@@ -114,9 +123,10 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
 
   return <div className="wm-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
     <section className="wm-crud-modal" role="dialog" aria-modal="true" aria-labelledby="wm-modal-title">
-      <header><div><span>{mode === 'create' ? 'THÊM MỚI' : mode === 'edit' ? 'CẬP NHẬT' : 'CHI TIẾT'}</span><h2 id="wm-modal-title">{config.title}</h2></div><button type="button" className="wm-modal-close" disabled={saving} onClick={onClose} aria-label="Đóng"><X size={20} /></button></header>
+      <header><div><span>{mode === 'create' ? 'THÊM MỚI' : mode === 'edit' ? 'CẬP NHẬT' : 'CHI TIẾT'}</span><h2 id="wm-modal-title">{config.title}</h2></div><button type="button" className="wm-modal-close" disabled={saving} onClick={onClose} aria-label="Đóng">×</button></header>
       {error && <div className="wm-error">{error}</div>}
-      {readOnly ? <><div className="wm-detail-grid">{config.fields.map(([key, label]) => <div key={key}><small>{label}</small><strong>{key === 'aiTryOn' ? (record?.[key] ? 'Có' : 'Không') : Array.isArray(record?.[key]) ? record[key].map(display).join(', ') : display(record?.[key]) || '—'}</strong></div>)}{isProduct && <div><small>Định giá</small><strong>{record?.isSetPrice === true ? 'Đã mở bán' : 'Chờ Shop Owner định giá'}</strong></div>}</div>{isProduct && <ProductImagesEditor readOnly images={images} colorOptions={colorOptions} />}</> : <form className="wm-form" onSubmit={submit}>
+      {readOnly ? <><div className="wm-detail-grid">{config.fields.map((field) => <div key={field[0]}><small>{field[1]}</small><strong>{detailText(field, record)}</strong></div>)}{isProduct && <div><small>Định giá</small><strong>{record?.isSetPrice === true ? 'Đã mở bán' : 'Chờ Shop Owner định giá'}</strong></div>}</div>{isProduct && <ProductImagesEditor readOnly images={images} colorOptions={colorOptions} />}</> : <form className="wm-form" onSubmit={submit}>
+        <small className="wm-required-note wm-full-row mb-0">Trường có dấu * là bắt buộc</small>
         {config.fields.map(renderField)}
         {isProduct && <ProductImagesEditor images={images} onChange={setImages} colorOptions={colorOptions} disabled={saving} />}
         <footer><button type="button" className="secondary" disabled={saving} onClick={onClose}>Hủy</button><button disabled={saving}>{saving ? progress || 'Đang lưu...' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo mới'}</button></footer>
@@ -177,7 +187,7 @@ function ProductImagesEditor({ images, onChange, colorOptions = [], readOnly = f
     {groups.map((group) => (readOnly && !group.images.length ? null : <div className="wm-product-image-group" key={group.scope}>
       <div className="wm-inbound-lines-heading">
         <span>{group.label} · {group.images.length} ảnh</span>
-        {!readOnly && !group.orphan && <ImageFileButton multiple disabled={disabled} onFiles={(files) => addImages(group.color, files)}><ImagePlus size={14} /> Tải ảnh lên</ImageFileButton>}
+        {!readOnly && !group.orphan && <ImageFileButton multiple disabled={disabled} onFiles={(files) => addImages(group.color, files)}>Tải ảnh lên</ImageFileButton>}
       </div>
       {group.orphan && <small className="wm-error">Màu này không còn biến thể — ảnh không hiện cho khách.</small>}
       {!group.images.length && <small>Chưa có ảnh.</small>}
@@ -194,8 +204,8 @@ function ProductImagesEditor({ images, onChange, colorOptions = [], readOnly = f
               {group.orphan && <option value={group.color}>Màu: {group.color} (không còn biến thể)</option>}
             </select></label>
             <div className="wm-image-order">
-              <button type="button" className="secondary" aria-label="Đưa ảnh lên" disabled={order === 0} onClick={() => onChange(moveImageInGroup(images, index, -1))}><ArrowUp size={14} /></button>
-              <button type="button" className="secondary" aria-label="Đưa ảnh xuống" disabled={order === group.images.length - 1} onClick={() => onChange(moveImageInGroup(images, index, 1))}><ArrowDown size={14} /></button>
+              <button type="button" className="secondary" aria-label="Đưa ảnh lên" disabled={order === 0} onClick={() => onChange(moveImageInGroup(images, index, -1))}>↑</button>
+              <button type="button" className="secondary" aria-label="Đưa ảnh xuống" disabled={order === group.images.length - 1} onClick={() => onChange(moveImageInGroup(images, index, 1))}>↓</button>
             </div>
             <label className="wm-image-primary" title={PRIMARY_TOOLTIP}><input type="radio" name={`product-primary-image-${group.scope}`} checked={Boolean(image.isPrimary)} onChange={() => onChange(setPrimary(images, index))} /> Ảnh đại diện</label>
             <button type="button" className="danger" disabled={disabled} onClick={() => update(images.filter((_, position) => position !== index))}>Xóa ảnh</button>

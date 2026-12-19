@@ -1,6 +1,6 @@
 import api from '../api';
 
-export default {
+const inboundReceiptService = {
   list: async () => (await api.get('/warehouse/inbound-receipts')).data || [],
   /** Danh sách phân trang: params gồm page, limit, status, search → { items, total, page, limit }. */
   listPage: async (params = {}) => (await api.get('/warehouse/inbound-receipts', { params })).data,
@@ -12,3 +12,5 @@ export default {
   putaway: async (id, payload) => (await api.post('/warehouse/inbound-receipts/' + id + '/putaway', payload)).data,
   cancel: async (id, reason) => (await api.post('/warehouse/inbound-receipts/' + id + '/cancel', { reason })).data,
 };
+
+export default inboundReceiptService;

@@ -67,6 +67,26 @@ export const rentalPeriod = order => order.orderType === 'rental'
   ? [order.startDate, order.dueDate].filter(Boolean).map(date => dateFormat.format(new Date(date))).join(' – ')
   : '';
 
+// Đơn thuê cần gom thì ngày nhận phải cách hôm nay ít nhất từng này ngày (CONSOLIDATION_RENTAL_LEAD_DAYS ở backend)
+const RENTAL_LEAD_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Đơn thuê có phần NCC: nhắc ngày nhận, không chặn xác nhận
+function RentalSupplierWarning({ order }) {
+  if (!order.startDate) return null;
+  const start = new Date(order.startDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysLeft = Math.ceil((start - today) / DAY_MS);
+  const urgent = daysLeft < RENTAL_LEAD_DAYS;
+  return <Alert variant="warning" className="py-2">
+    <span className={urgent ? 'fw-bold text-danger' : undefined}>
+      Đơn nhận ngày {dateFormat.format(start)} (còn {Math.max(0, daysLeft)} ngày).
+    </span>{' '}
+    Hàng NCC phải nhập kho tổng rồi chuyển tới chi nhánh trước ngày này.
+  </Alert>;
+}
+
 // Hỏi lại trước thao tác đóng phần thiếu, needReason thì bắt nhập lý do
 function ConfirmStep({ text, button, needReason, busy, onConfirm, onBack }) {
   const [reason, setReason] = useState('');
@@ -82,7 +102,7 @@ function ConfirmStep({ text, button, needReason, busy, onConfirm, onBack }) {
   </Alert>;
 }
 
-/** Mỗi hàng là một mẫu còn thiếu, mỗi cột là một nơi lấy. Chỉ yêu cầu bổ sung được nhập từ NCC. */
+/** Mỗi hàng là một mẫu còn thiếu, mỗi cột là một nơi lấy. Yêu cầu bổ sung và đơn khách được nhập từ NCC (trừ đơn thuê theo đợt gom). */
 export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, onNoSource, onReject, onDrop, onHide, onReload }) {
   const suggestion = useMemo(() => suggestedValues(matrix), [matrix]);
   const [values, setValues] = useState(suggestion);
@@ -93,7 +113,7 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
   const isRequest = order.orderType === 'replenishment';
   const rental = isRentalRequest(order);
   const canMarkNoSource = !isRequest && !rental;
-  const insufficient = rental && rows.some(row => row.cells.reduce((sum, cell) => sum + capacity(order, cell), 0) < row.missing);
+  const insufficient = rental && !hasSupplierColumn && rows.some(row => row.cells.reduce((sum, cell) => sum + capacity(order, cell), 0) < row.missing);
   const period = rentalPeriod(order);
   const canReject = isRequest && order.status === 'requested';
   const canDrop = isRequest && order.status === 'dispatched';
@@ -163,6 +183,7 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
           </tr>;
         })}</tbody>
       </table></div>}
+      {order.orderType === 'rental' && check.supplierQuantity > 0 && <RentalSupplierWarning order={order} />}
       {check.badCells.size > 0 && <p className="text-danger" role="alert">Nhập số nguyên từ 0 đến số còn tại từng nguồn.</p>}
       {rows.length > 0 && check.valid && <p className="mb-2">{resultText}
         {check.supplierQuantity > 0 && ' Xác nhận xong sẽ mở form tạo phiếu nhập đã điền sẵn.'}</p>}

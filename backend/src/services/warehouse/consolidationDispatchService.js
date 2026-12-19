@@ -19,7 +19,7 @@ import {
   loadSystemStock, notify, notifyConsolidationProgress, notifyWarehouseManagers, planRows, releaseOrderHolds,
 } from './orderConsolidationService.js';
 import {
-  REQUEST_FILTER, closeRequestIfDone, notifyRequester, supplierProgress,
+  SUPPLIER_PARENT_FILTER, closeRequestIfDone, notifyRequester, supplierProgress,
 } from './transferForwardService.js';
 import { makeCode } from './shared/codes.js';
 import { isWarehouseManagerOrAdmin, normalizeRole } from './shared/roles.js';
@@ -150,13 +150,17 @@ const byQueueOrder = (a, b) => {
   return new Date(a.waitingSince) - new Date(b.waitingSince);
 };
 
-// Yêu cầu đã điều phối phần NCC mà chưa tạo đủ phiếu nhập, để nhắc quản lý kho tạo tiếp
-const receiptReminders = async () => {
+// Phiếu cha đã điều phối phần NCC mà chưa tạo đủ phiếu nhập, để nhắc quản lý kho tạo tiếp
+// Gồm yêu cầu bổ sung của chi nhánh và phiếu NCC của đơn khách, kind lọc theo tab
+const receiptReminders = async (kind = 'all') => {
+  const byKind = kind === 'order' ? { sourceOrderId: { $ne: null } }
+    : kind === 'replenishment' ? { sourceOrderId: null } : {};
   const requests = await StockTransfer.find({
-    ...REQUEST_FILTER, status: 'dispatched', 'dispatch.supplierPlanned.0': { $exists: true },
+    ...SUPPLIER_PARENT_FILTER, ...byKind, status: 'dispatched', 'dispatch.supplierPlanned.0': { $exists: true },
   })
-    .select('transferCode toLocationId dispatch')
+    .select('transferCode toLocationId dispatch sourceOrderType sourceOrderId')
     .populate('toLocationId', 'code name')
+    .populate('sourceOrderId', 'orderCode')
     .lean();
   const reminders = [];
   for (const request of requests) {
@@ -165,6 +169,8 @@ const receiptReminders = async () => {
       reminders.push({
         _id: request._id, transferCode: request.transferCode, location: request.toLocationId,
         uncovered: progress.uncovered,
+        orderCode: request.sourceOrderId?.orderCode || '',
+        orderType: request.sourceOrderType || null,
       });
     }
   }
@@ -208,7 +214,7 @@ export const getDispatchQueue = async (user, query = {}) => {
     total: candidates.length,
     page,
     limit,
-    receiptReminders: kind === 'order' ? [] : await receiptReminders(),
+    receiptReminders: await receiptReminders(kind),
   };
 };
 
@@ -256,7 +262,7 @@ export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
   const deliverySummary = delivery && { _id: delivery._id, code: delivery.code, name: delivery.name };
   return {
     order: { ...source.summary(doc, rental ? reasons.values().next().value : undefined), location: deliverySummary, group: source.group },
-    hasSupplierColumn: source.hasSupplierColumn,
+    hasSupplierColumn: source.supplierAllowed(doc),
     columns: columns.map(({ locationId, code, name, type }) => ({ locationId, code, name, type })),
     rows: variantIds.map((variantId) => ({
       variantId,
@@ -271,19 +277,19 @@ export const getDispatchMatrix = async ({ orderType, orderId, user }) => {
         available: availableOf(variantId, column.locationId),
         reason: reasons.get(`${column.locationId}|${variantId}`) || '',
       })),
-      supplierSuggested: source.hasSupplierColumn ? suggested.get(`${SUPPLIER}|${variantId}`) || 0 : 0,
+      supplierSuggested: source.supplierAllowed(doc) ? suggested.get(`${SUPPLIER}|${variantId}`) || 0 : 0,
     })),
   };
 };
 
 // Kiểm số quản lý kho gửi lên: nơi lấy hợp lệ, mẫu cần lấy, tổng mỗi mẫu đúng bằng số còn thiếu
-// Dòng nhập NCC chỉ có ở yêu cầu bổ sung
+// Dòng nhập NCC có ở yêu cầu bổ sung và đơn khách, trừ đơn thuê theo đợt gom
 const checkAllocations = ({ allocations, missing, sources, info, allowSupplier }) => {
   const validPlaces = new Set(sources.map((place) => place.locationId));
   const totals = new Map();
   for (const row of allocations) {
     if (row.sourceType === SUPPLIER && !allowSupplier) {
-      throw fail(400, 'Đơn khách không nhập hàng từ nhà cung cấp.', 'INVALID_SOURCE');
+      throw fail(400, 'Đơn này không nhập được từ nhà cung cấp.', 'INVALID_SOURCE');
     }
     if (row.sourceType !== SUPPLIER && !validPlaces.has(row.fromLocationId)) {
       throw fail(400, 'Nơi lấy hàng không hợp lệ hoặc đã ngừng hoạt động.', 'INVALID_SOURCE');
@@ -363,6 +369,60 @@ export const supplierLinesOf = async (request) => {
   }));
 };
 
+// Phần NCC của đơn khách thành phiếu cha (như yêu cầu bổ sung) gắn với đơn, chưa giữ hàng vì hàng chưa có
+// Đơn đã có phiếu cha còn mở thì cộng dồn vào phiếu đó, không tạo phiếu thứ hai
+const upsertOrderSupplierParent = async ({ source, doc, supplierRows, user }, session) => {
+  const now = new Date();
+  const lines = new Map();
+  for (const row of supplierRows) addTo(lines, row.variantId, row.quantity);
+  let parent = await StockTransfer.findOne({
+    sourceOrderId: doc._id, sourceOrderType: source.modelName, parentTransferId: null,
+    status: 'dispatched', 'dispatch.status': 'dispatched',
+  }).session(session);
+  if (!parent) {
+    const central = await InventoryLocation.findOne({ type: 'warehouse', status: 'active' })
+      .select('_id').session(session).lean();
+    if (!central) throw fail(409, 'Chưa có kho tổng đang hoạt động để nhập hàng NCC.', 'NO_CENTRAL');
+    [parent] = await StockTransfer.create([{
+      transferCode: makeCode('YC'),
+      direction: 'central_to_branch',
+      fromLocationId: central._id,
+      toLocationId: source.deliveryLocationId(doc),
+      createdBy: user._id,
+      approvedBy: user._id,
+      approvedAt: now,
+      status: 'dispatched',
+      sourceOrderType: source.modelName,
+      sourceOrderId: doc._id,
+      dispatch: { status: 'dispatched', dispatchRequestedAt: now, supplierPlanned: [], plan: [] },
+      note: `Nhập NCC cho đơn ${doc.orderCode}.`,
+    }], { session });
+  }
+  const planned = new Map();
+  for (const row of parent.dispatch.supplierPlanned || []) addTo(planned, row.variantId, row.quantity);
+  for (const [variantId, quantity] of lines) addTo(planned, variantId, quantity);
+  parent.dispatch.supplierPlanned = [...planned].map(([variantId, quantity]) => ({ variantId, quantity }));
+  parent.dispatch.plan = [...lines].map(([variantId, quantity]) => ({
+    variantId, fromLocationId: null, sourceType: SUPPLIER, quantity,
+  }));
+  parent.dispatch.dispatchedBy = user._id;
+  parent.dispatch.dispatchedAt = now;
+  await parent.save({ session });
+  for (const [variantId, quantity] of lines) {
+    const detail = await StockTransferDetail.findOne({ transferId: parent._id, variantId }).session(session);
+    if (detail) {
+      detail.quantityRequested += quantity;
+      detail.quantityApproved = (detail.quantityApproved || 0) + quantity;
+      await detail.save({ session });
+    } else {
+      await StockTransferDetail.create([{
+        transferId: parent._id, variantId, quantityRequested: quantity, quantityApproved: quantity,
+      }], { session });
+    }
+  }
+  return parent;
+};
+
 // Quản lý kho xác nhận nơi lấy, mọi bước trong một transaction, backend kiểm lại toàn bộ
 // Nhả phần giữ theo id đơn (yêu cầu bổ sung không giữ), kiểm khả dụng thật rồi tạo phiếu và giữ theo id phiếu
 // Yêu cầu bổ sung trả thêm supplierLines để mở form tạo phiếu nhập NCC đã điền sẵn
@@ -388,7 +448,7 @@ export const confirmDispatch = async ({ orderType, orderId, payload, user }) => 
       const variantIds = [...missing.keys()];
       const info = await variantInfo(variantIds, session);
       const sources = rental?.sources || (await loadActiveLocations(session)).filter(place => place.locationId !== deliveryId);
-      checkAllocations({ allocations, missing, sources, info, allowSupplier: source.hasSupplierColumn });
+      checkAllocations({ allocations, missing, sources, info, allowSupplier: source.supplierAllowed(doc) });
       if (!immediate) await source.releaseHolds(doc, session);
       const { stock } = rental || await loadSystemStock({
         variantIds, deliveryLocationId: deliveryId, ...source.period(doc),
@@ -418,19 +478,43 @@ export const confirmDispatch = async ({ orderType, orderId, payload, user }) => 
           session,
         }));
       }
+      // Đơn khách: phần NCC thành phiếu cha gắn đơn, tạo trước khi xét tiến độ đơn
+      const supplierRequest = source.group === 'order' && supplierRows.length
+        ? await upsertOrderSupplierParent({ source, doc, supplierRows, user }, session)
+        : null;
       await source.onConfirmed(doc, { rows, supplierRows, transfers, typeOf, user }, session);
-      result = { doc, transfers, supplierQuantity: supplierRows.reduce((sum, row) => sum + row.quantity, 0) };
+      result = {
+        doc, transfers, supplierRequest,
+        supplierQuantity: supplierRows.reduce((sum, row) => sum + row.quantity, 0),
+      };
     });
   } finally {
     await session.endSession();
   }
   await notifyDispatched(source, result);
-  const supplierLines = source.hasSupplierColumn ? await supplierLinesOf(result.doc) : [];
-  return { orderId: result.doc._id, transfers: result.transfers, supplierLines };
+  // Form phiếu nhập điền sẵn gắn vào phiếu cha: yêu cầu bổ sung là chính nó, đơn khách là phiếu cha NCC
+  const supplierParent = source.group === 'order' ? result.supplierRequest : result.doc;
+  const supplierLines = supplierParent ? await supplierLinesOf(supplierParent) : [];
+  return {
+    orderId: result.doc._id,
+    transfers: result.transfers,
+    supplierLines,
+    supplierRequestId: supplierParent?._id || null,
+  };
 };
 
 // Báo chi nhánh lấy có phiếu chờ xác nhận, báo chi nhánh nhận kho tổng đã điều phối
 const notifyDispatched = async (source, { doc, transfers, supplierQuantity }) => {
+  // Đơn khách có phần NCC thì báo khách đơn đang chờ nhập thêm hàng
+  if (source.group === 'order' && supplierQuantity > 0) {
+    await notify({
+      userId: doc.customerId,
+      title: 'Đơn đang chờ nhập thêm hàng',
+      message: `Đơn ${doc.orderCode} đang chờ nhập thêm hàng từ nhà cung cấp. Cửa hàng sẽ báo khi đủ hàng.`,
+      referenceType: source.modelName,
+      referenceId: doc._id,
+    });
+  }
   const request = source.group === 'replenishment';
   const code = request ? doc.transferCode : doc.orderCode;
   const target = request ? `yêu cầu bổ sung ${code}` : `đơn ${code}`;
@@ -460,7 +544,7 @@ const notifyDispatched = async (source, { doc, transfers, supplierQuantity }) =>
     title: request ? 'Kho tổng đã điều phối yêu cầu bổ sung' : 'Kho tổng đã điều phối đơn gom hàng',
     message: request
       ? `Yêu cầu ${code} được chia thành ${transfers.length} phiếu chuyển${supplierText}.`
-      : `Đơn ${code} sẽ lấy hàng từ ${transfers.length} nơi, hàng đang về chi nhánh.`,
+      : `Đơn ${code} sẽ lấy hàng từ ${transfers.length} nơi${supplierText}, hàng đang về chi nhánh.`,
     link: '/branch/stock-requests',
     referenceType: request ? 'StockTransfer' : source.modelName,
     referenceId: doc._id,
@@ -647,6 +731,18 @@ export const notifyRedispatch = async (order, transfer) => {
     title: 'Đơn cần điều phối lại',
     message: `Phiếu ${transfer.transferCode} của đơn ${order.orderCode} bị giảm hoặc từ chối. `
       + `Lý do: ${transfer.sourceDecisionReason || 'không có'}.`,
+    link: order.rentalStatus ? rentalDispatchLink(order) : '/warehousemanager/consolidation-dispatch',
+    referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
+    referenceId: order._id,
+  });
+};
+
+// Phiếu nhập NCC của đơn về thiếu hoặc bị hủy: báo quản lý kho đơn đã quay lại hàng chờ
+export const notifySupplierRedispatch = async (order, reason) => {
+  if (!order) return;
+  await notifyWarehouseManagers({
+    title: 'Đơn cần điều phối lại',
+    message: `Đơn ${order.orderCode} còn thiếu hàng. Lý do: ${reason}.`,
     link: order.rentalStatus ? rentalDispatchLink(order) : '/warehousemanager/consolidation-dispatch',
     referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
     referenceId: order._id,

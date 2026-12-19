@@ -15,6 +15,7 @@ import { normalizeRole } from '../warehouse/shared/roles.js';
 import { orderError } from '../warehouse/orderStockService.js';
 import { adjustOrderReservation } from '../warehouse/itemStateService.js';
 import { refreshOrderReadiness } from './order-readiness.js';
+import { decisionSnapshot, recordDecisionView } from './decision-context.js';
 import { releaseOrderHolds } from '../warehouse/orderConsolidationService.js';
 import { createRentalSourceTransfer, rentalRedispatchReasons } from '../warehouse/consolidationDispatchService.js';
 import { rentalDispatchLink } from '../warehouse/dispatchSources.js';
@@ -129,7 +130,16 @@ export async function getFulfillment(orderId, user) {
   const order = await loadOrder(orderId);
   await branchScope(order, user, { owner: true });
   const assessment = await assessFulfillmentStock(order);
-  const assessmentFingerprint = fulfillmentAssessmentFingerprint(assessment);
+  const isManager = normalizeRole(user) === 'branchmanager';
+  const stockVersion = fulfillmentAssessmentFingerprint(assessment);
+  const { context: decisionContext, fingerprint: assessmentFingerprint } = isManager
+    ? await decisionSnapshot(order, assessment, stockVersion) : { fingerprint: stockVersion };
+  // The intermediate calendar limit is only for the manager's decision context.
+  for (const line of assessment.lines) delete line.periodAvailable;
+  const decisionHistory = isManager ? await recordDecisionView({ order, user, assessmentFingerprint, context: decisionContext }).catch(error => {
+    console.warn('[RentalFulfillment] Không ghi được lịch sử xem:', error.message);
+    return null;
+  }) : undefined;
   const dependencies = assessment.lines.flatMap(line => line.dependencies.map(row => ({ ...row, variantId: line.variantId })));
 
   const dependencyOrders = await RentalOrder.find({ _id: { $in: dependencies.map(row => row.orderId).filter(Boolean) } })
@@ -141,7 +151,7 @@ export async function getFulfillment(orderId, user) {
     dependencies: dependencies.map(row => ({ ...row, orderCode: dependencyOrders.find(order => idOf(order) === idOf(row.orderId))?.orderCode })),
     workingMinutes: workingMinutesBetween(order.createdAt),
     fulfillment: order.fulfillment, approvedByName: approver?.FullName || null,
-    assessmentFingerprint, approvalDecision: order.approvalDecision || 'pending',
+    assessmentFingerprint, decisionContext, decisionHistory, approvalDecision: order.approvalDecision || 'pending',
     fulfillmentPhase: order.fulfillmentPhase || (order.rentalStatus === 'requested' ? 'assessment_pending' : null),
     lockDeadline: order.fulfillment?.lockDeadline || rentalLockDeadline(order.startDate) };
 }
@@ -228,7 +238,7 @@ export async function approveFulfillment(orderId, input, user) {
     await InventoryLocation.updateOne({ _id: location._id }, { $inc: { rentalQueueVersion: 1 } }, { session });
     await lockRentalSchedule(order, session);
     const assessment = await assessPendingOrder(order, session);
-    const currentFingerprint = fulfillmentAssessmentFingerprint(assessment);
+    const { fingerprint: currentFingerprint } = await decisionSnapshot(order, assessment, fulfillmentAssessmentFingerprint(assessment), session);
     if (input.assessmentFingerprint && input.assessmentFingerprint !== currentFingerprint) {
       fail(409, 'ERR_ASSESSMENT_STALE', 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại trước khi quyết định.');
     }
@@ -338,7 +348,8 @@ export async function rejectFulfillment(orderId, reason, user, assessmentFingerp
     await branchScope(order, user, { session });
     if (order.rentalStatus === 'cancelled' && order.fulfillment?.cancellationSource) return order;
     if (order.rentalStatus !== 'requested' || !order.requestConfirmation?.paymentConfirmed) fail(409, 'ERR_REQUEST_STATE', 'Đơn không còn chờ duyệt.');
-    const currentFingerprint = fulfillmentAssessmentFingerprint(await assessPendingOrder(order, session));
+    const assessment = await assessPendingOrder(order, session);
+    const { fingerprint: currentFingerprint } = await decisionSnapshot(order, assessment, fulfillmentAssessmentFingerprint(assessment), session);
     if (assessmentFingerprint !== currentFingerprint) fail(409, 'ERR_ASSESSMENT_STALE', 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại trước khi quyết định.');
     order.approvalDecision = 'rejected';
     order.fulfillment.availabilityFingerprint = currentFingerprint;

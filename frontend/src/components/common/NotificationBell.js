@@ -73,11 +73,26 @@ function normalizeUserRole(user) {
   if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';
   if (clean === 'BRANCHMANAGER' || clean === 'BRANCH-MANAGER') return 'BRANCH_MANAGER';
   if (/^WAREHOUSE[\s_-]?MANAGER$/.test(clean)) return 'WAREHOUSE_MANAGER';
+  if (/^WAREHOUSE[\s_-]?STAFF$/.test(clean)) return 'WAREHOUSE_STAFF';
   return clean;
+}
+
+// Trang nhân viên kho có cùng tên với trang quản lý kho
+const STAFF_PAGES = ['inbound-receipts', 'outbound', 'branch-returns', 'maintenance', 'relocations', 'stocktakes', 'reports'];
+
+// Người dùng kho mở đúng đường dẫn của kho, không đổi sang trang đơn hàng
+// Nhân viên kho nhận link của quản lý thì đổi sang trang nhân viên cùng tên, không có thì không điều hướng (tránh 403)
+function warehouseLink(rawLink, userRole) {
+  if (userRole !== 'WAREHOUSE_STAFF' || !rawLink.startsWith('/warehousemanager')) return rawLink;
+  const rest = rawLink.slice('/warehousemanager'.length);
+  const page = rest.replace(/^\//, '').split(/[/?]/)[0];
+  if (!page) return '/warehousestaff';
+  return STAFF_PAGES.includes(page) ? `/warehousestaff${rest}` : '';
 }
 
 function resolveNotificationLink(notif, userRole = '') {
   const rawLink = String(notif?.link || '').trim();
+  if (userRole === 'WAREHOUSE_MANAGER' || userRole === 'WAREHOUSE_STAFF') return warehouseLink(rawLink, userRole);
   const refType = String(notif?.referenceType || '');
   const isRentalOrder =
     refType === 'RentalOrder' ||

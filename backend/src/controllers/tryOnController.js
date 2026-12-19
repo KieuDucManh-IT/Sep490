@@ -1,8 +1,59 @@
 import {
   SAMPLE_MODELS,
   createDecartToken,
+  createWebcamTryOnSession,
+  endIkawnSession,
   executePhotoTryOn,
+  getWebcamProviderStatus,
 } from '../services/tryOnService.js';
+
+export function getWebcamProviders(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  return res.json(getWebcamProviderStatus());
+}
+
+export async function createWebcamSession(req, res) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { provider, excludeProviders, capability, queue, idempotencyKey } = req.body || {};
+    const headerIdempotencyKey = req.get('Idempotency-Key');
+
+    const result = await createWebcamTryOnSession({
+      preferredProvider: provider,
+      excludeProviders,
+      capability,
+      queue,
+      idempotencyKey: idempotencyKey || headerIdempotencyKey,
+    });
+
+    return res.json(result);
+  } catch (error) {
+    console.error('WEBCAM_TRYON_SESSION_ERROR', {
+      status: error?.status || null,
+      code: error?.code || null,
+      failedProviders: error?.failedProviders || [],
+      message: String(error?.message || '').slice(0, 500),
+    });
+
+    return res.status(error?.status || 502).json({
+      code: error?.code || 'WEBCAM_TRYON_UNAVAILABLE',
+      message: error?.message || 'Không khởi tạo được phiên thử đồ AI webcam.',
+      failedProviders: error?.failedProviders || [],
+    });
+  }
+}
+
+export async function closeIkawnWebcamSession(req, res) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const result = await endIkawnSession(req.body?.sessionId);
+    return res.json(result);
+  } catch (error) {
+    return res.status(error?.status || 400).json({
+      message: error?.message || 'Không đóng được phiên iKawn.',
+    });
+  }
+}
 
 export async function issueDecartToken(req, res) {
   res.set('Cache-Control', 'no-store');

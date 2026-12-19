@@ -135,11 +135,11 @@ export default function CheckoutPage() {
   const [validationError, setValidationError] = useState('');
   const [successModal, setSuccessModal] = useState(false);
   const [confirmedOrderId, setConfirmedOrderId] = useState(null);
-  const [recoveryVersion, setRecoveryVersion] = useState(0);
+  const [, setRecoveryVersion] = useState(0);
   const [review, setReview] = useState(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [deliveryRiskAccepted, setDeliveryRiskAccepted] = useState(false);
-  const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems, recoveryVersion]);
+  const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems]);
   const sendRequestGroup = group => {
     if (!profileOwnerId || activeOwnerIdRef.current !== profileOwnerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
     return createRentalRequestApi(buildRequestPayload(group, group.requestKey));

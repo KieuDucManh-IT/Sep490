@@ -317,6 +317,7 @@ const GHN_TECHNICAL_FALLBACK_RULE = {
     msg.includes('rpc error') ||
     msg.includes('hms/v2') ||
     msg.includes('corev2 ') ||
+    msg.includes('invalid character') ||
     /https?:\/\//i.test(rawMsg),
   message:
     'Hệ thống vận chuyển GHN đang tạm gián đoạn khi xử lý yêu cầu, vui lòng kiểm tra lại địa chỉ hoặc thử lại sau vài giây.',
@@ -354,6 +355,22 @@ const GHN_CREATE_ERRORS = [
     match: (msg, code) => code === 'FROM_ADDRESS_CONFLICT' || msg.includes('from address conflict'),
     code: 'FROM_ADDRESS_CONFLICT',
     message: 'Địa chỉ lấy hàng bị xung đột trên GHN (From address conflict): vui lòng kiểm tra lại địa chỉ chi tiết và Phường/Xã lấy hàng, hoặc thử lại sau vài giây.',
+    fallbackStatus: 400,
+  },
+  {
+    match: (msg, code) =>
+      code === 'SEND_WARD_IS_INVALID' || msg.includes('phường/xã người gửi mới không tồn tại'),
+    code: 'SEND_WARD_IS_INVALID',
+    message:
+      'GHN chưa phân giải được Phường/Xã gửi hàng (v3) và không thể dự phòng sang mã v2. Vui lòng kiểm tra địa chỉ cửa hàng hoặc thử lại sau.',
+    fallbackStatus: 400,
+  },
+  {
+    match: (msg, code) =>
+      code === 'RECEIVE_WARD_IS_INVALID' || msg.includes('phường/xã người nhận mới không tồn tại'),
+    code: 'RECEIVE_WARD_IS_INVALID',
+    message:
+      'GHN chưa phân giải được Phường/Xã nhận hàng (v3) và không thể dự phòng sang mã v2. Vui lòng kiểm tra địa chỉ nhận hàng hoặc thử lại sau.',
     fallbackStatus: 400,
   },
   GHN_TECHNICAL_FALLBACK_RULE,
@@ -518,6 +535,126 @@ export const appendNewAddressSuffix = (rawAddress, wardName, provinceName) => {
     parts.push(provinceName);
   }
   return parts.filter(Boolean).join(', ');
+};
+
+// Ánh xạ dự phòng các phường/xã Hà Nội mới
+const HANOI_V3_TO_V2_FALLBACK = {
+  'xã đoài phương': { districtId: 1711, wardHint: 'Xã Xuân Sơn' },
+  'phường tùng thiện': { districtId: 1711, wardHint: 'Xã Xuân Sơn' },
+  'phường hoàn kiếm': { districtId: 1489, wardHint: 'Phường Hàng Mã' },
+  'phường văn miếu - quốc tử giám': { districtId: 1486, wardHint: 'Phường Văn Miếu' },
+  'phường láng': { districtId: 1486, wardHint: 'Phường Láng Thượng' },
+  'xã hưng đạo': { districtId: 2004, wardHint: 'Thị trấn Quốc Oai' },
+  'phường từ liêm': { districtId: 3440, wardHint: 'Phường Cầu Diễn' },
+  'xã ứng thiên': { districtId: 1810, wardHint: 'Thị trấn Vân Đình' },
+  'xã vĩnh thanh': { districtId: 1582, wardHint: 'Xã Vĩnh Ngọc' },
+  'xã thư lâm': { districtId: 1582, wardHint: 'Xã Thụy Lâm' },
+  'xã thiên lộc': { districtId: 1582, wardHint: 'Xã Võng La' },
+  'xã phúc thịnh': { districtId: 1582, wardHint: 'Xã Bắc Hồng' },
+  'xã ô diên': { districtId: 1804, wardHint: 'Xã Hạ Mỗ' },
+  'xã liên minh': { districtId: 1804, wardHint: 'Xã Phương Đình' },
+  'xã yên xuân': { districtId: 1808, wardHint: 'Xã Yên Bình' },
+  'xã tây phương': { districtId: 1808, wardHint: 'Xã Phùng Xá' },
+  'xã hòa lạc': { districtId: 1808, wardHint: 'Xã Thạch Hoà' },
+  'xã thượng phúc': { districtId: 3303, wardHint: 'Xã Tân Minh' },
+  'xã nam phù': { districtId: 1710, wardHint: 'Xã Vạn Phúc' },
+  'xã đa phúc': { districtId: 1583, wardHint: 'Xã Xuân Giang' },
+  'xã nội bài': { districtId: 1583, wardHint: 'Xã Phú Minh' },
+  'xã kim anh': { districtId: 1583, wardHint: 'Xã Minh Trí' },
+  'xã kiều phú': { districtId: 2004, wardHint: 'Thị trấn Quốc Oai' },
+  'xã phúc lộc': { districtId: 1807, wardHint: 'Thị trấn Phúc Thọ' },
+  'xã phúc sơn': { districtId: 1806, wardHint: 'Thị trấn Đại Nghĩa' },
+  'xã yên lãng': { districtId: 1581, wardHint: 'Xã Đại Thịnh' },
+  'xã dương hòa': { districtId: 1805, wardHint: 'Xã Dương Liễu' },
+  'xã thuận an': { districtId: 1703, wardHint: 'Thị trấn Trâu Quỳ' },
+  'xã hòa phú': { districtId: 1810, wardHint: 'Xã Hòa Phú' },
+  'xã suối hai': { districtId: 1803, wardHint: 'Xã Ba Trại' },
+  'xã quảng oai': { districtId: 1803, wardHint: 'Xã Tiên Phong' },
+  'xã bất bạt': { districtId: 1803, wardHint: 'Xã Thuần Mỹ' },
+};
+
+const normKeepAccent = (str) =>
+  String(str || '').toLowerCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+
+const stripAdminPrefix = (str) =>
+  normGeoToken(str)
+    .replace(/\./g, ' ')
+    .replace(/^(phuong|xa|thi tran|quan|huyen|thi xa|thanh pho|tinh|tp)\s+/i, '')
+    .replace(/[\s\-_,.]/g, '');
+
+const isDeprecatedGhnV2Ward = (ward) => /^910/.test(String(ward?.WardCode || ''));
+
+const isV3WardInvalidError = (err) => {
+  const code = String(err?.data?.code_message || '').toUpperCase();
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code === 'SEND_WARD_IS_INVALID' ||
+    code === 'RECEIVE_WARD_IS_INVALID' ||
+    msg.includes('phường/xã người gửi mới không tồn tại') ||
+    msg.includes('phường/xã người nhận mới không tồn tại')
+  );
+};
+
+/**
+ * [UC-53] Quy đổi địa chỉ GHN v3 (provinceName, wardName) sang mã GHN v2 (districtId, wardCode) làm phương án dự phòng
+ * khi GHN Sandbox tạm lỗi tra cứu `is_new_from_address` / `is_new_to_address` trên `/create`.
+ */
+export const resolveGhnV2Address = async ({ provinceName, wardName }) => {
+  const provStrip = stripAdminPrefix(provinceName);
+  const wardKey = normKeepAccent(wardName);
+  const wardStrip = stripAdminPrefix(wardName);
+  if (!provStrip || !wardStrip) return null;
+
+  const provinces = await getProvinces();
+  const matchedProv = provinces.find((p) => {
+    const pStrip = stripAdminPrefix(p.ProvinceName);
+    return pStrip === provStrip || (provStrip.length > 2 && pStrip.length > 2 && (pStrip.includes(provStrip) || provStrip.includes(pStrip)));
+  });
+  if (!matchedProv) return null;
+
+  const districts = await getDistricts(matchedProv.ProvinceID);
+  const allWards = await getWardsByProvince(matchedProv.ProvinceID);
+  const activeWards = allWards.filter((w) => !isDeprecatedGhnV2Ward(w));
+  const wards = activeWards.length > 0 ? activeWards : allWards;
+
+  // 1) Ưu tiên bảng ánh xạ riêng cho phường/xã Hà Nội mới / mã 910xxx đã bị GHN Sandbox vô hiệu hóa
+  if (Number(matchedProv.ProvinceID) === 201 && HANOI_V3_TO_V2_FALLBACK[wardKey]) {
+    const fb = HANOI_V3_TO_V2_FALLBACK[wardKey];
+    const distWardsRaw = await getWards(fb.districtId);
+    const distWardsActive = distWardsRaw.filter((w) => !isDeprecatedGhnV2Ward(w));
+    const distWards = distWardsActive.length > 0 ? distWardsActive : distWardsRaw;
+    const hintStrip = stripAdminPrefix(fb.wardHint);
+    const picked = distWards.find((w) => stripAdminPrefix(w.WardName) === hintStrip) || distWards[0];
+    if (picked) {
+      const distObj = districts.find((d) => Number(d.DistrictID) === Number(fb.districtId));
+      return { districtId: Number(fb.districtId), wardCode: String(picked.WardCode), wardName: picked.WardName, districtName: distObj?.DistrictName || '' };
+    }
+  }
+
+  // 2) Khớp chính xác có dấu (giữ tiền tố Phường/Xã để tách Sơn Đồng vs Sơn Đông, Phù Đổng vs Phú Đông)
+  const exactAccent = wards.filter((w) => normKeepAccent(w.WardName) === wardKey);
+  if (exactAccent.length === 1) {
+    return { districtId: Number(exactAccent[0].DistrictID), wardCode: String(exactAccent[0].WardCode), wardName: exactAccent[0].WardName, districtName: exactAccent[0].DistrictName };
+  }
+
+  // 3) Khớp không dấu duy nhất (xử lý lệch tiền tố Phường/Xã, kiểu bỏ dấu oà/òa, hoặc Thị trấn cũ)
+  const exactStrip = wards.filter((w) => stripAdminPrefix(w.WardName) === wardStrip);
+  if (exactStrip.length === 1) {
+    return { districtId: Number(exactStrip[0].DistrictID), wardCode: String(exactStrip[0].WardCode), wardName: exactStrip[0].WardName, districtName: exactStrip[0].DistrictName };
+  }
+
+  // 4) Fallback theo tên Quận/Huyện cũ (vd: Phường Cầu Giấy -> Quận Cầu Giấy, Xã Thạch Thất -> Huyện Thạch Thất)
+  const matchedDist = districts.find((d) => stripAdminPrefix(d.DistrictName) === wardStrip);
+  if (matchedDist) {
+    const distWardsRaw = await getWards(matchedDist.DistrictID);
+    const distWardsActive = distWardsRaw.filter((w) => !isDeprecatedGhnV2Ward(w));
+    const distWards = distWardsActive.length > 0 ? distWardsActive : distWardsRaw;
+    if (distWards.length > 0) {
+      return { districtId: Number(matchedDist.DistrictID), wardCode: String(distWards[0].WardCode), wardName: distWards[0].WardName, districtName: matchedDist.DistrictName };
+    }
+  }
+
+  return null;
 };
 
 /**
@@ -693,7 +830,60 @@ export const createGHNOrder = async (orderPayload) => {
       timeoutMs: 40000,
     });
   } catch (err) {
-    throw mapGhnCreateError(err);
+    // GHN Sandbox có thể lỗi tra cứu v3 (SEND_WARD_IS_INVALID / RECEIVE_WARD_IS_INVALID) trong khi v2 vẫn chạy bình thường.
+    // Chỉ retry sang v2 khi GHN trả 400 (chưa tạo đơn) để không bao giờ sinh trùng vận đơn.
+    if ((useNewFromAddress || useNewToAddress) && isV3WardInvalidError(err)) {
+      try {
+        const [v2From, v2To] = await Promise.all([
+          useNewFromAddress
+            ? resolveGhnV2Address({ provinceName: fromProvinceName, wardName: fromWardName })
+            : { districtId: Number(fromDistrictId), wardCode: String(fromWardCode) },
+          useNewToAddress
+            ? resolveGhnV2Address({ provinceName: toProvinceName, wardName: toWardName })
+            : { districtId: Number(toDistrictId), wardCode: String(toWardCode) },
+        ]);
+
+        if (v2From && v2To) {
+          const fallbackReturn = Number(paymentTypeId) === 2 ? v2To : v2From;
+          const v2Payload = { ...payload };
+          delete v2Payload.from_province_name;
+          delete v2Payload.from_ward_name;
+          delete v2Payload.is_new_from_address;
+          delete v2Payload.to_province_name;
+          delete v2Payload.to_ward_name;
+          delete v2Payload.is_new_to_address;
+
+          Object.assign(v2Payload, {
+            from_district_id: v2From.districtId,
+            from_ward_code: v2From.wardCode,
+            to_district_id: v2To.districtId,
+            to_ward_code: v2To.wardCode,
+            return_district_id: fallbackReturn.districtId,
+            return_ward_code: fallbackReturn.wardCode,
+          });
+
+          console.warn(
+            `[GHN v3->v2 Fallback] ${err.data?.code_message || 'WARD_INVALID'} | "${fromWardName || fromWardCode}" -> (${v2From.districtId}/${v2From.wardCode}), "${toWardName || toWardCode}" -> (${v2To.districtId}/${v2To.wardCode})`
+          );
+          res = await ghnRequest('/shiip/public-api/v2/shipping-order/create', {
+            method: 'POST',
+            shopId: shopId ? Number(shopId) : undefined,
+            data: v2Payload,
+            timeoutMs: 40000,
+          });
+        } else {
+          throw mapGhnCreateError(err);
+        }
+      } catch (fallbackErr) {
+        if (fallbackErr === err || fallbackErr?.code === 'SEND_WARD_IS_INVALID' || fallbackErr?.code === 'RECEIVE_WARD_IS_INVALID') {
+          throw mapGhnCreateError(fallbackErr);
+        }
+        console.error('[GHN v3->v2 Fallback Failed]', fallbackErr?.message || fallbackErr);
+        throw mapGhnCreateError(fallbackErr?.statusCode ? fallbackErr : err);
+      }
+    } else {
+      throw mapGhnCreateError(err);
+    }
   }
 
   if (res?.code === 200 && res.data) {

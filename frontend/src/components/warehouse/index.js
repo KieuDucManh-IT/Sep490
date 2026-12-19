@@ -13,4 +13,5 @@ export {
   itemCodeOf, fillItemIds, groupItemsByStorage, defaultReceipt, receiptCounts,
 } from './itemSelectionRules';
 export { default as TableLoadingRows } from './TableLoadingRows';
+export { default as VariantCell } from './VariantCell';
 export { clickableRow, stopRowClick } from './clickableRow';

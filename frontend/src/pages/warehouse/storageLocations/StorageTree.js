@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronRight, Eye, Pencil, Plus, Trash2, Warehouse } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { STORAGE_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
 import { childCapacity } from './storageHelpers';
 
@@ -11,13 +11,13 @@ function NodeActions({ node, onCreateChild, onView, onEdit, onRemove }) {
     <div className="wm-tree-actions">
       {childType && (
         <button type="button" className="secondary wm-button-sm" onClick={() => onCreateChild(node)}>
-          <Plus size={14} />Thêm {labelOf(STORAGE_TYPE_LABELS, childType).toLowerCase()}
+          Thêm {labelOf(STORAGE_TYPE_LABELS, childType).toLowerCase()}
         </button>
       )}
-      <button type="button" className="secondary wm-button-sm" onClick={() => onView(node)} aria-label={`Xem ${node.code}`}><Eye size={14} />Xem</button>
-      <button type="button" className="secondary wm-button-sm" onClick={() => onEdit(node)} aria-label={`Sửa ${node.code}`}><Pencil size={14} />Sửa</button>
+      <button type="button" className="secondary wm-button-sm" onClick={() => onView(node)} aria-label={`Xem ${node.code}`}>Xem</button>
+      <button type="button" className="secondary wm-button-sm" onClick={() => onEdit(node)} aria-label={`Sửa ${node.code}`}>Sửa</button>
       <button type="button" className="danger wm-button-sm" onClick={() => onRemove(node)} aria-label={`Xóa ${node.code}`}>
-        <Trash2 size={14} />Xóa
+        Xóa
       </button>
     </div>
   );
@@ -53,7 +53,6 @@ export default function StorageTree({ root, tree, actions }) {
     return (
       <section className="wm-zone-card">
         <div className="wm-tree-node wm-zone-node">
-          <Warehouse size={19} className="wm-zone-icon" />
           <NodeTitle node={root}><small>{root.maxCapacity ?? '—'} cái</small></NodeTitle>
           <NodeActions node={root} {...actions} />
         </div>
@@ -95,7 +94,6 @@ export default function StorageTree({ root, tree, actions }) {
     <section className="wm-zone-card">
       <div className="wm-tree-node wm-zone-node">
         <Toggle isOpen={isOpen} size={18} onClick={() => toggle(root._id)} />
-        <Warehouse size={19} className="wm-zone-icon" />
         <NodeTitle node={root}>
           <small className="wm-tree-location">{locationName(root)}</small>
           <small>{childrenOf(root._id, 'row').length} dãy · {childCapacity(rows, root._id)} / {root.maxCapacity ?? '∞'} cái</small>

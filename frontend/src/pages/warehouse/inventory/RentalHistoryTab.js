@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar } from 'lucide-react';
 import { Button } from 'react-bootstrap';
 import { EmptyState, Pagination, StatusBadge } from '../../../components/warehouse';
 import inventoryInsightService from '../../../services/warehouse/inventoryInsightService';
@@ -49,7 +48,7 @@ function PeriodBar({ range, period, onChange }) {
     <div className="mb-2">
       <span>Kỳ tính: <strong>{text}</strong></span>
       {' '}
-      <button type="button" className="secondary wm-button-sm" aria-expanded={open} onClick={() => setOpen(!open)}><Calendar /> Chọn kỳ</button>
+      <button type="button" className="secondary wm-button-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Chọn kỳ</button>
       {open && (
         <div className="d-flex flex-wrap gap-2 align-items-end mt-2">
           <label>Từ ngày<input type="date" value={draft.from} onChange={setDay('from')} /></label>

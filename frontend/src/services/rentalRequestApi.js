@@ -38,4 +38,12 @@ export const getRentalRequestByKeyApi = requestKey => request(`?${new URLSearchP
 export const getMyRentalRequestsApi = ({ page = 1, limit = 20 } = {}) => request(`?${new URLSearchParams({ page: String(page), limit: String(limit) })}`);
 export const getRentalRequestByIdApi = id => request(`/${encodeURIComponent(id)}`);
 
-export default { createRentalRequestApi, checkRentalRequestApi, getRentalRequestByKeyApi, getMyRentalRequestsApi, getRentalRequestByIdApi };
+const rentalRequestApi = {
+  createRentalRequestApi,
+  checkRentalRequestApi,
+  getRentalRequestByKeyApi,
+  getMyRentalRequestsApi,
+  getRentalRequestByIdApi,
+};
+
+export default rentalRequestApi;

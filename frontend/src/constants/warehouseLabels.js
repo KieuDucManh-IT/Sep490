@@ -21,8 +21,36 @@ export function labelOf(map, key, fallback = UNKNOWN_LABEL) {
   return fallback;
 }
 
+// Đổi chữ về dạng SKU giống backend (skuRules.skuPart): bỏ dấu, viết hoa, ký tự lạ thành gạch nối
+// keepD = false là cách cũ bỏ luôn chữ Đ, SKU tạo trước đây có thể theo cách này
+const skuPart = (value, keepD = true) => String(value || '')
+  .replace(/đ/g, keepD ? 'd' : '')
+  .replace(/Đ/g, keepD ? 'D' : '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toUpperCase()
+  .replace(/[^A-Z0-9]+/g, '-')
+  .replace(/^-|-$/g, '');
+
+// SKU có chứa phần chữ này như một đoạn riêng (giữa các dấu gạch) không
+const skuHas = (sku, value) => {
+  const text = `-${skuPart(sku)}-`;
+  return [skuPart(value), skuPart(value, false)].some((part) => part && text.includes(`-${part}-`));
+};
+
+/** "size · màu" của biến thể, dùng khi cần hiện riêng. */
+export function variantSpec(variant) {
+  return [variant?.size, variant?.color].filter(Boolean).join(' · ');
+}
+
+/** SKU đã chứa cả size và màu (SKU tự sinh) thì không cần ghép thêm size, màu. */
+export function skuCoversSpec(variant) {
+  if (!variant?.sku) return false;
+  return [variant.size, variant.color].filter(Boolean).every((value) => skuHas(variant.sku, value));
+}
+
 /**
- * Tên hiển thị của một biến thể: "Tên · SKU · size · màu".
+ * Tên hiển thị một dòng của biến thể: "Tên · SKU", thêm "· size · màu" nếu SKU chưa chứa.
  * Nhận biến thể đã populate `productId` (có `name`), hoặc truyền tên sản phẩm riêng.
  * @param {object} variant biến thể sản phẩm
  * @param {string} [productName] tên sản phẩm khi `variant.productId` chưa populate
@@ -30,7 +58,8 @@ export function labelOf(map, key, fallback = UNKNOWN_LABEL) {
 export function formatVariantName(variant, productName) {
   if (!variant) return '';
   const name = productName || variant.productId?.name;
-  return [name, variant.sku, variant.size, variant.color].filter(Boolean).join(' · ');
+  const spec = skuCoversSpec(variant) ? [] : [variant.size, variant.color];
+  return [name, variant.sku, ...spec].filter(Boolean).join(' · ');
 }
 
 /* ---------------- Phiếu kho ---------------- */

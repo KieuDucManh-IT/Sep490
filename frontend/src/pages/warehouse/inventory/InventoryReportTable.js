@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Eye } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState, TableLoadingRows, clickableRow } from '../../../components/warehouse';
 
 const number = (value) => Number(value || 0).toLocaleString('vi-VN');
@@ -249,7 +249,7 @@ function ProductRows({ product, depth, open, onToggle, showLocation, showPlaces,
         <td style={indent(depth + 1)}>
           <strong>{variantLabel(variant)}</strong>
           <small className="d-block">
-            {[variant.sku, showLocation && variant.locationCode].filter(Boolean).join(' · ')}
+            <span className="wm-code">{variant.sku}</span>{showLocation && variant.locationCode ? ` · ${variant.locationCode}` : ''}
           </small>
           {showPlaces && variant.places.some((place) => place.code !== NO_STORAGE) && <small className="d-block text-muted">
             {variant.places.map((place) => `${place.code}: ${number(place.quantity)}`).join(' · ')}
@@ -258,7 +258,7 @@ function ProductRows({ product, depth, open, onToggle, showLocation, showPlaces,
         <QuantityCells row={variant} />
         <td>
           <button type="button" className="secondary wm-button-sm" onClick={() => onShowItems(variant)}>
-            <Eye />Xem món
+            Xem món
           </button>
         </td>
       </tr>
@@ -344,14 +344,14 @@ export function StorageProductTable({ rows, loading, totals, onShowItems }) {
                   <td />
                   <td style={indent(1)}>
                     <strong>{variantLabel(variant)}</strong>
-                    <small className="d-block">{variant.sku}</small>
+                    <small className="d-block wm-code">{variant.sku}</small>
                   </td>
                   <QuantityCells row={variant} />
                   <td>
                     <button type="button" className="secondary wm-button-sm" onClick={() => onShowItems({
                       ...variant, itemLevel: 'variant', storageId: row.storageId, storagePath: row.storageLabel,
                     })}>
-                      <Eye />Xem món
+                      Xem món
                     </button>
                   </td>
                 </tr>

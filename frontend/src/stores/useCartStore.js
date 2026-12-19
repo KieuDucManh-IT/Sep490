@@ -33,6 +33,9 @@ import {
   saleUnitCount,
   MAX_SALE_UNITS,
   SALE_LIMIT_MESSAGE,
+  MAX_RENTAL_UNITS,
+  RENTAL_LIMIT_MESSAGE,
+  rentalUnitCount,
 } from '../services/cart/cartTypes';
 import {
   calculateRentalDays,
@@ -214,6 +217,7 @@ function generateCartItemId(item) {
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-027 */
 const saleLimitFailure = () => ({ ...invalidQuantityResult(), errorMessage: SALE_LIMIT_MESSAGE });
+const rentalLimitFailure = () => ({ ...invalidQuantityResult(), errorMessage: RENTAL_LIMIT_MESSAGE });
 
 const initialSubtotals = calculateCartSubtotals([]);
 const nullMonetaryTotals = {
@@ -386,6 +390,7 @@ export const useCartStore = create(
         const existing = currentItems[existingIndex];
         const mergedQuantity = (existing?.quantity || 0) + quantityToAdd;
         if (!itemQuantityIsValid(mergedQuantity)) return invalidQuantityResult();
+        if (isRental && rentalUnitCount(currentItems) + quantityToAdd > MAX_RENTAL_UNITS) return rentalLimitFailure();
         if (!isRental && saleUnitCount(currentItems) + quantityToAdd > MAX_SALE_UNITS) return saleLimitFailure();
         let updatedItems;
 
@@ -470,6 +475,8 @@ export const useCartStore = create(
         const target = state.items[itemIndex];
         if (!itemQuantityIsValid(qty)) return invalidQuantityResult();
         // A legacy cart over the limit must remain reducible, even in several steps.
+        if (target.orderType === ORDER_TYPES.RENTAL && qty > target.quantity &&
+            rentalUnitCount(state.items) - target.quantity + qty > MAX_RENTAL_UNITS) return rentalLimitFailure();
         if (target.orderType === ORDER_TYPES.SALE && qty > target.quantity &&
             saleUnitCount(state.items) - target.quantity + qty > MAX_SALE_UNITS) return saleLimitFailure();
         const updatedItem = refreshItemTotals({ ...target, quantity: qty });

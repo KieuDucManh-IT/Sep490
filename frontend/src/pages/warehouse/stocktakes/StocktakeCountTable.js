@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { Form } from 'react-bootstrap';
 import {
-  ITEM_STATUS_LABELS, STOCKTAKE_OUTCOME_LABELS, STOCKTAKE_RESULT_LABELS, formatVariantName, labelOf,
+  ITEM_STATUS_LABELS, STOCKTAKE_OUTCOME_LABELS, STOCKTAKE_RESULT_LABELS, labelOf,
 } from '../../../constants/warehouseLabels';
 import { idOf } from '../shared/slipHelpers';
 import { groupLinesByStorage, isMovedLine, isUnusualLine, lineResult } from './stocktakeHelpers';
+import { VariantCell } from '../../../components/warehouse';
 
 function LineName({ line }) {
   return (
     <td>
       <strong>{line.itemId?.itemCode || line.countedItemCode || 'Món mới (mã tự sinh khi duyệt)'}</strong>
       {line.itemId?.serialNumber && <small className="wm-stock-subline">{line.itemId.serialNumber}</small>}
-      <small className="wm-stock-subline">{formatVariantName(line.variantId)}</small>
+      <div className="wm-stock-subline"><VariantCell variant={line.variantId} /></div>
       {line.isExtra && <small className="wm-stock-subline">Món lạ gặp trên kệ</small>}
     </td>
   );

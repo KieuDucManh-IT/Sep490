@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Form } from 'react-bootstrap';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
-import { lineName } from './transferHelpers';
+
+import { VariantCell } from '../../../components/warehouse';
 
 const initialQuantities = (transfer) => Object.fromEntries(
   (transfer.items || []).map((line) => [line._id, String(line.quantityRequested)]),
@@ -40,7 +41,7 @@ export default function SourceDecisionPanel({ transfer, busy, onAction, onError 
     <div className="wm-table-wrap"><table>
       <thead><tr><th>Sản phẩm / SKU</th><th>Số yêu cầu</th><th>Số giao được</th></tr></thead>
       <tbody>{lines.map((line) => <tr key={line._id} className={outOfRange(line) ? 'wm-transfer-row-short' : undefined}>
-        <td>{lineName(line)}</td>
+        <td><VariantCell variant={line.variantId} /></td>
         <td>{line.quantityRequested}</td>
         <td><input
           className="wm-count-input" type="number" min="0" max={line.quantityRequested} aria-label="Số giao được"

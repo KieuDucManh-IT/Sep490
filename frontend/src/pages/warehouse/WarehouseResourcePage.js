@@ -16,12 +16,12 @@ import '../../styles/WarehouseManager.css';
 import '../../styles/ShopDashboard.css';
 import '../../styles/WarehouseShared.css';
 import useWarehouseScope from './shared/useWarehouseScope';
-import { ConfirmModal, PageHeader, Pagination, TableLoadingRows } from '../../components/warehouse';
+import { ConfirmModal, PageHeader, Pagination, StatusBadge, TableLoadingRows } from '../../components/warehouse';
 
 const services = { categories: categoryService, products: productService, variants: productVariantService, suppliers: supplierService };
 const configs = {
   products: {
-    service: 'products', title: 'Sản phẩm', multipleFields: ['categoryId'], listFields: [['productCode', 'Mã sản phẩm'], ['name', 'Tên sản phẩm'], ['categoryId', 'Loại sản phẩm'], ['tag', 'Hình thức'], ['quantity', 'Số lượng tồn'], ['status', 'Trạng thái'], ['isSetPrice', 'Định giá']], fields: [
+    service: 'products', title: 'Sản phẩm', multipleFields: ['categoryId'], listFields: [['productCode', 'Mã sản phẩm'], ['name', 'Tên sản phẩm'], ['categoryId', 'Loại sản phẩm'], ['tag', 'Hình thức'], ['status', 'Trạng thái'], ['isSetPrice', 'Định giá']], fields: [
       ['categoryId', 'Loại sản phẩm', 'relation', true, 'categories', 'name'], ['productCode', 'Mã sản phẩm', 'text', true], ['name', 'Tên sản phẩm', 'text', true], ['description', 'Mô tả', 'text'], ['tag', 'Hình thức', 'select', false, ['sale:Bán', 'rental:Cho thuê', 'both:Bán và cho thuê']], ['brand', 'Thương hiệu', 'text'], ['material', 'Chất liệu', 'text'], ['gender', 'Giới tính', 'text'], ['aiTryOn', 'Thử đồ AI', 'select', false, ['true:Có', 'false:Không']], ['status', 'Trạng thái', 'select', true, ['active:Hoạt động', 'inactive:Ngừng hoạt động', 'discontinued:Ngừng kinh doanh']],
     ]
   },
@@ -41,6 +41,26 @@ const PricingStatusBadge = ({ isSetPrice }) => (isSetPrice === true
 
 const display = (value) => value == null || value === '' ? '—' : typeof value === 'object' ? value.FullName || value.name || value.code || value._id : String(value);
 const optionItems = (options) => options.map((option) => { const [value, label] = option.split(':'); return { value, label }; });
+
+// Trường kiểu select thì hiện nhãn tiếng Việt, không có nhãn thì hiện giá trị gốc
+const selectLabels = (config, key) => {
+  const field = config.fields.find((item) => item[0] === key && item[2] === 'select');
+  return field ? Object.fromEntries(optionItems(field[4]).map((option) => [option.value, option.label])) : null;
+};
+const cellText = (config, key, value) => {
+  const labels = selectLabels(config, key);
+  if (labels && value != null && value !== '') return labels[String(value)] || String(value);
+  return Array.isArray(value) ? value.map(display).join(', ') : display(value);
+};
+// Màu trạng thái danh mục: hoạt động xanh, còn lại đỏ
+const STATUS_CLASS = { active: 'status-completed', inactive: 'status-cancelled', discontinued: 'status-rejected' };
+const renderCell = (config, row, key) => {
+  if (key === 'isSetPrice') return <PricingStatusBadge isSetPrice={row.isSetPrice} />;
+  if (key === 'status' && row.status) {
+    return <StatusBadge status={row.status} labels={selectLabels(config, 'status') || {}} classMap={STATUS_CLASS} fallback={row.status} />;
+  }
+  return cellText(config, key, row[key]);
+};
 
 export default function WarehouseResourcePage({ resourceOverride }) {
   const { resource = 'inventory-locations' } = useParams();
@@ -87,11 +107,6 @@ function WarehouseResourceList({ config }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [query, filters, pageSize]);
 
-  const matchesQuery = (row) => {
-    const matchesSearch = !query || (config.searchFields || config.fields.map((field) => field[0])).some((field) => String(display(row[field])).toLowerCase().includes(query.toLowerCase()));
-    const matchesFilters = Object.entries(filters).every(([field, value]) => !value || String(row[field]) === value);
-    return matchesSearch && matchesFilters;
-  };
   const filteredRows = useMemo(() => {
     const matchesQuery = (row) => {
       const searchFields =
@@ -101,7 +116,7 @@ function WarehouseResourceList({ config }) {
       const matchesSearch =
         !query ||
         searchFields.some((field) =>
-          String(display(row[field]))
+          String(cellText(config, field, row[field]))
             .toLowerCase()
             .includes(query.toLowerCase())
         );
@@ -156,7 +171,7 @@ function WarehouseResourceList({ config }) {
             <tbody>
               {loading ? <TableLoadingRows colSpan={visibleFields.length + 1} /> : pageRows.length ? pageRows.map((row) => (
                 <tr key={row._id}>
-                  {visibleFields.map(([key]) => <td key={key}>{key === 'isSetPrice' ? <PricingStatusBadge isSetPrice={row.isSetPrice} /> : Array.isArray(row[key]) ? row[key].map(display).join(', ') : display(row[key])}</td>)}
+                  {visibleFields.map(([key]) => <td key={key}>{renderCell(config, row, key)}</td>)}
                   <td className="wm-actions">
                     {config.service === 'products' && <button type="button" className="secondary" onClick={() => setVariantProduct(row)}>Biến thể ({row.variants?.length || 0})</button>}
                     <button type="button" className="secondary" onClick={() => setModal({ mode: 'view', record: row })}>Xem</button>

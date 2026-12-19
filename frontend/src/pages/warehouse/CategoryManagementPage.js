@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, Pencil, Trash2 } from 'lucide-react';
 import WarehouseSidebar from '../../components/WarehouseSidebar';
 import WarehouseCrudModal from '../../components/WarehouseCrudModal';
 import categoryService from '../../services/masterdata/categoryService';
@@ -83,10 +82,10 @@ export default function CategoryManagementPage() {
             <td>{row.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</td>
             <td><div className="wm-actions">
               <button type="button" className="secondary" onClick={() => setModal({ mode: 'view', record: row })}>
-                <Eye size={14} />Xem</button>
+                Xem</button>
               <button type="button" className="secondary" onClick={() => setModal({ mode: 'edit', record: row })}>
-                <Pencil size={14} />Sửa</button>
-              <button type="button" className="danger" onClick={() => setConfirmRemove(row)}><Trash2 size={14} />Xóa</button>
+                Sửa</button>
+              <button type="button" className="danger" onClick={() => setConfirmRemove(row)}>Xóa</button>
             </div></td>
           </tr>)}
         </tbody>

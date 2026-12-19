@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Button } from 'react-bootstrap';
-import { AlertTriangle } from 'lucide-react';
 import { StockDiscrepancyBadge } from '../../../components/StockDiscrepancyDetail';
 import { ItemCodeGroup, ItemReceiptModal, receiptCounts } from '../../../components/warehouse';
 import { formatVariantName } from '../../../constants/warehouseLabels';
@@ -14,7 +13,7 @@ function ItemReceiptSummary({ line, received, onChange }) {
   return (
     <div>
       <small className="wm-stock-subline mt-0">Đạt {counts.good} · Cần xử lý {counts.damaged} · Mất {counts.missing}</small>
-      <button type="button" className="secondary wm-button-sm mt-1" onClick={() => setOpen(true)}><AlertTriangle /> Đánh dấu món cần xử lý / mất</button>
+      <button type="button" className="secondary wm-button-sm mt-1" onClick={() => setOpen(true)}>Đánh dấu món cần xử lý / mất</button>
       {open && (
         <ItemReceiptModal
           title={formatVariantName(line.variantId)}

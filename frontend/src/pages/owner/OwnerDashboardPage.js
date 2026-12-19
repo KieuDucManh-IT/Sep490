@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, CalendarRange, ChevronRight, CircleHelp, Menu, RefreshCw, Search, ShoppingBag, Store, Users, X } from 'lucide-react';
+import { ArrowUpRight, CalendarRange, CircleHelp, Menu, RefreshCw, Search, ShoppingBag, Store, Users, X } from 'lucide-react';
 import OwnerSidebar from '../../components/OwnerSidebar';
 import NotificationBell from '../../components/common/NotificationBell';
 import OwnerRentalOverview from '../../components/owner/OwnerRentalOverview';
@@ -93,7 +93,6 @@ function OverviewData({ report, onReview }) {
           <Link to="/owner/policies">Chính sách vận hành <ArrowUpRight size={17} aria-hidden="true" /></Link>
           <Link to="/owner/pricing">Bảng giá & tiền cọc <ArrowUpRight size={17} aria-hidden="true" /></Link>
         </section>
-        <section className="od-panel od-support"><span className="od-icon"><CircleHelp size={20} aria-hidden="true" /></span><h2>Khiếu nại & tiền cọc</h2><p>Theo dõi các yêu cầu cần đối soát và xử lý tranh chấp của khách hàng.</p><Link className="od-text-link" to="/owner/disputes">Xem yêu cầu <ChevronRight size={15} aria-hidden="true" /></Link></section>
       </aside>
     </div>
   </>;

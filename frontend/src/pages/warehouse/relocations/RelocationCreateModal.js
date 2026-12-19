@@ -18,6 +18,7 @@ export default function RelocationCreateModal({
         </Modal.Header>
         <Modal.Body className="wh-stack-form">
           {error && <div className="wm-error">{error}</div>}
+          <small className="wm-required-note">Trường có dấu * là bắt buộc</small>
           <label>
             Nhân viên kho
             <select required value={assigned} onChange={(event) => setAssigned(event.target.value)}>

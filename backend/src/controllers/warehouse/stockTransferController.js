@@ -24,24 +24,13 @@ export const assignTransferStaff = asyncHandler(async (req, res) => {
   ok(res, data);
 }, errorOptions);
 
-export const getTransferPickCandidates = asyncHandler(async (req, res) => {
-  const { detailId, storageId } = req.query;
-  const data = await transferService.getTransferPickCandidates(req.params.id, detailId, storageId, req.user);
-  ok(res, data);
-}, errorOptions);
-
-export const getTransferPickSuggestion = asyncHandler(async (req, res) => {
-  const data = await transferService.getTransferPickSuggestion(req.params.id, req.user);
+export const getTransferPickShelves = asyncHandler(async (req, res) => {
+  const data = await transferService.getTransferPickShelves(req.params.id, req.params.detailId, req.user);
   ok(res, data);
 }, errorOptions);
 
 export const saveTransferPick = asyncHandler(async (req, res) => {
   const data = await transferService.saveTransferPick(req.params.id, req.body, req.user);
-  ok(res, data);
-}, errorOptions);
-
-export const swapTransferItem = asyncHandler(async (req, res) => {
-  const data = await transferService.swapTransferItem(req.params.id, req.body, req.user);
   ok(res, data);
 }, errorOptions);
 

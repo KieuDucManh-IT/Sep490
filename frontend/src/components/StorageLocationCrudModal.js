@@ -87,6 +87,7 @@ export default function StorageLocationCrudModal({ mode, record, parent, warehou
       <Modal.Body className="wm-storage-modal">
         {error && <div className="wm-error">{error}</div>}
         <div className="wm-form">
+          <small className="wm-required-note wm-full-row mb-0">Trường có dấu * là bắt buộc</small>
           <p className="wm-storage-warehouse mb-0">Kho: <strong>{warehouse?.name || record?.locationId?.name || 'Kho tổng'}</strong></p>
           <label>Vị trí cha<input readOnly value={parentDetails?.code || 'Không có (vị trí gốc)'} /></label>
           <label>Loại<input readOnly value={typeLabel[form.type]} /></label>

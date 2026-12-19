@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
-import { RefreshCw } from 'lucide-react';
 import WarehouseSidebar from '../../components/WarehouseSidebar';
 import {
   DISPOSAL_METHOD_LABELS as METHOD_LABELS,
@@ -18,6 +17,7 @@ import '../../styles/WarehouseManager.css';
 import '../../styles/WarehouseShared.css';
 import '../../styles/WarehouseUx.css';
 import useWarehouseScope from './shared/useWarehouseScope';
+import useShelfRemaining, { shelfIsFull, shelfOptionText } from './shared/useShelfRemaining';
 import { PageHeader, StatusBadge, TableLoadingRows } from '../../components/warehouse';
 
 
@@ -145,6 +145,7 @@ function CreateDisposalModal({ item, onHide, onDone }) {
 
 /* --------- Modal hoàn tất phiếu (WS) --------- */
 function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
+  const remaining = useShelfRemaining();
   const [form, setForm] = useState({ repairResult: '', targetStorageId: '', disposalMethod: '', repairDescription: '', cost: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -186,7 +187,7 @@ function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
             <Form.Label>Kệ xếp lại <span className="text-danger">*</span></Form.Label>
             <Form.Select value={form.targetStorageId} disabled={submitting} onChange={set('targetStorageId')}>
               <option value="">Chọn kệ trong kho tổng</option>
-              {shelves.map((shelf) => <option key={shelf._id} value={shelf._id}>{shelf.code}{shelf.name ? ` - ${shelf.name}` : ''}{shelf.maxCapacity != null ? ` (sức chứa ${shelf.maxCapacity})` : ''}</option>)}
+              {shelves.map((shelf) => <option key={shelf._id} value={shelf._id} disabled={shelfIsFull(shelf, remaining?.left)}>{shelfOptionText(shelf, remaining?.left, remaining?.used)}</option>)}
             </Form.Select>
             {!shelves.length && <Form.Text muted>Kho tổng chưa có kệ đang hoạt động.</Form.Text>}
           </Form.Group>
@@ -483,7 +484,7 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
       <PageHeader
         eyebrow="KHO TỔNG / GIẶT SỬA"
         title={manager ? 'Giặt / sửa / thanh lý' : 'Giặt / sửa được giao'}
-        actions={<button type="button" className="secondary" disabled={loading} onClick={load}><RefreshCw size={16} />Tải lại</button>}
+        actions={<button type="button" className="secondary" disabled={loading} onClick={load}>Tải lại</button>}
       />
 
       {error && <div className="wm-error">{error}</div>}

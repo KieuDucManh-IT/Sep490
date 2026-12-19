@@ -15,5 +15,18 @@
 /* TASK-014 D: dòng thiếu hàng khi duyệt, gợi ý lấy hàng. */
 .wm-transfer-row-short > td { background: #fdecea; }
 .wm-transfer-short-label { display: inline-block; margin-top: 2px; color: #a12620; font-size: 11px; font-weight: 600; }
-.wm-pick-suggestion-list { margin: 0; padding-left: 16px; color: #444; font-size: 12px; }
-.wm-pick-suggestion-list li { margin: 2px 0; }
+
+/* TASK-035: màn soạn hàng theo kệ, dòng xuất thiếu tô vàng. */
+.wm-transfer-row-partial > td { background: #fff8e1; }
+.wm-pick-expand > td { background: #fafafa; }
+.wm-pick-shelf-list { display: flex; flex-direction: column; gap: 6px; }
+.wm-pick-shelf { border: 1px solid #e5e5e5; border-radius: 6px; background: #fff; }
+.wm-pick-shelf-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 0; background: transparent; color: #222; text-align: left; font-size: 13px; }
+.wm-pick-items { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 10px; }
+.wm-pick-items label { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.wm-pick-items label.checked { border-color: #2e7d32; background: #edf7ee; }
+
+/* TASK-035: phiếu con trong chi tiết phiếu cha. */
+.wm-child-transfer { border-top: 1px solid #eee; padding: 8px 0; }
+.wm-child-transfer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.wm-child-transfer-body { margin-top: 8px; }

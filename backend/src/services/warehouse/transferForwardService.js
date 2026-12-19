@@ -433,17 +433,19 @@ export const notifyShortageReceiptCancelled = async (receipt, dropped = []) => {
   });
 };
 
-// Tổng số yêu cầu và số đồng ý của từng phiếu con
+// Tổng số yêu cầu, đồng ý, đã xuất và đã nhận tốt của từng phiếu con
 const childTotals = async (children) => {
   const details = await StockTransferDetail.find({ transferId: { $in: children.map((row) => row._id) } })
-    .select('transferId quantityRequested quantityApproved')
+    .select('transferId quantityRequested quantityApproved quantityShipped quantityReceived quantityDamaged')
     .lean();
   const totals = new Map();
   for (const detail of details) {
     const key = idOf(detail.transferId);
-    const row = totals.get(key) || { quantityRequested: 0, quantityApproved: 0 };
+    const row = totals.get(key) || { quantityRequested: 0, quantityApproved: 0, quantityShipped: 0, quantityGood: 0 };
     row.quantityRequested += detail.quantityRequested || 0;
     row.quantityApproved += detail.quantityApproved || 0;
+    row.quantityShipped += detail.quantityShipped || 0;
+    row.quantityGood += Math.max((detail.quantityReceived || 0) - (detail.quantityDamaged || 0), 0);
     totals.set(key, row);
   }
   return totals;

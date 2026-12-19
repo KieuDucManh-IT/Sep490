@@ -258,7 +258,7 @@ router.get('/:id', getShopById);
 
 /**
  * [UC-13] POST /api/shops
- * - Chức năng: Chỉ Shop Owner được tạo chi nhánh mới (không tạo kho, kèm bổ nhiệm Branch Manager 1:1).
+ * - Chức năng: Chỉ Shop Owner được tạo chi nhánh mới (tự động tạo kho cửa hàng InventoryLocation type 'store' trong cùng transaction, kèm bổ nhiệm Branch Manager 1:1).
  */
 router.post(
   '/',

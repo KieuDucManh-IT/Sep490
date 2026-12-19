@@ -1,0 +1,16 @@
+module.exports = {
+  apps: [
+    {
+      name: 'vestora-backend',
+      cwd: '/var/www/vestora/backend',
+      script: 'server.js',
+      interpreter: '/usr/bin/node',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 5001,
+      },
+      // Keep application secrets in /var/www/vestora/backend/.env,
+      // managed on the VPS and never committed to Git.
+    },
+  ],
+};

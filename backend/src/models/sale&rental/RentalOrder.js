@@ -66,14 +66,13 @@ const rentalOrderSchema = new mongoose.Schema({
   consolidation: {
     required: { type: Boolean, default: false },
     shortage: { type: Boolean, default: false },
-    shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
     shortageCustomerConsent: {
       confirmed: { type: Boolean, default: false },
       confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       confirmedAt: { type: Date, default: null },
       note: { type: String, trim: true, maxlength: 500, default: null },
-      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: { type: Number, min: 0 } }],
+      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, originalQuantity: { type: Number, min: 0 }, quantity: { type: Number, min: 0 } }],
     },
     shortageResolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     shortageResolvedAt: { type: Date, default: null },

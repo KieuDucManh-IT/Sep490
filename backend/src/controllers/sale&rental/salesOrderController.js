@@ -195,6 +195,11 @@ export const approveSalesOrder = async (req, res, next) => {
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
+export const cancelApprovedSalesOrder = async (req, res, next) => {
+  try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.cancelApprovedSalesOrder(req.params.id, { reason: req.body?.reason, user: req.user }) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
+};
+
 export const rejectSalesOrder = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.rejectSalesOrder(req.params.id, { reason: req.body?.reason, assessmentFingerprint: req.body?.assessmentFingerprint, user: req.user }) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }

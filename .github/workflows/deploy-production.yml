@@ -67,13 +67,14 @@ jobs:
           VESTORA_PRODUCTION_BRANCH: ${{ vars.VESTORA_PRODUCTION_BRANCH || 'main' }}
           VESTORA_BACKEND_PORT: ${{ vars.VESTORA_BACKEND_PORT || '5001' }}
           REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL || '/' }}
+          REACT_APP_GOOGLE_CLIENT_ID: ${{ vars.REACT_APP_GOOGLE_CLIENT_ID }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
           fingerprint: ${{ secrets.VPS_SSH_FINGERPRINT }}
-          envs: VESTORA_DEPLOY_DIR,VESTORA_PRODUCTION_BRANCH,VESTORA_BACKEND_PORT,REACT_APP_API_URL
+          envs: VESTORA_DEPLOY_DIR,VESTORA_PRODUCTION_BRANCH,VESTORA_BACKEND_PORT,REACT_APP_API_URL,REACT_APP_GOOGLE_CLIENT_ID
           script: |
             set -eu
             cd "${VESTORA_DEPLOY_DIR:?VESTORA_DEPLOY_DIR is required}"
@@ -83,7 +84,9 @@ jobs:
             git clean -ffd -e backend/.env -e frontend/.env.local
             npm ci --omit=dev --prefix backend
             npm ci --prefix frontend
-            REACT_APP_API_URL="${REACT_APP_API_URL:-/}" npm run build --prefix frontend
+            REACT_APP_API_URL="${REACT_APP_API_URL:-/}" \
+            REACT_APP_GOOGLE_CLIENT_ID="${REACT_APP_GOOGLE_CLIENT_ID:-}" \
+            npm run build --prefix frontend
             sudo systemctl restart vestora-backend
             sudo systemctl reload nginx
             for attempt in $(seq 1 12); do

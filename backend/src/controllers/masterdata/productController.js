@@ -255,7 +255,7 @@ export const getProducts = async (req, res, next) => {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.max(1, parseInt(limit, 10) || 8);
     const skip = (pageNum - 1) * limitNum;
-    const deferPagingForAvailability = hasDateRange || Boolean(targetLocationId);
+    const deferPagingForAvailability = true;
 
     if (req.query.view === 'catalog') {
       const payload = await loadCatalogProducts({
@@ -374,16 +374,30 @@ export const getProducts = async (req, res, next) => {
     const enrichedProducts = products.map((p) => {
       const pVariants = variantsByProduct[String(p._id)] || [];
 
-      // Kích cỡ thực tế từ product hoặc variants
-      const sizesSet = new Set(Array.isArray(p.sizes) ? p.sizes : []);
-      pVariants.forEach((v) => {
+      const inv = invMap.get(String(p._id)) || {};
+      const inStockVariants = inv.variantAvailability
+        ? pVariants.filter((v) => {
+            const entry = inv.variantAvailability[String(v._id)];
+            if (!entry) return false;
+            if (targetLocationId) return (entry.byLocation?.[targetLocationId]?.available || 0) > 0;
+            if (entry.total > 0) return true;
+            if (!hasDateRange && type !== 'sale' && String(p.tag || '').toLowerCase() !== 'sale') {
+              return Object.values(entry.byLocation || {}).some((cell) => (cell.renting || 0) > 0);
+            }
+            return false;
+          })
+        : pVariants;
+
+      // Kích cỡ thực tế từ các biến thể còn hàng
+      const sizesSet = new Set();
+      inStockVariants.forEach((v) => {
         if (v.size) sizesSet.add(String(v.size));
       });
       const finalSizes = Array.from(sizesSet);
 
-      // Màu sắc thực tế từ product hoặc variants
-      const colorsSet = new Set(Array.isArray(p.colors) ? p.colors : []);
-      pVariants.forEach((v) => {
+      // Màu sắc thực tế từ các biến thể còn hàng
+      const colorsSet = new Set();
+      inStockVariants.forEach((v) => {
         if (v.color) colorsSet.add(String(v.color));
       });
       const finalColors = Array.from(colorsSet);
@@ -414,7 +428,6 @@ export const getProducts = async (req, res, next) => {
         (Array.isArray(p.category) && p.category.length > 0 ? p.category.join(', ') : null) ||
         '';
 
-      const inv = invMap.get(String(p._id)) || {};
       const quantity = inv.quantity != null ? inv.quantity : 0;
       const quantityOnHand = inv.quantityOnHand != null ? inv.quantityOnHand : 0;
       const quantityAvailable = inv.quantityAvailable != null ? inv.quantityAvailable : 0;
@@ -489,7 +502,7 @@ export const getProducts = async (req, res, next) => {
       const isZeroStock = Number(item.quantityAvailable ?? 0) <= 0;
       const isRestockRequested = Boolean(item.restockRequestedAt);
       if (hasDateRange) return !isZeroStock;
-      if (isZeroStock && !allowRentableInTab && !isRestockRequested) return false;
+      if (isZeroStock && !allowRentableInTab) return false;
       return true;
     });
 
@@ -624,7 +637,7 @@ export const getProductById = async (req, res, next) => {
     // Khi khách tra theo khoảng ngày cụ thể (hasDateRange) hoặc sản phẩm cho thuê còn món có thể lên lịch (rentalPoolQuantity > 0), vẫn trả 200.
     const isSaleOnly = String(product.tag || '').toLowerCase() === 'sale';
     const hasRentableStock = !isSaleOnly && rentalPoolQuantity > 0;
-    if (!hasDateRange && quantityAvailable <= 0 && !hasRentableStock && !product.restockRequestedAt) {
+    if (!hasDateRange && quantityAvailable <= 0 && !hasRentableStock) {
       Product.updateOne(
         { _id: product._id, isOutOfStock: { $ne: true } },
         { $set: { isOutOfStock: true, outOfStockAt: new Date() } }
@@ -648,16 +661,19 @@ export const getProductById = async (req, res, next) => {
       ? [product.image]
       : [];
 
-    // Kích cỡ từ variants hoặc product
-    const sizesSet = new Set(Array.isArray(product.sizes) ? product.sizes : []);
-    variants.forEach((v) => {
+    // Kích cỡ và màu sắc từ các biến thể còn hàng
+    const inStockVariants = inv.variantAvailability
+      ? variants.filter((v) => (inv.variantAvailability[String(v._id)]?.total || 0) > 0)
+      : variants;
+
+    const sizesSet = new Set();
+    inStockVariants.forEach((v) => {
       if (v.size) sizesSet.add(String(v.size));
     });
     const sizes = Array.from(sizesSet);
 
-    // Màu sắc từ variants hoặc product
-    const colorsSet = new Set(Array.isArray(product.colors) ? product.colors : []);
-    variants.forEach((v) => {
+    const colorsSet = new Set();
+    inStockVariants.forEach((v) => {
       if (v.color) colorsSet.add(String(v.color));
     });
     const colors = Array.from(colorsSet);

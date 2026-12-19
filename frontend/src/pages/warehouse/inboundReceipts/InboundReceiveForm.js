@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
 import RecountNotice from './RecountNotice';
-import { buildReceivePayload, initialReceiveLines, lineName, validateReceive } from './inboundHelpers';
+import { buildReceivePayload, initialReceiveLines, validateReceive } from './inboundHelpers';
+import { VariantCell } from '../../../components/warehouse';
 
 /** Nhân viên kho ghi số lượng thực nhận, số hỏng và ghi chú cho từng dòng phiếu nhập. */
 export default function InboundReceiveForm({ receipt, onReceive, onBack, onDone }) {
@@ -40,7 +41,7 @@ export default function InboundReceiveForm({ receipt, onReceive, onBack, onDone 
         <p>Mặc định nhận đủ số dự kiến và không có hàng hỏng; chỉ sửa dòng nhận thiếu hoặc có hàng hỏng.</p>
         {receipt.items.map((item, index) => (
           <div className="wm-receive-row" key={item._id}>
-            <strong>{lineName(item)} <small>Dự kiến: {item.quantityExpected}</small></strong>
+            <strong><VariantCell variant={item.variantId} /> <small>Dự kiến: {item.quantityExpected}</small></strong>
             <label>
               Thực nhận
               <input required type="number" min="0" step="1" value={lines[index]?.quantityReceived ?? ''}

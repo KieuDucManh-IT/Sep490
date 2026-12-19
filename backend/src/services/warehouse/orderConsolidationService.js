@@ -21,7 +21,7 @@ import { orderError, raiseRentalHold, releaseReserved } from './orderStockServic
 import { assignSalesItems } from '../sale&rental/salesInventoryService.js';
 import { checkRentalAvailability, checkSalesAvailability } from './productInventoryHelper.js';
 import { RENTAL_TURNAROUND_DAYS } from './rentalScheduleRules.js';
-import { heldForTransfersByVariant } from './transferForwardService.js';
+import { heldForTransfersByVariant, supplierPendingOf } from './transferForwardService.js';
 import { releaseAllHolds } from './transferHoldService.js';
 
 // Đơn thuê cần gom hàng thì ngày bắt đầu phải cách hôm nay ít nhất từng này ngày
@@ -33,6 +33,22 @@ const DONE_TRANSFER_STATUSES = ['shipped', 'completed'];
 import { applyDueRentalLock, orderInbound } from './rental-deadline-stock.js';
 
 const LIVE_TRANSFER = { status: { $nin: ['cancelled', 'rejected'] } };
+// Phiếu cha NCC của đơn (TASK-034) có dispatch.status, phiếu gom thường và phiếu con thì không
+const SUPPLIER_PARENT = { 'dispatch.status': { $ne: null } };
+const NOT_SUPPLIER_PARENT = { 'dispatch.status': null };
+
+// Phần NCC của đơn chưa có phiếu chuyển tiếp, cộng mọi phiếu cha còn hiệu lực
+const supplierPendingOfOrder = async (orderId, session = null) => {
+  const query = StockTransfer.find({ sourceOrderId: orderId, ...LIVE_TRANSFER, ...SUPPLIER_PARENT })
+    .select('_id dispatch')
+    .lean();
+  if (session) query.session(session);
+  const pending = new Map();
+  for (const parent of await query) {
+    for (const [variantId, quantity] of await supplierPendingOf(parent, session)) addTo(pending, variantId, quantity);
+  }
+  return pending;
+};
 const ORDER_HOLD = { orderType: 'transfer', status: 'active' };
 const WAREHOUSE_MANAGER_ROLE_PATTERN = /^warehouse[\s_-]?manager$/i;
 const idOf = (value) => String(value?._id ?? value ?? '');
@@ -388,7 +404,7 @@ export const missingOfOrder = async (order, session = null) => {
     return new Map(lines.map(line => [line.variantId, line.branchMissing - (byVariant.get(line.variantId) || 0)])
       .filter(([, quantity]) => quantity > 0));
   }
-  const transferQuery = StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER })
+  const transferQuery = StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER, ...NOT_SUPPLIER_PARENT })
     .select('_id status')
     .lean();
   if (session) transferQuery.session(session);
@@ -406,6 +422,8 @@ export const missingOfOrder = async (order, session = null) => {
     add(detail.variantId, -(taken || 0));
   }
   for (const row of order.consolidation?.unsourced || []) add(row.variantId, -(row.quantity || 0));
+  // Phần đang chờ NCC chưa có phiếu con, phiếu con đã tính ở trên
+  for (const [variantId, quantity] of await supplierPendingOfOrder(order._id, session)) add(variantId, -quantity);
   return new Map([...missing].filter(([, quantity]) => quantity > 0));
 };
 
@@ -599,11 +617,13 @@ export const evaluateOrderProgress = async (order, orderType, session) => {
     return order.fulfillment.lockPhase === 'locked' ? 'ready' : 'waiting';
   }
   if (order.consolidation?.dispatchStatus === 'pending') return 'waiting';
-  const transfers = await StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER })
+  const transfers = await StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER, ...NOT_SUPPLIER_PARENT })
     .select('_id status')
     .session(session)
     .lean();
   if (transfers.some((row) => row.status !== 'completed')) return 'waiting';
+  // Còn hàng NCC chưa về kho tổng thì chờ; phiếu cha không có số nhận nên không xét thiếu
+  if ((await supplierPendingOfOrder(order._id, session)).size) return 'waiting';
   if (orderType === 'RentalOrder' && order.fulfillment?.approvedAt) {
     const missing = await immediateRentalShortage(order, session);
     order.consolidation.shortage = missing.size > 0;
@@ -662,12 +682,15 @@ export const notifyDispatchPending = async (order) => {
     referenceType,
     referenceId: order._id,
   });
+  const orderLink = order.rentalStatus ? '/branch/rental-orders' : '/branch/sale-orders';
   await notify({
     userId: await branchManagerOf(order.locationId),
     title: 'Đơn đang gom hàng',
     message: `Đơn ${order.orderCode} cần gom hàng từ nơi khác, đang chờ kho tổng điều phối.`,
+    link: orderLink,
     referenceType,
     referenceId: order._id,
+    metadata: { orderCode: order.orderCode },
   });
 };
 
@@ -680,8 +703,10 @@ export const notifyConsolidationProgress = async (result) => {
       userId: order.customerId,
       title: 'Đơn đã gom đủ hàng',
       message: `Đơn ${order.orderCode} đã đủ hàng và đang được chuẩn bị giao.`,
+      link: order.rentalStatus ? '/rental-orders' : '/rental-orders?tab=sale',
       referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
       referenceId: order._id,
+      metadata: { orderCode: order.orderCode },
     });
     return;
   }
@@ -689,21 +714,38 @@ export const notifyConsolidationProgress = async (result) => {
     userId: await branchManagerOf(order.locationId),
     title: 'Đơn gom hàng bị thiếu',
     message: `Đơn ${order.orderCode} không gom đủ hàng. Hãy chọn giao phần đang có hoặc hủy đơn.`,
+    link: order.rentalStatus ? '/branch/rental-orders' : '/branch/sale-orders',
     referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
     referenceId: order._id,
+    metadata: { orderCode: order.orderCode },
   });
+};
+
+// Phần đơn đang chờ hàng NCC theo từng phiếu cha, để màn chi tiết đơn hiện "Chờ hàng NCC"
+export const supplierWaitingOfOrder = async (orderId) => {
+  const parents = await StockTransfer.find({ sourceOrderId: orderId, status: 'dispatched', ...SUPPLIER_PARENT })
+    .select('_id transferCode dispatch')
+    .lean();
+  const rows = [];
+  for (const parent of parents) {
+    const pending = await supplierPendingOf(parent);
+    const quantity = [...pending.values()].reduce((total, value) => total + value, 0);
+    if (quantity > 0) rows.push({ transferId: parent._id, transferCode: parent.transferCode, quantity });
+  }
+  return rows;
 };
 
 // Các phiếu gom của một đơn, để màn chi tiết đơn hiện nơi lấy và trạng thái
 export const findOrderTransfers = (orderId) => StockTransfer.find({ sourceOrderId: orderId })
-  .select('transferCode status direction fromLocationId toLocationId consolidationRequestId shortShipReason sourceDecisionReason')
+  .select('transferCode status direction fromLocationId toLocationId consolidationRequestId shortShipReason sourceDecisionReason '
+    + 'parentTransferId childKind dispatch.status dispatch.supplierPlanned')
   .populate('fromLocationId', 'code name type')
   .sort({ createdAt: 1 })
   .lean();
 
 // Số món đạt còn thiếu theo từng biến thể: phần các phiếu nhận thiếu cộng phần đã báo không còn nguồn
 export const shortageOfOrder = async (order, session) => {
-  const transfers = await StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER })
+  const transfers = await StockTransfer.find({ sourceOrderId: order._id, ...LIVE_TRANSFER, ...NOT_SUPPLIER_PARENT })
     .select('_id status')
     .session(session)
     .lean();

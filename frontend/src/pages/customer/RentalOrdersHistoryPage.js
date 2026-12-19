@@ -225,8 +225,9 @@ export default function RentalOrdersHistoryPage() {
     };
   }, [category, fetchRentalOrders, fetchSaleOrders]);
 
-  // Tự động mở modal nếu có code / orderCode / trackingCode trên URL.
+  // Tự động mở modal nếu có orderId / code / orderCode / trackingCode trên URL.
   const targetCode =
+    searchParams.get('orderId') ||
     searchParams.get('code') ||
     searchParams.get('orderCode') ||
     searchParams.get('trackingCode');
@@ -814,7 +815,17 @@ export default function RentalOrdersHistoryPage() {
       {/* Modal chi tiết đơn thuê */}
       <OrderTrackingDetailModal
         isOpen={Boolean(selectedRentalOrder)}
-        onClose={() => setSelectedRentalOrder(null)}
+        onClose={() => {
+          setSelectedRentalOrder(null);
+          if (targetCode) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('orderId');
+            next.delete('code');
+            next.delete('orderCode');
+            next.delete('trackingCode');
+            setSearchParams(next, { replace: true });
+          }
+        }}
         order={selectedRentalOrder}
         orderType="rental"
         onOrderUpdated={fetchRentalOrders}
@@ -823,7 +834,17 @@ export default function RentalOrdersHistoryPage() {
       {/* Modal chi tiết đơn mua */}
       <OrderTrackingDetailModal
         isOpen={Boolean(selectedSaleOrder)}
-        onClose={() => setSelectedSaleOrder(null)}
+        onClose={() => {
+          setSelectedSaleOrder(null);
+          if (targetCode) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('orderId');
+            next.delete('code');
+            next.delete('orderCode');
+            next.delete('trackingCode');
+            setSearchParams(next, { replace: true });
+          }
+        }}
         order={selectedSaleOrder}
         orderType="sale"
         onOrderUpdated={fetchSaleOrders}

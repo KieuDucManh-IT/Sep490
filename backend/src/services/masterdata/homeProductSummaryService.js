@@ -4,7 +4,7 @@ import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { ProductImage } from '../../models/masterdata/ProductImages.js';
 import { customerVisibleProductFilter } from './productPricing.js';
 import { visibleImageRecords, pickRepresentativeImage } from './productImageHelper.js';
-import { enrichProductsWithInventory, loadCustomerStoreLocations } from '../warehouse/productInventoryHelper.js';
+import { enrichProductsWithInventory, loadCustomerInventoryLocations } from '../warehouse/productInventoryHelper.js';
 
 export const HOME_SUMMARY_TTL_MS = 30_000;
 const PRODUCT_FIELDS = '_id name productCode tag rentalPricePerDay rentalPricePer3Days salePrice image images rating reviewsCount restockRequestedAt';
@@ -30,7 +30,7 @@ export const parseHomeSummaryLimit = (query = {}) => {
 export const loadHomeProductSummary = async (limit) => {
   const started = performance.now();
   const products = await Product.find(customerVisibleProductFilter())
-    .select(PRODUCT_FIELDS).sort({ createdAt: -1, _id: 1 }).limit(limit).lean();
+    .select(PRODUCT_FIELDS).sort({ createdAt: -1, _id: 1 }).lean();
   const productMs = performance.now() - started;
   if (!products.length) return { data: [], timings: { products: productMs, related: 0, inventory: 0 } };
 
@@ -41,7 +41,7 @@ export const loadHomeProductSummary = async (limit) => {
       .select('productId color imageUrl isPrimary displayOrder createdAt').lean(),
     ProductVariant.find({ productId: { $in: productIds }, status: { $nin: ['inactive', 'INACTIVE'] }, isDeleted: { $ne: true } })
       .select('_id productId color').lean(),
-    loadCustomerStoreLocations(),
+    loadCustomerInventoryLocations(),
   ]);
   const relatedMs = performance.now() - relatedStarted;
   const inventoryStarted = performance.now();
@@ -59,7 +59,7 @@ export const loadHomeProductSummary = async (limit) => {
     if (!colorsByProduct.has(key)) colorsByProduct.set(key, []);
     if (variant.color) colorsByProduct.get(key).push(variant.color);
   }
-  const data = enriched.filter(product => product.inStock || product.restockRequestedAt).map(product => {
+  const data = enriched.filter(product => product.inStock).slice(0, limit).map(product => {
     const key = String(product._id);
     const records = visibleImageRecords(imagesByProduct.get(key) || [], colorsByProduct.get(key) || []);
     const image = pickRepresentativeImage(records)?.imageUrl || product.images?.find(Boolean) || product.image || '';

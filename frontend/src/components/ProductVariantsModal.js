@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
 import productVariantService from '../services/masterdata/productVariantService';
 import { TableLoadingRows } from './warehouse';
 import '../styles/WarehouseManager.css';
@@ -60,7 +59,7 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
 
   return <div className="wm-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="wm-crud-modal wm-product-variants-modal" role="dialog" aria-modal="true" aria-labelledby="product-variants-title">
-      <header><div><span>{readOnly ? 'BIẾN THỂ SẢN PHẨM' : 'QUẢN LÝ BIẾN THỂ'}</span><h2 id="product-variants-title">{product.productCode} · {product.name}</h2></div><button type="button" className="wm-modal-close" onClick={onClose} aria-label="Đóng"><X size={20} /></button></header>
+      <header><div><span>{readOnly ? 'BIẾN THỂ SẢN PHẨM' : 'QUẢN LÝ BIẾN THỂ'}</span><h2 id="product-variants-title">{product.productCode} · {product.name}</h2></div><button type="button" className="wm-modal-close" onClick={onClose} aria-label="Đóng">×</button></header>
       {error && <div className="wm-error">{error}</div>}
       <div className="wm-variant-toolbar"><p>{variants.length} biến thể</p>{!readOnly && <button type="button" className="wm-primary-button" onClick={() => openEditor('create')}>+ Thêm biến thể</button>}</div>
       <div className="wm-table-wrap"><table><thead><tr><th>SKU</th><th>Màu</th><th>Kích thước</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
@@ -86,7 +85,7 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
     )}
     {editor && <div className="wm-modal-backdrop wm-variant-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}>
       <section className="wm-crud-modal wm-variant-editor" role="dialog" aria-modal="true" aria-labelledby="variant-editor-title">
-        <header><div><span>{editor.mode === 'create' ? 'THÊM BIẾN THỂ' : editor.mode === 'edit' ? 'SỬA BIẾN THỂ' : 'CHI TIẾT BIẾN THỂ'}</span><h2 id="variant-editor-title">{editor.variant?.sku || 'Biến thể mới'}</h2></div><button type="button" className="wm-modal-close" onClick={() => setEditor(null)} aria-label="Đóng"><X size={20} /></button></header>
+        <header><div><span>{editor.mode === 'create' ? 'THÊM BIẾN THỂ' : editor.mode === 'edit' ? 'SỬA BIẾN THỂ' : 'CHI TIẾT BIẾN THỂ'}</span><h2 id="variant-editor-title">{editor.variant?.sku || 'Biến thể mới'}</h2></div><button type="button" className="wm-modal-close" onClick={() => setEditor(null)} aria-label="Đóng">×</button></header>
         {editor.mode === 'view' ? <div className="wm-detail-grid"><div><small>SKU</small><strong>{editor.variant.sku}</strong></div><div><small>Màu</small><strong>{editor.variant.color || '—'}</strong></div><div><small>Kích thước</small><strong>{editor.variant.size || '—'}</strong></div><div><small>Trạng thái</small><strong>{editor.variant.status === 'active' ? 'Hoạt động' : 'Ngừng hoạt động'}</strong></div></div> : <form className="wm-form" onSubmit={save}>
           <label>Màu<input value={editor.form.color} onChange={(event) => setEditor({ ...editor, form: { ...editor.form, color: event.target.value } })} /></label>
           <label>Kích thước<input value={editor.form.size} onChange={(event) => setEditor({ ...editor, form: { ...editor.form, size: event.target.value } })} /></label>

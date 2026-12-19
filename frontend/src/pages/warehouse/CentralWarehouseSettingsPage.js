@@ -85,17 +85,18 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
           ]} />
           <section className="wm-panel">
             <Form onSubmit={submit}>
+              {!readOnly && <small className="wm-required-note">Trường có dấu * là bắt buộc</small>}
               <Row className="g-3">
                 <Col md={6}>
                   <Form.Group controlId="central-code">
                     <Form.Label>Mã kho</Form.Label>
-                    <Form.Control readOnly plaintext value={warehouse.code || '—'} />
+                    <Form.Control readOnly value={warehouse.code || '—'} />
                   </Form.Group>
                 </Col>
                 <Col md={6}>
                   <Form.Group controlId="central-type">
                     <Form.Label>Loại kho</Form.Label>
-                    <Form.Control readOnly plaintext value="Kho tổng" />
+                    <Form.Control readOnly value="Kho tổng" />
                   </Form.Group>
                 </Col>
                 <Col md={6}>

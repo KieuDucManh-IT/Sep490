@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from 'react-bootstrap';
-import { RefreshCw } from 'lucide-react';
 import InventorySerialsModal from '../../components/InventorySerialsModal';
 import { KpiCards, PageHeader, Pagination } from '../../components/warehouse';
 import inventoryReportService from '../../services/warehouse/inventoryReportService';
@@ -130,7 +129,7 @@ export default function InventoryReportPage({ mode = 'manager' }) {
         title="Báo cáo tồn kho"
         description="Tồn theo từng kho và vị trí; lọc theo khu, dãy, kệ và bấm Xem món để thấy các mã hàng."
         actions={(
-          <Button variant="dark" onClick={load} disabled={loading}><RefreshCw size={15} /> Làm mới</Button>
+          <Button variant="dark" onClick={load} disabled={loading}>Làm mới</Button>
         )}
       />
       {error && <div className="wm-error">{error}</div>}

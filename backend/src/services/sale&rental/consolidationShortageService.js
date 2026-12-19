@@ -272,8 +272,10 @@ const notifyCustomer = async (order, decision, refund) => {
       message: decision === 'partial'
         ? `Đơn ${order.orderCode} không gom đủ hàng, cửa hàng giao phần đang có và hoàn ${money}.`
         : `Đơn ${order.orderCode} không gom đủ hàng nên đã bị hủy, cửa hàng hoàn ${money}.`,
+      link: order.rentalStatus ? '/rental-orders' : '/rental-orders?tab=sale',
       referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
       referenceId: order._id,
+      metadata: { orderCode: order.orderCode },
     });
   } catch (error) {
     console.error('[consolidationShortage] Lỗi gửi thông báo:', error.message);

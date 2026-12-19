@@ -61,6 +61,7 @@ const rentalOrderSchema = new mongoose.Schema({
     cancellationSource: { type: String, enum: ['manager', 'sla'] },
     availabilityFingerprint: String,
     lastAvailabilityCheck: String,
+    lastAlertKey: String,
   },
   consolidation: {
     required: { type: Boolean, default: false },
@@ -85,7 +86,10 @@ const rentalOrderSchema = new mongoose.Schema({
       type: [{
         _id: false,
         variantId: mongoose.Schema.Types.ObjectId,
-        fromLocationId: mongoose.Schema.Types.ObjectId,
+        // null khi dòng là phần nhập NCC (sourceType supplier)
+        fromLocationId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        // Dữ liệu cũ không có sourceType coi là location
+        sourceType: { type: String, enum: ['location', 'supplier'], default: 'location' },
         quantity: Number,
       }],
       default: [],

@@ -3,6 +3,7 @@ import {
   activeVariants,
   matchVariant,
   variantPricing,
+  variantSelectable,
   selectionImages,
 } from '../../services/cart/productSelection';
 import {
@@ -48,7 +49,7 @@ import productService from '../../services/productService';
 import chatApi from '../../services/chatApi';
 import { useAuth } from '../../context/AuthContext';
 import { useCartStore, isValidObjectId } from '../../stores/useCartStore';
-import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE } from '../../services/cart/cartTypes';
+import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, MAX_RENTAL_UNITS, RENTAL_LIMIT_MESSAGE } from '../../services/cart/cartTypes';
 import { getUserLocation } from '../../utils/userLocation';
 import { calculateHaversineDistanceKm } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
@@ -280,7 +281,8 @@ export default function ProductDetailPage() {
           if (currentItem) {
             setProduct(currentItem);
             setLoadedProductId(id);
-            const firstVariant = activeVariants(currentItem)[0];
+            const variants = activeVariants(currentItem);
+            const firstVariant = variants.find(v => variantSelectable(currentItem, v)) || variants[0];
             setSelectedSize(firstVariant?.size || '');
             setSelectedColor(firstVariant?.color || '');
             setQuantity(1);
@@ -681,16 +683,37 @@ export default function ProductDetailPage() {
   // Chat may suggest a nearby store, but this is never a checkout preference.
   const currentSelectedBranch = sortedBranches[0] || null;
 
-  // Color & Size options
+  // Color & Size options (chỉ hiển thị màu sắc và kích thước còn hàng)
+  const inStockVariants = useMemo(
+    () => activeVariants(product).filter(v => variantSelectable(product, v)),
+    [product]
+  );
+
   const colorOptions = useMemo(() =>
-    [...new Set(activeVariants(product).map(v => v.color || ''))], [product]);
+    [...new Set(inStockVariants.map(v => v.color || ''))], [inStockVariants]);
 
   const sizeOptions = useMemo(() => {
-    const matchingColor = activeVariants(product).filter(
+    const matchingColor = inStockVariants.filter(
       v => String(v.color || '').trim().toLowerCase() === String(selectedColor).trim().toLowerCase()
     );
     return [...new Set(matchingColor.map(v => v.size || ''))];
-  }, [product, selectedColor]);
+  }, [inStockVariants, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (colorOptions.length > 0 && !colorOptions.some(c => c.trim().toLowerCase() === String(selectedColor).trim().toLowerCase())) {
+      setSelectedColor(colorOptions[0]);
+    }
+  }, [product, colorOptions, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (sizeOptions.length > 0 && !sizeOptions.some(s => s.trim().toLowerCase() === String(selectedSize).trim().toLowerCase())) {
+      setSelectedSize(sizeOptions[0]);
+    } else if (sizeOptions.length === 0 && selectedSize) {
+      setSelectedSize('');
+    }
+  }, [product, sizeOptions, selectedSize]);
 
   // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
   const handleSelectColor = (color) => {
@@ -729,7 +752,7 @@ export default function ProductDetailPage() {
   const canAdd = Boolean(
     matchedVariant && hasValidPrice && selectedTotals.ok === true &&
     Number.isSafeInteger(quantity) && quantity >= 1 &&
-    (isRental ? dateRangeStatus.isValid : quantity <= MAX_SALE_UNITS)
+    (isRental ? (dateRangeStatus.isValid && quantity <= MAX_RENTAL_UNITS) : quantity <= MAX_SALE_UNITS)
   );
   // Add to cart
   const handleAddToCart = () => {
@@ -1218,7 +1241,7 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="pdetail-size-buttons-row">
-              {sizeOptions.map(size => (
+              {sizeOptions.length > 0 ? sizeOptions.map(size => (
                 <button
                   key={size}
                   type="button"
@@ -1228,7 +1251,11 @@ export default function ProductDetailPage() {
                 >
                   {size}
                 </button>
-              ))}
+              )) : (
+                <span style={{ fontSize: '13px', color: '#71717a' }}>
+                  Hiện không còn kích thước nào khả dụng.
+                </span>
+              )}
             </div>
 
             {selectedColor && selectedSize && !matchedVariant && (
@@ -1401,15 +1428,22 @@ export default function ProductDetailPage() {
                       const value = event.target.value;
                       setQuantityDraft(value);
                       const parsed = /^\d+$/.test(value) ? Number(value) : NaN;
-                      const valid = Number.isSafeInteger(parsed) && parsed >= 1;
-                      setQuantityError(valid ? '' : 'Số lượng phải là số nguyên dương trong giới hạn an toàn.');
+                      const maxUnits = isRental ? MAX_RENTAL_UNITS : MAX_SALE_UNITS;
+                      const valid = Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= maxUnits;
+                      setQuantityError(
+                        !Number.isSafeInteger(parsed) || parsed < 1
+                          ? 'Số lượng phải là số nguyên dương trong giới hạn an toàn.'
+                          : parsed > maxUnits
+                            ? (isRental ? RENTAL_LIMIT_MESSAGE : SALE_LIMIT_MESSAGE)
+                            : ''
+                      );
                       setQuantity(valid ? parsed : NaN);
                     }}
                   />
                   <button
                     type="button"
                     className="pdetail-stepper-btn"
-                    disabled={!Number.isSafeInteger(quantity) || quantity >= (isRental ? Number.MAX_SAFE_INTEGER : MAX_SALE_UNITS)}
+                    disabled={!Number.isSafeInteger(quantity) || quantity >= (isRental ? MAX_RENTAL_UNITS : MAX_SALE_UNITS)}
                     onClick={() => {
                       setQuantity(quantity + 1);
                       setQuantityError('');
@@ -1422,6 +1456,7 @@ export default function ProductDetailPage() {
               </div>
 
               {calculationError && <p className="pdetail-calculation-error" role="alert">{calculationError}</p>}
+              {isRental && quantity > MAX_RENTAL_UNITS && <p className="pdetail-calculation-error" role="alert">{RENTAL_LIMIT_MESSAGE}</p>}
               {!isRental && quantity > MAX_SALE_UNITS && <p className="pdetail-calculation-error" role="alert">{SALE_LIMIT_MESSAGE}</p>}
               {quantityError && <p className="pdetail-calculation-error" role="alert">{quantityError}</p>}
               {!isRental && (

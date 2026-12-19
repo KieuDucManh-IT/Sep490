@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import BranchSidebar from '../../components/BranchSidebar';
 import InventorySerialsModal from '../../components/InventorySerialsModal';
 import { ConfirmModal, KpiCards, PageHeader, Pagination } from '../../components/warehouse';
@@ -69,7 +68,7 @@ export default function BranchInventoryPage() {
         title="Tồn kho chi nhánh"
         description={report.branch?.name || report.location?.name || 'Số lượng mặt hàng hiện có tại chi nhánh này'}
         actions={<button type="button" className="wm-primary-button" onClick={load} disabled={loading}>
-          <RefreshCw size={15} />Làm mới</button>}
+          Làm mới</button>}
       />
       {error && <div className="wm-error">{error}</div>}
       {notice && <div className="wm-success">{notice}</div>}

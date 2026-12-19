@@ -48,11 +48,15 @@ const takeHold = async ({ transfer, variantId, quantity }, session) => {
 };
 
 // Soạn lại: món đã soạn trước đó về available và phần giữ theo số đã chuyển sang món được mở lại
+// Món giữ cho phiếu (heldBy) mà không có trong pickAllocations do lệch dữ liệu cũng được nhả
 export const undoPick = async (transfer, details, session) => {
   const items = await InventoryItem.find({
-    _id: { $in: pickedItemIds(details) },
     locationId: transfer.fromLocationId,
     status: 'reserved',
+    $or: [
+      { _id: { $in: pickedItemIds(details) } },
+      { 'heldBy.type': 'transfer', 'heldBy.id': transfer._id },
+    ],
   }).session(session);
   if (items.length) await moveItems(items, { status: 'available', warehouseHold: -1 }, session);
   const picked = await InventoryReservation.find({ ...PICKED_HOLD, orderId: transfer._id }).session(session);

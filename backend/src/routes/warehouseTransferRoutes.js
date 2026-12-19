@@ -9,10 +9,8 @@ import {
   getStockTransfer,
   listStockTransfers,
   listTransferStaff,
-  getTransferPickCandidates,
-  getTransferPickSuggestion,
+  getTransferPickShelves,
   saveTransferPick,
-  swapTransferItem,
   receiveTransfer,
   shipTransfer,
   cancelTransfer,
@@ -34,24 +32,14 @@ router.get(
   getStockTransfer,
 );
 router.get(
-  '/:id/pick-candidates',
+  '/:id/lines/:detailId/pick-shelves',
   requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
-  getTransferPickCandidates,
-);
-router.get(
-  '/:id/pick-suggestion',
-  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
-  getTransferPickSuggestion,
+  getTransferPickShelves,
 );
 router.post(
   '/:id/pick',
   requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
   saveTransferPick,
-);
-router.post(
-  '/:id/pick-swap',
-  requireRoles('warehouse_staff', 'warehouse_manager', 'branch_manager'),
-  swapTransferItem,
 );
 router.post('/:id/decision', requireRoles('warehouse_manager'), decideTransferRequest);
 router.post('/:id/source-decision', requireRoles('branch_manager'), decideSourceTransfer);

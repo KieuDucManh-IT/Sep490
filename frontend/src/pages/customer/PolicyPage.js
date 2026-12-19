@@ -262,9 +262,9 @@ export default function PolicyPage() {
                 <p className="policy-empty-desc">
                   Hiện các chính sách kinh doanh đang được chuỗi cập nhật để phục vụ quý khách tốt nhất. Quý khách vui lòng liên hệ hotline để được tư vấn trực tiếp.
                 </p>
-                <a href="tel:1900123456" className="policy-concierge-btn primary">
+                <a href="tel:0949343586" className="policy-concierge-btn primary">
                   <Phone size={15} />
-                  <span>Tư Vấn Hotline 1900 1234</span>
+                  <span>Tư Vấn Hotline 0949343586</span>
                 </a>
               </div>
             ) : activePolicyData ? (
@@ -313,13 +313,13 @@ export default function PolicyPage() {
             </div>
           </div>
           <div className="policy-concierge-actions">
-            <a href="tel:1900123456" className="policy-concierge-btn primary">
+            <a href="tel:0949343586" className="policy-concierge-btn primary">
               <Phone size={15} />
-              <span>Hotline 1900 1234</span>
+              <span>Hotline 0949343586</span>
             </a>
-            <a href="mailto:support@vestora.vn" className="policy-concierge-btn secondary">
+            <a href="mailto:Kieuducmanh2004vinhphuc@gmail.com" className="policy-concierge-btn secondary">
               <Mail size={15} />
-              <span>support@vestora.vn</span>
+              <span>Kieuducmanh2004vinhphuc@gmail.com</span>
             </a>
           </div>
         </section>

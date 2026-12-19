@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, Phone } from 'lucide-react';
 import '../styles/Footer.css';
 
 export default function Footer() {
@@ -47,7 +47,6 @@ export default function Footer() {
               <li><Link to="/catalog?type=rental">Cho thuê</Link></li>
               <li><Link to="/catalog?type=sale">Mua sản phẩm</Link></li>
               <li><Link to="/catalog">Sang nhượng thời trang</Link></li>
-              <li><Link to="/catalog?category=suggest">Gợi ý phong cách</Link></li>
               <li><Link to="/map">Showroom gần bạn</Link></li>
             </ul>
           </div>
@@ -56,11 +55,8 @@ export default function Footer() {
           <div className="footer-col">
             <h4 className="footer-col-title">Hỗ trợ khách hàng</h4>
             <ul className="footer-nav-list">
-              <li><a href="#help">Trung tâm trợ giúp</a></li>
-              <li><a href="#return">Chính sách đổi trả</a></li>
-              <li><a href="#refund">Chính sách hoàn cọc</a></li>
-              <li><a href="#terms">Điều khoản sử dụng</a></li>
-              <li><a href="#privacy">Bảo mật thông tin</a></li>
+              <li><Link to="/policy">Chính sách đổi trả</Link></li>
+              <li><Link to="/policy">Chính sách hoàn cọc</Link></li>
             </ul>
           </div>
 
@@ -69,30 +65,12 @@ export default function Footer() {
             <h4 className="footer-col-title">Liên hệ</h4>
             <div className="footer-contact-item">
               <Mail size={15} color="#C5A880" className="contact-icon" />
-              <span>support@vestora.vn</span>
+              <span>Kieuducmanh2004vinhphuc@gmail.com</span>
             </div>
             <div className="footer-contact-item">
               <Phone size={15} color="#C5A880" className="contact-icon" />
-              <span>1900 1234</span>
+              <span>0949343586</span>
             </div>
-            <div className="footer-contact-item">
-              <MapPin size={15} color="#C5A880" className="contact-icon" />
-              <span>Tầng 5, 123 Nguyễn Văn Cừ, Long Biên, Hà Nội</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Legal Bar */}
-        <div className="footer-bottom-row">
-          <p className="copyright-text">
-            © 2025 VESTORA. Tất cả quyền được bảo lưu.
-          </p>
-          <div className="footer-bottom-links">
-            <a href="#privacy">Chính sách bảo mật</a>
-            <span className="link-divider">|</span>
-            <a href="#terms">Điều khoản dịch vụ</a>
-            <span className="link-divider">|</span>
-            <a href="#refund">Chính sách hoàn cọc</a>
           </div>
         </div>
       </div>

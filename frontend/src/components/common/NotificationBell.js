@@ -4,13 +4,13 @@ import {
   Bell,
   UserPlus,
   ShoppingBag,
-  Package,
   AlertTriangle,
   Info,
   CheckCircle,
   X,
 } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 import './NotificationBell.css';
 
 function formatRelativeTime(dateString) {
@@ -68,6 +68,74 @@ function getIconForType(type) {
   };
 }
 
+function normalizeUserRole(user) {
+  const clean = String(user?.Role || user?.role || '').trim().toUpperCase();
+  if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';
+  if (clean === 'BRANCHMANAGER' || clean === 'BRANCH-MANAGER') return 'BRANCH_MANAGER';
+  if (/^WAREHOUSE[\s_-]?MANAGER$/.test(clean)) return 'WAREHOUSE_MANAGER';
+  if (/^WAREHOUSE[\s_-]?STAFF$/.test(clean)) return 'WAREHOUSE_STAFF';
+  return clean;
+}
+
+// Trang nhân viên kho có cùng tên với trang quản lý kho
+const STAFF_PAGES = ['inbound-receipts', 'outbound', 'branch-returns', 'maintenance', 'relocations', 'stocktakes', 'reports'];
+
+// Người dùng kho mở đúng đường dẫn của kho, không đổi sang trang đơn hàng
+// Nhân viên kho nhận link của quản lý thì đổi sang trang nhân viên cùng tên, không có thì không điều hướng (tránh 403)
+function warehouseLink(rawLink, userRole) {
+  if (userRole !== 'WAREHOUSE_STAFF' || !rawLink.startsWith('/warehousemanager')) return rawLink;
+  const rest = rawLink.slice('/warehousemanager'.length);
+  const page = rest.replace(/^\//, '').split(/[/?]/)[0];
+  if (!page) return '/warehousestaff';
+  return STAFF_PAGES.includes(page) ? `/warehousestaff${rest}` : '';
+}
+
+function resolveNotificationLink(notif, userRole = '') {
+  const rawLink = String(notif?.link || '').trim();
+  if (userRole === 'WAREHOUSE_MANAGER' || userRole === 'WAREHOUSE_STAFF') return warehouseLink(rawLink, userRole);
+  const refType = String(notif?.referenceType || '');
+  const isRentalOrder =
+    refType === 'RentalOrder' ||
+    (!refType && rawLink.includes('rental-orders') && !rawLink.includes('tab=sale'));
+  const isSaleOrder =
+    refType === 'SalesOrder' ||
+    (!refType && (rawLink.includes('sale-orders') || rawLink.includes('tab=sale')));
+  const isOrderNotif =
+    isRentalOrder ||
+    isSaleOrder ||
+    String(notif?.type || '').toLowerCase().includes('order');
+
+  if (isOrderNotif && notif?.referenceId) {
+    const [, query = ''] = rawLink.split('?');
+    const params = new URLSearchParams(query);
+    let basePath = rawLink.split('?')[0];
+
+    if (userRole === 'CUSTOMER') {
+      basePath = '/rental-orders';
+      if (isSaleOrder) params.set('tab', 'sale');
+    } else if (userRole === 'BRANCH_MANAGER') {
+      basePath = isSaleOrder ? '/branch/sale-orders' : '/branch/rental-orders';
+    } else if (userRole === 'SHOP_OWNER' || userRole === 'OWNER') {
+      basePath = isSaleOrder ? '/owner/sale-orders' : '/owner/rental-orders';
+    } else if (userRole === 'ADMIN') {
+      return rawLink;
+    }
+
+    if (basePath) {
+      if (!params.has('orderId')) {
+        params.set('orderId', String(notif.referenceId));
+      }
+      if (notif?.metadata?.orderCode && !params.has('code')) {
+        params.set('code', String(notif.metadata.orderCode));
+      }
+      const qs = params.toString();
+      return qs ? `${basePath}?${qs}` : basePath;
+    }
+  }
+
+  return rawLink;
+}
+
 export default function NotificationBell({
   buttonClassName = '',
   align = 'right',
@@ -75,6 +143,8 @@ export default function NotificationBell({
   onCustomNavigate,
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userRole = normalizeUserRole(user);
   const {
     notifications,
     unreadCount,
@@ -127,19 +197,28 @@ export default function NotificationBell({
     }
     setIsOpen(false);
 
-    if (notif.link) {
+    const targetLink = resolveNotificationLink(notif, userRole);
+    if (targetLink) {
       if (typeof onCustomNavigate === 'function') {
-        onCustomNavigate(notif.link);
+        onCustomNavigate(targetLink);
       } else {
-        navigate(notif.link);
+        navigate(targetLink);
       }
     }
   };
 
   const handleToastClick = () => {
     if (newToast) {
-      if (newToast.link) {
-        navigate(newToast.link);
+      if (!newToast.isRead && newToast._id) {
+        markAsRead(newToast._id);
+      }
+      const targetLink = resolveNotificationLink(newToast, userRole);
+      if (targetLink) {
+        if (typeof onCustomNavigate === 'function') {
+          onCustomNavigate(targetLink);
+        } else {
+          navigate(targetLink);
+        }
       }
       dismissToast();
     }

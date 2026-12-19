@@ -1,9 +1,9 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
-import { StatusBadge } from '../../../components/warehouse';
+import { StatusBadge, VariantCell } from '../../../components/warehouse';
 import {
-  ADJUSTMENT_ACTION_LABELS, ADJUSTMENT_STATUS_LABELS, ITEM_STATUS_LABELS, formatVariantName, labelOf,
+  ADJUSTMENT_ACTION_LABELS, ADJUSTMENT_STATUS_LABELS, ITEM_STATUS_LABELS, labelOf,
 } from '../../../constants/warehouseLabels';
 import { codeAndName, idOf } from '../shared/slipHelpers';
 
@@ -46,7 +46,7 @@ function AdjustmentLinesTable({ lines }) {
           {lines.map((line) => (
             <tr key={idOf(line._id)}>
               <td>
-                {formatVariantName(line.variantId)}
+                <VariantCell variant={line.variantId} />
                 <small className="wm-stock-subline">
                   {line.itemCode || (line.quantityChange > 0 ? 'Món mới (mã tự sinh khi áp dụng)' : '—')}
                   {line.serialNumber ? ` · ${line.serialNumber}` : ''}

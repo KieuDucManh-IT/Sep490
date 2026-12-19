@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { ItemCodeGroup, StatusBadge } from '../../../components/warehouse';
+import { ItemCodeGroup, StatusBadge, VariantCell } from '../../../components/warehouse';
 import {
-  RELOCATION_STATUS_LABELS, RELOCATION_TYPE_LABELS, formatVariantName, labelOf,
+  RELOCATION_STATUS_LABELS, RELOCATION_TYPE_LABELS, labelOf,
 } from '../../../constants/warehouseLabels';
 import { codeAndName, idOf } from '../shared/slipHelpers';
 import { confirmationError, initialConfirmations } from './relocationHelpers';
@@ -72,7 +72,7 @@ export default function RelocationDetailModal({
               {lines.map((line) => (
                 <tr key={idOf(line)}>
                   <td>
-                    {formatVariantName(line.variantId)}
+                    <VariantCell variant={line.variantId} />
                     {!confirming && line.itemIds?.length > 0 && <ItemCodeGroup label="Mã hàng" items={line.itemIds} />}
                   </td>
                   <td>{codeAndName(line.fromStorageId)}</td>

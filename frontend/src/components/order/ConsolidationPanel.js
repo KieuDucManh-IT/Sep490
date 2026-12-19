@@ -72,12 +72,20 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
 
   if (!visible || (!data && !error)) return null;
 
-  const transfers = data?.transfers || [];
+  // Phiếu cha NCC của đơn không phải phiếu chuyển hàng, hiện riêng ở dòng "Chờ hàng NCC"
+  const allTransfers = data?.transfers || [];
+  const transfers = allTransfers.filter((row) => !(row.dispatch?.status && !row.parentTransferId));
+  const supplierWaiting = data?.supplierWaiting || [];
+  const supplierQuantity = supplierWaiting.reduce((total, row) => total + (row.quantity || 0), 0);
   const shortage = data?.shortage || [];
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
   const adjustment = data?.adjustment;
-  const agreedQuantities = adjustment?.agreedQuantities || [];
+  const agreedQuantities = adjustment?.agreedQuantities || (data?.items || []).map(item => ({
+    variantId: String(item.variantId?._id || item.variantId),
+    originalQuantity: Number(item.quantity || 0),
+    quantity: Math.max(0, Number(item.quantity || 0) - (shortage.find(row => String(row.variantId) === String(item.variantId?._id || item.variantId))?.missing || 0)),
+  }));
   const hasItems = agreedQuantities.some(row => row.quantity > 0);
   const canConfirm = customerConfirmed && agreementNote.trim() && hasItems &&
     (!sale || Number.isSafeInteger(adjustment?.adjustedTotalAmount));
@@ -85,7 +93,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
     const item = items.find(it => String(it.variantId?._id || it.variantId) === row.variantId);
     return item?.variantId?.sku || item?.sku || ('Biến thể ' + (index + 1));
   };
-  if (orderType === 'rental' && fulfillment?.approvedAt && !transfers.length && !waitingDecision && !error) return null;
+  if (orderType === 'rental' && fulfillment?.approvedAt && !allTransfers.length && !waitingDecision && !error) return null;
   // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
   const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
 
@@ -128,6 +136,14 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
       {dispatchNote && <div className="small fw-semibold mb-2">{dispatchNote}</div>}
       {error && <div role="alert" className="alert alert-danger py-2 small mb-2">{error}</div>}
       {notice && <div role="status" className="alert alert-success py-2 small mb-2">{notice}</div>}
+
+      {supplierQuantity > 0 && (
+        <div className="small fw-semibold mb-2">
+          {role === 'CUSTOMER'
+            ? 'Đang chờ nhập thêm hàng từ nhà cung cấp.'
+            : `Đang chờ hàng NCC: ${supplierQuantity} món (${supplierWaiting.map((row) => row.transferCode).join(', ')}).`}
+        </div>
+      )}
 
       {transfers.length > 0 && (
         <ul className="list-unstyled small mb-2">

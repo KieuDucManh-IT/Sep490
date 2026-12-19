@@ -1,7 +1,7 @@
 import React from 'react';
 import { StockDiscrepancyBadge } from '../../../components/StockDiscrepancyDetail';
-import { ItemCodeGroup } from '../../../components/warehouse';
-import { itemCodeOf, lineName } from './transferHelpers';
+import { ItemCodeGroup, VariantCell } from '../../../components/warehouse';
+import { itemCodeOf } from './transferHelpers';
 
 /**
  * Bảng các dòng hàng của một phiếu điều chuyển. Mỗi panel thay cột cần nhập liệu qua render prop.
@@ -25,7 +25,7 @@ export default function TransferLinesTable({
     </tr></thead>
     <tbody>{(transfer.items || []).map((line) => <tr key={line._id} className={rowClassName?.(line) || undefined}>
       <td>
-        {lineName(line)}
+        <VariantCell variant={line.variantId} />
         {line.itemIds?.length > 0 && <ItemCodeGroup label="Mã hàng đã xuất" items={line.itemIds} codeOf={itemCodeOf} />}
       </td>
       <td>{line.quantityRequested}</td>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   getRentalOrdersApi,
   getSaleOrdersApi,
@@ -42,8 +43,17 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalItems: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const urlOrderId = searchParams.get('orderId');
+  useEffect(() => {
+    if (urlOrderId) {
+      setSelectedOrderId(urlOrderId);
+      setIsModalOpen(true);
+    }
+  }, [urlOrderId]);
 
   // 1. Tải danh sách chi nhánh (Phân biệt Owner vs Branch Manager)
   useEffect(() => {
@@ -319,7 +329,13 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   const closeOrderDetail = useCallback(() => {
     setSelectedOrderId(null);
     setIsModalOpen(false);
-  }, []);
+    if (searchParams.has('orderId')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('orderId');
+      next.delete('code');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const refetch = useCallback(() => {
     fetchOrders();

@@ -67,7 +67,6 @@ import OwnerBranchesPage from './pages/owner/OwnerBranchesPage';
 import OwnerPricingPage from './pages/owner/OwnerPricingPage';
 import OwnerAnalyticsPage from './pages/owner/OwnerAnalyticsPage';
 import { OwnerPerformanceRoute } from './pages/owner/owner-performance-page';
-import OwnerDisputesPage from './pages/owner/OwnerDisputesPage';
 import OwnerPoliciesPage from './pages/owner/OwnerPoliciesPage';
 import OwnerRentalOrdersPage from './pages/owner/OwnerRentalOrdersPage';
 import OwnerSaleOrdersPage from './pages/owner/OwnerSaleOrdersPage';
@@ -373,14 +372,6 @@ function App() {
           element={<OwnerPerformanceRoute />}
         />
         <Route
-          path="/owner/disputes"
-          element={
-            <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER', 'ADMIN']}>
-              <OwnerDisputesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/owner/policies"
           element={
             <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}>
@@ -433,14 +424,6 @@ function App() {
           element={<Navigate to="/admin/accounts" replace />}
         />
         <Route
-          path="/admin/disputes"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <OwnerDisputesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/admin/analytics"
           element={
             <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -480,7 +463,6 @@ function App() {
 
         <Route path="/ops/shops" element={<Navigate to="/owner/branches" replace />} />
         <Route path="/ops/manage-shops" element={<Navigate to="/owner/branches" replace />} />
-        <Route path="/ops/disputes" element={<Navigate to="/owner/disputes" replace />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

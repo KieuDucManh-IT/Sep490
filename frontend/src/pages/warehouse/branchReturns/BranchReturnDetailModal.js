@@ -1,10 +1,9 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { PackageCheck } from 'lucide-react';
 import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
 import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
-import { ItemCodeGroup, StatusBadge } from '../../../components/warehouse';
-import { BRANCH_RETURN_STATUS_LABELS, ITEM_STATUS_LABELS, formatVariantName } from '../../../constants/warehouseLabels';
+import { ItemCodeGroup, StatusBadge, VariantCell } from '../../../components/warehouse';
+import { BRANCH_RETURN_STATUS_LABELS, ITEM_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import { idOf } from '../shared/slipHelpers';
 import { acceptedQuantity, splitNeedsService } from './branchReturnHelpers';
 import { PutawayCell, ReceiptCell } from './ReturnLineCells';
@@ -26,7 +25,7 @@ function LineName({ line }) {
   const { ready, needsService } = splitNeedsService(line);
   return (
     <td>
-      {formatVariantName(line.variantId)}
+      <VariantCell variant={line.variantId} />
       {ready.length > 0 && <ItemCodeGroup label="Mã hàng" items={ready} />}
       {needsService.length > 0 && <ItemCodeGroup label={ITEM_STATUS_LABELS.unavailable} items={needsService} />}
     </td>
@@ -104,7 +103,7 @@ function DetailActions({ transfer, role, busy, actions }) {
       )}
       {role.isStaff && status === 'shipped' && (
         <Button variant="dark" disabled={busy} onClick={actions.submitReceipt}>
-          <PackageCheck size={16} /> Gửi kết quả nhận hàng
+          Gửi kết quả nhận hàng
         </Button>
       )}
       {role.isManager && status === 'receipt_submitted' && (

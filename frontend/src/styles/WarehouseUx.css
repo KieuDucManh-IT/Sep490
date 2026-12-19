@@ -11,3 +11,60 @@
 .wm-relocation-form{display:flex;flex-direction:column;gap:14px}.wm-relocation-form>label,.wm-relocation-line>label{display:flex;min-width:0;flex-direction:column;gap:5px;color:#514a3b;font-size:12px;font-weight:600}.wm-relocation-form select,.wm-relocation-form input,.wm-relocation-form textarea{box-sizing:border-box;width:100%;min-height:40px;padding:8px 10px;border:1px solid #dcd8ce;border-radius:7px;background:#fff;color:#26231e;font:inherit;font-weight:400}.wm-relocation-lines{display:flex;flex-direction:column;gap:10px}.wm-relocation-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #e7e2d6;border-radius:9px;background:#fdfcf9}.wm-relocation-line>strong{grid-column:1/-1}.wm-relocation-form footer{display:flex;justify-content:flex-end;gap:8px}.wm-relocation-item-list{display:flex;min-width:180px;max-height:180px;flex-direction:column;gap:6px;overflow:auto}.wm-relocation-item-list label{display:flex;align-items:center;gap:6px}.wm-relocation-item-list small{color:#655528;font-weight:700}@media(max-width:760px){.wm-relocation-line{grid-template-columns:1fr}.wm-relocation-line>strong{grid-column:auto}}
 .wm-relocation-groups{display:flex;flex-direction:column;gap:12px}.wm-relocation-group{padding:13px;border:1px solid #e7e2d6;border-radius:9px;background:#fdfcf9}.wm-relocation-group-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.wm-relocation-places{display:flex;flex-direction:column;gap:8px;margin-top:10px}.wm-relocation-places>small{color:#675f50;font-weight:700}.wm-relocation-places>div{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px}.wm-relocation-places select,.wm-relocation-places input{min-width:0}@media(max-width:760px){.wm-relocation-places>div{grid-template-columns:minmax(0,1fr) 90px}.wm-relocation-places>div .danger{grid-column:1/-1;justify-self:start}}
 .wm-relocation-picker{display:none}.wm-relocation-group-header small{display:block;margin-top:4px;color:#736d61;font-size:11px;font-weight:400}.wm-inventory-picker-backdrop{z-index:1100}.wm-relocation-inventory-modal{width:min(1120px,96vw)}.wm-relocation-inventory-modal .wm-table-wrap{max-height:54vh;overflow:auto}
+
+
+/* TASK-036: chỉ áp dụng trong phân hệ kho (.wh-scope) và modal mở khi đang ở trang kho */
+
+/* A2: ô chỉ đọc / bị khóa tô xám */
+:is(.wh-scope, body:has(.wh-scope) .modal) :is(input:not([type=checkbox]):not([type=radio])[readonly], input:not([type=checkbox]):not([type=radio]):disabled, select:disabled, textarea:disabled, textarea[readonly]) {
+  background: #f2f1ee !important;
+  color: #6b6b6b !important;
+  border-color: #e2e0da !important;
+  cursor: not-allowed;
+  box-shadow: none !important;
+}
+
+/* A1: dấu * đỏ cho trường bắt buộc */
+/* Kiểu <label>Chữ<input required /></label>: chữ và dấu * cùng dòng, ô nhập xuống dòng dưới */
+:is(.wh-scope, body:has(.wh-scope) .modal) label:has(> :is(input:not([type=checkbox]):not([type=radio]), select, textarea)[required], > .wm-code-input > input[required]) {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 0;
+  row-gap: 7px;
+  align-content: start;
+}
+:is(.wh-scope, body:has(.wh-scope) .modal) label:has(> :is(input:not([type=checkbox]):not([type=radio]), select, textarea)[required], > .wm-code-input > input[required]) > * {
+  grid-column: 1 / -1;
+  order: 2;
+}
+:is(.wh-scope, body:has(.wh-scope) .modal) label:has(> :is(input:not([type=checkbox]):not([type=radio]), select, textarea)[required], > .wm-code-input > input[required])::after,
+:is(.wh-scope, body:has(.wh-scope) .modal) :has(> .form-label):has(> :is(.form-control, .form-select)[required]) > .form-label::after,
+:is(.wh-scope, body:has(.wh-scope) .modal) .wm-required::after {
+  content: "*";
+  order: 1;
+  margin-left: 3px;
+  color: #c62828;
+  font-weight: 700;
+}
+.wm-required-note { display: block; margin: 0 0 10px; color: #777; font-size: 12px; }
+
+/* A5: tên sản phẩm và mã */
+.wm-code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #5f5a50; user-select: all; }
+.wm-variant-cell { display: inline-flex; flex-direction: column; gap: 2px; }
+.wm-variant-cell > strong { font-weight: 600; color: #222; }
+.wm-variant-cell > small { color: #777; font-size: 11px; }
+
+/* A7.3: nhãn số món đã xếp lên kệ */
+.wm-allocated { display: inline-block; font-size: 13px; font-weight: 700; }
+.wm-allocated.is-full { color: #267341; }
+.wm-allocated.is-short { color: #b26a00; }
+.wm-allocated.is-over { color: #c62828; }
+
+/* A4: chuông thông báo trên sidebar kho, danh sách cố định bên phải sidebar để không bị cắt */
+.shop-branch-card .wh-sidebar-bell { margin-left: auto; flex-shrink: 0; }
+.shop-branch-card.collapsed { flex-wrap: wrap; justify-content: center; }
+.shop-branch-card.collapsed .wh-sidebar-bell { margin: 6px 0 0; }
+.wh-sidebar-bell .vestora-notif-btn { width: 32px; height: 32px; }
+.wh-sidebar-bell .vestora-notif-dropdown, .wh-sidebar-bell .vestora-notif-dropdown.align-left { position: fixed; top: 16px; left: 282px; right: auto; z-index: 1080; }
+.shop-sidebar.collapsed .wh-sidebar-bell .vestora-notif-dropdown { left: 90px; }
+.wm-modal-close { font-size: 22px; line-height: 1; }

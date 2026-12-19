@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
-import { RefreshCw } from 'lucide-react';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
 import usePagedList from '../shared/usePagedList';
 import SlipListToolbar, { statusOptionsFrom } from '../shared/SlipListToolbar';
@@ -88,7 +87,7 @@ export default function WarehouseAdjustmentPage() {
         description="Duyệt phiếu điều chỉnh sinh ra từ kiểm kê, sau đó áp dụng để cập nhật tồn kho."
         actions={(
           <Button variant="outline-secondary" onClick={list.reload} disabled={list.loading}>
-            <RefreshCw size={15} /> Làm mới
+            Làm mới
           </Button>
         )}
       />

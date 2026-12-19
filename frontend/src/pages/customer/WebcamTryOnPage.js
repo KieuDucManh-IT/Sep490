@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { createDecartClient, models } from "@decartai/sdk";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -8,6 +7,7 @@ import {
   Check,
   CircleAlert,
   Clock3,
+  Download,
   Film,
   Info,
   LoaderCircle,
@@ -22,14 +22,23 @@ import {
 
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-import apiClient, { API_BASE } from "../../services/api";
+import { API_BASE } from "../../services/api";
 import productService from "../../services/productService";
 import { selectionImages } from "../../services/cart/productSelection";
+import tryOnApi from "../../services/tryOnApi";
+import {
+  DECART_REALTIME_MODEL,
+  WEBCAM_PROVIDER_LABELS,
+  captureVideoFrameAsFile,
+  connectDecartWebcam,
+  connectIkawnWebcam,
+  requestWebcamTryOnSession,
+} from "../../services/webcamTryOnProviders";
 import useTryOnVideo from "../../hook/useTryOnVideo";
 import "../../styles/WebcamTryOnPage.css";
 
-const model = models.realtime("lucy-vton-3.6");
 const SESSION_SECONDS = 30;
+const DECART_HANDSHAKE_TIMEOUT_MS = 18_000;
 
 function dispose(session) {
   if (!session) return;
@@ -39,11 +48,12 @@ function dispose(session) {
 
   clearTimeout(session.timer);
   clearTimeout(session.startTimer);
+  clearTimeout(session.attemptTimer);
   clearInterval(session.countdown);
 
   session.camera?.getTracks().forEach((track) => track.stop());
   session.remote?.getTracks().forEach((track) => track.stop());
-  session.rt?.disconnect();
+  Promise.resolve(session.runtime?.disconnect?.()).catch(() => {});
 }
 
 function resolveImageUrl(rawImage) {
@@ -126,6 +136,9 @@ export default function WebcamTryOnPage() {
   const [cameraReady, setCameraReady] = useState(false);
   const [outputReady, setOutputReady] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(SESSION_SECONDS);
+  const [activeProvider, setActiveProvider] = useState(null);
+  const [snapshotUrl, setSnapshotUrl] = useState("");
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
 
   const video = useTryOnVideo(productId);
   const { startRecording, finishRecording, resetRecording } = video;
@@ -164,6 +177,9 @@ export default function WebcamTryOnPage() {
     setOutputReady(false);
     setHasError(false);
     setSecondsLeft(SESSION_SECONDS);
+    setActiveProvider(null);
+    setSnapshotUrl("");
+    setSnapshotBusy(false);
 
     setMessage(
       productId
@@ -233,10 +249,15 @@ export default function WebcamTryOnPage() {
     ? `/product/${encodeURIComponent(productId)}`
     : "/catalog";
 
-  const busy = phase !== "idle";
+  const busy = phase !== "idle" || snapshotBusy;
   const productReady = !loading && Boolean(imageUrl) && !imageFailed;
   const canStart = productReady && !busy && !video.busy;
-  const canSave = !busy && video.canSave;
+  const canSave = phase === "idle" && !snapshotBusy && video.canSave;
+  const canCaptureSnapshot =
+    productReady &&
+    !snapshotBusy &&
+    !video.busy &&
+    (phase === "idle" || phase === "snapshot" || (phase === "live" && cameraReady));
 
   const saving = video.status === "uploading";
   const finishing = video.status === "finishing";
@@ -251,6 +272,9 @@ export default function WebcamTryOnPage() {
     setOutputReady(false);
     setSecondsLeft(SESSION_SECONDS);
     setHasError(error);
+    if (error) {
+      setActiveProvider(null);
+    }
     setMessage(text);
   }
 
@@ -258,10 +282,17 @@ export default function WebcamTryOnPage() {
     if (sessionRef.current || !canStart) return;
 
     resetRecording();
+    setSnapshotUrl("");
+    setActiveProvider(null);
 
     const session = {
       abort: new AbortController(),
       cancelled: false,
+      streamReceived: false,
+      failoverAttempted: false,
+      fallbackAvailable: false,
+      provider: null,
+      runtime: null,
     };
 
     sessionRef.current = session;
@@ -289,6 +320,35 @@ export default function WebcamTryOnPage() {
       });
     };
 
+    const startLiveCountdown = () => {
+      if (!isCurrent() || session.timer) return;
+
+      const endsAt = Date.now() + SESSION_SECONDS * 1000;
+      session.timer = setTimeout(() => {
+        finish(
+          "Đã hết phiên thử 30 giây. Bạn có thể lưu video vừa ghi."
+        );
+      }, SESSION_SECONDS * 1000);
+
+      session.countdown = setInterval(() => {
+        if (isCurrent()) {
+          setSecondsLeft(
+            Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+          );
+        }
+      }, 250);
+    };
+
+    const resetStartDeadline = (ms) => {
+      clearTimeout(session.startTimer);
+      session.startTimer = setTimeout(() => {
+        finish(
+          "Kết nối quá lâu. Camera đã được đóng; bạn có thể thử lại hoặc dùng chế độ chụp ảnh dự phòng.",
+          true
+        );
+      }, ms);
+    };
+
     setPhase("starting");
     setHasError(false);
     setCameraReady(false);
@@ -296,12 +356,7 @@ export default function WebcamTryOnPage() {
     setSecondsLeft(SESSION_SECONDS);
     setMessage("Đang chuẩn bị phiên thử đồ…");
 
-    session.startTimer = setTimeout(() => {
-      finish(
-        "Kết nối quá lâu. Camera đã được đóng; bạn có thể thử lại.",
-        true
-      );
-    }, 60_000);
+    resetStartDeadline(60_000);
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -340,9 +395,9 @@ export default function WebcamTryOnPage() {
         audio: false,
         video: {
           facingMode: "user",
-          width: model.width,
-          height: model.height,
-          frameRate: model.fps,
+          width: DECART_REALTIME_MODEL.width,
+          height: DECART_REALTIME_MODEL.height,
+          frameRate: DECART_REALTIME_MODEL.fps,
         },
       });
 
@@ -367,86 +422,201 @@ export default function WebcamTryOnPage() {
       attachStream(inputRef.current, session.camera);
       setMessage("Đang kết nối với phòng thử đồ AI…");
 
-      const token = await apiClient.post(
-        "/try-on/token",
-        {},
-        { signal: session.abort.signal }
-      );
+      const connectSessionResponse = async (sessionResponse) => {
+        if (!isCurrent()) return;
 
-      if (!isCurrent()) return;
+        session.provider = sessionResponse.provider;
+        session.fallbackAvailable = Boolean(sessionResponse.fallbackAvailable);
 
-      if (!token.apiKey) {
-        throw new Error("Backend không trả về token thử đồ.");
-      }
-
-      const client = createDecartClient({
-        apiKey: token.apiKey,
-      });
-
-      session.rt = await client.realtime.connect(session.camera, {
-        model,
-        retries: 0,
-        initialState: {
-          image: garment,
-          prompt: {
-            text:
-              "Dress the person in the garment shown in the reference image. " +
-              "Preserve the person's face and pose.",
-            enhance: false,
-          },
-        },
-        onRemoteStream: (stream) => {
+        const handleRemoteStream = (stream) => {
           if (!isCurrent()) {
             stream.getTracks().forEach((track) => track.stop());
             return;
           }
 
           session.remote = stream;
-          attachStream(outputRef.current, stream);
-        },
-      });
+          if (!session.streamReceived) {
+            session.streamReceived = true;
+            clearTimeout(session.startTimer);
+            clearTimeout(session.attemptTimer);
+            startLiveCountdown();
+          }
 
-      if (!isCurrent()) {
-        dispose(session);
-        return;
-      }
-
-      clearTimeout(session.startTimer);
-
-      session.rt.on("error", (error) => {
-        finish(`Lỗi thử đồ: ${error.message}`, true);
-      });
-
-      session.rt.on("sessionEnded", () => {
-        finish("Phiên thử đồ đã kết thúc.");
-      });
-
-      session.rt.on("connectionChange", (state) => {
-        if (state === "disconnected") {
-          finish("Kết nối thử đồ đã đóng.");
-        }
-      });
-
-      session.timer = setTimeout(() => {
-        finish(
-          "Đã hết phiên thử 30 giây. Bạn có thể lưu video vừa ghi."
-        );
-      }, SESSION_SECONDS * 1000);
-
-      const endsAt = Date.now() + SESSION_SECONDS * 1000;
-
-      session.countdown = setInterval(() => {
-        if (isCurrent()) {
-          setSecondsLeft(
-            Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+          setPhase("live");
+          setActiveProvider(session.provider);
+          setMessage(
+            session.provider === "ikawn"
+              ? "Đã chuyển sang dịch vụ dự phòng iKawn Mirror. Kết quả AI đang hiển thị ở khung bên phải."
+              : "Đã kết nối. Video AI sẽ xuất hiện ở khung bên phải."
           );
-        }
-      }, 250);
+          attachStream(outputRef.current, stream);
+        };
 
-      setPhase("live");
-      setMessage(
-        "Đã kết nối. Video AI sẽ xuất hiện ở khung bên phải."
-      );
+        const triggerBackup = async (reason) => {
+          if (
+            !isCurrent() ||
+            session.streamReceived ||
+            session.failoverAttempted ||
+            !session.fallbackAvailable ||
+            session.provider !== "decart"
+          ) {
+            return false;
+          }
+
+          session.failoverAttempted = true;
+          clearTimeout(session.attemptTimer);
+          setPhase("starting");
+          setActiveProvider(null);
+
+          const failedRuntime = session.runtime;
+          session.runtime = null;
+          Promise.resolve(failedRuntime?.disconnect?.()).catch(() => {});
+
+          setMessage(
+            `Decart đang gặp sự cố (${reason || "không phản hồi"}). Đang tự động chuyển sang dịch vụ dự phòng iKawn Mirror…`
+          );
+
+          try {
+            resetStartDeadline(50_000);
+            const backupSession = await requestWebcamTryOnSession({
+              provider: "ikawn",
+              excludeProviders: ["decart"],
+              capability: "tryon",
+              queue: true,
+              idempotencyKey: crypto.randomUUID(),
+              signal: session.abort.signal,
+            });
+
+            if (!isCurrent()) return true;
+            await connectSessionResponse(backupSession);
+            return true;
+          } catch (backupErr) {
+            if (isCurrent()) {
+              finish(
+                backupErr?.message ||
+                  "Cả Decart và dịch vụ dự phòng đều đang gián đoạn. Bạn có thể dùng chế độ chụp ảnh dự phòng bên dưới.",
+                true
+              );
+            }
+            return true;
+          }
+        };
+
+        if (sessionResponse.provider === "decart") {
+          if (session.fallbackAvailable) {
+            session.attemptTimer = setTimeout(() => {
+              triggerBackup("quá thời gian chờ luồng AI");
+            }, DECART_HANDSHAKE_TIMEOUT_MS);
+          }
+
+          try {
+            session.runtime = await connectDecartWebcam({
+              cameraStream: session.camera,
+              garmentBlob: garment,
+              sessionData: sessionResponse.session,
+              onRemoteStream: handleRemoteStream,
+              onError: (error) => {
+                if (!session.streamReceived && session.fallbackAvailable) {
+                  triggerBackup(error?.message || "lỗi kết nối");
+                } else {
+                  finish(`Lỗi thử đồ: ${error?.message || "Không xác định"}`, true);
+                }
+              },
+              onSessionEnded: () => {
+                if (!session.streamReceived && session.fallbackAvailable) {
+                  triggerBackup("phiên bị ngắt sớm");
+                } else {
+                  finish("Phiên thử đồ đã kết thúc.");
+                }
+              },
+              onDisconnected: () => {
+                if (!session.streamReceived && session.fallbackAvailable) {
+                  triggerBackup("mất kết nối");
+                } else {
+                  finish("Kết nối thử đồ đã đóng.");
+                }
+              },
+            });
+          } catch (decartErr) {
+            if (!isCurrent()) return;
+            const handled = await triggerBackup(decartErr?.message);
+            if (!handled) throw decartErr;
+            return;
+          }
+
+          if (!isCurrent()) {
+            dispose(session);
+            return;
+          }
+
+          if (!session.streamReceived) {
+            setPhase("live");
+            setActiveProvider("decart");
+            setMessage("Đã kết nối Decart AI. Đang chờ khung hình đầu tiên…");
+          }
+          return;
+        }
+
+        if (sessionResponse.provider === "ikawn") {
+          resetStartDeadline(50_000);
+          if (sessionResponse.fallbackUsed) {
+            setMessage(
+              "Decart đang tạm gián đoạn hoặc hết hạn mức. Đang kết nối qua dịch vụ dự phòng iKawn Mirror…"
+            );
+          }
+
+          session.runtime = await connectIkawnWebcam({
+            cameraStream: session.camera,
+            garmentBlob: garment,
+            initialSession: sessionResponse.session,
+            idempotencyKey: crypto.randomUUID(),
+            signal: session.abort.signal,
+            onRemoteStream: handleRemoteStream,
+            onStage: ({ stage }) => {
+              if (isCurrent() && !session.streamReceived && stage === "queued") {
+                setMessage(
+                  "Dịch vụ dự phòng iKawn Mirror đang chờ lượt trống, vui lòng giữ nguyên camera…"
+                );
+              }
+            },
+            onError: (error) => {
+              if (isCurrent()) {
+                finish(
+                  `Lỗi dịch vụ dự phòng iKawn Mirror: ${error?.message || "Không xác định"}`,
+                  true
+                );
+              }
+            },
+          });
+
+          if (!isCurrent()) {
+            dispose(session);
+            return;
+          }
+
+          if (!session.streamReceived) {
+            setPhase("live");
+            setActiveProvider("ikawn");
+            setMessage(
+              "Đã kết nối dịch vụ dự phòng iKawn Mirror. Video AI sẽ xuất hiện ở khung bên phải."
+            );
+          }
+          return;
+        }
+
+        throw new Error("Không tìm thấy dịch vụ thử đồ webcam phù hợp.");
+      };
+
+      const initialSession = await requestWebcamTryOnSession({
+        provider: "auto",
+        capability: "tryon",
+        queue: true,
+        idempotencyKey: crypto.randomUUID(),
+        signal: session.abort.signal,
+      });
+
+      if (!isCurrent()) return;
+      await connectSessionResponse(initialSession);
     } catch (error) {
       if (!isCurrent()) {
         dispose(session);
@@ -464,30 +634,148 @@ export default function WebcamTryOnPage() {
 
       finish(
         cameraErrors[error.name] ||
-        error.message ||
-        "Không thể bắt đầu thử đồ. Vui lòng thử lại.",
+          error.message ||
+          "Không thể bắt đầu thử đồ. Vui lòng thử lại hoặc dùng chế độ chụp ảnh dự phòng.",
         true
       );
     }
   }
 
+  async function handleSnapshotFallback() {
+    if (!canCaptureSnapshot) return;
+
+    // Nếu chưa mở camera thì mở camera ở chế độ chụp ảnh dự phòng để người dùng canh khung hình.
+    if (phase === "idle") {
+      resetRecording();
+      setSnapshotUrl("");
+      setActiveProvider(null);
+      setHasError(false);
+
+      const session = {
+        abort: new AbortController(),
+        cancelled: false,
+      };
+      sessionRef.current = session;
+      const isCurrent = () => sessionRef.current === session && !session.cancelled;
+
+      setPhase("snapshot");
+      setCameraReady(false);
+      setOutputReady(false);
+      setMessage("Đang mở camera cho chế độ chụp ảnh dự phòng…");
+
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Hãy mở bằng localhost hoặc HTTPS để sử dụng camera.");
+        }
+
+        session.camera = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: "user",
+            width: DECART_REALTIME_MODEL.width,
+            height: DECART_REALTIME_MODEL.height,
+          },
+        });
+
+        if (!isCurrent()) {
+          dispose(session);
+          return;
+        }
+
+        if (inputRef.current) {
+          inputRef.current.srcObject = session.camera;
+          await inputRef.current.play().catch(() => {});
+        }
+        setMessage("Camera đã sẵn sàng. Bấm Chụp & Thử AI ngay khi bạn đã vào khung hình.");
+      } catch (err) {
+        if (isCurrent()) {
+          stop(
+            err?.message || "Không mở được camera để chụp ảnh dự phòng.",
+            true
+          );
+        }
+      }
+      return;
+    }
+
+    // Khi camera đang mở (live hoặc snapshot): chụp 1 khung hình rồi gọi Replicate Photo VTO.
+    try {
+      const capturedFile = await captureVideoFrameAsFile(inputRef.current);
+      clearSession();
+      setPhase("idle");
+      setCameraReady(false);
+      setOutputReady(false);
+      setSecondsLeft(SESSION_SECONDS);
+      setHasError(false);
+      setSnapshotBusy(true);
+      setActiveProvider("photo");
+      setMessage("Đang ghép trang phục lên khung hình vừa chụp bằng AI dự phòng…");
+
+      const formData = new FormData();
+      formData.append("photo", capturedFile);
+      if (productId) formData.append("productId", productId);
+      if (imageUrl) formData.append("garmentImageUrl", imageUrl);
+      formData.append("garmentDescription", productName);
+      if (selectedColor) {
+        formData.append("color", selectedColor);
+        formData.append("selectedColor", selectedColor);
+      }
+
+      const response = await tryOnApi.generate(formData);
+      const resultUrl = response?.data?.resultImageUrl || response?.resultImageUrl;
+
+      if (!resultUrl) {
+        throw new Error(response?.message || "Không nhận được ảnh kết quả từ AI.");
+      }
+
+      setSnapshotUrl(resultUrl);
+      setHasError(false);
+      setMessage("Ghép đồ từ ảnh chụp camera thành công. Bạn có thể tải ảnh kết quả.");
+    } catch (err) {
+      setHasError(true);
+      setMessage(
+        err?.message || "Không xử lý được ảnh chụp dự phòng. Vui lòng thử lại."
+      );
+    } finally {
+      setSnapshotBusy(false);
+    }
+  }
+
+  function handleDownloadSnapshot() {
+    if (!snapshotUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = snapshotUrl;
+    anchor.download = `vestora-webcam-tryon-${Date.now()}.jpg`;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+
   const statusTitle = hasError
     ? "Phiên thử gặp sự cố"
-    : phase === "starting"
-      ? "Đang chuẩn bị phiên thử"
-      : phase === "live"
-        ? "Phiên thử đang diễn ra"
-        : loading
-          ? "Đang tải trang phục"
-          : productReady
-            ? "Phòng thử đã sẵn sàng"
-            : "Chọn trang phục để tiếp tục";
+    : snapshotBusy
+      ? "Đang xử lý ảnh chụp dự phòng"
+      : phase === "starting"
+        ? "Đang chuẩn bị phiên thử"
+        : phase === "snapshot"
+          ? "Chế độ chụp ảnh dự phòng"
+          : phase === "live"
+            ? "Phiên thử đang diễn ra"
+            : snapshotUrl
+              ? "Đã hoàn thành thử đồ dự phòng"
+              : loading
+                ? "Đang tải trang phục"
+                : productReady
+                  ? "Phòng thử đã sẵn sàng"
+                  : "Chọn trang phục để tiếp tục";
 
   const StatusIcon = hasError
     ? CircleAlert
-    : phase === "starting" || loading
+    : phase === "starting" || loading || snapshotBusy
       ? LoaderCircle
-      : phase === "live"
+      : phase === "live" || snapshotUrl
         ? Sparkles
         : Info;
 
@@ -718,7 +1006,7 @@ export default function WebcamTryOnPage() {
                 </div>
 
                 <div
-                  className={`vto-video-stage${outputReady ? " vto-video-stage--playing" : ""
+                  className={`vto-video-stage${outputReady || snapshotUrl ? " vto-video-stage--playing" : ""
                     }`}
                 >
                   <video
@@ -742,7 +1030,14 @@ export default function WebcamTryOnPage() {
                     }}
                   />
 
-                  {!outputReady && (
+                  {!outputReady && snapshotUrl && (
+                    <img
+                      src={snapshotUrl}
+                      alt={`Kết quả thử ${productName} từ ảnh chụp camera`}
+                    />
+                  )}
+
+                  {!outputReady && !snapshotUrl && (
                     <div className="vto-empty-state">
                       <div className="vto-empty-icon vto-empty-icon--ai">
                         {busy ? (
@@ -762,14 +1057,18 @@ export default function WebcamTryOnPage() {
                       </div>
 
                       <h4>
-                        {busy
-                          ? "Đang chuẩn bị diện mạo mới…"
-                          : "Một phiên bản mới của bạn"}
+                        {snapshotBusy
+                          ? "Đang ghép ảnh chụp dự phòng…"
+                          : busy
+                            ? "Đang chuẩn bị diện mạo mới…"
+                            : "Một phiên bản mới của bạn"}
                       </h4>
                       <p>
-                        {busy
-                          ? "Video sẽ xuất hiện khi AI trả kết quả."
-                          : "Trang phục đã chọn sẽ được thử lên bạn tại đây."}
+                        {snapshotBusy
+                          ? "Hệ thống đang xử lý khung hình vừa chụp bằng AI."
+                          : busy
+                            ? "Video sẽ xuất hiện khi AI trả kết quả."
+                            : "Trang phục đã chọn sẽ được thử lên bạn tại đây."}
                       </p>
                       <span className="vto-ai-caption">
                         VESTORA · VIRTUAL TRY-ON
@@ -777,10 +1076,12 @@ export default function WebcamTryOnPage() {
                     </div>
                   )}
 
-                  {outputReady && (
+                  {(outputReady || snapshotUrl) && (
                     <span className="vto-video-badge">
                       <Sparkles size={12} aria-hidden="true" />
-                      Kết quả AI
+                      {activeProvider
+                        ? `Kết quả AI · ${WEBCAM_PROVIDER_LABELS[activeProvider] || activeProvider}`
+                        : "Kết quả AI"}
                     </span>
                   )}
                 </div>
@@ -819,7 +1120,7 @@ export default function WebcamTryOnPage() {
                     type="button"
                     className="vto-button vto-button--secondary"
                     onClick={() => stop()}
-                    disabled={!busy}
+                    disabled={phase === "idle"}
                   >
                     <Square size={14} aria-hidden="true" />
                     Dừng
@@ -844,6 +1145,41 @@ export default function WebcamTryOnPage() {
                     )}
                     {saveLabel}
                   </button>
+
+                  {(hasError || phase === "snapshot" || snapshotBusy) && (
+                    <button
+                      type="button"
+                      className="vto-button vto-button--secondary"
+                      onClick={handleSnapshotFallback}
+                      disabled={!canCaptureSnapshot}
+                    >
+                      {snapshotBusy ? (
+                        <LoaderCircle
+                          className="vto-spin"
+                          size={16}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Camera size={16} aria-hidden="true" />
+                      )}
+                      {phase === "snapshot"
+                        ? "Chụp & Thử AI ngay"
+                        : snapshotBusy
+                          ? "Đang ghép ảnh…"
+                          : "Chụp ảnh dự phòng"}
+                    </button>
+                  )}
+
+                  {snapshotUrl && !outputReady && (
+                    <button
+                      type="button"
+                      className="vto-button vto-button--secondary"
+                      onClick={handleDownloadSnapshot}
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      Tải ảnh kết quả
+                    </button>
+                  )}
                 </div>
 
                 <div className="vto-time">
@@ -869,7 +1205,7 @@ export default function WebcamTryOnPage() {
               >
                 <StatusIcon
                   className={
-                    phase === "starting" || loading ? "vto-spin" : ""
+                    phase === "starting" || loading || snapshotBusy ? "vto-spin" : ""
                   }
                   size={19}
                   aria-hidden="true"
@@ -878,7 +1214,7 @@ export default function WebcamTryOnPage() {
                   <strong>{statusTitle}</strong>
                   <p>
                     {phase === "live" && outputReady
-                      ? "Kết quả AI đang hiển thị. Bấm Dừng khi bạn muốn kết thúc."
+                      ? `Kết quả AI đang hiển thị${activeProvider ? ` (${WEBCAM_PROVIDER_LABELS[activeProvider] || activeProvider})` : ""}. Bấm Dừng khi bạn muốn kết thúc.`
                       : message}
                   </p>
                 </div>
@@ -905,10 +1241,11 @@ export default function WebcamTryOnPage() {
                 <Info size={15} aria-hidden="true" />
                 <span>
                   Khi bấm bắt đầu, video camera và ảnh trang phục được
-                  gửi tới Decart để xử lý AI. Video kết quả được ghi tạm
-                  trong trình duyệt và chỉ tải lên Cloudinary khi bạn
-                  bấm Lưu video. Kết quả chỉ tham khảo ngoại hình,
-                  không xác nhận độ vừa vặn.
+                  gửi tới dịch vụ thử đồ AI (ưu tiên Decart AI và tự động
+                  chuyển sang dịch vụ dự phòng iKawn Mirror nếu gặp sự cố
+                  hoặc hết hạn mức). Video kết quả được ghi tạm trong trình
+                  duyệt và chỉ tải lên Cloudinary khi bạn bấm Lưu video. Kết
+                  quả chỉ tham khảo ngoại hình, không xác nhận độ vừa vặn.
                 </span>
               </p>
             </div>

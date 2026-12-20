@@ -396,11 +396,14 @@ export const saveShipmentRecord = async ({
   session = null,
 }) => {
   const canonicalTrackingCode = ghnRes.order_code;
+  const isFallbackSimulated = Boolean(ghnRes?.isSimulated ?? ghnRes?.isMock);
   const initialHistory = [
     {
       status: 'preparing',
       ghnStatus: 'ready_to_pick',
-      description: initialDescription,
+      description: isFallbackSimulated
+        ? `${initialDescription} (chế độ dự phòng do GHN tạm gián đoạn)`
+        : initialDescription,
       timestamp: new Date(),
     },
   ];
@@ -440,6 +443,7 @@ export const saveShipmentRecord = async ({
     statusHistory: initialHistory,
     items: Array.isArray(items) ? items : [],
     note,
+    isSimulated: isFallbackSimulated,
     createdBy: user._id,
     lastSyncedAt: new Date(),
   };

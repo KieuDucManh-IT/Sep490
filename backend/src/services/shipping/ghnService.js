@@ -388,9 +388,6 @@ const mapGhnErrorByTable = (err, rules) => {
   const code = String(err.data?.code_message || '').toUpperCase();
   const matched = rules.find((entry) => entry.match(msg, code, rawMsg));
   if (!matched) return err;
-  if (matched.code === 'GHN_TIMEOUT' || matched.code === 'GHN_UPSTREAM_ERROR') {
-    console.error('[GHN API Normalized Error]', err.statusCode || err.status, rawMsg);
-  }
   const rawStatus = Number(err.statusCode || err.status);
   const resolvedStatus = matched.status ?? (rawStatus >= 400 ? rawStatus : matched.fallbackStatus);
   return Object.assign(new Error(matched.message), {
@@ -548,9 +545,6 @@ export const calculateShippingFee = async ({
       const expectedDate = new Date();
       expectedDate.setDate(expectedDate.getDate() + 2);
       const fallbackFee = estimateDemoFallbackFee(weight);
-      console.warn(
-        `[GHN Demo Fallback][fee] GHN tạm gián đoạn (${mappedErr?.code || mappedErr?.message}); dùng cước ước tính ${fallbackFee} VND.`
-      );
       return {
         total_fee: fallbackFee,
         service_fee: fallbackFee,
@@ -937,9 +931,6 @@ export const createGHNOrder = async (orderPayload) => {
             return_ward_code: fallbackReturn.wardCode,
           });
 
-          console.warn(
-            `[GHN v3->v2 Fallback] ${err.data?.code_message || 'WARD_INVALID'} | "${fromWardName || fromWardCode}" -> (${v2From.districtId}/${v2From.wardCode}), "${toWardName || toWardCode}" -> (${v2To.districtId}/${v2To.wardCode})`
-          );
           res = await ghnRequest('/shiip/public-api/v2/shipping-order/create', {
             method: 'POST',
             shopId: shopId ? Number(shopId) : undefined,
@@ -953,7 +944,6 @@ export const createGHNOrder = async (orderPayload) => {
         if (fallbackErr === err || fallbackErr?.code === 'SEND_WARD_IS_INVALID' || fallbackErr?.code === 'RECEIVE_WARD_IS_INVALID') {
           finalErr = mapGhnCreateError(fallbackErr);
         } else {
-          console.error('[GHN v3->v2 Fallback Failed]', fallbackErr?.message || fallbackErr);
           const mappedFallback = mapGhnCreateError(fallbackErr);
           finalErr = isGhnServerDownError(mappedFallback)
             ? mappedFallback
@@ -966,11 +956,7 @@ export const createGHNOrder = async (orderPayload) => {
 
     if (!res && finalErr) {
       if (isDemoFallbackAllowed() && isGhnServerDownError(finalErr)) {
-        const demoRes = buildDemoFallbackOrder(weight);
-        console.warn(
-          `[GHN Demo Fallback][create] GHN tạm gián đoạn (${finalErr?.code || finalErr?.message}); tạo vận đơn dự phòng ${demoRes.order_code}.`
-        );
-        return demoRes;
+        return buildDemoFallbackOrder(weight);
       }
       throw finalErr;
     }

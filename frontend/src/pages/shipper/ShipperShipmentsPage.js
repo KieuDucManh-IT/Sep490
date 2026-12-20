@@ -386,16 +386,6 @@ export default function ShipperShipmentsPage() {
                         <span className="shipper-pill">
                           {shipment.shipmentType === 'return' ? 'Thu hồi' : 'Giao đi'} • {shipment.orderType === 'rental' ? 'Đơn thuê' : 'Đơn mua'}
                         </span>
-                        <span
-                          className="shipper-pill"
-                          style={{
-                            background: shipment.isSimulated ? '#f5f3ff' : '#eff6ff',
-                            color: shipment.isSimulated ? '#6d28d9' : '#1d4ed8',
-                            borderColor: shipment.isSimulated ? '#ddd6fe' : '#bfdbfe',
-                          }}
-                        >
-                          {shipment.isSimulated ? 'Nội bộ' : 'GHN'}
-                        </span>
                       </div>
                       <div style={{ fontSize: 13, color: '#475569', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
                         Mã đơn: <strong>{shipment.orderCode || shipment.orderId}</strong>

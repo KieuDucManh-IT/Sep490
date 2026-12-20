@@ -401,9 +401,7 @@ export const saveShipmentRecord = async ({
     {
       status: 'preparing',
       ghnStatus: 'ready_to_pick',
-      description: isFallbackSimulated
-        ? `${initialDescription} (chế độ dự phòng do GHN tạm gián đoạn)`
-        : initialDescription,
+      description: initialDescription,
       timestamp: new Date(),
     },
   ];
@@ -710,6 +708,7 @@ export const stripTechnicalMarkers = (text) =>
     .replace(/\s*\(Đang giao hàng\)/gi, '')
     .replace(/\s*\(Có ảnh xác nhận\)/gi, '')
     .replace(/\s*\(Sandbox\)/gi, '')
+    .replace(/\s*\(chế độ dự phòng do GHN tạm gián đoạn\)/gi, '')
     .replace(/\s*\(mô phỏng\)/gi, '')
     .replace(/Cập nhật thủ công:\s*/gi, '')
     .replace(/trên Shop ID \d+/gi, 'tại cửa hàng')

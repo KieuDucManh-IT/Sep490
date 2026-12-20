@@ -99,7 +99,13 @@ export const ghnRequest = async (endpoint, { method = 'GET', data, params, heade
     const httpStatus = res.ok ? (ghnCode >= 400 && ghnCode <= 599 ? ghnCode : 400) : res.status;
 
     if (httpStatus === 401 || httpStatus === 403 || httpStatus >= 500) {
-      console.error('[GHN Upstream Error]', httpStatus, responseData?.code_message || responseData?.message || '');
+      const suppressServerLog =
+        httpStatus >= 500 &&
+        process.env.NODE_ENV !== 'production' &&
+        String(process.env.GHN_FALLBACK_MOCK || '').trim().toLowerCase() === 'true';
+      if (!suppressServerLog) {
+        console.error('[GHN Upstream Error]', httpStatus, responseData?.code_message || responseData?.message || '');
+      }
       const upstreamError = new Error('Cổng vận chuyển GHN đang gặp sự cố xác thực hoặc kết nối, vui lòng thử lại sau.');
       upstreamError.status = 502;
       upstreamError.statusCode = 502;

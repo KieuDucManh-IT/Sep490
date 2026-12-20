@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { ghnRequest, ghnConfig } from './ghnConfig.js';
 import { mapGhnStatus } from './ghnStatusMapper.js';
 import { appError as fail } from '../warehouse/shared/errors.js';
@@ -403,6 +404,63 @@ const mapGhnErrorByTable = (err, rules) => {
 export const mapGhnFeeError = (err) => mapGhnErrorByTable(err, GHN_FEE_ERRORS);
 export const mapGhnCreateError = (err) => mapGhnErrorByTable(err, GHN_CREATE_ERRORS);
 
+const NETWORK_ERROR_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_SOCKET',
+]);
+
+const isDemoFallbackAllowed = () =>
+  process.env.NODE_ENV !== 'production' &&
+  String(process.env.GHN_FALLBACK_MOCK || '').trim().toLowerCase() === 'true';
+
+const isNetworkFailure = (err) => {
+  const msg = String(err?.message || '').toLowerCase();
+  const causeCode = String(err?.cause?.code || err?.code || '').toUpperCase();
+  return (
+    NETWORK_ERROR_CODES.has(causeCode) ||
+    msg.includes('fetch failed') ||
+    msg.includes('networkerror') ||
+    msg.includes('socket hang up')
+  );
+};
+
+const isGhnServerDownError = (err) => {
+  if (!err) return false;
+  // Không che lỗi xác thực (401/403) do sai token/cấu hình.
+  if (err.upstreamStatus === 401 || err.upstreamStatus === 403) return false;
+  if (err.code === 'GHN_TIMEOUT') return true;
+  if (err.code === 'GHN_UPSTREAM_ERROR') {
+    const up = Number(err.upstreamStatus);
+    return !up || up >= 500;
+  }
+  const status = Number(err.statusCode ?? err.status);
+  if (Number.isFinite(status) && status >= 500) return true;
+  return !status && isNetworkFailure(err);
+};
+
+const estimateDemoFallbackFee = (weight) =>
+  Math.max(42900, Math.ceil(Math.max(1, Number(weight) || 500) / 1000) * 42900);
+
+const buildDemoFallbackOrder = (weight) => {
+  const expectedDate = new Date();
+  expectedDate.setDate(expectedDate.getDate() + 2);
+  return {
+    order_code: `GHN-SIM-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    total_fee: estimateDemoFallbackFee(weight),
+    expected_delivery_time: expectedDate,
+    isMock: true,
+    isSimulated: true,
+  };
+};
+
 /**
  * [UC-53] Tính cước phí vận chuyển thực tế qua GHN API (Endpoint: v2/shipping-order/fee).
  * Gọi từ: shipmentService.calculateOrderShippingFee (`POST /api/shipping/calculate-fee`).
@@ -485,7 +543,23 @@ export const calculateShippingFee = async ({
       timeoutMs: 15000,
     });
   } catch (err) {
-    throw mapGhnFeeError(err);
+    const mappedErr = mapGhnFeeError(err);
+    if (isDemoFallbackAllowed() && isGhnServerDownError(mappedErr)) {
+      const expectedDate = new Date();
+      expectedDate.setDate(expectedDate.getDate() + 2);
+      const fallbackFee = estimateDemoFallbackFee(weight);
+      console.warn(
+        `[GHN Demo Fallback][fee] GHN tạm gián đoạn (${mappedErr?.code || mappedErr?.message}); dùng cước ước tính ${fallbackFee} VND.`
+      );
+      return {
+        total_fee: fallbackFee,
+        service_fee: fallbackFee,
+        insurance_fee: 0,
+        expected_delivery_time: expectedDate,
+        isMock: true,
+      };
+    }
+    throw mappedErr;
   }
 
   if (res?.code === 200 && res.data) {
@@ -830,6 +904,7 @@ export const createGHNOrder = async (orderPayload) => {
       timeoutMs: 40000,
     });
   } catch (err) {
+    let finalErr;
     // GHN Sandbox có thể lỗi tra cứu v3 (SEND_WARD_IS_INVALID / RECEIVE_WARD_IS_INVALID) trong khi v2 vẫn chạy bình thường.
     // Chỉ retry sang v2 khi GHN trả 400 (chưa tạo đơn) để không bao giờ sinh trùng vận đơn.
     if ((useNewFromAddress || useNewToAddress) && isV3WardInvalidError(err)) {
@@ -872,17 +947,32 @@ export const createGHNOrder = async (orderPayload) => {
             timeoutMs: 40000,
           });
         } else {
-          throw mapGhnCreateError(err);
+          finalErr = mapGhnCreateError(err);
         }
       } catch (fallbackErr) {
         if (fallbackErr === err || fallbackErr?.code === 'SEND_WARD_IS_INVALID' || fallbackErr?.code === 'RECEIVE_WARD_IS_INVALID') {
-          throw mapGhnCreateError(fallbackErr);
+          finalErr = mapGhnCreateError(fallbackErr);
+        } else {
+          console.error('[GHN v3->v2 Fallback Failed]', fallbackErr?.message || fallbackErr);
+          const mappedFallback = mapGhnCreateError(fallbackErr);
+          finalErr = isGhnServerDownError(mappedFallback)
+            ? mappedFallback
+            : mapGhnCreateError(fallbackErr?.statusCode ? fallbackErr : err);
         }
-        console.error('[GHN v3->v2 Fallback Failed]', fallbackErr?.message || fallbackErr);
-        throw mapGhnCreateError(fallbackErr?.statusCode ? fallbackErr : err);
       }
     } else {
-      throw mapGhnCreateError(err);
+      finalErr = mapGhnCreateError(err);
+    }
+
+    if (!res && finalErr) {
+      if (isDemoFallbackAllowed() && isGhnServerDownError(finalErr)) {
+        const demoRes = buildDemoFallbackOrder(weight);
+        console.warn(
+          `[GHN Demo Fallback][create] GHN tạm gián đoạn (${finalErr?.code || finalErr?.message}); tạo vận đơn dự phòng ${demoRes.order_code}.`
+        );
+        return demoRes;
+      }
+      throw finalErr;
     }
   }
 

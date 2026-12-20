@@ -88,7 +88,7 @@ const createGhnOrderWithTimeoutTracking = async ({ OrderModel, orderId, payload 
  * Bước tiếp theo: nếu GHN báo quá tải ("too many"/"processing") thì đợi 1.2s rồi thử hủy lại một lần nữa; nếu vẫn lỗi thì ghi log cảnh báo vận đơn mồ côi.
  */
 const rollbackGhnOrder = async (orderCode, shopId) => {
-  if (!orderCode) return true;
+  if (!orderCode || /^GHN-SIM-/i.test(String(orderCode).trim())) return true;
   try {
     await ghnService.cancelGHNOrder(orderCode, shopId);
     return true;
@@ -1239,7 +1239,11 @@ export const processGHNWebhook = async (payload = {}, secretKey = '', options = 
     return { success: false, message: 'Không tìm thấy vận đơn để cập nhật' };
   }
 
-  if (shipment.isSimulated) {
+  const isSimulatedDemoFallback =
+    options.skipVerifyBack === true &&
+    shipment.isSimulated &&
+    /^GHN-SIM-/i.test(String(shipment.trackingCode || ''));
+  if (shipment.isSimulated && !isSimulatedDemoFallback) {
     throw fail(
       'Vận đơn mô phỏng trả hàng phải được cập nhật trong cửa sổ trả hàng.',
       409

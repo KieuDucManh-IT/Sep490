@@ -30,6 +30,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductReviewModal from '../../components/customer/ProductReviewModal';
+import { getMyOrderReviews } from '../../services/reviewApi';
 import '../../styles/RentalOrdersHistory.css';
 
 const RENTAL_TABS = [
@@ -80,6 +81,36 @@ function getOrderSmartStatus(order, type = 'rental') {
     chipClass: displayed.chipClass,
     warning: warning?.text,
   };
+}
+
+function extractOrderItemProductId(item) {
+  if (!item) return '';
+  return String(
+    item.productId?._id ||
+    (typeof item.productId === 'string' ? item.productId : null) ||
+    item.variantId?.productId?._id ||
+    (typeof item.variantId?.productId === 'string' ? item.variantId?.productId : null) ||
+    (item._id && !item.variantId ? item._id : null) ||
+    item.variantId?._id ||
+    item._id ||
+    ''
+  );
+}
+
+function getUnreviewedOrderItems(order, orderReviews = []) {
+  const items = order?.items || order?.orderDetails || [];
+  const reviewedIds = new Set(
+    (orderReviews || []).map((r) => String(r.productId?._id || r.productId || ''))
+  );
+  const seenUnreviewedIds = new Set();
+  const result = [];
+  for (const it of items) {
+    const pid = extractOrderItemProductId(it);
+    if (!pid || reviewedIds.has(pid) || seenUnreviewedIds.has(pid)) continue;
+    seenUnreviewedIds.add(pid);
+    result.push(it);
+  }
+  return result;
 }
 
 function formatDate(dateStr) {
@@ -136,13 +167,33 @@ export default function RentalOrdersHistoryPage() {
   const [reviewOrderType, setReviewOrderType] = useState('rental');
   const [reviewInitialProduct, setReviewInitialProduct] = useState(null);
   const [reviewAllProducts, setReviewAllProducts] = useState([]);
+  const [orderReviewsMap, setOrderReviewsMap] = useState({});
+
+  const fetchMyReviews = useCallback(async () => {
+    try {
+      const res = await getMyOrderReviews();
+      const list = Array.isArray(res?.data) ? res.data : [];
+      const grouped = {};
+      for (const rev of list) {
+        const oid = String(rev.orderId || '');
+        if (!oid) continue;
+        if (!grouped[oid]) grouped[oid] = [];
+        grouped[oid].push(rev);
+      }
+      setOrderReviewsMap(grouped);
+    } catch {
+      // Giữ nguyên state hiện tại nếu lỗi mạng
+    }
+  }, []);
 
   const openReviewModal = (order, orderType, specificProduct = null) => {
+    const existingReviews = orderReviewsMap[String(order._id)] || [];
+    const unreviewedItems = getUnreviewedOrderItems(order, existingReviews);
+    if (unreviewedItems.length === 0) return;
     setReviewOrder(order);
     setReviewOrderType(orderType);
-    const items = order.items || order.orderDetails || [];
-    setReviewAllProducts(items);
-    setReviewInitialProduct(specificProduct || (items.length > 0 ? items[0] : null));
+    setReviewAllProducts(unreviewedItems);
+    setReviewInitialProduct(specificProduct || unreviewedItems[0]);
   };
 
   // Đổi category tab
@@ -212,6 +263,10 @@ export default function RentalOrdersHistoryPage() {
       if (requestId === saleRequestId.current) setIsSaleLoading(false);
     }
   }, [activeSaleTab, salePage]);
+
+  useEffect(() => {
+    fetchMyReviews();
+  }, [fetchMyReviews]);
 
   useEffect(() => {
     if (category === 'rentals') {
@@ -525,33 +580,76 @@ export default function RentalOrdersHistoryPage() {
                           <ChevronRight size={15} />
                         </button>
 
-                        {/* UC-41: Đánh giá trang phục đơn thuê — chỉ khi đang trải nghiệm (renting) hoặc đã hoàn tất (returned) */}
-                        {['renting', 'returned', 'partially_returned'].includes(o.rentalStatus) && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openReviewModal(o, 'rental');
-                            }}
-                            style={{
-                              padding: '7px 12px',
-                              borderRadius: '7px',
-                              border: '1px solid #c59b27',
-                              background: '#fffdf5',
-                              color: '#b45309',
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                            title="Đánh giá chất lượng trang phục sau khi nhận hoặc trả đồ"
-                          >
-                            <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                            <span>Đánh giá</span>
-                          </button>
-                        )}
+                        {/* UC-41: Đánh giá trang phục đơn thuê — chỉ khi chưa đánh giá hết; đã đánh giá thì hiển thị kết quả */}
+                        {['renting', 'returned', 'partially_returned'].includes(o.rentalStatus) && (() => {
+                          const existingReviews = orderReviewsMap[String(o._id)] || [];
+                          const unreviewedItems = getUnreviewedOrderItems(o, existingReviews);
+                          if (existingReviews.length > 0 && unreviewedItems.length === 0) {
+                            const latestRev = existingReviews[0];
+                            return (
+                              <div
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedRentalOrder(o);
+                                }}
+                                style={{
+                                  padding: '6px 10px',
+                                  borderRadius: '7px',
+                                  border: '1px solid #fde68a',
+                                  background: '#fffbeb',
+                                  color: '#92400e',
+                                  fontSize: '11.5px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  maxWidth: '280px',
+                                  cursor: 'pointer',
+                                }}
+                                title="Bấm xem chi tiết đánh giá"
+                              >
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                                  {[1, 2, 3, 4, 5].map((s) => (
+                                    <Star
+                                      key={s}
+                                      size={11}
+                                      fill={latestRev.rating >= s ? '#f59e0b' : 'transparent'}
+                                      color="#f59e0b"
+                                    />
+                                  ))}
+                                </span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {latestRev.comment}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openReviewModal(o, 'rental');
+                              }}
+                              style={{
+                                padding: '7px 12px',
+                                borderRadius: '7px',
+                                border: '1px solid #c59b27',
+                                background: '#fffdf5',
+                                color: '#b45309',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                              title="Đánh giá chất lượng trang phục sau khi nhận hoặc trả đồ"
+                            >
+                              <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                              <span>Đánh giá</span>
+                            </button>
+                          );
+                        })()}
 
                         {/* UC-41: Nút khiếu nại — chỉ hiển thị khi đơn đang ở trạng thái renting */}
                         {o.rentalStatus === 'renting' && (
@@ -762,33 +860,76 @@ export default function RentalOrdersHistoryPage() {
                           <ChevronRight size={15} />
                         </button>
 
-                        {/* UC-41: Đánh giá sản phẩm đơn mua — chỉ sau khi đơn đã giao thành công (completed) */}
-                        {o.orderStatus === 'completed' && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openReviewModal(o, 'sale');
-                            }}
-                            style={{
-                              padding: '7px 12px',
-                              borderRadius: '7px',
-                              border: '1px solid #c59b27',
-                              background: '#fffdf5',
-                              color: '#b45309',
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                            title="Đánh giá sản phẩm sau khi nhận hàng thành công"
-                          >
-                            <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                            <span>Đánh giá</span>
-                          </button>
-                        )}
+                        {/* UC-41: Đánh giá sản phẩm đơn mua — chỉ khi chưa đánh giá hết; đã đánh giá thì hiển thị kết quả */}
+                        {o.orderStatus === 'completed' && (() => {
+                          const existingReviews = orderReviewsMap[String(o._id)] || [];
+                          const unreviewedItems = getUnreviewedOrderItems(o, existingReviews);
+                          if (existingReviews.length > 0 && unreviewedItems.length === 0) {
+                            const latestRev = existingReviews[0];
+                            return (
+                              <div
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedSaleOrder(o);
+                                }}
+                                style={{
+                                  padding: '6px 10px',
+                                  borderRadius: '7px',
+                                  border: '1px solid #fde68a',
+                                  background: '#fffbeb',
+                                  color: '#92400e',
+                                  fontSize: '11.5px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  maxWidth: '280px',
+                                  cursor: 'pointer',
+                                }}
+                                title="Bấm xem chi tiết đánh giá"
+                              >
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                                  {[1, 2, 3, 4, 5].map((s) => (
+                                    <Star
+                                      key={s}
+                                      size={11}
+                                      fill={latestRev.rating >= s ? '#f59e0b' : 'transparent'}
+                                      color="#f59e0b"
+                                    />
+                                  ))}
+                                </span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {latestRev.comment}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openReviewModal(o, 'sale');
+                              }}
+                              style={{
+                                padding: '7px 12px',
+                                borderRadius: '7px',
+                                border: '1px solid #c59b27',
+                                background: '#fffdf5',
+                                color: '#b45309',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                              title="Đánh giá sản phẩm sau khi nhận hàng thành công"
+                            >
+                              <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                              <span>Đánh giá</span>
+                            </button>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -828,7 +969,10 @@ export default function RentalOrdersHistoryPage() {
         }}
         order={selectedRentalOrder}
         orderType="rental"
-        onOrderUpdated={fetchRentalOrders}
+        onOrderUpdated={() => {
+          fetchMyReviews();
+          fetchRentalOrders();
+        }}
       />
 
       {/* Modal chi tiết đơn mua */}
@@ -847,7 +991,10 @@ export default function RentalOrdersHistoryPage() {
         }}
         order={selectedSaleOrder}
         orderType="sale"
-        onOrderUpdated={fetchSaleOrders}
+        onOrderUpdated={() => {
+          fetchMyReviews();
+          fetchSaleOrders();
+        }}
       />
 
       {/* UC-41: Modal gửi khiếu nại / báo cáo vấn đề đơn thuê (trong 24h) */}
@@ -968,6 +1115,7 @@ export default function RentalOrdersHistoryPage() {
           initialProduct={reviewInitialProduct}
           allProducts={reviewAllProducts}
           onSuccess={() => {
+            fetchMyReviews();
             if (reviewOrderType === 'rental') {
               fetchRentalOrders();
             } else {

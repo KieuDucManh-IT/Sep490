@@ -657,16 +657,16 @@ export async function generateTryOn({
   };
 }
 
-// export const SAMPLE_MODELS = [
-//   {
-//     id: 'female-s',
-//     label: 'Nữ - Size S (1m65, 48kg)',
-//     gender: 'female',
-//     size: 'S',
-//     imageUrl:
-//       'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80',
-//   },
-// ];
+export const SAMPLE_MODELS = [
+  {
+    id: 'female-s',
+    label: 'Nữ - Size S (1m65, 48kg)',
+    gender: 'female',
+    size: 'S',
+    imageUrl:
+      'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80',
+  },
+];
 
 const DEFAULT_GARMENT_FALLBACK =
   'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80';

@@ -396,6 +396,7 @@ export const saveShipmentRecord = async ({
   session = null,
 }) => {
   const canonicalTrackingCode = ghnRes.order_code;
+  const isFallbackSimulated = Boolean(ghnRes?.isSimulated ?? ghnRes?.isMock);
   const initialHistory = [
     {
       status: 'preparing',
@@ -440,6 +441,7 @@ export const saveShipmentRecord = async ({
     statusHistory: initialHistory,
     items: Array.isArray(items) ? items : [],
     note,
+    isSimulated: isFallbackSimulated,
     createdBy: user._id,
     lastSyncedAt: new Date(),
   };
@@ -706,6 +708,7 @@ export const stripTechnicalMarkers = (text) =>
     .replace(/\s*\(Đang giao hàng\)/gi, '')
     .replace(/\s*\(Có ảnh xác nhận\)/gi, '')
     .replace(/\s*\(Sandbox\)/gi, '')
+    .replace(/\s*\(chế độ dự phòng do GHN tạm gián đoạn\)/gi, '')
     .replace(/\s*\(mô phỏng\)/gi, '')
     .replace(/Cập nhật thủ công:\s*/gi, '')
     .replace(/trên Shop ID \d+/gi, 'tại cửa hàng')

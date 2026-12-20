@@ -246,7 +246,10 @@ export const simulateGhnShipmentTransition = async (user, payload = {}) => {
     assertParentOrderAllowsTransition(scopedOrder, target.orderType, target.shipmentType);
   }
 
-  if (target.isSimulated) {
+  const isDemoFallback = Boolean(
+    target.isSimulated && /^GHN-SIM-/i.test(String(target.trackingCode || ''))
+  );
+  if (target.isSimulated && !isDemoFallback) {
     throw fail('Vận đơn nội bộ này cần cập nhật qua luồng trả hàng nội bộ tương ứng.', 409);
   }
 

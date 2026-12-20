@@ -30,6 +30,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductReviewModal from './ProductReviewModal';
+import { getOrderReviews } from '../../services/reviewApi';
 import ConsolidationPanel from '../order/ConsolidationPanel';
 import RentalCancellationSummary from '../order/rental-cancellation-summary';
 import {
@@ -483,11 +484,31 @@ function TrackingTimeline({ statusHistory, onImageClick }) {
   );
 }
 
+const extractItemProductId = (item) => {
+  if (!item) return '';
+  return String(
+    item.productId?._id ||
+    (typeof item.productId === 'string' ? item.productId : null) ||
+    item.variantId?.productId?._id ||
+    (typeof item.variantId?.productId === 'string' ? item.variantId?.productId : null) ||
+    (item._id && !item.variantId ? item._id : null) ||
+    item.variantId?._id ||
+    item._id ||
+    ''
+  );
+};
+
 /** 7. Danh sách trang phục trong đơn */
-function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
+function OrderProductsList({ orderItems, order, isRental, orderReviews = [], onReviewItem }) {
   const isEligibleForReview = isRental
     ? ['renting', 'returned', 'partially_returned'].includes(order?.rentalStatus)
     : order?.orderStatus === 'completed';
+
+  const reviewByProductId = new Map(
+    (orderReviews || []).map((rev) => [String(rev.productId?._id || rev.productId || ''), rev])
+  );
+
+  const unreviewedItems = orderItems.filter((it) => !reviewByProductId.get(extractItemProductId(it)));
 
   return (
     <div
@@ -523,7 +544,7 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
           </span>
         </h4>
 
-        {isEligibleForReview && orderItems.length > 1 && onReviewItem && (
+        {isEligibleForReview && unreviewedItems.length > 1 && onReviewItem && (
           <button
             type="button"
             onClick={() => onReviewItem(null)}
@@ -542,7 +563,7 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
             }}
           >
             <Star size={12} fill="#f59e0b" color="#f59e0b" />
-            <span>Đánh giá tất cả ({orderItems.length} món)</span>
+            <span>Đánh giá tất cả ({unreviewedItems.length} món)</span>
           </button>
         )}
       </div>
@@ -572,77 +593,132 @@ function OrderProductsList({ orderItems, order, isRental, onReviewItem }) {
 
           const prodQty = item.quantity || 1;
           const totalLinePrice = item.lineTotal != null ? item.lineTotal : unitPrice * prodQty;
+          const existingReview = reviewByProductId.get(extractItemProductId(item));
 
           return (
             <div
               key={idx}
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
                 padding: '10px 14px',
                 background: '#FAF9F6',
                 borderRadius: '8px',
                 border: '1px solid #E5E0D8',
               }}
             >
-              <div>
-                <div
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#171717',
-                  }}
-                >
-                  {prodName}
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '11px',
-                    color: '#78716C',
-                    marginTop: '2px',
-                  }}
-                >
-                  Size: {prodSize} • Số lượng: {prodQty}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <strong
-                  style={{
-                    fontSize: '13px',
-                    color: '#96723D',
-                  }}
-                >
-                  {formatCurrencyVND(totalLinePrice)}
-                </strong>
-
-                {isEligibleForReview && onReviewItem && (
-                  <button
-                    type="button"
-                    onClick={() => onReviewItem(item)}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <div
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #c59b27',
-                      background: '#fffdf5',
-                      color: '#b45309',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      transition: 'all 0.2s',
+                      color: '#171717',
                     }}
-                    title="Đánh giá trang phục này"
                   >
-                    <Star size={11} fill="#f59e0b" color="#f59e0b" />
-                    <span>Đánh giá</span>
-                  </button>
-                )}
+                    {prodName}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      color: '#78716C',
+                      marginTop: '2px',
+                    }}
+                  >
+                    Size: {prodSize} • Số lượng: {prodQty}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <strong
+                    style={{
+                      fontSize: '13px',
+                      color: '#96723D',
+                    }}
+                  >
+                    {formatCurrencyVND(totalLinePrice)}
+                  </strong>
+
+                  {isEligibleForReview && !existingReview && onReviewItem && (
+                    <button
+                      type="button"
+                      onClick={() => onReviewItem(item)}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid #c59b27',
+                        background: '#fffdf5',
+                        color: '#b45309',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        transition: 'all 0.2s',
+                      }}
+                      title="Đánh giá trang phục này"
+                    >
+                      <Star size={11} fill="#f59e0b" color="#f59e0b" />
+                      <span>Đánh giá</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {existingReview && (
+                <div
+                  style={{
+                    marginTop: '10px',
+                    paddingTop: '10px',
+                    borderTop: '1px dashed #E5E0D8',
+                    fontSize: '12px',
+                    color: '#27272a',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontWeight: 600, color: '#96723D' }}>Đánh giá của bạn:</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            size={12}
+                            fill={existingReview.rating >= s ? '#f59e0b' : 'transparent'}
+                            color="#f59e0b"
+                          />
+                        ))}
+                      </span>
+                    </div>
+                    {existingReview.createdAt && (
+                      <span style={{ fontSize: '11px', color: '#78716C' }}>
+                        {new Date(existingReview.createdAt).toLocaleDateString('vi-VN')}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ color: '#3f3f46', lineHeight: 1.45 }}>{existingReview.comment}</div>
+                  {existingReview.reply?.content && (
+                    <div
+                      style={{
+                        marginTop: '6px',
+                        padding: '6px 10px',
+                        background: '#ffffff',
+                        borderLeft: '2px solid #c59b27',
+                        borderRadius: '4px',
+                        fontSize: '11.5px',
+                      }}
+                    >
+                      <strong style={{ color: '#96723D' }}>Phản hồi từ VESTORA: </strong>
+                      <span>{existingReview.reply.content}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
@@ -1236,6 +1312,20 @@ export default function OrderTrackingDetailModal({
   // UC-41: State modal đánh giá sản phẩm từ chi tiết đơn hàng
   const [reviewModalProduct, setReviewModalProduct] = useState(null);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [orderReviews, setOrderReviews] = useState([]);
+
+  const fetchOrderReviewsList = useCallback(async (oid) => {
+    if (!oid) {
+      setOrderReviews([]);
+      return;
+    }
+    try {
+      const res = await getOrderReviews(oid);
+      setOrderReviews(Array.isArray(res?.data) ? res.data : []);
+    } catch {
+      setOrderReviews([]);
+    }
+  }, []);
 
   const handleOpenReview = (item = null) => {
     setReviewModalProduct(item);
@@ -1295,16 +1385,18 @@ export default function OrderTrackingDetailModal({
       setDisputeDesc('');
 
       fetchTracking(targetTrackingCode);
+      fetchOrderReviewsList(modalOrderId);
     } else {
       setTrackingData(null);
       setErrorMsg('');
+      setOrderReviews([]);
     }
 
     return () => {
       cancellationContext.current += 1;
       clearTimeout(cancelCloseTimer.current);
     };
-  }, [isOpen, modalOrderId, orderType, targetTrackingCode, fetchTracking]);
+  }, [isOpen, modalOrderId, orderType, targetTrackingCode, fetchTracking, fetchOrderReviewsList]);
 
   if (!isOpen || !order) return null;
 
@@ -1969,11 +2061,12 @@ export default function OrderTrackingDetailModal({
             );
           })()}
 
-          {/* KHỐI 2: DANH SÁCH SẢN PHẨM TRONG ĐƠN (KÈM NÚT ĐÁNH GIÁ SẢN PHẨM) */}
+          {/* KHỐI 2: DANH SÁCH SẢN PHẨM TRONG ĐƠN (KÈM NÚT ĐÁNH GIÁ / KẾT QUẢ ĐÁNH GIÁ) */}
           <OrderProductsList
             orderItems={orderItems}
             order={order}
             isRental={isRental}
+            orderReviews={orderReviews}
             onReviewItem={handleOpenReview}
           />
 
@@ -2121,8 +2214,13 @@ export default function OrderTrackingDetailModal({
           order={order}
           orderType={isRental ? 'rental' : 'sale'}
           initialProduct={reviewModalProduct}
-          allProducts={orderItems}
+          allProducts={
+            reviewModalProduct
+              ? [reviewModalProduct]
+              : orderItems.filter((it) => !orderReviews.some((r) => String(r.productId?._id || r.productId || '') === extractItemProductId(it)))
+          }
           onSuccess={() => {
+            fetchOrderReviewsList(modalOrderId);
             if (onOrderUpdated) onOrderUpdated();
           }}
         />

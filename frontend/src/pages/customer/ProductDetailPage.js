@@ -53,8 +53,7 @@ import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, MAX_RENTAL_UNITS, RENT
 import { getUserLocation } from '../../utils/userLocation';
 import { calculateHaversineDistanceKm } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
-import { getProductReviews, checkReviewEligibility } from '../../services/reviewApi';
-import ProductReviewModal from '../../components/customer/ProductReviewModal';
+import { getProductReviews } from '../../services/reviewApi';
 import { isJewelry } from '../../components/stylist/stylistUtils';
 import '../../styles/ProductDetail.css';
 
@@ -136,9 +135,6 @@ export default function ProductDetailPage() {
   const [reviewsError, setReviewsError] = useState(false);
   const [selectedStarFilter, setSelectedStarFilter] = useState(0);
   const [isReviewsLoading, setIsReviewsLoading] = useState(false);
-  const [eligibleReviewOrders, setEligibleReviewOrders] = useState([]);
-  const [isDetailReviewModalOpen, setIsDetailReviewModalOpen] = useState(false);
-  const reviewProducts = useMemo(() => product ? [product] : [], [product]);
 
   const fetchReviewsData = useCallback(async () => {
     const request = ++reviewRequestRef.current;
@@ -169,25 +165,6 @@ export default function ProductDetailPage() {
     fetchReviewsData();
     return () => { reviewRequestRef.current += 1; };
   }, [fetchReviewsData]);
-
-  useEffect(() => {
-    let active = true;
-    setEligibleReviewOrders([]);
-    setIsDetailReviewModalOpen(false);
-    if (user && reviewProductId) {
-      checkReviewEligibility(reviewProductId)
-        .then((res) => {
-          if (!active) return;
-          if (res?.canReview && res?.eligibleOrders?.length > 0) {
-            setEligibleReviewOrders(res.eligibleOrders);
-          } else {
-            setEligibleReviewOrders([]);
-          }
-        })
-        .catch(() => { if (active) setEligibleReviewOrders([]); });
-    }
-    return () => { active = false; };
-  }, [user, reviewProductId]);
   const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   useEffect(() => {
@@ -1718,30 +1695,6 @@ export default function ProductDetailPage() {
                     </div>
                   </div>
                 </div>
-
-                {/* Nút viết đánh giá nếu khách hàng đã từng mua hoặc thuê sản phẩm này */}
-                {eligibleReviewOrders.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsDetailReviewModalOpen(true)}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      background: '#0f172a',
-                      color: '#ffffff',
-                      border: 'none',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    <span>Đánh giá từ đơn hàng của bạn</span>
-                  </button>
-                )}
               </div>
 
               {/* Bộ lọc theo số sao */}
@@ -1795,18 +1748,6 @@ export default function ProductDetailPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#18181b' }}>{custName}</span>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 600,
-                                color: '#059669',
-                                background: '#ecfdf5',
-                                padding: '2px 7px',
-                                borderRadius: '4px',
-                              }}
-                            >
-                              ✓ {rev.orderType === 'rental' ? 'Đã thuê trang phục' : 'Đã mua hàng'}
-                            </span>
                           </div>
                           <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{dateStr}</span>
                         </div>
@@ -1861,21 +1802,6 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Modal đánh giá tại trang chi tiết sản phẩm nếu khách có đơn đủ điều kiện */}
-              {isDetailReviewModalOpen && eligibleReviewOrders.length > 0 && (
-                <ProductReviewModal
-                  isOpen={isDetailReviewModalOpen}
-                  onClose={() => setIsDetailReviewModalOpen(false)}
-                  order={{ _id: eligibleReviewOrders[0].orderId, orderCode: eligibleReviewOrders[0].orderCode }}
-                  orderType={eligibleReviewOrders[0].orderType}
-                  initialProduct={product}
-                  allProducts={reviewProducts}
-                  onSuccess={() => {
-                    fetchReviewsData();
-                    setEligibleReviewOrders((prev) => prev.slice(1));
-                  }}
-                />
-              )}
             </div>
           )}
 

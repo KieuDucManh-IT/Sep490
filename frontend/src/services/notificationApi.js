@@ -6,6 +6,9 @@ const API_ROOT = rawApiUrl
   .replace(/\/api\/?$/, '')
   .replace(/\/+$/, '');
 
+/**
+ * Gửi yêu cầu fetch kèm JWT Bearer token và cookie phiên tới API thông báo rồi phân tích JSON phản hồi
+ */
 async function fetchJson(endpoint, options = {}) {
   const token = localStorage.getItem('token');
   const isJwt = typeof token === 'string' && token.split('.').length === 3;

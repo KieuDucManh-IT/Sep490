@@ -20,6 +20,9 @@ router.use('/videos', tryOnVideoRoutes);
 const limiter = rateLimit({
   windowMs: 60_000,
   max: 5,
+  /**
+   * Tạo khóa giới hạn tần suất cấp token thử đồ AI theo ID người dùng
+   */
   keyGenerator: (req) => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,
@@ -31,6 +34,9 @@ const limiter = rateLimit({
 const webcamSessionLimiter = rateLimit({
   windowMs: 60_000,
   max: 12,
+  /**
+   * Tạo khóa giới hạn tần suất mở phiên thử đồ qua webcam theo ID người dùng
+   */
   keyGenerator: (req) => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,
@@ -48,6 +54,9 @@ router.post('/webcam/ikawn/end', authMiddleware, closeIkawnWebcamSession);
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  /**
+   * Kiểm tra tệp tải lên cho tính năng thử đồ bằng ảnh, chỉ chấp nhận định dạng hình ảnh
+   */
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);

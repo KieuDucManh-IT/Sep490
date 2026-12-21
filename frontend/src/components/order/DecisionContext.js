@@ -8,13 +8,25 @@ const warnings = {
 const states = { available: 'Mã chưa gán', reserved: 'Mã đã giữ', renting: 'Đang cho thuê', in_transit: 'Đang vận chuyển',
   maintenance: 'Vệ sinh / bảo trì', unavailable: 'Chưa đạt', lost: 'Mất' };
 const payments = { paid: 'Đã thu', unpaid: 'Chưa thu', partially_refunded: 'Đã hoàn một phần', partial: 'Thu một phần' };
+/**
+ * Định dạng ngày theo chuẩn tiếng Việt và múi giờ Hồ Chí Minh.
+ */
 const date = value => new Date(value).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+/**
+ * Định dạng số lượng theo chuẩn tiếng Việt hoặc trả về dấu gạch ngang nếu giá trị không hợp lệ.
+ */
 const count = value => Number.isFinite(value) ? value.toLocaleString('vi-VN') : '—';
 
+/**
+ * Component hiển thị một cặp nhãn và số lượng đã định dạng, có thể tô nổi bật khi có thiếu hụt.
+ */
 function Quantity({ label, value, highlight }) {
   return <div className={highlight ? 'rf-panel__gap' : undefined}><dt>{label}</dt><dd>{count(value)}</dd></div>;
 }
 
+/**
+ * Tổng hợp thông điệp giải thích nguyên nhân chênh lệch hoặc giới hạn tồn kho tại chi nhánh trước khi duyệt đơn.
+ */
 function stockExplanation(line, pending) {
   const { balance, periodAvailable, protectedRental, itemStates, branchAvailable } = line;
   if (balance === null) return 'Chưa có số liệu tồn tại chi nhánh để đối chiếu với mã hiện vật. Hãy kiểm tra lại với Kho.';
@@ -32,6 +44,9 @@ function stockExplanation(line, pending) {
   return reasons.join(' ');
 }
 
+/**
+ * Component hiển thị chi tiết nguồn cung, lượng giữ dự kiến, tồn kho sổ sách và tình trạng mã hiện vật từng biến thể.
+ */
 function SupplyLine({ line, title, pending, deferred }) {
   const { balance, externalAvailable, itemStates, projectedShortageAfterAccept, missingSystemWide } = line;
   const reason = stockExplanation(line, pending);
@@ -85,6 +100,9 @@ function SupplyLine({ line, title, pending, deferred }) {
   </li>;
 }
 
+/**
+ * Component bảng liệt kê các đơn hàng liên quan đang cùng cạnh tranh mặt hàng tại chi nhánh.
+ */
 function RelatedOrders({ orders, name, pending }) {
   if (!orders.length) return null;
   const impact = pending ? 'Trước → sau' : 'Có thể cấp thêm';
@@ -112,9 +130,15 @@ function RelatedOrders({ orders, name, pending }) {
   </details>;
 }
 
+/**
+ * Component hiển thị bức tranh khả năng đáp ứng tồn kho, đơn liên quan và lịch sử xem đánh giá trước khi duyệt.
+ */
 export default function DecisionContext({ context, history, label, fingerprint }) {
   const { pending, deferred, projectedAccept: { lines }, sameBranchOrders, otherBranchAggregate } = context;
   const names = new Map(lines.map((line, index) => [line.variantId, label(line, index)]));
+  /**
+   * Tra cứu tên biến thể từ bản đồ ánh xạ hoặc trả về nhãn mặc định Biến thể liên quan.
+   */
   const name = id => names.get(id) || 'Biến thể liên quan';
   return <section className="rf-panel__decision-context" aria-label="Khả năng đáp ứng theo biến thể">
     <h4>{pending ? 'Khả năng đáp ứng nếu duyệt' : 'Tình hình giữ hàng'}</h4>

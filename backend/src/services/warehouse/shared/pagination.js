@@ -3,8 +3,14 @@
 export const DEFAULT_PAGE_LIMIT = 20;
 export const MAX_PAGE_LIMIT = 100;
 
+/**
+ * Kiểm tra giá trị đầu vào có khác undefined và null hay không
+ */
 const hasValue = (value) => value !== undefined && value !== null;
 
+/**
+ * Phân tích chuỗi thành số nguyên dương hợp lệ hoặc trả về giá trị mặc định
+ */
 const toPositiveInteger = (value, fallback) => {
   const number = Number.parseInt(value, 10);
   if (!Number.isInteger(number) || number < 1) return fallback;

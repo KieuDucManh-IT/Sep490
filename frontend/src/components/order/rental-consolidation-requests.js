@@ -2,11 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { listConsolidationRequestsApi, dispatchConsolidationRequestApi } from '../../services/rental-fulfillment-api';
 import '../../styles/rental-fulfillment.css';
 
+/**
+ * Component hiển thị và xử lý danh sách yêu cầu gom hàng cho đơn thuê
+ */
 export default function RentalConsolidationRequests({ onDispatched, readOnly = false }) {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
+  /**
+   * Tải danh sách yêu cầu gom hàng từ API và cập nhật trạng thái hiển thị
+   */
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -15,6 +21,9 @@ export default function RentalConsolidationRequests({ onDispatched, readOnly = f
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  /**
+   * Duyệt điều phối yêu cầu gom hàng, tạo phiếu chuyển và tải lại danh sách
+   */
   const dispatch = async (id, requestId) => {
     if (busy) return;
     setBusy(id);

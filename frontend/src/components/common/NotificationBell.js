@@ -13,6 +13,9 @@ import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import './NotificationBell.css';
 
+/**
+ * Tính toán và hiển thị thời gian tương đối của thông báo như vừa xong, phút trước hoặc ngày cụ thể.
+ */
 function formatRelativeTime(dateString) {
   if (!dateString) return '';
   const now = new Date();
@@ -36,6 +39,9 @@ function formatRelativeTime(dateString) {
   });
 }
 
+/**
+ * Trả về lớp CSS và biểu tượng Lucide tương ứng với từng loại thông báo hệ thống.
+ */
 function getIconForType(type) {
   const t = String(type || '').toLowerCase();
   if (t.includes('account') || t.includes('user')) {
@@ -68,6 +74,9 @@ function getIconForType(type) {
   };
 }
 
+/**
+ * Chuẩn hóa chuỗi vai trò người dùng về các mã chuẩn như SHOP_OWNER hoặc WAREHOUSE_STAFF.
+ */
 function normalizeUserRole(user) {
   const clean = String(user?.Role || user?.role || '').trim().toUpperCase();
   if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';
@@ -90,6 +99,9 @@ function warehouseLink(rawLink, userRole) {
   return STAFF_PAGES.includes(page) ? `/warehousestaff${rest}` : '';
 }
 
+/**
+ * Phân giải đường dẫn điều hướng phù hợp theo vai trò người dùng và loại đơn hàng của thông báo.
+ */
 function resolveNotificationLink(notif, userRole = '') {
   const rawLink = String(notif?.link || '').trim();
   if (userRole === 'WAREHOUSE_MANAGER' || userRole === 'WAREHOUSE_STAFF') return warehouseLink(rawLink, userRole);
@@ -136,6 +148,9 @@ function resolveNotificationLink(notif, userRole = '') {
   return rawLink;
 }
 
+/**
+ * Component chuông thông báo hiển thị số lượng chưa đọc, danh sách thông báo và toast cảnh báo mới.
+ */
 export default function NotificationBell({
   buttonClassName = '',
   align = 'right',
@@ -162,6 +177,9 @@ export default function NotificationBell({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
+  /**
+   * Đóng mở dropdown thông báo và tải lại danh sách cùng số thông báo chưa đọc khi mở.
+   */
   const toggleDropdown = () => {
     setIsOpen((prev) => {
       const next = !prev;
@@ -177,6 +195,9 @@ export default function NotificationBell({
 
   // Click outside listener
   useEffect(() => {
+    /**
+     * Đóng bảng danh sách thông báo khi người dùng nhấn chuột ra ngoài vùng dropdown.
+     */
     function handleClickOutside(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setIsOpen(false);
@@ -207,6 +228,9 @@ export default function NotificationBell({
     }
   };
 
+  /**
+   * Đánh dấu đã đọc thông báo toast mới, điều hướng đến liên kết đích và ẩn thông báo nổi.
+   */
   const handleToastClick = () => {
     if (newToast) {
       if (!newToast.isRead && newToast._id) {

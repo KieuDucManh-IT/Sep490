@@ -10,6 +10,9 @@ import HauteCoutureModal from './HauteCoutureModal';
 import { ScanBarcode, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { assignPhysicalItems } from '../services/rentalOrderApi';
 
+/**
+ * Component hiển thị modal nhập và gán mã vạch hiện vật kho cho từng món trong đơn thuê
+ */
 export default function BarcodeScannerModal({
   isOpen,
   onClose,
@@ -25,6 +28,9 @@ export default function BarcodeScannerModal({
 
   const orderItems = order.items || order.orderDetails || [];
 
+  /**
+   * Cập nhật giá trị mã vạch nhập cho từng sản phẩm và xóa thông báo lỗi hiện tại
+   */
   const handleInputChange = (itemId, value) => {
     setBarcodeInputs((prev) => ({
       ...prev,
@@ -33,6 +39,9 @@ export default function BarcodeScannerModal({
     setErrorMessage('');
   };
 
+  /**
+   * Kiểm tra danh sách mã vạch đã nhập và gọi API gán hiện vật vật lý cho đơn thuê
+   */
   const handleAssign = async (e) => {
     e.preventDefault();
     setErrorMessage('');

@@ -3,6 +3,9 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import CentralWarehouseSettingsPage from './CentralWarehouseSettingsPage';
 
+/**
+ * Trích xuất chuỗi tên vai trò chuẩn hóa từ đối tượng người dùng hiện tại
+ */
 const roleOf = (user) => String(user?.roleName || user?.Role || user?.role || '');
 
 // Màn thiết lập kho tổng: quản lý kho được sửa, nhân viên kho chỉ xem

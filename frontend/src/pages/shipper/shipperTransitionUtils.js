@@ -49,6 +49,9 @@ const LEGACY_BUTTONS = [
   { key: 'legacy-delivered', targetStatus: 'delivered', label: 'Đã giao về shop', tone: 'success' },
 ];
 
+/**
+ * Xác định thông báo lý do vô hiệu hóa nút thao tác chuyển trạng thái của vận đơn
+ */
 function computeDisabledReason({
   allowed,
   missingTracking,

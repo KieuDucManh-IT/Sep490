@@ -5,9 +5,15 @@ export const catalogQueryKey = (params = {}) => JSON.stringify(Object.keys(param
   .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
   .map(key => [key, String(params[key])]));
 
+/**
+ * Tạo bộ quản lý cache LRU và gộp yêu cầu trùng cho dữ liệu danh mục sản phẩm theo TTL
+ */
 export const createCatalogResource = ({ load, ttlMs = 30_000, maxEntries = 30, now = Date.now, valid = response => Array.isArray(response?.data) } = {}) => {
   const entries = new Map();
   const pending = new Map();
+  /**
+   * Kiểm tra và trả về dữ liệu cache còn hạn cho truy vấn danh mục đồng thời cập nhật thứ tự LRU
+   */
   const peek = (params = {}) => {
     const key = catalogQueryKey(params);
     const entry = entries.get(key);
@@ -19,6 +25,9 @@ export const createCatalogResource = ({ load, ttlMs = 30_000, maxEntries = 30, n
   };
   return {
     peek,
+    /**
+     * Lấy dữ liệu danh mục từ cache, gộp request đang chạy hoặc gọi API tải mới và lưu cache theo TTL
+     */
     get(params = {}) {
       const key = catalogQueryKey(params);
       const cached = peek(params);
@@ -39,9 +48,18 @@ export const createCatalogResource = ({ load, ttlMs = 30_000, maxEntries = 30, n
 };
 
 export const catalogProductsResource = createCatalogResource({
+  /**
+   * Gọi API lấy danh sách sản phẩm ở chế độ hiển thị danh mục theo tham số truy vấn
+   */
   load: params => productService.getProducts({ ...params, view: 'catalog' }),
 });
 export const catalogMetadataResource = createCatalogResource({
+  /**
+   * Gọi API lấy siêu dữ liệu bộ lọc danh mục sản phẩm
+   */
   load: () => productService.getFilterMeta(), ttlMs: 60_000, maxEntries: 1,
+  /**
+   * Xác nhận phản hồi siêu dữ liệu bộ lọc danh mục có chứa mảng danh mục hợp lệ
+   */
   valid: response => Array.isArray(response?.data?.categories),
 });

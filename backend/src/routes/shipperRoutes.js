@@ -27,6 +27,9 @@ const ALLOWED_PROOF_MIME_TYPES = new Set([
 const proofUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  /**
+   * Kiểm tra định dạng ảnh minh chứng giao hàng tải lên, chỉ chấp nhận JPG, PNG hoặc WEBP
+   */
   fileFilter(req, file, callback) {
     if (!ALLOWED_PROOF_MIME_TYPES.has(file.mimetype)) {
       return callback(

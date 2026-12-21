@@ -1,7 +1,13 @@
 import React, { useMemo } from 'react';
 
+/**
+ * Trích xuất chuỗi định danh từ giá trị đối tượng hoặc chuỗi đầu vào
+ */
 const idOf = (value) => String(value?._id || value || '');
 
+/**
+ * Component bộ lọc phạm vi kiểm kê theo khu, dãy, kệ và sản phẩm, biến thể
+ */
 export default function StocktakeScopeSelector({ storages, products, variants, selectedStorageIds, onStorageChange, selectedProductIds, onProductChange, selectedVariantIds, onVariantChange }) {
   const storageById = useMemo(() => new Map(storages.map((storage) => [idOf(storage), storage])), [storages]);
   const selectedStorage = storageById.get(selectedStorageIds[0]);
@@ -14,11 +20,20 @@ export default function StocktakeScopeSelector({ storages, products, variants, s
   const selectedProductId = selectedProductIds[0] || idOf(selectedVariant?.productId);
   const productVariants = variants.filter((variant) => idOf(variant.productId) === selectedProductId);
 
+  /**
+   * Cập nhật danh sách định danh vị trí lưu trữ được chọn trong phạm vi kiểm kê
+   */
   const setLocation = (id) => onStorageChange(id ? [id] : []);
+  /**
+   * Chọn sản phẩm cho phạm vi kiểm kê và xóa lựa chọn biến thể cũ
+   */
   const selectProduct = (id) => {
     onProductChange(id ? [id] : []);
     onVariantChange([]);
   };
+  /**
+   * Chọn biến thể cụ thể cho phạm vi kiểm kê hoặc khôi phục lựa chọn theo sản phẩm
+   */
   const selectVariant = (id) => {
     if (!id) {
       onVariantChange([]);

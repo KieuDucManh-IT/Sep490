@@ -95,6 +95,9 @@ const AI_SUGGESTED_ITEMS = [
   },
 ];
 
+/**
+ * Trang tủ đồ cá nhân hiển thị bộ sưu tập yêu thích và lịch sử thử đồ AI.
+ */
 export default function WardrobePage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -147,9 +150,15 @@ export default function WardrobePage() {
     message: '',
     confirmText: 'Xác nhận',
     isDestructive: false,
+    /**
+     * Callback xác nhận mặc định rỗng trong trạng thái khởi tạo hộp thoại xác nhận.
+     */
     onConfirm: () => {},
   });
 
+  /**
+   * Hiển thị thông báo ngắn trên trang tủ đồ và tự ẩn sau 3,5 giây.
+   */
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
@@ -237,6 +246,9 @@ export default function WardrobePage() {
       message: `Bạn có chắc chắn muốn bỏ "${title || 'trang phục này'}" khỏi tủ đồ cá nhân không?`,
       confirmText: 'Xác nhận xóa',
       isDestructive: true,
+      /**
+       * Xác nhận xóa trang phục khỏi tủ đồ cá nhân qua API và cập nhật lại danh sách.
+       */
       onConfirm: async () => {
         try {
           await wardrobeApi.removeFromWardrobe(id);
@@ -281,6 +293,9 @@ export default function WardrobePage() {
       message: `Bạn có chắc chắn muốn bỏ "${item.productId?.name || 'món đồ này'}" khỏi bộ sưu tập không?`,
       confirmText: 'Xóa khỏi BST',
       isDestructive: true,
+      /**
+       * Xác nhận xóa sản phẩm khỏi bộ sưu tập đang chọn và hiển thị thông báo kết quả.
+       */
       onConfirm: async () => {
         try {
           await removeItemFromCollection(selectedColId, item._id);
@@ -301,6 +316,9 @@ export default function WardrobePage() {
       message: `Bạn có chắc chắn muốn xóa bộ sưu tập "${col.name}"? Các món đồ bên trong sẽ không bị xóa khỏi danh sách Yêu thích của bạn.`,
       confirmText: 'Xác nhận xóa',
       isDestructive: true,
+      /**
+       * Xác nhận xóa bộ sưu tập hiện tại rồi chuyển vùng chọn về danh sách mặc định.
+       */
       onConfirm: async () => {
         try {
           await deleteCollection(col._id);
@@ -314,6 +332,9 @@ export default function WardrobePage() {
     });
   };
 
+  /**
+   * Định dạng giá tiền sang chuẩn số Việt Nam kèm ký hiệu đồng.
+   */
   const formatPrice = (val) => new Intl.NumberFormat('vi-VN').format(val || 0) + ' ₫';
 
   return (

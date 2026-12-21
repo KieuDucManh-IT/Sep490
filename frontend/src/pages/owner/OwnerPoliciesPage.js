@@ -46,6 +46,9 @@ export const normalizePoliciesArray = (raw) => {
   return [];
 };
 
+/**
+ * Tạo bản sao nông mảng các chính sách để phục vụ so sánh và chỉnh sửa độc lập.
+ */
 const clonePolicies = (list) => (Array.isArray(list) ? list.map((item) => ({ ...item })) : []);
 
 /**
@@ -73,6 +76,9 @@ export default function OwnerPoliciesPage() {
   const toastTimerRef = useRef(null);
   const isBusy = loading || saving || creating || deleting;
 
+  /**
+   * Hiển thị thông báo toast trạng thái trên trang chính sách và tự động ẩn theo thời gian đặt.
+   */
   const showToast = useCallback((type, message, duration = 4000) => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -137,6 +143,9 @@ export default function OwnerPoliciesPage() {
 
   // Cảnh báo trình duyệt nếu Shop Owner đóng/tải lại trang khi vẫn còn chỉnh sửa chưa lưu.
   useEffect(() => {
+    /**
+     * Cảnh báo người dùng khi rời trang lúc vẫn còn thay đổi chính sách chưa lưu.
+     */
     const handleBeforeUnload = (e) => {
       if (isDirty) {
         e.preventDefault();
@@ -149,18 +158,27 @@ export default function OwnerPoliciesPage() {
     };
   }, [isDirty]);
 
+  /**
+   * Xóa thông báo lỗi cũ và mở modal tạo chính sách mới nếu không có thao tác đang chạy.
+   */
   const handleOpenCreateModal = useCallback(() => {
     if (isBusy) return;
     setCreateError('');
     setShowCreateModal(true);
   }, [isBusy]);
 
+  /**
+   * Đóng modal tạo chính sách mới và xóa thông báo lỗi nếu quá trình tạo đã xong.
+   */
   const handleCloseCreateModal = useCallback(() => {
     if (creating) return;
     setCreateError('');
     setShowCreateModal(false);
   }, [creating]);
 
+  /**
+   * Làm mới dữ liệu chính sách sau khi xác nhận hủy bỏ các thay đổi chưa lưu nếu có.
+   */
   const handleRefresh = useCallback(() => {
     if (isBusy) return;
     if (

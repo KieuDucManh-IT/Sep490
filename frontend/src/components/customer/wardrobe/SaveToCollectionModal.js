@@ -14,6 +14,9 @@ import { Bookmark, FolderPlus, X, Check, AlertCircle } from 'lucide-react';
 import { useWishlistStore } from '../../../stores/useWishlistStore';
 import './WardrobeModals.css';
 
+/**
+ * Component modal cho phép chọn bộ sưu tập, thêm ghi chú phong cách và ngày dự kiến mặc cho sản phẩm.
+ */
 export const SaveToCollectionModal = ({
   isOpen,
   product,
@@ -55,6 +58,9 @@ export const SaveToCollectionModal = ({
 
   const actualProductId = product._id || product.id || product.productId;
 
+  /**
+   * Kiểm tra bộ sưu tập đã chọn và gửi yêu cầu thêm sản phẩm kèm ghi chú vào bộ sưu tập.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedCollectionId) {

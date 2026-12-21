@@ -15,6 +15,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import '../styles/ShopDashboard.css';
 
+/**
+ * Component hiển thị thanh điều hướng bên cho cổng quản lý của chủ chuỗi cửa hàng
+ */
 export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle: externalOnToggle }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -31,6 +34,9 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
 
   const isCollapsed = externalCollapsed !== undefined ? externalCollapsed : internalCollapsed;
 
+  /**
+   * Chuyển đổi trạng thái thu gọn hoặc mở rộng thanh bên chủ cửa hàng và lưu vào localStorage
+   */
   const handleToggle = useCallback(() => {
     if (externalOnToggle) {
       externalOnToggle();
@@ -66,6 +72,9 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
     return String(raw).replace(/_/g, ' ').toUpperCase();
   }, [user]);
 
+  /**
+   * Đăng xuất tài khoản chủ cửa hàng hoặc xóa dữ liệu đăng nhập cục bộ rồi chuyển về trang đăng nhập
+   */
   const handleLogout = useCallback(async () => {
     try {
       if (logout) {
@@ -80,6 +89,9 @@ export default function OwnerSidebar({ isCollapsed: externalCollapsed, onToggle:
     }
   }, [logout, navigate]);
 
+  /**
+   * Kiểm tra đường dẫn hiện tại để đánh dấu mục menu đang chọn trên thanh bên chủ cửa hàng
+   */
   const isActive = useCallback(
     (path) => {
       if (location.pathname === path) return true;

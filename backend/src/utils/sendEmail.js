@@ -3,6 +3,9 @@ import nodemailer from "nodemailer";
 const HTTP_TIMEOUT_MS = 15000;
 let transporter;
 
+/**
+ * Phân tích và xác thực tên cùng địa chỉ email người gửi từ biến môi trường
+ */
 function resolveSender() {
   const raw = (
     process.env.EMAIL_FROM ||
@@ -26,6 +29,9 @@ function resolveSender() {
   return { name: "VESTORA", email: raw };
 }
 
+/**
+ * Gửi yêu cầu HTTP POST JSON tới API dịch vụ email kèm giới hạn thời gian chờ
+ */
 async function postEmailJson(url, headers, payload, errorCode, providerName) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
@@ -52,6 +58,9 @@ async function postEmailJson(url, headers, payload, errorCode, providerName) {
   }
 }
 
+/**
+ * Gửi email qua API HTTPS của Brevo kèm thông tin người gửi và nội dung text hoặc HTML
+ */
 async function sendViaBrevo(to, subject, text, html) {
   const sender = resolveSender();
   const data = await postEmailJson(
@@ -76,6 +85,9 @@ async function sendViaBrevo(to, subject, text, html) {
   return { messageId: data.messageId || null, accepted: [to] };
 }
 
+/**
+ * Gửi email qua API HTTPS của Resend kèm thông tin người gửi và nội dung text hoặc HTML
+ */
 async function sendViaResend(to, subject, text, html) {
   const sender = resolveSender();
   const data = await postEmailJson(
@@ -99,6 +111,9 @@ async function sendViaResend(to, subject, text, html) {
   return { messageId: data.id || null, accepted: [to] };
 }
 
+/**
+ * Khởi tạo và tái sử dụng transporter Nodemailer từ cấu hình SMTP trong biến môi trường
+ */
 function getTransporter() {
   if (transporter) return transporter;
 
@@ -132,6 +147,9 @@ function getTransporter() {
   return transporter;
 }
 
+/**
+ * Kiểm tra cấu hình người gửi email API hoặc xác thực kết nối máy chủ SMTP
+ */
 export async function verifyEmailConnection() {
   if (process.env.BREVO_API_KEY?.trim()) {
     resolveSender();
@@ -147,6 +165,9 @@ export async function verifyEmailConnection() {
   console.log("SMTP: kết nối và xác thực thành công");
 }
 
+/**
+ * Gửi email qua Brevo, Resend hoặc SMTP tùy biến môi trường và kiểm tra người nhận được chấp nhận
+ */
 export async function sendEmail(to, subject, text, html) {
   if (process.env.BREVO_API_KEY?.trim()) {
     return sendViaBrevo(to, subject, text, html);

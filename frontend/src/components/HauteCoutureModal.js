@@ -17,6 +17,9 @@ const MODAL_SIZES = {
   full: '96vw',
 };
 
+/**
+ * Component khung modal dùng chung hỗ trợ khóa cuộn trang, kích thước tùy biến và đóng bằng phím Escape
+ */
 export default function HauteCoutureModal({
   isOpen,
   onClose,
@@ -28,6 +31,9 @@ export default function HauteCoutureModal({
 }) {
   const resolvedMaxWidth = maxWidth || MODAL_SIZES[size] || '620px';
   useEffect(() => {
+    /**
+     * Đóng modal khi người dùng nhấn phím Escape trong lúc modal đang mở
+     */
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
         onClose();

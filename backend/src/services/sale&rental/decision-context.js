@@ -12,9 +12,21 @@ import { SystemLog } from '../../models/system/SystemLog.js';
 import { rentalLockDeadline } from './rental-fulfillment-rules.js';
 import { availableOf, getBalances } from '../warehouse/balanceQueryService.js';
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng hoặc giá trị ID đầu vào
+ */
 const id = value => String(value?._id ?? value);
+/**
+ * Tạo khóa ghép giữa mã đơn hàng và mã biến thể sản phẩm
+ */
 const pair = (order, variant) => `${id(order)}:${id(variant)}`;
+/**
+ * Cộng dồn số lượng theo khóa vào bảng ánh xạ
+ */
 const add = (map, key, quantity) => map.set(key, (map.get(key) || 0) + quantity);
+/**
+ * Kiểm tra đơn hàng có đang ở trạng thái chờ duyệt hay không
+ */
 const pending = order => (order.rentalStatus || order.orderStatus) === 'requested';
 
 // Match variants before loading any orders. A duplicate detail is demand, not a second competitor.
@@ -44,6 +56,9 @@ async function competingLines(order, variants, rental, session) {
   return query;
 }
 
+/**
+ * Tính lượng hàng đang vận chuyển về chi nhánh cho các đơn cạnh tranh
+ */
 async function inboundFor(candidates, variants, session) {
   const inbound = new Map();
   if (!candidates.length) return inbound;
@@ -75,6 +90,9 @@ function externalCapacity(sources, destination) {
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-040
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-041
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-042 */
+/**
+ * Tổng hợp ngữ cảnh tồn kho, đơn cạnh tranh và cảnh báo phục vụ duyệt đơn
+ */
 export async function buildDecisionContext({ order, assessment, session = null }) {
   const variants = assessment.lines.map(line => new mongoose.Types.ObjectId(id(line.variantId)));
   const sales = await competingLines(order, variants, false, session);
@@ -189,6 +207,9 @@ export async function decisionSnapshot(order, assessment, stockFingerprint, sess
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-043 */
+/**
+ * Ghi nhận nhật ký xem đánh giá tồn kho và trả về lịch sử xem gần đây
+ */
 export async function recordDecisionView({ order, user, assessmentFingerprint, context }) {
   const filter = { action: 'fulfillment.assessment.viewed', entityType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder', entityId: order._id };
   const entry = await SystemLog.create({ ...filter, userId: user._id,

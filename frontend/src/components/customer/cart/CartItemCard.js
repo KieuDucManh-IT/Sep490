@@ -25,6 +25,9 @@ function formatDateDisplay(dateStr) {
   return dateStr;
 }
 
+/**
+ * Component thẻ hiển thị từng sản phẩm trong giỏ hàng kèm nút chỉnh số lượng, ngày thuê và xóa món.
+ */
 export default function CartItemCard({ item }) {
   const { updateQuantity, updateRentalDates, removeItem, hasCorruptStorage } = useCartStore();
 
@@ -38,6 +41,9 @@ export default function CartItemCard({ item }) {
 
   const isRental = item.orderType === 'rental';
   const totals = calculateCartSubtotals([item]);
+  /**
+   * Cập nhật số lượng sản phẩm vào store giỏ hàng và đồng bộ lại giá trị nháp nếu có lỗi.
+   */
   const applyQuantity = (quantity) => {
     const result = updateQuantity(item.cartItemId, quantity);
     if (!isRental && result?.success === false) {
@@ -47,6 +53,9 @@ export default function CartItemCard({ item }) {
     setActionError(result?.success === false ? result.errorMessage : '');
     return result;
   };
+  /**
+   * Kiểm tra số lượng nhập tay, mở modal xóa nếu bằng 0 hoặc áp dụng số lượng nguyên dương hợp lệ.
+   */
   const saveQuantityDraft = () => {
     const quantity = Number(quantityDraft);
     if (quantityDraft.trim() !== '' && quantity === 0) {
@@ -60,6 +69,9 @@ export default function CartItemCard({ item }) {
     applyQuantity(quantity);
   };
 
+  /**
+   * Giảm số lượng sản phẩm đi một hoặc mở modal xác nhận xóa nếu số lượng đang là một.
+   */
   const handleDecrement = () => {
     if (item.quantity <= 1) {
       // REQ-CART-008: Chặn giảm về 0, mở modal xác nhận xóa
@@ -69,10 +81,16 @@ export default function CartItemCard({ item }) {
     }
   };
 
+  /**
+   * Tăng số lượng của sản phẩm hiện tại trong giỏ hàng lên một đơn vị.
+   */
   const handleIncrement = () => {
     applyQuantity(item.quantity + 1);
   };
 
+  /**
+   * Xóa sản phẩm khỏi giỏ hàng qua store và đóng hộp thoại xác nhận khi thao tác thành công.
+   */
   const handleConfirmRemove = () => {
     const result = removeItem(item.cartItemId);
     if (result?.success === false) {
@@ -83,6 +101,9 @@ export default function CartItemCard({ item }) {
     setIsRemoveModalOpen(false);
   };
 
+  /**
+   * Cập nhật ngày bắt đầu và ngày trả thuê mới vào giỏ hàng rồi đóng modal chọn ngày.
+   */
   const handleSaveDates = (startDate, dueDate) => {
     const result = updateRentalDates(item.cartItemId, startDate, dueDate);
     if (result?.success === false) {

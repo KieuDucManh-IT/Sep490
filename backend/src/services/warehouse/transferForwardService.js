@@ -22,13 +22,28 @@ const DEAD_STATUSES = ['cancelled', 'rejected'];
 const FINISHED_STATUSES = ['completed', 'cancelled', 'rejected'];
 const OPEN_RECEIPT_STATUSES = ['awaiting_receiving', 'received', 'approved'];
 const WAREHOUSE_MANAGER_ROLE_PATTERN = /^warehouse[\s_-]?manager$/i;
+/**
+ * Chuyển đổi chuỗi định danh thành đối tượng ObjectId của Mongoose
+ */
 const toObjectId = (id) => new mongoose.Types.ObjectId(String(id));
+/**
+ * Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
+/**
+ * Gắn phiên transaction vào câu truy vấn Mongoose nếu có truyền vào session
+ */
 const withSession = (query, session) => (session ? query.session(session) : query);
 
 // Cộng dồn số lượng vào Map theo id biến thể
 const addTo = (map, id, quantity) => map.set(idOf(id), (map.get(idOf(id)) || 0) + (quantity || 0));
+/**
+ * Tổng hợp danh sách dòng hàng thành Map cộng dồn số lượng theo biến thể
+ */
 const mapOf = (rows = []) => rows.reduce((map, row) => addTo(map, row.variantId, row.quantity), new Map());
+/**
+ * Chuyển đổi Map số lượng theo biến thể thành mảng dòng hàng có số lượng dương
+ */
 const rowsOf = (map) => [...map]
   .filter(([, quantity]) => quantity > 0)
   .map(([variantId, quantity]) => ({ variantId, quantity }));

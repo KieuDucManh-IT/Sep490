@@ -11,6 +11,9 @@ import socketService from '../services/socket';
 
 export const NotificationContext = createContext(null);
 
+/**
+ * Provider quản lý danh sách thông báo, số chưa đọc, toast và sự kiện Socket.IO thời gian thực
+ */
 export function NotificationProvider({ children }) {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
@@ -122,6 +125,9 @@ export function NotificationProvider({ children }) {
     const socket = socketService.getSocket();
     if (!socket) return;
 
+    /**
+     * Thêm thông báo mới từ Socket.IO vào danh sách, tăng số chưa đọc và hiển thị toast tạm thời trong 5 giây.
+     */
     const handleNewNotification = (data) => {
       if (!data) return;
       // Prepend to list
@@ -139,6 +145,9 @@ export function NotificationProvider({ children }) {
       }, 5000);
     };
 
+    /**
+     * Đánh dấu thông báo tương ứng đã đọc và giảm số lượng chưa đọc khi nhận sự kiện qua socket.
+     */
     const handleReadNotification = ({ notificationId }) => {
       if (!notificationId) return;
       setNotifications(prev =>
@@ -147,6 +156,9 @@ export function NotificationProvider({ children }) {
       setUnreadCount(prev => Math.max(0, prev - 1));
     };
 
+    /**
+     * Cập nhật toàn bộ thông báo thành đã đọc và đặt lại bộ đếm chưa đọc về không khi nhận sự kiện socket.
+     */
     const handleReadAll = () => {
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnreadCount(0);
@@ -171,6 +183,9 @@ export function NotificationProvider({ children }) {
     hasMore,
     page,
     newToast,
+    /**
+     * Đóng thông báo nổi hiện tại bằng cách xóa dữ liệu toast khỏi trạng thái context.
+     */
     dismissToast: () => setNewToast(null),
     fetchNotifications,
     refreshUnreadCount,
@@ -186,6 +201,9 @@ export function NotificationProvider({ children }) {
   );
 }
 
+/**
+ * Hook truy xuất NotificationContext và báo lỗi nếu được gọi bên ngoài NotificationProvider.
+ */
 export function useNotification() {
   const context = useContext(NotificationContext);
   if (!context) {

@@ -8,6 +8,9 @@ const PAYOUT_TIMEOUT_MS = 15000;
 let collectClient;
 let payoutClient;
 
+/**
+ * Đọc và kiểm tra bộ thông số cấu hình payOS từ biến môi trường theo tiền tố
+ */
 function config(prefix) {
   const names = ["CLIENT_ID", "API_KEY", "CHECKSUM_KEY"];
 
@@ -31,20 +34,32 @@ function config(prefix) {
   };
 }
 
+/**
+ * Khởi tạo và trả về singleton payOS client cho luồng thu tiền nạp ví
+ */
 export function getCollectClient() {
   collectClient ||= new PayOS(config("PAYOS"));
   return collectClient;
 }
 
+/**
+ * Khởi tạo và trả về singleton payOS client cho luồng chi tiền rút ví
+ */
 function getPayoutClient() {
   payoutClient ||= new PayOS(config("PAYOS_PAYOUT"));
   return payoutClient;
 }
 
+/**
+ * Kiểm tra tính hợp lệ của cấu hình payOS cho chức năng chi tiền rút ví
+ */
 export function checkPayoutConfig() {
   getPayoutClient();
 }
 
+/**
+ * Lấy URL proxy tĩnh từ biến môi trường để gửi yêu cầu rút tiền tới payOS
+ */
 function getPayoutProxyUrl() {
   return (
     process.env.PAYOS_PAYOUT_PROXY_URL ||
@@ -64,6 +79,9 @@ function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady 
     let targetReq = null;
     let tunnelSocket = null;
 
+    /**
+     * Đóng kết nối proxy, hủy timer và từ chối promise khi yêu cầu qua proxy lỗi
+     */
     const finishError = (err) => {
       if (settled) return;
       settled = true;
@@ -185,6 +203,9 @@ function requestViaProxy({ proxyUrl, path, method, headers, body, onTunnelReady 
   });
 }
 
+/**
+ * Gửi yêu cầu tạo hoặc tra cứu lệnh chi payOS kèm chữ ký trực tiếp hoặc qua proxy
+ */
 async function payoutRequest(path, body, idempotencyKey, deadline) {
   const creating = Boolean(body);
   let requestStarted = false;
@@ -236,6 +257,9 @@ async function payoutRequest(path, body, idempotencyKey, deadline) {
         method: creating ? "POST" : "GET",
         headers,
         body: payload,
+        /**
+         * Đánh dấu yêu cầu đã bắt đầu gửi khi kết nối đường hầm proxy sẵn sàng
+         */
         onTunnelReady: () => {
           requestStarted = true;
         },
@@ -293,6 +317,9 @@ async function payoutRequest(path, body, idempotencyKey, deadline) {
   }
 }
 
+/**
+ * Gửi yêu cầu tạo lệnh chi payOS chuyển tiền rút ví tới tài khoản ngân hàng
+ */
 export function createPayout(transaction, bank) {
   return payoutRequest(
     "/v1/payouts",
@@ -308,6 +335,9 @@ export function createPayout(transaction, bank) {
   );
 }
 
+/**
+ * Tra cứu thông tin lệnh chi payOS theo payoutId hoặc mã tham chiếu giao dịch
+ */
 export async function findPayout(transaction) {
   if (transaction.payoutId) {
     return payoutRequest(

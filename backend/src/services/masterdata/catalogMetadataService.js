@@ -3,6 +3,9 @@ import { Product } from '../../models/masterdata/Product.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { customerVisibleProductFilter } from './productPricing.js';
 
+/**
+ * Tổng hợp số lượng sản phẩm hiển thị với khách theo từng danh mục, kích cỡ, màu sắc và tình trạng
+ */
 export const loadCatalogMetadata = async () => {
   const [categories, products, variants] = await Promise.all([
     Category.find({ status: { $nin: ['inactive', 'INACTIVE'] }, isDeleted: { $ne: true } }).select('_id name').lean(),
@@ -97,6 +100,9 @@ export const createCatalogMetadataCache = ({ load = loadCatalogMetadata, now = D
   let cached = null;
   let pending = null;
   return {
+    /**
+     * Lấy metadata danh mục từ bộ nhớ đệm 60 giây hoặc gộp các yêu cầu tải song song đang chờ
+     */
     get() {
       if (cached && cached.cacheExpiresAt > now()) return Promise.resolve(cached);
       if (pending) return pending;

@@ -1,8 +1,17 @@
 // Kiểm dữ liệu phiếu nhập kho.
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Kiểm tra chuỗi có đúng định dạng MongoDB ObjectId 24 ký tự hex hay không
+ */
 const isObjectId = (value) => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
+/**
+ * Kiểm tra giá trị số lượng nhập kho có phải là số nguyên không âm hay không
+ */
 const isQuantity = (value) => Number.isInteger(value) && value >= 0;
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu tạo phiếu nhập kho gồm kho, nhà cung cấp, nhân viên và mặt hàng
+ */
 export const validateCreateInboundReceipt = (payload) => {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw badRequest('Dữ liệu phiếu nhập không hợp lệ.');
@@ -15,6 +24,9 @@ export const validateCreateInboundReceipt = (payload) => {
   if (!isObjectId(payload.assignedStaffId)) {
     throw badRequest('Cần chỉ định một nhân viên kho để xử lý phiếu.');
   }
+  /**
+   * Kiểm tra một dòng mặt hàng nhập kho có thiếu biến thể, số lượng dương hoặc đơn giá hợp lệ không
+   */
   const isInvalidItem = (item) => !item
     || !isObjectId(item.variantId)
     || !isQuantity(item.quantityExpected)
@@ -41,6 +53,9 @@ export const validateCreateInboundReceipt = (payload) => {
   };
 };
 
+/**
+ * Kiểm tra kết quả kiểm nhận từng dòng hàng nhập kho về số lượng thực nhận, hàng hỏng và ghi chú
+ */
 export const validateReceiptCheck = (payload, detailIds) => {
   if (!Array.isArray(payload?.items) || payload.items.length !== detailIds.length) {
     throw badRequest('Cần ghi nhận đầy đủ tất cả dòng hàng của phiếu.');
@@ -114,6 +129,9 @@ export const validatePutaway = (payload, detailIds) => {
   });
 };
 
+/**
+ * Kiểm tra và chuẩn hóa lý do hủy phiếu nhập kho không rỗng và tối đa 500 ký tự
+ */
 export const validateCancelReason = (payload) => {
   const raw = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.reason : undefined;
   if (raw != null && typeof raw !== 'string') throw badRequest('Lý do hủy phiếu không hợp lệ.');

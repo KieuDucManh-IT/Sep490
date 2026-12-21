@@ -4,13 +4,25 @@ import { InventoryLocation } from '../../models/warehouse/location/InventoryLoca
 
 const ELIGIBLE_STATUSES = ['ACTIVE', 'SUSPENDED'];
 const LOCATION_TYPES = ['store', 'warehouse'];
+/**
+ * Kiểm tra ObjectId hợp lệ và chuẩn hóa về chuỗi chữ thường hoặc null
+ */
 const idOf = (value) => mongoose.isObjectIdOrHexString(value) ? String(value).toLowerCase() : null;
+/**
+ * Chuẩn hóa chuỗi vai trò người dùng về dạng chữ thường bỏ khoảng trắng và dấu gạch
+ */
 const roleOf = (user) => String(user?.Role || user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
 
+/**
+ * Tạo đối tượng lỗi kèm mã HTTP và mã lỗi khi xác định phạm vi báo cáo
+ */
 const scopeError = (statusCode, code, message) => Object.assign(new Error(message), { statusCode, code });
 
 /**
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-002
+ */
+/**
+ * Xác thực người dùng đã đăng nhập với vai trò chủ shop và trả về mã định danh
  */
 function requireOwnerIdentity(user) {
   const ownerId = idOf(user?._id);
@@ -25,6 +37,9 @@ function requireOwnerIdentity(user) {
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-001
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-012
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017
+ */
+/**
+ * Truy vấn toàn bộ cửa hàng chưa xóa đang hoạt động hoặc tạm ngưng trong chuỗi
  */
 async function readChainShops(ShopModel) {
   // Shop Owner manages the entire chain; ownerId is legacy record metadata.
@@ -45,6 +60,9 @@ async function readChainShops(ShopModel) {
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013
  * @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017
+ */
+/**
+ * Truy vấn các vị trí kho và cửa hàng thuộc danh sách chi nhánh hợp lệ trong chuỗi
  */
 async function readChainLocations(shopById, LocationModel) {
   if (!shopById.size) return new Map();

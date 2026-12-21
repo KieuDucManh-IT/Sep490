@@ -1,6 +1,9 @@
 import React from 'react';
 import { Sparkles, X, CheckCircle2 } from 'lucide-react';
 
+/**
+ * Component hiển thị modal hướng dẫn chọn ảnh người mẫu chuẩn để ghép đồ AI
+ */
 export default function TryOnPhotoGuideModal({ isOpen, onClose, onUploadClick }) {
   if (!isOpen) return null;
 

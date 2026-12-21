@@ -12,6 +12,9 @@ import {
   resolveShipmentGhnShopId,
 } from './shipmentHelpers.js';
 
+/**
+ * Tạm dừng thực thi bất đồng bộ trong khoảng thời gian mili giây chỉ định
+ */
 const delay = (ms) =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -299,6 +302,9 @@ export const syncSingleShipmentFromGHN = async (
       setFields,
       historyEntry,
       actionTime,
+      /**
+       * Callback xử lý đồng bộ đơn hàng gốc khi vận đơn chuyển sang trạng thái đã giao thành công
+       */
       onDelivered: (target, at) => handleDeliveredOrderSync(target, at, recordSalesDelivery),
     });
 

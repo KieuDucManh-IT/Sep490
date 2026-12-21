@@ -14,6 +14,9 @@ import { appError } from './shared/errors.js';
 
 const STATE_FIELDS = ['status', 'locationId', 'storageId'];
 
+/**
+ * Trích xuất trạng thái hiện tại gồm kho, kệ, biến thể và tình trạng của món hàng
+ */
 const stateOf = (item) => ({
   locationId: item.locationId?._id ?? item.locationId,
   storageId: item.storageId?._id ?? item.storageId ?? null,
@@ -21,6 +24,9 @@ const stateOf = (item) => ({
   status: item.status,
 });
 
+/**
+ * So sánh hai giá trị định danh sau khi chuẩn hóa về dạng chuỗi
+ */
 const sameId = (a, b) => idOf(a) === idOf(b);
 
 // Chuẩn hóa người giữ món, thiếu loại hoặc id thì coi như không truyền
@@ -32,10 +38,16 @@ const heldByOf = (value) => {
 
 // Truyền model vào để lúc test thay được bằng model giả
 export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRentingColumn } = {}) => {
+  /**
+   * Kiểm tra schema tồn kho có hỗ trợ cột số lượng đang cho thuê hay không
+   */
   const rentingEnabled = () => (typeof hasRentingColumn === 'function'
     ? hasRentingColumn()
     : hasRentingColumn ?? Boolean(InventoryBalance?.schema?.path?.('quantityRenting')));
 
+  /**
+   * Xác thực sự tồn tại của phiên transaction MongoDB trước khi cập nhật trạng thái món hàng
+   */
   const requireSession = (session) => {
     if (!session) throw new Error('itemStateService phải chạy trong transaction: thiếu session.');
   };
@@ -132,6 +144,9 @@ export const createItemStateService = ({ InventoryItem, InventoryBalance, hasRen
     return list;
   };
 
+  /**
+   * Cập nhật trạng thái hoặc vị trí cho một món hàng đơn lẻ trong transaction
+   */
   const moveItem = async (item, changes, session, options) =>
     (await moveItems([item], changes, session, options))[0];
 

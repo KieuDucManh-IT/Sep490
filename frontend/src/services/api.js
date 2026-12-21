@@ -6,6 +6,9 @@
 const rawBase = (process.env.REACT_APP_API_URL || 'http://localhost:5000').trim();
 const API_BASE = rawBase.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 
+/**
+ * Chuẩn hóa đường dẫn endpoint với tiền tố /api và gắn các tham số truy vấn hợp lệ lên URL
+ */
 function buildUrl(endpoint, params) {
   let cleanUrl = endpoint;
   // Xử lý chống trùng lặp /api/api
@@ -30,6 +33,9 @@ function buildUrl(endpoint, params) {
   return fullUrl;
 }
 
+/**
+ * Tạo đối tượng header JSON kèm Bearer token lấy từ localStorage nếu trình duyệt cho phép
+ */
 function getAuthHeaders(customHeaders = {}) {
   const headers = {
     'Content-Type': 'application/json',
@@ -44,6 +50,9 @@ function getAuthHeaders(customHeaders = {}) {
   return headers;
 }
 
+/**
+ * Thực hiện gọi API bằng fetch gốc với timeout 60 giây, hỗ trợ FormData và chuẩn hóa lỗi HTTP
+ */
 async function nativeFetchRequest(method, endpoint, body = null, config = {}) {
   const { params, headers: customHeaders, timeout = 60000, signal: customSignal, ...restConfig } = config;
   const url = buildUrl(endpoint, params);
@@ -112,14 +121,29 @@ async function nativeFetchRequest(method, endpoint, body = null, config = {}) {
 }
 
 export const apiClient = {
+  /**
+   * Gửi yêu cầu HTTP GET tới endpoint chỉ định thông qua hàm fetch dùng chung
+   */
   get: (url, config = {}) => nativeFetchRequest('GET', url, null, config),
+  /**
+   * Gửi yêu cầu HTTP POST kèm dữ liệu thân yêu cầu tới endpoint chỉ định
+   */
   post: (url, data = null, config = {}) => nativeFetchRequest('POST', url, data, config),
+  /**
+   * Gửi yêu cầu HTTP PUT kèm dữ liệu cập nhật tới endpoint chỉ định
+   */
   put: (url, data = null, config = {}) => nativeFetchRequest('PUT', url, data, config),
+  /**
+   * Gửi yêu cầu HTTP PATCH kèm dữ liệu cập nhật một phần tới endpoint chỉ định
+   */
   patch: (url, data = null, config = {}) => nativeFetchRequest('PATCH', url, data, config),
+  /**
+   * Gửi yêu cầu HTTP DELETE tới endpoint chỉ định thông qua hàm fetch dùng chung
+   */
   delete: (url, config = {}) => nativeFetchRequest('DELETE', url, null, config),
   interceptors: {
-    request: { use: () => {} },
-    response: { use: () => {} },
+    request: { /* Đăng ký interceptor yêu cầu rỗng để giữ tương thích giao diện với client cũ */ use: () => {} },
+    response: { /* Đăng ký interceptor phản hồi rỗng để giữ tương thích giao diện với client cũ */ use: () => {} },
   },
 };
 

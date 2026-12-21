@@ -6,10 +6,19 @@ import { RentalDispute } from '../../models/sale&rental/RentalDispute.js';
 import { OrderShipment } from '../../models/sale&rental/OrderShipment.js';
 import { StockTransfer } from '../../models/warehouse/transfer/StockTransfer.js';
 const COUNTERS = ['overdue', 'upcomingReturns', 'inspection', 'openDisputes', 'pendingHandover', 'incomingTransfers', 'failedShipments'];
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu cảnh báo vận hành không khả dụng
+ */
 const failure = () => Object.assign(new Error('Nguồn vận hành không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
+/**
+ * Tạo bước group MongoDB đếm số bản ghi theo trường chỉ định và điều kiện tùy chọn
+ */
 const count = (field, condition) => ({ $group: { _id: `$${field}`, count: { $sum: condition ? { $cond: [condition, 1, 0] } : 1 } } });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Tạo bước lookup liên kết chứng từ vận hành với đơn hàng gốc thuộc vị trí quản lý
+ */
 function parentJoin(collection, reference, ids, type) {
   return [{ $lookup: { from: collection, let: { parentId: `$${reference}`, kind: '$orderType' }, pipeline: [
     { $match: { locationId: { $in: ids }, $expr: { $and: [{ $eq: ['$_id', '$$parentId'] }, ...(type ? [{ $eq: ['$$kind', type] }] : [])] } } },
@@ -17,6 +26,9 @@ function parentJoin(collection, reference, ids, type) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Xây dựng pipeline đếm các chỉ số cảnh báo vận hành theo từng loại chứng từ nguồn
+ */
 export function ownerOperationsPipeline(scope, window, source) {
   const ids = scope.locationIds.map((id) => new mongoose.Types.ObjectId(id));
   const now = new Date(window.generatedAt), limit = new Date(now.getTime() + 48 * 3600000);
@@ -42,9 +54,18 @@ export function ownerOperationsPipeline(scope, window, source) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Tổng hợp số liệu cảnh báo vận hành và trạng thái thiếu dữ liệu theo từng chi nhánh
+ */
 export function reduceOwnerOperations(results, scope) {
   const rows = new Map(scope.shops.map(({ shopId }) => [shopId, { shopId, ...Object.fromEntries(COUNTERS.map((name) => [name, 0])), availability: 'AVAILABLE' }]));
+  /**
+   * Đánh dấu null và trạng thái thiếu nguồn cho các chỉ số vận hành không truy vấn được
+   */
   const missing = (names) => { for (const row of rows.values()) for (const name of names) { row[name] = null; row.availability = 'PARTIAL'; row.reasonCode = 'SOURCE_COVERAGE_INCOMPLETE'; } };
+  /**
+   * Kiểm tra và cộng dồn số lượng cảnh báo vận hành từ vị trí kho vào chi nhánh
+   */
   const add = (values, name) => {
     if (values === null) { missing([name]); return; }
     if (!Array.isArray(values)) throw failure();
@@ -69,6 +90,9 @@ export function reduceOwnerOperations(results, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Truy vấn các nguồn đơn hàng, trả đồ, khiếu nại, điều chuyển và giao vận để tổng hợp vận hành
+ */
 export async function queryOwnerOperations({ scope, window }, dependencies = {}) {
   const defaults = { rental: RentalOrder, sales: SalesOrder, returns: RentalReturn, disputes: RentalDispute, transfers: StockTransfer, shipments: OrderShipment, salesShipments: OrderShipment };
   const results = {};

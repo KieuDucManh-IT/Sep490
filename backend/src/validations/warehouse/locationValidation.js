@@ -38,7 +38,13 @@ const storageRules = {
   status: { label: 'Trạng thái', type: 'string', enum: ['active', 'inactive'] },
 };
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu khi tạo hoặc cập nhật kho và cửa hàng
+ */
 export const validateInventoryLocation = (payload, current) =>
   validateInput(payload, current, inventoryFields, inventoryRules);
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu khi tạo hoặc cập nhật vị trí lưu trữ trong kho
+ */
 export const validateStorageLocation = (payload, current) =>
   validateInput(payload, current, storageFields, storageRules);

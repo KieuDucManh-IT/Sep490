@@ -27,6 +27,9 @@ export default function WarehouseCancelSlipModal({ show, slipLabel = 'phiếu', 
   }, [show]);
 
   const trimmed = reason.trim();
+  /**
+   * Kiểm tra độ dài lý do hủy phiếu kho và gọi hàm xác nhận hủy
+   */
   const submit = async (event) => {
     event?.preventDefault();
     if (!trimmed) { setError('Vui lòng nhập lý do hủy phiếu.'); return; }

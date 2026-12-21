@@ -1,6 +1,9 @@
 import * as rentalRequestService from '../../services/sale&rental/rentalRequestService.js';
 import { sendRequestError } from '../../utils/errorContract.js';
 
+/**
+ * Xác thực người dùng đã đăng nhập đúng vai trò khách hàng và trả về mã người dùng
+ */
 const customer = (req) => {
   if (!req.user?._id) throw Object.assign(new Error('Vui lòng đăng nhập.'), { status: 401, code: 'ERR_UNAUTHORIZED' });
   const role = String(req.user.Role || req.user.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -8,6 +11,9 @@ const customer = (req) => {
   return req.user._id;
 };
 
+/**
+ * Tạo yêu cầu thuê trang phục cho khách hàng và chặn payload tự truyền mã khách hàng
+ */
 export async function createRequest(req, res) {
   try {
     const customerId = customer(req);
@@ -18,6 +24,9 @@ export async function createRequest(req, res) {
     return res.status(201).json({ success: true, data });
   } catch (error) { return sendRequestError(req, res, error); }
 }
+/**
+ * Lấy danh sách yêu cầu thuê có phân trang và lọc theo mã khóa của khách hàng
+ */
 export async function listRequests(req, res) {
   try {
     const customerId = customer(req);
@@ -27,6 +36,9 @@ export async function listRequests(req, res) {
       pagination: { page: result.page, limit: result.limit, total: result.total, totalPages: Math.max(1, Math.ceil(result.total / result.limit)) } });
   } catch (error) { return sendRequestError(req, res, error); }
 }
+/**
+ * Kiểm tra khả năng đáp ứng và báo giá sơ bộ cho yêu cầu thuê của khách hàng
+ */
 export async function checkRequest(req, res) {
   try {
     const customerId = customer(req);
@@ -35,6 +47,9 @@ export async function checkRequest(req, res) {
     return res.status(200).json({ success: true, data: await service.checkRentalRequest({ ...req.body, customerId }) });
   } catch (error) { return sendRequestError(req, res, error); }
 }
+/**
+ * Lấy thông tin chi tiết một yêu cầu thuê theo mã đơn thuộc về khách hàng
+ */
 export async function getRequestById(req, res) {
   try {
     const customerId = customer(req);

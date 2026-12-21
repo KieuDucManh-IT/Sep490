@@ -3,8 +3,14 @@
 import { useEffect, useState } from 'react';
 import { previewConsolidationApi } from '../services/orderApi';
 
+/**
+ * Kiểm tra giá trị truyền vào có khớp định dạng MongoDB ObjectId 24 ký tự thập lục phân hay không.
+ */
 const isObjectId = (value) => /^[a-fA-F0-9]{24}$/.test(String(value || ''));
 
+/**
+ * Hook gọi API xem trước gom hàng để lấy tồn kho chi nhánh, toàn hệ thống và ngày thuê sớm nhất của biến thể.
+ */
 export default function useSystemStock({ enabled, orderType, variantId, locationId, startDate, dueDate, refreshKey }) {
   const [stock, setStock] = useState(null);
 

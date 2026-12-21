@@ -10,4 +10,7 @@ const rules = {
   status: { label: 'Trạng thái', type: 'string', enum: ['active', 'inactive'] },
   isDeleted: { label: 'Đã xóa', type: 'boolean' },
 };
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu đầu vào khi tạo hoặc cập nhật biến thể sản phẩm
+ */
 export const validateProductVariant = (payload, current) => validateInput(payload, current, fields, rules);

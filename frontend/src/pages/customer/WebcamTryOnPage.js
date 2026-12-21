@@ -40,6 +40,9 @@ import "../../styles/WebcamTryOnPage.css";
 const SESSION_SECONDS = 30;
 const DECART_HANDSHAKE_TIMEOUT_MS = 18_000;
 
+/**
+ * Hủy phiên thử đồ webcam hiện tại, dừng bộ đếm thời gian, luồng camera và kết nối AI.
+ */
 function dispose(session) {
   if (!session) return;
 
@@ -56,6 +59,9 @@ function dispose(session) {
   Promise.resolve(session.runtime?.disconnect?.()).catch(() => {});
 }
 
+/**
+ * Chuẩn hóa đường dẫn ảnh sản phẩm thành URL đầy đủ dựa trên địa chỉ API gốc.
+ */
 function resolveImageUrl(rawImage) {
   if (typeof rawImage !== "string" || !rawImage) return "";
 
@@ -66,6 +72,9 @@ function resolveImageUrl(rawImage) {
   }
 }
 
+/**
+ * Xác định URL ảnh sản phẩm ưu tiên theo lựa chọn màu hoặc ảnh hợp lệ của sản phẩm.
+ */
 function resolveProductImageUrl(product, requestedImage, color) {
   // Giữ đúng ảnh người dùng chọn, kể cả ảnh riêng của một màu.
   const productImages = [
@@ -89,6 +98,9 @@ function resolveProductImageUrl(product, requestedImage, color) {
   );
 }
 
+/**
+ * Component thẻ hiển thị video thử đồ AI đã lưu cùng thời gian tạo và xử lý lỗi phát.
+ */
 function SavedVideoCard({ item }) {
   const [failed, setFailed] = useState(false);
 
@@ -121,6 +133,9 @@ function SavedVideoCard({ item }) {
   );
 }
 
+/**
+ * Trang thử đồ trực tuyến qua webcam kết nối AI thời gian thực và chế độ chụp ảnh dự phòng.
+ */
 export default function WebcamTryOnPage() {
   const [params] = useSearchParams();
   const productId = params.get("product");
@@ -147,6 +162,9 @@ export default function WebcamTryOnPage() {
   const outputRef = useRef(null);
   const sessionRef = useRef(null);
 
+  /**
+   * Kết thúc ghi hình, giải phóng phiên thử đồ hiện tại và ngắt nguồn video trên thẻ hiển thị.
+   */
   const clearSession = useCallback(() => {
     // Kết thúc ghi trước khi đóng các luồng video.
     finishRecording();
@@ -262,6 +280,9 @@ export default function WebcamTryOnPage() {
   const saving = video.status === "uploading";
   const finishing = video.status === "finishing";
 
+  /**
+   * Dừng phiên thử đồ, đặt lại trạng thái camera cùng đồng hồ đếm ngược và cập nhật thông báo.
+   */
   function stop(
     text = "Đã dừng thử đồ và tắt camera.",
     error = false
@@ -278,6 +299,9 @@ export default function WebcamTryOnPage() {
     setMessage(text);
   }
 
+  /**
+   * Khởi tạo phiên thử đồ webcam, mở camera, lấy ảnh trang phục và kết nối dịch vụ AI.
+   */
   async function start() {
     if (sessionRef.current || !canStart) return;
 
@@ -297,13 +321,22 @@ export default function WebcamTryOnPage() {
 
     sessionRef.current = session;
 
+    /**
+     * Kiểm tra phiên thử đồ hiện tại còn hiệu lực và chưa bị hủy bỏ.
+     */
     const isCurrent = () =>
       sessionRef.current === session && !session.cancelled;
 
+    /**
+     * Kết thúc phiên thử đồ hiện tại với thông báo trạng thái nếu phiên vẫn còn hiệu lực.
+     */
     const finish = (text, error = false) => {
       if (isCurrent()) stop(text, error);
     };
 
+    /**
+     * Gắn luồng media vào phần tử video và chủ động kích hoạt phát trên trình duyệt.
+     */
     const attachStream = (element, stream) => {
       if (!element || !isCurrent()) return;
 
@@ -320,6 +353,9 @@ export default function WebcamTryOnPage() {
       });
     };
 
+    /**
+     * Bắt đầu đếm ngược thời lượng phiên thử đồ 30 giây và tự động dừng khi hết giờ.
+     */
     const startLiveCountdown = () => {
       if (!isCurrent() || session.timer) return;
 
@@ -339,6 +375,9 @@ export default function WebcamTryOnPage() {
       }, 250);
     };
 
+    /**
+     * Đặt lại bộ đếm giới hạn thời gian kết nối để tự ngắt phiên nếu phản hồi quá lâu.
+     */
     const resetStartDeadline = (ms) => {
       clearTimeout(session.startTimer);
       session.startTimer = setTimeout(() => {
@@ -422,12 +461,18 @@ export default function WebcamTryOnPage() {
       attachStream(inputRef.current, session.camera);
       setMessage("Đang kết nối với phòng thử đồ AI…");
 
+      /**
+       * Kết nối luồng video tới nhà cung cấp AI được cấp phát và cấu hình dự phòng tự động.
+       */
       const connectSessionResponse = async (sessionResponse) => {
         if (!isCurrent()) return;
 
         session.provider = sessionResponse.provider;
         session.fallbackAvailable = Boolean(sessionResponse.fallbackAvailable);
 
+        /**
+         * Nhận luồng video kết quả từ AI, kích hoạt đếm ngược phiên và phát lên khung hiển thị.
+         */
         const handleRemoteStream = (stream) => {
           if (!isCurrent()) {
             stream.getTracks().forEach((track) => track.stop());
@@ -452,6 +497,9 @@ export default function WebcamTryOnPage() {
           attachStream(outputRef.current, stream);
         };
 
+        /**
+         * Chuyển đổi tự động sang dịch vụ dự phòng iKawn Mirror khi phiên Decart gặp sự cố ban đầu.
+         */
         const triggerBackup = async (reason) => {
           if (
             !isCurrent() ||
@@ -515,6 +563,9 @@ export default function WebcamTryOnPage() {
               garmentBlob: garment,
               sessionData: sessionResponse.session,
               onRemoteStream: handleRemoteStream,
+              /**
+               * Xử lý lỗi kết nối Decart bằng cách chuyển sang dịch vụ dự phòng hoặc kết thúc phiên.
+               */
               onError: (error) => {
                 if (!session.streamReceived && session.fallbackAvailable) {
                   triggerBackup(error?.message || "lỗi kết nối");
@@ -522,6 +573,9 @@ export default function WebcamTryOnPage() {
                   finish(`Lỗi thử đồ: ${error?.message || "Không xác định"}`, true);
                 }
               },
+              /**
+               * Xử lý sự kiện phiên Decart kết thúc sớm để chuyển dự phòng hoặc dừng thử đồ.
+               */
               onSessionEnded: () => {
                 if (!session.streamReceived && session.fallbackAvailable) {
                   triggerBackup("phiên bị ngắt sớm");
@@ -529,6 +583,9 @@ export default function WebcamTryOnPage() {
                   finish("Phiên thử đồ đã kết thúc.");
                 }
               },
+              /**
+               * Xử lý khi mất kết nối Decart bằng cách chuyển sang dự phòng hoặc đóng phiên thử đồ.
+               */
               onDisconnected: () => {
                 if (!session.streamReceived && session.fallbackAvailable) {
                   triggerBackup("mất kết nối");
@@ -572,6 +629,9 @@ export default function WebcamTryOnPage() {
             idempotencyKey: crypto.randomUUID(),
             signal: session.abort.signal,
             onRemoteStream: handleRemoteStream,
+            /**
+             * Cập nhật thông báo chờ lượt xử lý khi phiên dự phòng iKawn Mirror đang trong hàng đợi.
+             */
             onStage: ({ stage }) => {
               if (isCurrent() && !session.streamReceived && stage === "queued") {
                 setMessage(
@@ -579,6 +639,9 @@ export default function WebcamTryOnPage() {
                 );
               }
             },
+            /**
+             * Kết thúc phiên thử đồ và hiển thị thông báo lỗi khi dịch vụ dự phòng iKawn Mirror gặp sự cố.
+             */
             onError: (error) => {
               if (isCurrent()) {
                 finish(
@@ -641,6 +704,9 @@ export default function WebcamTryOnPage() {
     }
   }
 
+  /**
+   * Mở camera chế độ dự phòng hoặc chụp khung hình gửi AI ghép trang phục tĩnh.
+   */
   async function handleSnapshotFallback() {
     if (!canCaptureSnapshot) return;
 
@@ -656,6 +722,9 @@ export default function WebcamTryOnPage() {
         cancelled: false,
       };
       sessionRef.current = session;
+      /**
+       * Kiểm tra phiên camera chụp ảnh dự phòng hiện tại vẫn còn hiệu lực và chưa bị hủy.
+       */
       const isCurrent = () => sessionRef.current === session && !session.cancelled;
 
       setPhase("snapshot");
@@ -741,6 +810,9 @@ export default function WebcamTryOnPage() {
     }
   }
 
+  /**
+   * Tạo thẻ liên kết tải xuống ảnh kết quả thử đồ chụp từ camera về thiết bị.
+   */
   function handleDownloadSnapshot() {
     if (!snapshotUrl) return;
     const anchor = document.createElement("a");

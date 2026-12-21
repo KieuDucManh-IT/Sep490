@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Component hiển thị danh sách thông báo nổi ở góc màn hình cho trang quản trị tài khoản
+ */
 export default function AdminToastContainer({ toasts, onRemoveToast }) {
   if (!toasts || toasts.length === 0) return null;
 

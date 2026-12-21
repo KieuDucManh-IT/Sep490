@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Image as ImageIcon, X, Loader2 } from 'lucide-react';
 
+/**
+ * Component thanh nhập tin nhắn chat hỗ trợ gửi văn bản, đính kèm tối đa 5 ảnh và trạng thái đang gõ
+ */
 export default function MessageInput({
   onSendMessage,
   onTyping,
@@ -22,6 +25,9 @@ export default function MessageInput({
     };
   }, [selectedFiles]);
 
+  /**
+   * Cập nhật nội dung soạn tin nhắn và phát sự kiện đang gõ với độ trễ hai giây
+   */
   const handleTextChange = (e) => {
     setContent(e.target.value);
 
@@ -35,6 +41,9 @@ export default function MessageInput({
     }, 2000);
   };
 
+  /**
+   * Kiểm tra định dạng JPG, PNG, WEBP, dung lượng tối đa 5MB và số lượng tối đa 5 ảnh đính kèm
+   */
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -63,10 +72,16 @@ export default function MessageInput({
     }
   };
 
+  /**
+   * Xóa một ảnh đã chọn khỏi danh sách tệp đính kèm trước khi gửi tin nhắn
+   */
   const handleRemoveFile = (index) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  /**
+   * Xử lý gửi nội dung tin nhắn và tệp ảnh đính kèm rồi đặt lại ô nhập liệu.
+   */
   const handleSubmit = async (e) => {
     e?.preventDefault();
     const trimmed = content.trim();
@@ -92,6 +107,9 @@ export default function MessageInput({
     }
   };
 
+  /**
+   * Bắt phím Enter không giữ Shift để kích hoạt gửi tin nhắn nhanh trong khung chat.
+   */
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();

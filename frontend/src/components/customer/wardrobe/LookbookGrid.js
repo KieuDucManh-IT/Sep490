@@ -17,6 +17,9 @@ import { ShoppingBag, Sparkles, Trash2, Bookmark, Calendar, AlertCircle } from '
 import { FavoriteHeartButton } from './FavoriteHeartButton';
 import './WardrobeModals.css';
 
+/**
+ * Component hiển thị lưới sản phẩm lookbook với nhãn thuê hoặc bán, ghi chú phối đồ và nút thêm vào giỏ.
+ */
 export const LookbookGrid = ({
   items = [],
   isDefault = false,
@@ -48,6 +51,9 @@ export const LookbookGrid = ({
     );
   }
 
+  /**
+   * Định dạng số tiền sang đơn vị tiền tệ VND theo chuẩn tiếng Việt.
+   */
   const formatCurrency = (amount) => {
     if (!amount || isNaN(amount)) return '0 ₫';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);

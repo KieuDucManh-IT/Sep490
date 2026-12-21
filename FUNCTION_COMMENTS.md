@@ -1,0 +1,4185 @@
+# Danh sách comment tất cả các hàm (Backend & Frontend)
+
+- Tổng số file đã quét: **651**
+- Tổng số hàm/phương thức Backend: **2030**
+- Tổng số hàm/phương thức Frontend: **2142**
+- Tổng cộng: **4172** hàm
+- Hàm còn thiếu comment: **0**
+
+## Backend
+
+- origin: "Kiểm tra và cho phép nguồn gốc CORS gửi yêu cầu tới máy chủ backend" dòng thứ 89 backend/server.js
+- startServer: "Kết nối cơ sở dữ liệu, kiểm tra điều kiện ví, khởi chạy tác vụ nền và mở cổng máy chủ HTTP" dòng thứ 142 backend/server.js
+- configureCloudinary: "Nạp thông số từ biến môi trường để cấu hình và trả về đối tượng Cloudinary" dòng thứ 7 backend/src/config/cloudinary.js
+- uploadToCloudinary: "Upload buffer lên Cloudinary" dòng thứ 32 backend/src/config/cloudinary.js
+- deleteFromCloudinary: "Xoá ảnh trên Cloudinary theo public_id" dòng thứ 55 backend/src/config/cloudinary.js
+- connectDB: "Đọc chuỗi kết nối từ biến môi trường và thiết lập kết nối Mongoose tới MongoDB" dòng thứ 14 backend/src/config/db.js
+- getAdminMetrics: "Lấy và trả về các chỉ số thống kê tổng quan cho trang quản trị hệ thống" dòng thứ 6 backend/src/controllers/adminController.js
+- getPendingModeration: "Trả về danh sách sản phẩm chờ kiểm duyệt mặc định rỗng cho quản trị viên" dòng thứ 22 backend/src/controllers/adminController.js
+- validateCart: "Kiểm tra dữ liệu đầu vào bằng schema và gọi dịch vụ xác thực trạng thái giỏ hàng" dòng thứ 6 backend/src/controllers/cart/cartController.js
+- fmtVnd: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam kèm hậu tố đồng" dòng thứ 21 backend/src/controllers/chatController.js
+- sortSizes: "Sắp xếp danh sách kích cỡ trang phục theo thứ tự chuẩn ưu tiên trước so sánh tự nhiên" dòng thứ 27 backend/src/controllers/chatController.js
+- minPositive: "Tìm giá trị số dương nhỏ nhất trong mảng số hoặc trả về không nếu không có" dòng thứ 40 backend/src/controllers/chatController.js
+- loadCatalog: "Tải danh sách sản phẩm hiển thị cho khách kèm ảnh, biến thể và định dạng văn bản catalog AI" dòng thứ 48 backend/src/controllers/chatController.js
+- getCatalog: "Trả về dữ liệu catalog sản phẩm từ bộ nhớ đệm hoặc tải mới khi hết hạn" dòng thứ 160 backend/src/controllers/chatController.js
+- buildSystemText: "Xây dựng chuỗi chỉ dẫn hệ thống cho AI stylist kèm chính sách cửa hàng và danh mục sản phẩm" dòng thứ 187 backend/src/controllers/chatController.js
+- parseModelJson: "Phân tích chuỗi JSON phản hồi từ Gemini và trích xuất đối tượng JSON kể cả khi có chữ thừa" dòng thứ 320 backend/src/controllers/chatController.js
+- chatWithStylist: "Tiếp nhận câu hỏi tư vấn thời trang, gọi mô hình Gemini dự phòng tuần tự và trả gợi ý sản phẩm" dòng thứ 343 backend/src/controllers/chatController.js
+- cleanReply: "Loại bỏ ký tự đánh dấu Markdown in đậm, tiêu đề và khoảng trắng thừa trong câu trả lời AI" dòng thứ 449 backend/src/controllers/chatController.js
+- createOrGetConversation: "POST /api/conversations Tạo hoặc lấy cuộc trò chuyện với Shop" dòng thứ 8 backend/src/controllers/conversationController.js
+- getConversations: "GET /api/conversations Lấy danh sách cuộc trò chuyện theo phân quyền" dòng thứ 37 backend/src/controllers/conversationController.js
+- getConversationDetail: "GET /api/conversations/:id Lấy chi tiết một cuộc trò chuyện" dòng thứ 65 backend/src/controllers/conversationController.js
+- getConversationMessages: "GET /api/conversations/:id/messages Lấy danh sách tin nhắn (phân trang Cursor)" dòng thứ 90 backend/src/controllers/conversationController.js
+- sendMessageHttp: "POST /api/conversations/:id/messages Gửi tin nhắn qua HTTP (Fallback hoặc tin có kèm upload)" dòng thứ 118 backend/src/controllers/conversationController.js
+- markAsReadHttp: "POST /api/conversations/:id/read Đánh dấu đã đọc các tin nhắn" dòng thứ 148 backend/src/controllers/conversationController.js
+- uploadChatImages: "POST /api/conversations/:id/images Upload từ 1 - 5 ảnh tư vấn lên Cloudinary" dòng thứ 168 backend/src/controllers/conversationController.js
+- updateConversationStatusHttp: "PATCH /api/conversations/:id/status Cập nhật trạng thái cuộc trò chuyện" dòng thứ 226 backend/src/controllers/conversationController.js
+- getUnreadCountHttp: "GET /api/conversations/unread-count Lấy tổng số tin nhắn chưa đọc của người dùng hiện tại" dòng thứ 254 backend/src/controllers/conversationController.js
+- getUserId: "Helper trích xuất userId từ req.user (do authMiddleware gán)" dòng thứ 5 backend/src/controllers/customer/collectionController.js
+- sendError: "Helper trả về lỗi" dòng thứ 71 backend/src/controllers/customer/collectionController.js
+- toggleWishlistItem: "POST /api/v1/wishlist/toggle" dòng thứ 95 backend/src/controllers/customer/collectionController.js
+- getDefaultWishlist: "GET /api/v1/wishlist" dòng thứ 117 backend/src/controllers/customer/collectionController.js
+- checkWishlistStatus: "POST /api/v1/wishlist/check-status" dòng thứ 140 backend/src/controllers/customer/collectionController.js
+- syncWishlistOnLogin: "POST /api/v1/wishlist/sync" dòng thứ 163 backend/src/controllers/customer/collectionController.js
+- getUserCollections: "GET /api/v1/collections" dòng thứ 189 backend/src/controllers/customer/collectionController.js
+- createCollection: "POST /api/v1/collections" dòng thứ 211 backend/src/controllers/customer/collectionController.js
+- getCollectionDetail: "GET /api/v1/collections/:id" dòng thứ 233 backend/src/controllers/customer/collectionController.js
+- updateCollection: "PUT /api/v1/collections/:id" dòng thứ 258 backend/src/controllers/customer/collectionController.js
+- deleteCollection: "DELETE /api/v1/collections/:id" dòng thứ 283 backend/src/controllers/customer/collectionController.js
+- addItemToCollection: "POST /api/v1/collections/:id/items" dòng thứ 307 backend/src/controllers/customer/collectionController.js
+- removeItemFromCollection: "DELETE /api/v1/collections/:id/items/:itemId" dòng thứ 331 backend/src/controllers/customer/collectionController.js
+- updateItemNotes: "PATCH /api/v1/collections/:id/items/:itemId" dòng thứ 353 backend/src/controllers/customer/collectionController.js
+- toggleShareCollection: "PATCH /api/v1/collections/:id/share" dòng thứ 378 backend/src/controllers/customer/collectionController.js
+- getSharedLookbook: "GET /api/v1/collections/shared/:shareCode (Endpoint Công khai, không cần đăng nhập)" dòng thứ 405 backend/src/controllers/customer/collectionController.js
+- cloneSharedLookbook: "POST /api/v1/collections/shared/:shareCode/clone" dòng thứ 423 backend/src/controllers/customer/collectionController.js
+- handle: "Bọc hàm xử lý bất đồng bộ để trả kết quả JSON và bắt lỗi mã trạng thái hoặc trùng khóa" dòng thứ 12 backend/src/controllers/maintenance/maintenanceController.js
+- listMaintenanceCandidateRows: "Lấy danh sách hiện vật đủ điều kiện đưa vào quy trình bảo trì" dòng thứ 24 backend/src/controllers/maintenance/maintenanceController.js
+- listMaintenanceStaffRows: "Lấy danh sách nhân viên có thể được phân công xử lý phiếu bảo trì" dòng thứ 28 backend/src/controllers/maintenance/maintenanceController.js
+- listMaintenanceRows: "Lấy danh sách phiếu bảo trì có lọc tùy chọn theo trạng thái" dòng thứ 32 backend/src/controllers/maintenance/maintenanceController.js
+- getMaintenanceRow: "Lấy thông tin chi tiết của một phiếu bảo trì theo mã định danh" dòng thứ 36 backend/src/controllers/maintenance/maintenanceController.js
+- createMaintenanceRow: "Kiểm tra dữ liệu đầu vào và tạo mới phiếu bảo trì trang phục" dòng thứ 40 backend/src/controllers/maintenance/maintenanceController.js
+- startMaintenanceRow: "Chuyển trạng thái phiếu bảo trì sang đang thực hiện theo mã phiếu" dòng thứ 44 backend/src/controllers/maintenance/maintenanceController.js
+- completeMaintenanceRow: "Xác thực dữ liệu nghiệm thu và hoàn tất phiếu bảo trì trang phục" dòng thứ 48 backend/src/controllers/maintenance/maintenanceController.js
+- cancelMaintenanceRow: "Xác thực lý do và hủy bỏ phiếu bảo trì đang mở" dòng thứ 52 backend/src/controllers/maintenance/maintenanceController.js
+- listDisposalRows: "Lấy danh sách phiếu đề xuất thanh lý trang phục theo bộ lọc trạng thái" dòng thứ 56 backend/src/controllers/maintenance/maintenanceController.js
+- createDisposalRow: "Kiểm tra dữ liệu đầu vào và tạo phiếu đề xuất thanh lý hiện vật" dòng thứ 60 backend/src/controllers/maintenance/maintenanceController.js
+- decideDisposalRow: "Xác thực dữ liệu và phê duyệt hoặc từ chối phiếu thanh lý" dòng thứ 64 backend/src/controllers/maintenance/maintenanceController.js
+- errorStatus: "Xác định mã lỗi HTTP hợp lệ trong khoảng 400 đến 599 hoặc mặc định 500" dòng thứ 6 backend/src/controllers/masterdata/pricingController.js
+- updateProductPricing: "[UC-14] Cập nhật Giá bán / Giá trị trang phục, Giá thuê mỗi ngày và Tiền cọc bảo đảm cho sản phẩm (chỉ Shop Owner). - Route: PATCH /api/products/:id/pricing - Bước tiếp theo: Nhận salePrice, rentalPricePerDay, deposit từ req.body -> gọi pricingService.updateProductPricing() -> trả JSON data: result.product." dòng thứ 13 backend/src/controllers/masterdata/pricingController.js
+- getOwnerPricingProducts: "GET /api/products/owner/pricing — danh sách định giá cho Shop Owner (gồm sản phẩm chưa định giá)." dòng thứ 34 backend/src/controllers/masterdata/pricingController.js
+- customerImageRecords: "Ảnh gửi cho khách: bỏ trường variantId cũ (dữ liệu chưa migrate) và ẩn ảnh của màu không còn biến thể đang bán." dòng thứ 21 backend/src/controllers/masterdata/productController.js
+- getProducts: "Lấy danh sách sản phẩm theo bộ lọc, tìm kiếm, phân trang và sắp xếp Endpoint: GET /api/products" dòng thứ 30 backend/src/controllers/masterdata/productController.js
+- makeRange: "Tạo điều kiện lọc MongoDB theo khoảng giá tối thiểu và tối đa cho trường chỉ định" dòng thứ 185 backend/src/controllers/masterdata/productController.js
+- getProductById: "Lấy chi tiết sản phẩm theo ID hoặc mã sản phẩm / sku Endpoint: GET /api/products/:id" dòng thứ 547 backend/src/controllers/masterdata/productController.js
+- minVariantPrice: "Tính mức giá dương nhỏ nhất của trường giá tương ứng trên các biến thể sản phẩm" dòng thứ 687 backend/src/controllers/masterdata/productController.js
+- getFilterMeta: "Lấy danh sách danh mục và số lượng phục vụ bộ lọc sidebar Endpoint: GET /api/products/meta/filters 100% dữ liệu thực từ MongoDB Atlas." dòng thứ 784 backend/src/controllers/masterdata/productController.js
+- fileFilter: "Kiểm tra định dạng tệp tải lên của Multer chỉ cho phép ảnh JPG, PNG hoặc WEBP" dòng thứ 13 backend/src/controllers/masterdata/productImageController.js
+- uploadMessage: "Chuyển đổi lỗi tải ảnh sản phẩm sang thông báo tiếng Việt thân thiện với người dùng" dòng thứ 22 backend/src/controllers/masterdata/productImageController.js
+- receiveProductImage: "Đọc một file ảnh (field `file`) vào bộ nhớ; lỗi trả về câu riêng của ảnh sản phẩm." dòng thứ 29 backend/src/controllers/masterdata/productImageController.js
+- uploadProductImageHandler: "POST /api/warehouse/masterdata/products/images" dòng thứ 36 backend/src/controllers/masterdata/productImageController.js
+- fail: "Tạo đối tượng lỗi kèm mã trạng thái HTTP để dừng xử lý và trả phản hồi lỗi" dòng thứ 13 backend/src/controllers/order/orderConsolidationController.js
+- handle: "Trả lỗi nghiệp vụ dạng JSON, lỗi khác để middleware xử lý" dòng thứ 16 backend/src/controllers/order/orderConsolidationController.js
+- readPreviewInput: "Kiểm dữ liệu xem trước gom hàng" dòng thứ 28 backend/src/controllers/order/orderConsolidationController.js
+- previewConsolidationHandler: "POST /orders/consolidation-preview, chỉ đọc" dòng thứ 51 backend/src/controllers/order/orderConsolidationController.js
+- getOrderConsolidationHandler: "GET /orders/consolidation/:orderType/:id" dòng thứ 57 backend/src/controllers/order/orderConsolidationController.js
+- settleConsolidationHandler: "POST /orders/consolidation/:orderType/:id/settle với body { decision: 'partial' | 'cancel' }" dòng thứ 62 backend/src/controllers/order/orderConsolidationController.js
+- getDispatchQueueHandler: "GET /orders/consolidation-dispatch, đơn chờ quản lý kho điều phối" dòng thứ 75 backend/src/controllers/order/orderConsolidationController.js
+- getDispatchMatrixHandler: "GET /orders/consolidation-dispatch/:orderType/:id, ma trận nơi lấy của một đơn" dòng thứ 78 backend/src/controllers/order/orderConsolidationController.js
+- confirmDispatchHandler: "POST /orders/consolidation-dispatch/:orderType/:id/confirm với body { allocations }" dòng thứ 83 backend/src/controllers/order/orderConsolidationController.js
+- markNoSourceHandler: "POST /orders/consolidation-dispatch/:orderType/:id/no-source" dòng thứ 88 backend/src/controllers/order/orderConsolidationController.js
+- dropShortageHandler: "POST /orders/consolidation-dispatch/replenishment/:id/drop với body { reason }, bỏ phần thiếu của yêu cầu" dòng thứ 93 backend/src/controllers/order/orderConsolidationController.js
+- handleError: "Trả phản hồi JSON lỗi theo mã trạng thái nghiệp vụ hoặc chuyển tiếp cho middleware xử lý lỗi" dòng thứ 15 backend/src/controllers/order/orderMonitoringController.js
+- getRentalOrdersHandler: "Lấy danh sách đơn thuê theo dõi kèm phân trang, phạm vi quyền và hàng đợi xử lý" dòng thứ 31 backend/src/controllers/order/orderMonitoringController.js
+- getRentalOrderByIdHandler: "Lấy thông tin chi tiết một đơn thuê phục vụ giám sát đơn hàng" dòng thứ 49 backend/src/controllers/order/orderMonitoringController.js
+- getSalesOrdersHandler: "Lấy danh sách đơn mua theo dõi kèm phân trang, phạm vi quyền và hàng đợi xử lý" dòng thứ 64 backend/src/controllers/order/orderMonitoringController.js
+- getSalesOrderByIdHandler: "Lấy thông tin chi tiết một đơn mua phục vụ giám sát đơn hàng" dòng thứ 82 backend/src/controllers/order/orderMonitoringController.js
+- getOrderMetricsHandler: "Lấy các chỉ số thống kê tổng hợp đơn mua và đơn thuê theo bộ lọc truy vấn" dòng thứ 97 backend/src/controllers/order/orderMonitoringController.js
+- getCustomerRentalOrdersHandler: "Lấy danh sách đơn thuê thuộc về khách hàng đang đăng nhập" dòng thứ 112 backend/src/controllers/order/orderMonitoringController.js
+- getCustomerSalesOrdersHandler: "Lấy danh sách đơn mua thuộc về khách hàng đang đăng nhập" dòng thứ 127 backend/src/controllers/order/orderMonitoringController.js
+- createCustomerRentalOrderHandler: "Tạo đơn thuê hoặc tiếp nhận đơn mua cho khách hàng và hỗ trợ phát lại idempotency" dòng thứ 142 backend/src/controllers/order/orderMonitoringController.js
+- updateProductRatingStats: "Helper: Recalculate average rating and count for a Product" dòng thứ 13 backend/src/controllers/reviewController.js
+- syncAllProductRatings: "Synchronize all products with real review stats from Review collection" dòng thứ 46 backend/src/controllers/reviewController.js
+- verifyOrderEligibility: "Helper: Verify order ownership, status, and product inclusion" dòng thứ 83 backend/src/controllers/reviewController.js
+- createOrderReview: "1. POST /api/reviews Submit review for a single product from an eligible order" dòng thứ 189 backend/src/controllers/reviewController.js
+- createBatchOrderReviews: "2. POST /api/reviews/batch Submit multiple reviews for several products in one order" dòng thứ 265 backend/src/controllers/reviewController.js
+- getProductReviews: "3. GET /api/reviews/product/:productId Public: Get reviews of a product with pagination and star breakdown" dòng thứ 357 backend/src/controllers/reviewController.js
+- getOrderReviews: "4. GET /api/reviews/order/:orderId Protected: Get all reviews submitted for a specific order by current user" dòng thứ 423 backend/src/controllers/reviewController.js
+- getMyOrderReviews: "4b. GET /api/reviews/my-orders Protected: Get all reviews submitted by current user across orders" dòng thứ 446 backend/src/controllers/reviewController.js
+- checkProductReviewEligibility: "5. GET /api/reviews/check-eligibility/:productId Protected: Check if current customer is eligible to review a product" dòng thứ 468 backend/src/controllers/reviewController.js
+- replyToReview: "6. POST /api/reviews/:reviewId/reply Protected (Staff / Manager / Owner): Reply to a customer review" dòng thứ 530 backend/src/controllers/reviewController.js
+- handle: "Bọc handler điều phối đơn thuê để trả JSON thành công hoặc bắt lỗi nghiệp vụ dưới 500" dòng thứ 15 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- getFulfillment: "Lấy thông tin đánh giá tồn kho và trạng thái điều phối thực hiện của đơn thuê" dòng thứ 26 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- approveFulfillment: "Xác thực dữ liệu ưu tiên, dấu vân tay đánh giá và phê duyệt điều phối đơn thuê" dòng thứ 30 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- rejectFulfillment: "Từ chối thực hiện đơn thuê kèm lý do và dấu vân tay đánh giá tồn kho" dòng thứ 38 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- listConsolidationRequests: "Lấy danh sách yêu cầu gom hàng đơn thuê theo quyền quản lý kho hoặc chi nhánh" dòng thứ 42 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- dispatchConsolidationRequest: "Xác thực phân bổ nguồn hàng nếu có và duyệt điều phối đợt gom hàng đơn thuê" dòng thứ 46 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- sendConsolidationRequest: "Gửi yêu cầu gom hàng từ chi nhánh lên kho cho đơn thuê đã duyệt" dòng thứ 51 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- listPriorityAudit: "Lấy nhật ký kiểm toán các quyết định ưu tiên điều phối đơn thuê" dòng thứ 55 backend/src/controllers/sale&rental/rental-fulfillment-controller.js
+- createClaim: "Tạo khiếu nại đổi trả đơn thuê kèm lý do, mô tả và ảnh bằng chứng của khách" dòng thứ 13 backend/src/controllers/sale&rental/rentalDisputeController.js
+- respondClaim: "Ghi nhận phản hồi phê duyệt hoặc từ chối khiếu nại đổi trả từ nhân viên CSKH" dòng thứ 46 backend/src/controllers/sale&rental/rentalDisputeController.js
+- confirmReceived: "Xác nhận kho đã nhận hàng hoàn trả kèm mã vận đơn của khiếu nại đơn thuê" dòng thứ 78 backend/src/controllers/sale&rental/rentalDisputeController.js
+- completeKCS: "Hoàn tất kiểm tra chất lượng hàng khiếu nại và chốt phương thức hoàn tiền cho khách" dòng thứ 108 backend/src/controllers/sale&rental/rentalDisputeController.js
+- getDisputeById: "Lấy thông tin chi tiết khiếu nại đơn thuê kèm dữ liệu đơn hàng và khách hàng" dòng thứ 141 backend/src/controllers/sale&rental/rentalDisputeController.js
+- normalizedRole: "Chuẩn hóa chuỗi vai trò người dùng về chữ thường và loại bỏ khoảng trắng hoặc dấu nối" dòng thứ 12 backend/src/controllers/sale&rental/rentalOrderController.js
+- ensureCustomer: "Kiểm tra người dùng đã đăng nhập với vai trò khách hàng trước khi truy cập đơn thuê" dòng thứ 20 backend/src/controllers/sale&rental/rentalOrderController.js
+- createOrder: "Tạo đơn thuê trang phục trực tiếp cho luồng nội bộ và chặn khách hàng tự gọi endpoint" dòng thứ 43 backend/src/controllers/sale&rental/rentalOrderController.js
+- getOrderById: "Lấy chi tiết một đơn thuê của khách hàng và kiểm tra đúng chủ sở hữu đơn" dòng thứ 111 backend/src/controllers/sale&rental/rentalOrderController.js
+- listOrders: "Lấy danh sách đơn thuê có phân trang và lọc trạng thái cho khách hàng hiện tại" dòng thứ 149 backend/src/controllers/sale&rental/rentalOrderController.js
+- assignItems: "Gán mã định danh hiện vật vật lý trong kho cho từng mục của đơn thuê" dòng thứ 184 backend/src/controllers/sale&rental/rentalOrderController.js
+- handoverOrder: "Xác nhận bàn giao trang phục của đơn thuê cho khách hàng kèm ghi chú nhân viên" dòng thứ 215 backend/src/controllers/sale&rental/rentalOrderController.js
+- cancelOrder: "Hủy đơn thuê theo mã đơn và lý do hủy cho người dùng đã đăng nhập" dòng thứ 246 backend/src/controllers/sale&rental/rentalOrderController.js
+- customer: "Xác thực người dùng đã đăng nhập đúng vai trò khách hàng và trả về mã người dùng" dòng thứ 7 backend/src/controllers/sale&rental/rentalRequestController.js
+- createRequest: "Tạo yêu cầu thuê trang phục cho khách hàng và chặn payload tự truyền mã khách hàng" dòng thứ 17 backend/src/controllers/sale&rental/rentalRequestController.js
+- listRequests: "Lấy danh sách yêu cầu thuê có phân trang và lọc theo mã khóa của khách hàng" dòng thứ 30 backend/src/controllers/sale&rental/rentalRequestController.js
+- checkRequest: "Kiểm tra khả năng đáp ứng và báo giá sơ bộ cho yêu cầu thuê của khách hàng" dòng thứ 42 backend/src/controllers/sale&rental/rentalRequestController.js
+- getRequestById: "Lấy thông tin chi tiết một yêu cầu thuê theo mã đơn thuộc về khách hàng" dòng thứ 53 backend/src/controllers/sale&rental/rentalRequestController.js
+- getReturnById: "Lấy biên bản trả đồ kèm chi tiết từng hiện vật sau khi kiểm tra quyền truy cập đơn" dòng thứ 14 backend/src/controllers/sale&rental/rentalReturnController.js
+- cancelOrder: "Xác thực khách hàng, kiểm tra dữ liệu đầu vào và hủy đơn mua của chính chủ" dòng thứ 12 backend/src/controllers/sale&rental/salesOrderController.js
+- normalizedRole: "Chuẩn hóa tên vai trò người dùng về chữ thường và bỏ khoảng trắng hoặc dấu nối" dòng thứ 32 backend/src/controllers/sale&rental/salesOrderController.js
+- ensureCustomer: "Kiểm tra phiên đăng nhập và vai trò khách hàng cho các thao tác đơn mua" dòng thứ 40 backend/src/controllers/sale&rental/salesOrderController.js
+- createOrder: "Tạo đơn mua hàng cho khách và hỗ trợ trả lại đơn cũ nếu trùng khóa idempotency" dòng thứ 63 backend/src/controllers/sale&rental/salesOrderController.js
+- checkoutRead: "Bọc thao tác đọc thông tin thanh toán đơn mua kèm kiểm tra khách hàng và tắt cache" dòng thứ 115 backend/src/controllers/sale&rental/salesOrderController.js
+- getByRequestKey: "Truy xuất đơn mua theo khóa yêu cầu idempotency của khách hàng và không lưu bộ nhớ đệm" dòng thứ 133 backend/src/controllers/sale&rental/salesOrderController.js
+- getMyOrders: "Lấy danh sách đơn mua có phân trang và lọc trạng thái cho khách hàng hiện tại" dòng thứ 149 backend/src/controllers/sale&rental/salesOrderController.js
+- getOrderById: "Lấy thông tin chi tiết một đơn mua thuộc về khách hàng đang đăng nhập" dòng thứ 189 backend/src/controllers/sale&rental/salesOrderController.js
+- getSalesFulfillment: "Lấy thông tin kiểm tra tồn kho và điều phối xử lý cho đơn mua hàng" dòng thứ 215 backend/src/controllers/sale&rental/salesOrderController.js
+- approveSalesOrder: "Phê duyệt đơn mua hàng dựa trên thông tin xác nhận và người dùng thực hiện" dòng thứ 223 backend/src/controllers/sale&rental/salesOrderController.js
+- cancelApprovedSalesOrder: "Hủy bỏ đơn mua hàng đã được phê duyệt trước đó kèm lý do hủy" dòng thứ 231 backend/src/controllers/sale&rental/salesOrderController.js
+- rejectSalesOrder: "Từ chối đơn mua hàng kèm lý do và dấu vân tay đánh giá tồn kho" dòng thứ 239 backend/src/controllers/sale&rental/salesOrderController.js
+- getBranchOrders: "Lấy danh sách đơn mua theo chi nhánh kèm bộ lọc trạng thái, thanh toán, từ khóa và phân trang" dòng thứ 247 backend/src/controllers/sale&rental/salesOrderController.js
+- updateOrderStatus: "Cập nhật trạng thái xử lý của đơn mua hàng kèm ghi chú nhân viên" dòng thứ 287 backend/src/controllers/sale&rental/salesOrderController.js
+- sendError: "Trả về phản hồi JSON lỗi theo mã trạng thái nghiệp vụ hoặc chuyển cho middleware lỗi" dòng thứ 10 backend/src/controllers/sale&rental/salesReturnController.js
+- listReturns: "GET /api/sales-orders/:id/returns — danh sách phiếu trả của đơn." dòng thứ 17 backend/src/controllers/sale&rental/salesReturnController.js
+- getReturnableItems: "GET /api/sales-orders/:id/returnable-items — món còn trả được, theo dòng đơn." dòng thứ 27 backend/src/controllers/sale&rental/salesReturnController.js
+- createReturn: "POST /api/sales-orders/:id/returns — tạo phiếu trả theo món và nhập lại kho chi nhánh." dòng thứ 37 backend/src/controllers/sale&rental/salesReturnController.js
+- listShipperShipmentsHandler: "GET /api/shipper/shipments — Lấy danh sách vận đơn toàn hệ thống (đã lọc bỏ dữ liệu tài chính)." dòng thứ 12 backend/src/controllers/shipper/shipperController.js
+- simulateGhnHandler: "POST /api/shipper/ghn/simulate — Cập nhật tiến trình vận đơn GHN theo từng bước hợp lệ." dòng thứ 22 backend/src/controllers/shipper/shipperController.js
+- updateManualStatusHandler: "PUT /api/shipper/shipments/:id/manual-status — Cập nhật trạng thái vận đơn thủ công theo FSM." dòng thứ 36 backend/src/controllers/shipper/shipperController.js
+- uploadProofHandler: "POST /api/shipper/upload-proof — Tải ảnh minh chứng giao/nhận hàng lên Cloudinary." dòng thứ 56 backend/src/controllers/shipper/shipperController.js
+- simulateRentalReturnHandler: "POST /api/shipper/rental-returns/:id/simulate — Cập nhật vận đơn thu hồi đồ thuê nội bộ." dòng thứ 76 backend/src/controllers/shipper/shipperController.js
+- simulateSalesReturnHandler: "POST /api/shipper/sales-orders/:id/return-simulate — Cập nhật vận đơn hoàn hàng mua nội bộ." dòng thứ 90 backend/src/controllers/shipper/shipperController.js
+- calculateFeeHandler: "[UC-53] Handler tính cước phí vận chuyển ước tính qua GHN. Route gọi tới: POST /api/shipping/calculate-fee. Bước tiếp theo: gọi shipmentService.calculateOrderShippingFee và trả về chi tiết phí GHN (total, service_fee, insurance_fee)." dòng thứ 20 backend/src/controllers/shipping/shipmentController.js
+- createOutboundHandler: "[UC-53] Handler tạo vận đơn xuất hàng (Outbound: Cửa hàng -> Khách hàng) qua GHN. Route gọi tới: POST /api/shipping/create-outbound. Bước tiếp theo: gọi shipmentService.createOutboundShipment và trả mã 201 cùng bản ghi OrderShipment đã lưu." dòng thứ 37 backend/src/controllers/shipping/shipmentController.js
+- createReturnHandler: "[UC-53] Handler tạo vận đơn thu hồi / hoàn trả hàng (Return: Khách hàng -> Cửa hàng) qua GHN. Route gọi tới: POST /api/shipping/create-return. Bước tiếp theo: gọi shipmentService.createReturnShipment và trả mã 201 cùng bản ghi OrderShipment chiều về." dòng thứ 55 backend/src/controllers/shipping/shipmentController.js
+- cancelShipmentHandler: "[UC-53] Handler hủy vận đơn GHN đang ở trạng thái chuẩn bị lấy hàng (preparing). Route gọi tới: PUT /api/shipping/:id/cancel. Bước tiếp theo: gọi shipmentService.cancelShipment để hủy trên GHN & cập nhật DB (kèm gửi thông báo cho khách hàng)." dòng thứ 73 backend/src/controllers/shipping/shipmentController.js
+- getShipmentsByOrderHandler: "[UC-53] Handler lấy danh sách vận đơn theo đơn hàng và tự động đồng bộ trạng thái các vận đơn đang xử lý/đang giao từ GHN. Route gọi tới: GET /api/shipping/order/:orderType/:orderId. Bước tiếp theo: gọi shipmentService.getShipmentsByOrderId và trả về mảng vận đơn kèm thông tin người tạo." dòng thứ 97 backend/src/controllers/shipping/shipmentController.js
+- getPrintTokenHandler: "[UC-53] Handler lấy token/URL in phiếu gửi hàng khổ A5 từ GHN cho một hoặc nhiều mã vận đơn. Route gọi tới: GET /api/shipping/print-token/:trackingCode (hỗ trợ `?orderCodes=...`). Bước tiếp theo: xác thực phạm vi đơn hàng/chi nhánh của người dùng rồi gọi ghnService.generatePrintToken trả về token và printUrl." dòng thứ 126 backend/src/controllers/shipping/shipmentController.js
+- getProvincesHandler: "[UC-53] Handler lấy danh sách Tỉnh/Thành GHN v2 (đã lọc dữ liệu rác Sandbox). Route gọi tới: GET /api/shipping/provinces." dòng thứ 180 backend/src/controllers/shipping/shipmentController.js
+- getNewProvincesHandler: "Lấy danh sách tỉnh thành mới từ dịch vụ GHN và trả về JSON" dòng thứ 195 backend/src/controllers/shipping/shipmentController.js
+- getDistrictsHandler: "[UC-53] Handler lấy danh sách Quận/Huyện theo provinceId từ GHN v2 API. Route gọi tới: GET /api/shipping/districts/:provinceId." dòng thứ 208 backend/src/controllers/shipping/shipmentController.js
+- getWardsHandler: "[UC-53] Handler lấy danh sách Phường/Xã theo districtId từ GHN v2 API. Route gọi tới: GET /api/shipping/wards/:districtId." dòng thứ 224 backend/src/controllers/shipping/shipmentController.js
+- getNewWardsHandler: "Lấy danh sách phường xã mới theo mã tỉnh thành từ dịch vụ GHN" dòng thứ 239 backend/src/controllers/shipping/shipmentController.js
+- getWardsByProvinceHandler: "[UC-53] Handler lấy toàn bộ danh sách Phường/Xã theo provinceId (gộp tất cả Quận/Huyện). Route gọi tới: GET /api/shipping/wards-by-province/:provinceId." dòng thứ 252 backend/src/controllers/shipping/shipmentController.js
+- ghnWebhookHandler: "Chuẩn hóa payload webhook từ GHN, xử lý cập nhật vận đơn và gửi thông báo cho khách" dòng thứ 267 backend/src/controllers/shipping/shipmentController.js
+- trackShipmentHandler: "Tra cứu tiến trình vận chuyển cho người dùng đã xác thực (100% Authenticated In-App Tracking) Chỉ chính chủ đơn hàng hoặc nhân viên (Branch Manager / Shop Owner) mới có quyền truy cập." dòng thứ 308 backend/src/controllers/shipping/shipmentController.js
+- escapeRegex: "[UC-15] Thoát các ký tự đặc biệt trước khi đưa chuỗi vào RegExp tìm kiếm tên chính sách." dòng thứ 6 backend/src/controllers/shop/businessPolicyController.js
+- toSlug: "[UC-15] Tự động sinh mã định danh slug (key) từ tiêu đề tiếng Việt: bỏ dấu NFD, đổi 'đ' -> 'd', nối bằng '-', fallback timestamp nếu rỗng." dòng thứ 9 backend/src/controllers/shop/businessPolicyController.js
+- isPlainObject: "Kiểm tra giá trị truyền vào có phải đối tượng thuần khác null và không phải mảng" dòng thứ 21 backend/src/controllers/shop/businessPolicyController.js
+- parsePolicyFields: "[UC-15] Validate và chuẩn hóa các trường cơ bản của chính sách trước khi ghi DB." dòng thứ 26 backend/src/controllers/shop/businessPolicyController.js
+- makeUniqueSlug: "Sinh mã định danh slug duy nhất cho chính sách bằng cách thêm hậu tố ngẫu nhiên khi bị trùng" dòng thứ 78 backend/src/controllers/shop/businessPolicyController.js
+- getMyPolicy: "[UC-15] Lấy danh sách toàn bộ chính sách kinh doanh của toàn chuỗi VESTORA cho Shop Owner (kể cả bản ghi đang ẩn). - Route: GET /api/shops/policies/my-policy - Bước tiếp theo: Truy vấn BusinessPolicy sắp xếp tăng dần theo ngày tạo (createdAt) -> trả JSON { success, data }." dòng thứ 96 backend/src/controllers/shop/businessPolicyController.js
+- createPolicy: "[UC-15] Tạo mới một chính sách kinh doanh chuỗi (kiểm tra rỗng/trùng tiêu đề và tự sinh slug key duy nhất). - Route: POST /api/shops/policies - Bước tiếp theo: Kiểm tra trùng tên không phân biệt hoa/thường -> sinh slug qua toSlug() (nối thêm hậu tố chống trùng nếu đã có key) -> lưu bản ghi vào BusinessPolicy và trả JSON HTTP 201." dòng thứ 120 backend/src/controllers/shop/businessPolicyController.js
+- updateMyPolicy: "[UC-15] Cập nhật hàng loạt toàn bộ danh sách chính sách kinh doanh của toàn chuỗi (Shop Owner). - Route: PUT /api/shops/policies/my-policy - Chức năng: 1) Yêu cầu payload dạng mảng chính sách (hoặc { policies: [...] }). 2) Validate kiểu dữ liệu, kiểm tra rỗng & trùng tiêu đề trong mảng lẫn các bản ghi khác trong DB. 3) Cập nhật theo bản ghi DB khớp _id/key và giữ nguyên slug key cũ của bản ghi. - Bước tiếp theo: Truy vấn lại danh sách đã sắp xếp theo createdAt và trả về FE đồng bộ state." dòng thứ 179 backend/src/controllers/shop/businessPolicyController.js
+- updatePolicyByKey: "[UC-15] Cập nhật một chính sách cụ thể theo ObjectId hoặc mã slug key (Shop Owner). - Route: PUT /api/shops/policies/:key - Chức năng: Phân biệt filter theo ObjectId hay slug key; kiểm tra kiểu/độ dài/rỗng/trùng tên (loại trừ chính nó). - Bước tiếp theo: Lưu và trả về document chính sách sau cập nhật (404 nếu không tìm thấy)." dòng thứ 343 backend/src/controllers/shop/businessPolicyController.js
+- deletePolicy: "[UC-15] Xóa chính sách kinh doanh theo ObjectId hoặc mã slug key (Shop Owner). - Route: DELETE /api/shops/policies/:key - Chức năng: Thử xóa theo MongoDB ObjectId trước (nếu hợp lệ), nếu không thấy thì tìm xóa tiếp theo trường slug key. - Bước tiếp theo: Trả về danh sách các chính sách còn lại sắp xếp theo createdAt để FE cập nhật lại giao diện." dòng thứ 417 backend/src/controllers/shop/businessPolicyController.js
+- getPublicPolicies: "[UC-71] Lấy danh sách chính sách kinh doanh công khai đang kích hoạt (`isActive: true`) để hiển thị trên Cổng Khách Hàng. - Route gọi tới: GET /api/shops/policies/public - Bước tiếp theo: Truy vấn MongoDB collection `BusinessPolicy` lọc `isActive: true`, sắp xếp tăng dần theo `createdAt` -> trả JSON `{ success, data }` cho `PolicyPage`." dòng thứ 465 backend/src/controllers/shop/businessPolicyController.js
+- requestContext: "Khởi tạo và gắn ngữ cảnh yêu cầu bất biến gồm mã request và thời gian trên Symbol nội bộ" dòng thứ 17 backend/src/controllers/shop/owner-performance-controller.js
+- sendError: "Ánh xạ mã lỗi báo cáo chủ shop sang HTTP status chuẩn và trả JSON kèm ngữ cảnh request" dòng thứ 26 backend/src/controllers/shop/owner-performance-controller.js
+- createOwnerPerformanceAuthentication: "Invoke the existing authentication mechanism with an endpoint-local response facade: no mutation of shared middleware or global res.json/error handler." dòng thứ 39 backend/src/controllers/shop/owner-performance-controller.js
+- status: "Giả lập phương thức res.status trên facade để chuyển mã lỗi xác thực sang lỗi báo cáo chủ shop" dòng thứ 42 backend/src/controllers/shop/owner-performance-controller.js
+- json: "Giả lập phương thức res.json trên facade để gửi phản hồi lỗi chuẩn hóa cho báo cáo chủ shop" dòng thứ 42 backend/src/controllers/shop/owner-performance-controller.js
+- createOwnerPerformanceController: "Only authenticated server identity and query reach the approved service." dòng thứ 60 backend/src/controllers/shop/owner-performance-controller.js
+- getShopApplications: "[UC-13] Lấy danh sách hồ sơ chi nhánh / cửa hàng có phân trang, lọc theo trạng thái, Tỉnh/Thành, chủ sở hữu và từ khóa tìm kiếm. - Route: GET /api/shops - Bước tiếp theo: Truyền tham số query vào shopBranchService.listShopApplications() -> trả JSON { success, total, page, totalPages, data }." dòng thứ 35 backend/src/controllers/shop/shopController.js
+- getShopStats: "[UC-13] Lấy số liệu thống kê tổng hợp mạng lưới chi nhánh theo trạng thái hoạt động. - Route: GET /api/shops/stats - Bước tiếp theo: Gọi shopBranchService.getShopStatistics() ($facet aggregation) -> trả JSON counts, totalShops, newToday, approvalRate." dòng thứ 89 backend/src/controllers/shop/shopController.js
+- getShopById: "[UC-13] Xem thông tin chi tiết một chi nhánh / cửa hàng theo ID. - Route: GET /api/shops/:id - Bước tiếp theo: Gọi shopBranchService.getShopDetails(req.params.id) (validate ObjectId + populate ownerId/managerId) -> trả JSON data." dòng thứ 115 backend/src/controllers/shop/shopController.js
+- toggleSuspendShop: "[UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED). - Route: PUT /api/shops/:id/toggle-suspend - Bước tiếp theo: Gọi shopBranchService.toggleShopSuspension(req.params.id, req.user) -> trả JSON { shopId, status } và thông báo." dòng thứ 133 backend/src/controllers/shop/shopController.js
+- assignManager: "[UC-13] Bổ nhiệm Quản lý chi nhánh lần đầu cho chi nhánh mới tạo chưa có quản lý. - Route: PATCH /api/shops/:id/manager" dòng thứ 158 backend/src/controllers/shop/shopController.js
+- getMyShop: "[UC-13] Lấy thông tin gian hàng mặc định gắn với tài khoản hiện tại (hoặc gian hàng mặc định của hệ thống). - Route: GET /api/shops/my-shop - Bước tiếp theo: Lấy ownerId/managerId/branchId từ query hoặc req.user -> gọi shopBranchService.resolveMyShopProfile() -> trả JSON data." dòng thứ 182 backend/src/controllers/shop/shopController.js
+- getAssignedBranch: "[UC-12] Lấy chi nhánh được chỉ định cho tài khoản đã xác thực (Branch Manager / Owner / Admin). - Route: GET /api/shops/assigned-branch - Bước tiếp theo: Gọi resolveAssignedBranchForUser({ userId, userRole, branchId }) để truy vấn Shop theo managerId; trả về { data: null, assignedBranches: [] } nếu chưa được gán, hoặc trả về chi nhánh đang chọn kèm danh sách assignedBranches." dòng thứ 207 backend/src/controllers/shop/shopController.js
+- updateShopAddress: "[UC-12] Cập nhật địa chỉ và vị trí bản đồ số của chi nhánh. - Route: PUT /api/shops/:id/address - Bước tiếp theo: Validate body qua validateUpdateShopAddressInput() -> gọi updateBranchAddress() kiểm tra quyền và lưu vào Shop -> trả JSON data mới." dòng thứ 247 backend/src/controllers/shop/shopController.js
+- updateShopInfo: "[UC-12 / UC-13] Cập nhật toàn bộ thông tin chi nhánh (hồ sơ, địa chỉ, ảnh, trạng thái, mã GHN và quản lý bổ nhiệm). - Route: PUT /api/shops/:id/info hoặc PUT /api/shops/:id - Bước tiếp theo: Validate payload qua validateUpdateShopInfoInput() -> gọi updateBranchInfo() kiểm tra quyền (chặn BM sửa managerId) & lưu MongoDB -> trả JSON updatedShop." dòng thứ 271 backend/src/controllers/shop/shopController.js
+- createBranch: "[UC-13] Khởi tạo chi nhánh mới trong mạng lưới cửa hàng (có kiểm tra trùng tên & bổ nhiệm Branch Manager 1:1). - Route: POST /api/shops - Bước tiếp theo: Validate payload qua validateCreateBranchInput() -> gọi shopBranchService.createNewBranch(validated, req.user) -> trả JSON HTTP 201." dòng thứ 295 backend/src/controllers/shop/shopController.js
+- deleteBranch: "[UC-13] Xóa mềm chi nhánh khỏi hệ thống (gỡ bỏ Branch Manager đang phụ trách và bảo vệ tối thiểu 1 cơ sở). - Route: DELETE /api/shops/:id - Bước tiếp theo: Gọi shopBranchService.removeBranch(req.params.id, req.user) -> trả JSON { deletedId, message }." dòng thứ 319 backend/src/controllers/shop/shopController.js
+- getBranchManagers: "[UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đủ điều kiện bổ nhiệm (chưa phụ trách chi nhánh nào). - Route: GET /api/shops/managers - Bước tiếp theo: Gọi shopBranchService.listEligibleBranchManagers() -> trả JSON { success, data: managers }." dòng thứ 342 backend/src/controllers/shop/shopController.js
+- reverseGeocodeAddress: "[UC-12 / UC-74] Giải mã tọa độ bản đồ số (lat, lng) sang địa giới hành chính Việt Nam. - Route: GET /api/shops/reverse-geocode - Bước tiếp theo: Validate tọa độ qua validateReverseGeocodeQuery() -> gọi geoService.resolveReverseGeocode() (cache -> BigDataCloud -> Photon -> Nominatim) -> trả JSON { source, data }." dòng thứ 364 backend/src/controllers/shop/shopController.js
+- uploadShopImage: "[UC-12 / UC-13] Nén và tải ảnh Logo ('avatar') hoặc Ảnh bìa ('banner') chi nhánh lên Cloudinary (fallback local). - Route: POST /api/shops/upload-image (sau middleware auth & multer shopUpload) - Bước tiếp theo: Gọi shopMediaService.processAndUploadShopMedia() -> trả JSON { success, url, public_id, message } về FE." dòng thứ 388 backend/src/controllers/shop/shopController.js
+- getBranchPerformanceReport: "Lấy báo cáo hiệu suất và vận hành dành riêng cho Quản lý chi nhánh GET /api/shops/reports/branch-performance" dòng thứ 421 backend/src/controllers/shop/shopController.js
+- cookieOptions: "Tạo cấu hình bảo mật cookie httpOnly, secure và sameSite phù hợp với môi trường kết nối" dòng thứ 21 backend/src/controllers/system/authController.js
+- register: "Tiếp nhận yêu cầu đăng ký tài khoản mới và gửi mã xác thực OTP" dòng thứ 38 backend/src/controllers/system/authController.js
+- verifyRegisterOtp: "Xác thực mã OTP đăng ký để hoàn tất tạo tài khoản người dùng mới" dòng thứ 50 backend/src/controllers/system/authController.js
+- login: "Xác thực đăng nhập tài khoản, thiết lập cookie phiên và trả về token cùng thông tin người dùng" dòng thứ 62 backend/src/controllers/system/authController.js
+- loginGoogle: "Xác thực đăng nhập bằng Google, thiết lập cookie phiên và trả về token cùng thông tin người dùng" dòng thứ 86 backend/src/controllers/system/authController.js
+- getMe: "Gia hạn cookie phiên nếu có và trả về thông tin công khai của người dùng đang đăng nhập" dòng thứ 110 backend/src/controllers/system/authController.js
+- logout: "Xóa cookie phiên đăng nhập trên trình duyệt và tắt bộ nhớ đệm phản hồi" dòng thứ 129 backend/src/controllers/system/authController.js
+- forgotPassword: "Tiếp nhận yêu cầu quên mật khẩu và gửi mã OTP đặt lại mật khẩu" dòng thứ 142 backend/src/controllers/system/authController.js
+- verifyForgotPasswordOtp: "Xác thực mã OTP phục vụ quy trình đặt lại mật khẩu tài khoản" dòng thứ 157 backend/src/controllers/system/authController.js
+- resetPassword: "Đặt lại mật khẩu mới cho tài khoản và xóa cookie đăng nhập hiện tại" dòng thứ 172 backend/src/controllers/system/authController.js
+- changePassword: "Đổi mật khẩu cho người dùng đang đăng nhập và ngăn lưu bộ nhớ đệm" dòng thứ 189 backend/src/controllers/system/authController.js
+- updateAvatar: "Cập nhật ảnh đại diện mới từ tệp tải lên cho người dùng hiện tại" dòng thứ 207 backend/src/controllers/system/authController.js
+- updateProfile: "Cập nhật thông tin hồ sơ cá nhân của người dùng đang đăng nhập" dòng thứ 225 backend/src/controllers/system/authController.js
+- getNotificationsHandler: "Lấy danh sách thông báo của người dùng kèm phân trang, lọc đã đọc và tổng chưa đọc" dòng thứ 12 backend/src/controllers/system/notificationController.js
+- getUnreadCountHandler: "Lấy số lượng thông báo chưa đọc của người dùng đang đăng nhập" dòng thứ 36 backend/src/controllers/system/notificationController.js
+- markAsReadHandler: "Đánh dấu một thông báo cụ thể thuộc về người dùng là đã đọc" dòng thứ 53 backend/src/controllers/system/notificationController.js
+- markAllAsReadHandler: "Đánh dấu toàn bộ thông báo của người dùng đang đăng nhập là đã đọc" dòng thứ 79 backend/src/controllers/system/notificationController.js
+- deleteNotificationHandler: "Xóa một thông báo cụ thể thuộc quyền sở hữu của người dùng" dòng thứ 96 backend/src/controllers/system/notificationController.js
+- handleControllerError: "Xử lý lỗi tập trung cho controller người dùng và trả thông báo lỗi theo mã trạng thái" dòng thứ 14 backend/src/controllers/system/userController.js
+- getUsers: "Lấy danh sách tài khoản" dòng thứ 30 backend/src/controllers/system/userController.js
+- getUserById: "Chi tiết tài khoản" dòng thứ 48 backend/src/controllers/system/userController.js
+- toggleLockUser: "Khóa / Mở khóa tài khoản người dùng" dòng thứ 58 backend/src/controllers/system/userController.js
+- getUserStats: "Thống kê người dùng cho Admin Dashboard" dòng thứ 76 backend/src/controllers/system/userController.js
+- createUser: "Tạo tài khoản mới từ Admin Console" dòng thứ 86 backend/src/controllers/system/userController.js
+- updateUser: "Cập nhật tài khoản từ Admin Console" dòng thứ 100 backend/src/controllers/system/userController.js
+- resetUserPassword: "Đặt lại mật khẩu từ Admin Console, gửi email và yêu cầu đổi mật khẩu" dòng thứ 114 backend/src/controllers/system/userController.js
+- getWebcamProviders: "Lấy trạng thái các nhà cung cấp dịch vụ thử đồ AI qua webcam và tắt bộ nhớ đệm" dòng thứ 13 backend/src/controllers/tryOnController.js
+- createWebcamSession: "Khởi tạo phiên thử đồ AI webcam với nhà cung cấp ưu tiên và hỗ trợ khóa idempotency" dòng thứ 21 backend/src/controllers/tryOnController.js
+- closeIkawnWebcamSession: "Đóng phiên thử đồ AI webcam của nhà cung cấp iKawn theo mã phiên" dòng thứ 55 backend/src/controllers/tryOnController.js
+- issueDecartToken: "Cấp phát token phiên thử đồ ảo Decart cho client và ẩn khóa API khỏi thông báo lỗi" dòng thứ 70 backend/src/controllers/tryOnController.js
+- getSampleModels: "Trả về danh sách người mẫu có sẵn phục vụ tính năng thử đồ ảo" dòng thứ 100 backend/src/controllers/tryOnController.js
+- generatePhotoTryOn: "Xử lý yêu cầu ghép trang phục bằng AI từ ảnh tải lên và trả về kết quả" dòng thứ 110 backend/src/controllers/tryOnController.js
+- findActiveTopup: "Tìm giao dịch nạp tiền đang chờ xử lý và chưa hết hạn của ví" dòng thứ 53 backend/src/controllers/walletController.js
+- requireId: "Kiểm tra mã giao dịch có đúng định dạng ObjectId 24 ký tự hex hay không" dòng thứ 80 backend/src/controllers/walletController.js
+- ownedTransaction: "Xác thực mã giao dịch và truy vấn giao dịch thuộc quyền sở hữu của người dùng hiện tại" dòng thứ 89 backend/src/controllers/walletController.js
+- reserveOtpAttempt: "Kiểm tra mã OTP 6 chữ số và tăng lượt thử hợp lệ một cách nguyên tử" dòng thứ 105 backend/src/controllers/walletController.js
+- verifyPassword: "Xác thực mật khẩu ví, giới hạn tần suất thử và khóa tạm thời nếu nhập sai quá 5 lần" dòng thứ 135 backend/src/controllers/walletController.js
+- getWallet: "Lấy thông tin số dư ví, trạng thái thiết lập mật khẩu và giao dịch nạp tiền đang mở" dòng thứ 200 backend/src/controllers/walletController.js
+- sendSetupOtp: "Tạo và gửi mã OTP qua email để thiết lập mật khẩu ví lần đầu" dòng thứ 231 backend/src/controllers/walletController.js
+- setupPassword: "Xác thực OTP và lưu mật khẩu bảo mật lần đầu cho ví người dùng" dòng thứ 282 backend/src/controllers/walletController.js
+- rentalSettlementBreakdown: "Giải mã snapshot và đối chiếu phiếu trả đồ để tính chi tiết hoàn cọc, phí trễ và bồi thường" dòng thứ 327 backend/src/controllers/walletController.js
+- getTransactions: "Lấy lịch sử giao dịch ví có phân trang, lọc theo loại, trạng thái và kèm chi tiết quyết toán cọc thuê" dòng thứ 454 backend/src/controllers/walletController.js
+- createTopup: "Tạo hoặc tái sử dụng yêu cầu nạp tiền ví và gọi payOS sinh mã QR thanh toán" dòng thứ 523 backend/src/controllers/walletController.js
+- sendWithdrawOtp: "Kiểm tra thông tin ngân hàng, mật khẩu ví, số dư khả dụng và gửi OTP xác nhận rút tiền" dòng thứ 682 backend/src/controllers/walletController.js
+- confirmWithdraw: "Xác thực OTP rút tiền, tạm khóa số tiền tương ứng trong ví và chuyển sang hàng đợi chi trả" dòng thứ 794 backend/src/controllers/walletController.js
+- syncTransaction: "Đồng bộ trạng thái giao dịch nạp hoặc rút tiền với payOS có giới hạn giãn cách 10 giây" dòng thứ 861 backend/src/controllers/walletController.js
+- syncReturnedTopup: "Tìm giao dịch nạp tiền theo mã đơn payOS và đồng bộ kết quả sau khi người dùng quay lại" dòng thứ 930 backend/src/controllers/walletController.js
+- payosWebhook: "Xác thực chữ ký webhook từ payOS và đối soát giao dịch nạp tiền trước khi cộng số dư" dòng thứ 955 backend/src/controllers/walletController.js
+- optionalAuth: "Middleware xác thực tuỳ chọn (khách vãng lai hoặc thành viên đã đăng nhập)" dòng thứ 11 backend/src/controllers/wardrobeController.js
+- getWardrobe: "Lấy danh sách trang phục trong tủ đồ cá nhân theo người dùng hoặc mã khách" dòng thứ 28 backend/src/controllers/wardrobeController.js
+- createWardrobeItem: "Lưu trang phục vào tủ đồ cá nhân của người dùng hoặc khách và báo nếu đã tồn tại" dòng thứ 47 backend/src/controllers/wardrobeController.js
+- deleteWardrobeItem: "Xóa trang phục khỏi tủ đồ cá nhân theo mã định danh" dòng thứ 75 backend/src/controllers/wardrobeController.js
+- branchInventoryReport: "Trả về báo cáo tồn kho theo biến thể tại chi nhánh được phân quyền" dòng thứ 8 backend/src/controllers/warehouse/branchInventoryReportController.js
+- branchInventoryReportDetails: "Lấy danh sách chi tiết từng món hàng tồn kho của một biến thể tại chi nhánh" dòng thứ 16 backend/src/controllers/warehouse/branchInventoryReportController.js
+- branchAvailability: "Tra cứu nhanh số lượng tồn khả dụng của nhiều biến thể cùng lúc tại chi nhánh" dòng thứ 24 backend/src/controllers/warehouse/branchInventoryReportController.js
+- listBranchReturns: "Lấy danh sách phiếu trả hàng từ chi nhánh về kho tổng" dòng thứ 10 backend/src/controllers/warehouse/branchReturnController.js
+- getBranchReturn: "Lấy thông tin chi tiết một phiếu trả hàng từ chi nhánh về kho tổng" dòng thứ 18 backend/src/controllers/warehouse/branchReturnController.js
+- listBranchReturnStaff: "Lấy danh sách nhân viên kho để phân công tiếp nhận phiếu trả hàng chi nhánh" dòng thứ 26 backend/src/controllers/warehouse/branchReturnController.js
+- createBranchReturn: "Tạo phiếu trả hàng từ chi nhánh về kho tổng và giữ các món được chọn" dòng thứ 34 backend/src/controllers/warehouse/branchReturnController.js
+- markItemNeedsService: "Đánh dấu một món hàng tại chi nhánh cần bảo trì xử lý và ghi lịch sử" dòng thứ 42 backend/src/controllers/warehouse/branchReturnController.js
+- decideBranchReturn: "Duyệt hoặc từ chối toàn bộ phiếu trả hàng từ chi nhánh" dòng thứ 50 backend/src/controllers/warehouse/branchReturnController.js
+- dispatchBranchReturn: "Xác nhận chi nhánh đã xuất gửi hàng trả về kho tổng" dòng thứ 58 backend/src/controllers/warehouse/branchReturnController.js
+- cancelBranchReturn: "Hủy phiếu trả hàng chi nhánh chưa xuất gửi và nhả lại các món đang giữ" dòng thứ 66 backend/src/controllers/warehouse/branchReturnController.js
+- submitBranchReturnReceipt: "Ghi nhận số lượng hàng thực nhận khi kiểm phiếu trả từ chi nhánh" dòng thứ 74 backend/src/controllers/warehouse/branchReturnController.js
+- decideBranchReturnReceipt: "Duyệt kết quả kiểm nhận hàng trả chi nhánh hoặc yêu cầu kiểm lại" dòng thứ 82 backend/src/controllers/warehouse/branchReturnController.js
+- putawayBranchReturn: "Xếp hàng trả từ chi nhánh lên kệ kho tổng và mở phiếu chênh lệch nếu thiếu" dòng thứ 90 backend/src/controllers/warehouse/branchReturnController.js
+- listReceipts: "Lấy danh sách phiếu nhập kho theo bộ lọc và phân quyền nhân viên" dòng thứ 8 backend/src/controllers/warehouse/inboundReceiptController.js
+- getReceipt: "Lấy thông tin chi tiết một phiếu nhập kho" dòng thứ 16 backend/src/controllers/warehouse/inboundReceiptController.js
+- createReceipt: "Tạo mới phiếu nhập kho từ nhà cung cấp" dòng thứ 24 backend/src/controllers/warehouse/inboundReceiptController.js
+- checkReceipt: "Ghi nhận số lượng hàng nhận và hàng hỏng khi kiểm phiếu nhập kho" dòng thứ 32 backend/src/controllers/warehouse/inboundReceiptController.js
+- decideReceipt: "Duyệt phiếu nhập kho hoặc yêu cầu nhân viên kiểm nhận lại" dòng thứ 40 backend/src/controllers/warehouse/inboundReceiptController.js
+- putawayReceiptItems: "Xếp hàng từ phiếu nhập đã duyệt lên kệ và cộng tồn kho tổng" dòng thứ 48 backend/src/controllers/warehouse/inboundReceiptController.js
+- cancelReceipt: "Hủy phiếu nhập kho khi chưa thực hiện xếp hàng lên kệ" dòng thứ 56 backend/src/controllers/warehouse/inboundReceiptController.js
+- listWarehouseStaff: "Lấy danh sách nhân viên kho phục vụ phân công kiểm nhập hàng" dòng thứ 64 backend/src/controllers/warehouse/inboundReceiptController.js
+- itemHistory: "Lấy lịch sử biến động và thao tác của một món hàng cụ thể" dòng thứ 9 backend/src/controllers/warehouse/inventoryInsightController.js
+- centralCapacity: "Lấy thông tin sức chứa tổng thể và tỷ lệ lấp đầy từng khu, dãy, kệ kho tổng" dòng thứ 17 backend/src/controllers/warehouse/inventoryInsightController.js
+- itemPerformanceDetail: "Lịch sử thuê và hiệu quả cho thuê của một mã hàng (UC-58)" dòng thứ 23 backend/src/controllers/warehouse/inventoryInsightController.js
+- inventoryReport: "Trả về báo cáo tồn kho tổng hợp theo kho, kệ và mặt hàng" dòng thứ 8 backend/src/controllers/warehouse/inventoryReportController.js
+- inventoryReportDetails: "Lấy danh sách chi tiết từng món hàng của một sản phẩm hoặc biến thể trong báo cáo tồn" dòng thứ 16 backend/src/controllers/warehouse/inventoryReportController.js
+- update: "Truyền người dùng để service giới hạn Quản lý kho chỉ sửa kho tổng." dòng thứ 15 backend/src/controllers/warehouse/locationController.js
+- central: "Lấy cấu hình thông tin của kho tổng" dòng thứ 30 backend/src/controllers/warehouse/locationController.js
+- ok: "Trả kết quả thành công." dòng thứ 4 backend/src/controllers/warehouse/shared/http.js
+- sendError: "Lỗi trùng khóa của MongoDB chỉ đổi thành 409 khi module có câu báo riêng; còn lại để middleware lỗi xử lý." dòng thứ 8 backend/src/controllers/warehouse/shared/http.js
+- asyncHandler: "Bọc một handler để không phải viết try/catch ở từng controller." dòng thứ 19 backend/src/controllers/warehouse/shared/http.js
+- listAdjustments: "Lấy danh sách phiếu điều chỉnh tồn kho" dòng thứ 8 backend/src/controllers/warehouse/stockAdjustmentController.js
+- getAdjustment: "Lấy thông tin chi tiết một phiếu điều chỉnh tồn kho" dòng thứ 16 backend/src/controllers/warehouse/stockAdjustmentController.js
+- decideAdjustment: "Duyệt hoặc từ chối phiếu điều chỉnh tồn kho kèm ghi chú" dòng thứ 24 backend/src/controllers/warehouse/stockAdjustmentController.js
+- applyAdjustment: "Áp dụng phiếu điều chỉnh tồn kho đã duyệt để cập nhật số liệu tồn thực tế" dòng thứ 33 backend/src/controllers/warehouse/stockAdjustmentController.js
+- listDiscrepancies: "Lấy danh sách phiếu chênh lệch hàng hóa trong điều chuyển và trả hàng" dòng thứ 10 backend/src/controllers/warehouse/stockDiscrepancyController.js
+- countDiscrepancies: "Đếm số lượng phiếu chênh lệch tồn kho để hiển thị trên thanh điều hướng" dòng thứ 18 backend/src/controllers/warehouse/stockDiscrepancyController.js
+- getDiscrepancy: "Lấy thông tin chi tiết một phiếu chênh lệch hàng hóa" dòng thứ 26 backend/src/controllers/warehouse/stockDiscrepancyController.js
+- resolveDiscrepancy: "Ghi nhận kết luận xử lý hàng thiếu trên phiếu chênh lệch" dòng thứ 34 backend/src/controllers/warehouse/stockDiscrepancyController.js
+- listStockRelocations: "Lấy danh sách phiếu chuyển kệ hàng hóa trong kho tổng" dòng thứ 14 backend/src/controllers/warehouse/stockRelocationController.js
+- listStockRelocationStaff: "Lấy danh sách nhân viên kho để giao thực hiện chuyển kệ" dòng thứ 22 backend/src/controllers/warehouse/stockRelocationController.js
+- getStockRelocation: "Lấy chi tiết một phiếu chuyển kệ trong kho tổng" dòng thứ 30 backend/src/controllers/warehouse/stockRelocationController.js
+- createStockRelocation: "Kiểm tra dữ liệu và tạo phiếu chuyển vị trí kệ trong kho tổng" dòng thứ 38 backend/src/controllers/warehouse/stockRelocationController.js
+- startStockRelocation: "Bắt đầu thực hiện phiếu chuyển kệ hàng hóa trong kho tổng" dòng thứ 47 backend/src/controllers/warehouse/stockRelocationController.js
+- completeStockRelocation: "Xác nhận hoàn tất chuyển hàng sang kệ mới theo dữ liệu kiểm tra" dòng thứ 55 backend/src/controllers/warehouse/stockRelocationController.js
+- cancelStockRelocation: "Hủy phiếu chuyển kệ chưa hoàn thành và nhả các món hàng đang giữ" dòng thứ 64 backend/src/controllers/warehouse/stockRelocationController.js
+- getBranchTransferContext: "Lấy ngữ cảnh thông tin chi nhánh và kho tổng để tạo yêu cầu điều chuyển hàng" dòng thứ 10 backend/src/controllers/warehouse/stockTransferController.js
+- listStockTransfers: "Lấy danh sách phiếu điều chuyển và yêu cầu bổ sung hàng theo bộ lọc" dòng thứ 18 backend/src/controllers/warehouse/stockTransferController.js
+- listTransferStaff: "Lấy danh sách nhân viên kho để phân công soạn hàng điều chuyển" dòng thứ 26 backend/src/controllers/warehouse/stockTransferController.js
+- assignTransferStaff: "Phân công nhân viên kho soạn hàng cho phiếu điều chuyển từ kho tổng" dòng thứ 34 backend/src/controllers/warehouse/stockTransferController.js
+- getTransferPickShelves: "Lấy danh sách kệ và các món hàng khả dụng hoặc đang giữ để soạn cho dòng điều chuyển" dòng thứ 42 backend/src/controllers/warehouse/stockTransferController.js
+- saveTransferPick: "Lưu các món hàng đã soạn để giữ chỗ cho phiếu điều chuyển trước khi xuất kho" dòng thứ 50 backend/src/controllers/warehouse/stockTransferController.js
+- createTransferRequest: "Tạo yêu cầu bổ sung điều chuyển hàng từ chi nhánh" dòng thứ 58 backend/src/controllers/warehouse/stockTransferController.js
+- getStockTransfer: "Lấy thông tin chi tiết một phiếu điều chuyển hàng hóa" dòng thứ 66 backend/src/controllers/warehouse/stockTransferController.js
+- decideTransferRequest: "Xử lý từ chối yêu cầu bổ sung hàng chưa điều phối từ chi nhánh" dòng thứ 74 backend/src/controllers/warehouse/stockTransferController.js
+- decideSourceTransfer: "Chi nhánh lấy hàng xác nhận hoặc từ chối phiếu gom" dòng thứ 80 backend/src/controllers/warehouse/stockTransferController.js
+- shipTransfer: "Xác nhận xuất kho phiếu điều chuyển và thực hiện trừ tồn kho" dòng thứ 88 backend/src/controllers/warehouse/stockTransferController.js
+- receiveTransfer: "Xác nhận nhận hàng điều chuyển tại chi nhánh và mở phiếu chênh lệch nếu thiếu" dòng thứ 96 backend/src/controllers/warehouse/stockTransferController.js
+- cancelTransfer: "Hủy yêu cầu điều chuyển bổ sung hàng khi chưa có phiếu xuất kho" dòng thứ 104 backend/src/controllers/warehouse/stockTransferController.js
+- listStocktakeStaff: "Lấy danh sách nhân viên kho để phân công thực hiện kiểm kê" dòng thứ 8 backend/src/controllers/warehouse/stocktakeController.js
+- listStocktakes: "Lấy danh sách phiếu kiểm kê kho tổng theo phân quyền và bộ lọc" dòng thứ 16 backend/src/controllers/warehouse/stocktakeController.js
+- previewStocktake: "Xem trước danh sách mặt hàng dự kiến kiểm kê mà chưa lưu phiếu" dòng thứ 24 backend/src/controllers/warehouse/stocktakeController.js
+- createStocktake: "Tạo mới phiếu kiểm kê nháp cho kho tổng" dòng thứ 32 backend/src/controllers/warehouse/stocktakeController.js
+- getStocktake: "Lấy thông tin chi tiết một phiếu kiểm kê kho tổng" dòng thứ 40 backend/src/controllers/warehouse/stocktakeController.js
+- startStocktake: "Bắt đầu thực hiện kiểm kê và chụp trạng thái từng món hàng tại thời điểm đó" dòng thứ 48 backend/src/controllers/warehouse/stocktakeController.js
+- countStocktake: "Lưu số lượng kiểm đếm thực tế cho các dòng trong phiếu kiểm kê" dòng thứ 56 backend/src/controllers/warehouse/stocktakeController.js
+- submitStocktake: "Nộp kết quả kiểm kê đã hoàn tất tất cả các dòng lên quản lý duyệt" dòng thứ 64 backend/src/controllers/warehouse/stocktakeController.js
+- approveStocktake: "Duyệt kết quả kiểm kê và tạo phiếu điều chỉnh tồn cho các dòng bị lệch" dòng thứ 72 backend/src/controllers/warehouse/stocktakeController.js
+- cancelStocktake: "Hủy phiếu kiểm kê kho tổng" dòng thứ 80 backend/src/controllers/warehouse/stocktakeController.js
+- handleError: "Chuẩn hóa lỗi nghiệp vụ, lỗi trùng khóa MongoDB 11000 và lỗi validate thành phản hồi HTTP JSON" dòng thứ 4 backend/src/generic/crudController.js
+- createCrudController: "Khởi tạo bộ handler CRUD chuẩn cho Express controller dựa trên service truyền vào" dòng thứ 27 backend/src/generic/crudController.js
+- list: "Lấy danh sách toàn bộ bản ghi qua service CRUD" dòng thứ 31 backend/src/generic/crudController.js
+- create: "Tạo mới một bản ghi từ dữ liệu gửi lên qua service CRUD" dòng thứ 38 backend/src/generic/crudController.js
+- update: "Cập nhật bản ghi theo ID qua service CRUD và trả 404 nếu không tồn tại" dòng thứ 45 backend/src/generic/crudController.js
+- remove: "Xóa bản ghi theo ID qua service CRUD và trả 404 nếu không tồn tại" dòng thứ 55 backend/src/generic/crudController.js
+- createCrudService: "Khởi tạo bộ service CRUD dùng chung cho Mongoose model kèm validate và populate" dòng thứ 4 backend/src/generic/crudService.js
+- list: "Truy vấn danh sách bản ghi sắp xếp mới nhất trước và populate các trường liên kết" dòng thứ 8 backend/src/generic/crudService.js
+- create: "Kiểm tra hợp lệ dữ liệu đầu vào và tạo mới bản ghi trong cơ sở dữ liệu" dòng thứ 16 backend/src/generic/crudService.js
+- update: "Tìm bản ghi theo ID, kiểm tra hợp lệ dữ liệu thay đổi và lưu cập nhật" dòng thứ 20 backend/src/generic/crudService.js
+- remove: "Xóa bản ghi khỏi cơ sở dữ liệu theo ID" dòng thứ 30 backend/src/generic/crudService.js
+- inputError: "Tạo đối tượng lỗi kèm mã trạng thái HTTP 400 cho dữ liệu đầu vào không hợp lệ" dòng thứ 4 backend/src/generic/inputValidation.js
+- validateInput: "Kiểm tra trường cho phép và chuẩn hóa dữ liệu đầu vào theo bộ quy tắc định nghĩa" dòng thứ 9 backend/src/generic/inputValidation.js
+- executeBackfillCli: "[UC-13] Script chạy tay tạo bù InventoryLocation (type: 'store') cho các chi nhánh cũ chưa có kho liên kết. - Xem trước (mặc định): node src/jobs/backfillBranchLocations.js - Thực thi ghi DB: node src/jobs/backfillBranchLocations.js --apply" dòng thứ 15 backend/src/jobs/backfillBranchLocations.js
+- runRentalFulfillmentJob: "Quét các đơn thuê đã thanh toán để xử lý SLA, khóa giữ hàng đến hạn và cập nhật khả dụng" dòng thứ 8 backend/src/jobs/rental-fulfillment-job.js
+- startRentalFulfillmentJob: "Khởi chạy tác vụ nền điều phối đơn thuê theo chu kỳ 60 giây" dòng thứ 28 backend/src/jobs/rental-fulfillment-job.js
+- tick: "Thực thi một chu kỳ xử lý đơn thuê và chống chạy chồng chéo" dòng thứ 33 backend/src/jobs/rental-fulfillment-job.js
+- stopRentalFulfillmentJob: "Dừng tác vụ nền xử lý điều phối đơn thuê" dòng thứ 48 backend/src/jobs/rental-fulfillment-job.js
+- processSaleReminders: "Kiểm tra thời gian chờ duyệt đơn mua để tạo và gửi thông báo nhắc nhở cho quản lý hoặc chủ shop" dòng thứ 17 backend/src/jobs/sale-approval-reminders.js
+- runSaleReminders: "Quét các đơn mua chờ duyệt quá 90 phút chưa nhắc hạn để kích hoạt gửi thông báo" dòng thứ 49 backend/src/jobs/sale-approval-reminders.js
+- nextReconcileDelayMs: "Tính khoảng giãn cách (ms) cho lần đối soát nền tiếp theo để tránh lặp vô hạn làm cạn quota proxy. Trả về `null` nếu giao dịch `review` đã quá 24 giờ (ngừng poll tự động, vẫn cho phép user sync thủ công)." dòng thứ 24 backend/src/jobs/walletReconcileJob.js
+- startWalletReconcileJob: "Khởi chạy cặp tác vụ nền đối soát giao dịch ví với payOS và giải phóng lệnh rút tiền quá hạn" dòng thứ 55 backend/src/jobs/walletReconcileJob.js
+- expire: "Chạy tác vụ giải phóng tiền tạm giữ cho các lệnh rút tiền xếp hàng bị quá hạn" dòng thứ 62 backend/src/jobs/walletReconcileJob.js
+- worker: "Nhận tối đa 5 giao dịch ví đến hạn để đồng bộ payOS và cập nhật lịch đối soát tiếp theo" dòng thứ 80 backend/src/jobs/walletReconcileJob.js
+- run: "Đánh dấu hết hạn các lệnh rút tiền quá hạn OTP và chạy song song hai luồng đối soát payOS" dòng thứ 139 backend/src/jobs/walletReconcileJob.js
+- getAllowedOrigins: "Trả về danh sách origin frontend hợp lệ (đã chuẩn hóa bỏ dấu `/` ở cuối)." dòng thứ 4 backend/src/middlewares/authRequestMiddleware.js
+- isOriginAllowed: "Kiểm tra header Origin có thuộc danh sách origin được phép hay không." dòng thứ 18 backend/src/middlewares/authRequestMiddleware.js
+- authRequestMiddleware: "Kiểm tra nguồn Origin hợp lệ và bắt buộc định dạng application/json cho request xác thực" dòng thứ 27 backend/src/middlewares/authRequestMiddleware.js
+- resolveAuthenticatedUser: "Giải mã JWT từ header hoặc cookie, xác thực tài khoản người dùng đang hoạt động từ cơ sở dữ liệu" dòng thứ 7 backend/src/middlewares/errorMiddleware.js
+- authMiddleware: "Middleware bắt buộc đăng nhập, gắn thông tin người dùng vào request hoặc trả lỗi xác thực" dòng thứ 62 backend/src/middlewares/errorMiddleware.js
+- optionalAuthMiddleware: "Xác thực tùy chọn cho endpoint công khai: gắn req.user nếu có JWT hợp lệ, bỏ qua nếu là khách chưa đăng nhập." dòng thứ 81 backend/src/middlewares/errorMiddleware.js
+- normalizeRole: "Chuẩn hóa chuỗi vai trò bằng cách viết thường và loại bỏ khoảng trắng, gạch dưới, gạch ngang" dòng thứ 94 backend/src/middlewares/errorMiddleware.js
+- requireRole: "Middleware phân quyền cho phép quản trị viên hoặc các vai trò được chỉ định truy cập endpoint" dòng thứ 99 backend/src/middlewares/errorMiddleware.js
+- requireExactRole: "Kiểm tra chính xác role được phép (không cho Admin tự động bypass). Dùng để tách biệt cổng Shipper giả lập khỏi các role nội bộ của hệ thống." dòng thứ 122 backend/src/middlewares/errorMiddleware.js
+- requireShopOwnerOnly: "Middleware giới hạn quyền truy cập chỉ dành cho chủ cửa hàng" dòng thứ 142 backend/src/middlewares/errorMiddleware.js
+- notFound: "Middleware trả về lỗi 404 khi đường dẫn API không tồn tại" dòng thứ 159 backend/src/middlewares/errorMiddleware.js
+- errorHandler: "Middleware xử lý lỗi tập trung cho Multer, trùng khóa MongoDB, validate dữ liệu, lỗi parse JSON và lỗi hệ thống" dòng thứ 168 backend/src/middlewares/errorMiddleware.js
+- default: "Trả về mốc thời gian epoch mặc định cho thời hạn khóa mật khẩu ví" dòng thứ 40 backend/src/models/finance/Wallet.js
+- default: "Trả về mốc thời gian epoch mặc định cho thời điểm được phép thử mật khẩu ví tiếp theo" dòng thứ 48 backend/src/models/finance/Wallet.js
+- default: "Trả về mốc thời gian epoch mặc định cho thời điểm được phép gửi lại OTP ví" dòng thứ 69 backend/src/models/finance/Wallet.js
+- default: "Trả về mốc thời gian mặc định sau 60 giây cho lần đối soát giao dịch ví tiếp theo" dòng thứ 152 backend/src/models/finance/WalletTransaction.js
+- default: "Trả về mốc thời gian epoch mặc định cho lần người dùng đồng bộ giao dịch thủ công tiếp theo" dòng thứ 160 backend/src/models/finance/WalletTransaction.js
+- validate: "Kiểm tra giá trị bồi thường mỗi đơn vị phải rỗng hoặc là số nguyên an toàn" dòng thứ 16 backend/src/models/sale&rental/RentalOrderDetail.js
+- hidePassword: "Xóa trường PasswordHash khỏi kết quả đối tượng người dùng trước khi trả ra" dòng thứ 113 backend/src/models/system/User.js
+- required: "Bắt buộc phải có PasswordHash khi người dùng đăng ký bằng phương thức local" dòng thứ 137 backend/src/models/system/User.js
+- validator: "Kiểm tra họ tên người dùng là chuỗi có độ dài tối đa 25 ký tự" dòng thứ 190 backend/src/models/system/User.js
+- required: "Bắt buộc phải có GoogleId khi người dùng xác thực qua tài khoản Google" dòng thứ 223 backend/src/models/system/User.js
+- transform: "Loại bỏ PasswordHash khỏi dữ liệu người dùng khi chuyển đổi sang JSON" dòng thứ 298 backend/src/models/system/User.js
+- transform: "Loại bỏ PasswordHash khỏi dữ liệu người dùng khi chuyển đổi sang plain object" dòng thứ 308 backend/src/models/system/User.js
+- userSchema.methods.setPassword: "Kiểm tra độ dài, độ phức tạp của mật khẩu mới rồi băm bằng bcrypt và lưu vào PasswordHash" dòng thứ 330 backend/src/models/system/User.js
+- userSchema.methods.comparePassword: "So sánh mật khẩu đầu vào với chuỗi PasswordHash đã băm bằng bcrypt" dòng thứ 361 backend/src/models/system/User.js
+- userSchema.statics.addWarning: "Tăng số lần cảnh cáo thêm một và cập nhật thời điểm cảnh cáo gần nhất cho người dùng" dòng thứ 372 backend/src/models/system/User.js
+- required: "Bắt buộc phải có nhà cung cấp khi loại phiếu nhập là nhập từ supplier" dòng thứ 6 backend/src/models/warehouse/inbound/InboundReceipt.js
+- validator: "Kiểm tra số lượng xác nhận chuyển kệ phải để trống hoặc là số nguyên" dòng thứ 18 backend/src/models/warehouse/transfer/StockRelocationDetail.js
+- fileFilter: "Lọc file ảnh đại diện tải lên, chỉ chấp nhận định dạng JPG, PNG hoặc WEBP" dòng thứ 82 backend/src/routes/authRoutes.js
+- avatarRequestMiddleware: "Kiểm tra nguồn Origin được phép và định dạng multipart/form-data khi tải lên ảnh đại diện" dòng thứ 105 backend/src/routes/authRoutes.js
+- fileFilter: "Lọc file ảnh đính kèm trong tin nhắn chat, chỉ chấp nhận JPG, PNG hoặc WEBP" dòng thứ 18 backend/src/routes/conversationRoutes.js
+- publicLookbookRateLimiter: "Middleware giới hạn tối đa 60 lượt xem Lookbook công khai mỗi phút theo địa chỉ IP" dòng thứ 15 backend/src/routes/customer/collectionRoutes.js
+- optionalAuth: "Optional auth cho endpoint kiểm tra trạng thái" dòng thứ 43 backend/src/routes/customer/collectionRoutes.js
+- bindCrud: "Đăng ký bộ route CRUD chuẩn kèm middleware phân quyền đọc và ghi cho tài nguyên" dòng thứ 16 backend/src/routes/masterdataRoutes.js
+- handle: "Bọc handler route bất đồng bộ, tắt cache phản hồi và chuyển lỗi về middleware xử lý chung" dòng thứ 24 backend/src/routes/rentalReturnRoutes.js
+- fileFilter: "Kiểm tra định dạng tệp video tải lên, chỉ chấp nhận MP4 hoặc WebM" dòng thứ 43 backend/src/routes/rentalReturnRoutes.js
+- receiveVideo: "Middleware nhận video từ Multer và trả lỗi 400 nếu vượt dung lượng 50 MB hoặc sai định dạng" dòng thứ 64 backend/src/routes/rentalReturnRoutes.js
+- keyGenerator: "Tạo khóa giới hạn tần suất tải video bằng chứng dựa trên ID người dùng" dòng thứ 83 backend/src/routes/rentalReturnRoutes.js
+- createEvidenceUploadHandlers: "Tạo chuỗi middleware xác thực, kiểm tra định dạng, tải video bằng chứng lên Cloudinary và lưu vào đơn hàng" dòng thứ 156 backend/src/routes/rentalReturnRoutes.js
+- checkUpload: "Middleware kiểm tra quyền và điều kiện trạng thái đơn trước khi nhận tệp video bằng chứng" dòng thứ 165 backend/src/routes/rentalReturnRoutes.js
+- statusFilter: "Tạo bộ lọc trạng thái đơn thuê hợp lệ theo loại video đóng gói hoặc trả hàng" dòng thứ 335 backend/src/routes/rentalReturnRoutes.js
+- handle: "Bọc handler route đơn mua bất đồng bộ, tắt cache và gắn mã trạng thái cho lỗi phát sinh" dòng thứ 23 backend/src/routes/salesOrderRoutes.js
+- statusFilter: "Tạo bộ lọc trạng thái đơn mua và trạng thái trả hàng theo từng loại video bằng chứng" dòng thứ 82 backend/src/routes/salesOrderRoutes.js
+- fileFilter: "Kiểm tra định dạng ảnh minh chứng giao hàng tải lên, chỉ chấp nhận JPG, PNG hoặc WEBP" dòng thứ 33 backend/src/routes/shipperRoutes.js
+- shopFileFilter: "Kiểm tra định dạng tệp ảnh chi nhánh tải lên, chỉ cho phép JPG, PNG hoặc WEBP" dòng thứ 53 backend/src/routes/shopRoutes.js
+- handleShopUploadError: "Chuẩn hóa phản hồi lỗi khi tải ảnh chi nhánh thất bại hoặc vượt giới hạn 10 MB" dòng thứ 80 backend/src/routes/shopRoutes.js
+- receiveShopImage: "Middleware tiếp nhận một ảnh chi nhánh qua Multer và chuyển lỗi sang bộ xử lý chuẩn" dòng thứ 99 backend/src/routes/shopRoutes.js
+- keyGenerator: "Tạo khóa giới hạn tần suất cấp token thử đồ AI theo ID người dùng" dòng thứ 26 backend/src/routes/tryOnRoutes.js
+- keyGenerator: "Tạo khóa giới hạn tần suất mở phiên thử đồ qua webcam theo ID người dùng" dòng thứ 40 backend/src/routes/tryOnRoutes.js
+- fileFilter: "Kiểm tra tệp tải lên cho tính năng thử đồ bằng ảnh, chỉ chấp nhận định dạng hình ảnh" dòng thứ 60 backend/src/routes/tryOnRoutes.js
+- fail: "Tạo đối tượng lỗi kèm mã trạng thái HTTP và cờ cho phép hiển thị thông báo ra client" dòng thứ 21 backend/src/routes/tryOnVideoRoutes.js
+- fileFilter: "Kiểm tra định dạng video thử đồ tải lên, chỉ hỗ trợ WebM hoặc MP4" dòng thứ 40 backend/src/routes/tryOnVideoRoutes.js
+- keyGenerator: "Tạo khóa giới hạn tần suất lưu video thử đồ dựa trên ID người dùng" dòng thứ 59 backend/src/routes/tryOnVideoRoutes.js
+- toClient: "Chuyển đổi bản ghi video thử đồ sang dữ liệu trả về kèm URL tải riêng tư có hạn 15 phút" dòng thứ 86 backend/src/routes/tryOnVideoRoutes.js
+- allowAdminOrWarehouseList: "Cho phép quản trị viên xem mọi người dùng hoặc quản lý kho lọc danh sách nhân viên kho" dòng thứ 18 backend/src/routes/userRoutes.js
+- asyncRoute: "Bọc handler route ví bất đồng bộ và chuyển ngoại lệ sang middleware xử lý lỗi" dòng thứ 13 backend/src/routes/walletRoutes.js
+- keyGenerator: "Tạo khóa giới hạn tần suất thao tác ví điện tử dựa trên ID người dùng" dòng thứ 48 backend/src/routes/walletRoutes.js
+- fetchAdminMetrics: "Tổng hợp số liệu tài khoản và chi nhánh cho Admin Dashboard" dòng thứ 7 backend/src/services/adminService.js
+- fail: "Khởi tạo và ném lỗi kèm mã trạng thái HTTP trong dịch vụ xác thực" dòng thứ 22 backend/src/services/authService.js
+- normalizeEmail: "Chuẩn hóa email về chữ thường, cắt khoảng trắng và kiểm tra định dạng hợp lệ" dòng thứ 31 backend/src/services/authService.js
+- hashOtp: "Băm mã OTP kèm mã phiên bằng HMAC-SHA256 để lưu trữ và đối chiếu an toàn" dòng thứ 51 backend/src/services/authService.js
+- lockEmail: "Khóa tạm thời email đang đăng ký nhằm ngăn xử lý trùng lặp đồng thời" dòng thứ 61 backend/src/services/authService.js
+- toPublicUser: "Ánh xạ tài liệu người dùng sang dữ liệu công khai an toàn, loại bỏ trường nhạy cảm" dòng thứ 82 backend/src/services/authService.js
+- login: "Xác thực thông tin đăng nhập bằng email, mật khẩu, kiểm tra trạng thái hoạt động và cấp JWT" dòng thứ 99 backend/src/services/authService.js
+- register: "Kiểm tra dữ liệu đăng ký, băm mật khẩu tạm thời và gửi mã OTP xác thực qua email" dòng thứ 147 backend/src/services/authService.js
+- verifyRegisterOtp: "Đối chiếu mã OTP đăng ký, lưu tài khoản khách hàng mới vào MongoDB và gửi thông báo quản trị" dòng thứ 230 backend/src/services/authService.js
+- loginGoogle: "Xác thực Google ID token, liên kết hoặc tạo mới tài khoản khách hàng và cấp JWT" dòng thứ 341 backend/src/services/authService.js
+- hashResetValue: "Băm giá trị OTP hoặc token đặt lại mật khẩu bằng HMAC-SHA256" dòng thứ 527 backend/src/services/authService.js
+- lockPasswordReset: "Khóa tạm thời email đang yêu cầu đặt lại mật khẩu để tránh xử lý song song" dòng thứ 537 backend/src/services/authService.js
+- forgotPassword: "Bước 1: Kiểm tra email và gửi OTP." dòng thứ 562 backend/src/services/authService.js
+- verifyForgotPasswordOtp: "Bước 2: Kiểm tra OTP, cấp quyền đặt lại mật khẩu." dòng thứ 646 backend/src/services/authService.js
+- resetPassword: "Bước 3: Kiểm tra quyền đặt lại mật khẩu và lưu mật khẩu mới." dòng thứ 725 backend/src/services/authService.js
+- changePassword: "Kiểm tra mật khẩu hiện tại của tài khoản nội bộ và cập nhật mật khẩu mới an toàn" dòng thứ 804 backend/src/services/authService.js
+- ensureCloudinaryConfigured: "Kiểm tra biến môi trường cấu hình Cloudinary trước khi xử lý tải ảnh đại diện" dòng thứ 907 backend/src/services/authService.js
+- cleanupAvatar: "Xóa ảnh đại diện vừa tải lên Cloudinary khi quá trình lưu dữ liệu vào MongoDB thất bại" dòng thứ 917 backend/src/services/authService.js
+- updateAvatar: "Xử lý cắt xoay ảnh đại diện bằng Sharp, tải lên Cloudinary và cập nhật vào hồ sơ người dùng" dòng thứ 938 backend/src/services/authService.js
+- getProfileProvince: "Tra cứu danh mục tỉnh thành và phường xã từ API hành chính kèm bộ nhớ đệm 24 giờ" dòng thứ 1054 backend/src/services/authService.js
+- updateProfile: "Kiểm tra họ tên, số điện thoại, đối chiếu địa chỉ hành chính và cập nhật hồ sơ người dùng" dòng thứ 1112 backend/src/services/authService.js
+- idOf: "Trích xuất chuỗi ID chuẩn hóa từ đối tượng chứa _id hoặc giá trị định danh" dòng thứ 12 backend/src/services/cart/cartValidationService.js
+- isSafeNonNegativeInt: "Kiểm tra giá trị có phải số nguyên an toàn không âm hay không" dòng thứ 16 backend/src/services/cart/cartValidationService.js
+- validateCartState: "Read-only quote; no reservations or business data writes." dòng thứ 25 backend/src/services/cart/cartValidationService.js
+- stock: "Tính tồn kho có thể bán của biến thể tại chi nhánh sau khi trừ phần giữ chỗ đơn thuê" dòng thứ 43 backend/src/services/cart/cartValidationService.js
+- addItemError: "Thêm một mã lỗi và thông điệp chi tiết vào danh sách lỗi của dòng sản phẩm trong giỏ" dòng thứ 67 backend/src/services/cart/cartValidationService.js
+- flatten: "Làm phẳng danh sách lỗi hoặc cảnh báo từ các dòng giỏ hàng kèm thông tin định danh dòng" dòng thứ 143 backend/src/services/cart/cartValidationService.js
+- cleanRole: "Chuẩn hóa role sang chữ thường và loại bỏ ký tự khoảng trắng/gạch nối" dòng thứ 17 backend/src/services/conversationService.js
+- checkNotAdmin: "Kiểm tra xem user có phải là admin không Theo yêu cầu người dùng: 'bỏ role admin ko can thiệp vào' -> Admin bị từ chối truy cập chat riêng tư." dòng thứ 27 backend/src/services/conversationService.js
+- checkCustomerOnlyCreate: "Chỉ tài khoản Khách hàng (Customer) mới được khởi tạo cuộc trò chuyện với chi nhánh/Shop. Chặn các role quản lý / nhân viên nội bộ tự mở chat với nhau hoặc chat với chi nhánh." dòng thứ 40 backend/src/services/conversationService.js
+- isUserShopManagerOrOwner: "Kiểm tra quyền của User đối với một Shop cụ thể" dòng thứ 53 backend/src/services/conversationService.js
+- getUserManagedShopIds: "Lấy danh sách Shop ID mà User phụ trách (với vai trò Brand Manager hoặc Shop Owner)" dòng thứ 76 backend/src/services/conversationService.js
+- getOrCreateConversation: "1. Bắt đầu hoặc lấy cuộc trò chuyện giữa Customer và Shop" dòng thứ 118 backend/src/services/conversationService.js
+- listConversations: "2. Lấy danh sách các cuộc trò chuyện của User" dòng thứ 448 backend/src/services/conversationService.js
+- getConversationById: "3. Lấy chi tiết cuộc trò chuyện và kiểm tra quyền" dòng thứ 518 backend/src/services/conversationService.js
+- getRetentionCutoffDate: "Tính mốc thời gian giới hạn lưu trữ tin nhắn 90 ngày gần nhất để tối ưu truy vấn" dòng thứ 579 backend/src/services/conversationService.js
+- getMessages: "4. Lấy lịch sử tin nhắn của cuộc trò chuyện (Cursor-based) Giới hạn thời gian: Sau 3 tháng (90 ngày) sẽ không gọi lại tin nhắn cũ hơn nữa để bảo toàn tốc độ query." dòng thứ 587 backend/src/services/conversationService.js
+- sendMessage: "5. Gửi tin nhắn mới (Dùng chung cho cả Socket.IO và REST API fallback)" dòng thứ 642 backend/src/services/conversationService.js
+- markMessagesAsRead: "6. Đánh dấu đã đọc tất cả tin nhắn trong cuộc trò chuyện" dòng thứ 751 backend/src/services/conversationService.js
+- updateConversationStatus: "7. Cập nhật trạng thái cuộc trò chuyện (Chỉ Shop Manager hoặc Owner)" dòng thứ 787 backend/src/services/conversationService.js
+- getTotalUnreadCount: "8. Lấy tổng số tin nhắn chưa đọc của User (cho badge thông báo trên thanh nav)" dòng thứ 825 backend/src/services/conversationService.js
+- populateConversation: "Truy vấn thông tin chi tiết cuộc trò chuyện kèm dữ liệu chi nhánh, khách hàng và quản lý phụ trách" dòng thứ 869 backend/src/services/conversationService.js
+- createError: "Tạo lỗi kèm mã HTTP status" dòng thứ 17 backend/src/services/customer/collectionService.js
+- escapeRegex: "Thoát ký tự đặc biệt cho Regex" dòng thứ 23 backend/src/services/customer/collectionService.js
+- assertProductOpenForCustomers: "TASK-008: chỉ cho thêm mới sản phẩm khách nhìn thấy (đang bán và đã được Shop Owner định giá)." dòng thứ 28 backend/src/services/customer/collectionService.js
+- generateShareCode: "Sinh mã shareCode ngẫu nhiên an toàn (10 ký tự)" dòng thứ 39 backend/src/services/customer/collectionService.js
+- attachPrimaryImages: "Gắn ảnh chính (Primary Image) cho danh sách sản phẩm" dòng thứ 46 backend/src/services/customer/collectionService.js
+- getOrCreateDefaultCollection: "Lấy hoặc khởi tạo bộ sưu tập mặc định ('Tất cả yêu thích') cho người dùng" dòng thứ 84 backend/src/services/customer/collectionService.js
+- toggleWishlistItem: "Thả tim hoặc Bỏ tim một sản phẩm vào Danh sách Yêu thích mặc định (1-Click Toggle)" dòng thứ 115 backend/src/services/customer/collectionService.js
+- checkWishlistStatus: "Kiểm tra nhanh trạng thái yêu thích của danh sách sản phẩm" dòng thứ 172 backend/src/services/customer/collectionService.js
+- getDefaultWishlist: "Lấy danh sách sản phẩm yêu thích mặc định kèm phân trang Keyset/Cursor" dòng thứ 200 backend/src/services/customer/collectionService.js
+- syncWishlistOnLogin: "Đồng bộ danh sách sản phẩm yêu thích từ LocalStorage của khách sau khi đăng nhập" dòng thứ 236 backend/src/services/customer/collectionService.js
+- getUserCollections: "Lấy toàn bộ danh sách bộ sưu tập của người dùng" dòng thứ 300 backend/src/services/customer/collectionService.js
+- createCollection: "Tạo mới một Bộ sưu tập Cá nhân" dòng thứ 318 backend/src/services/customer/collectionService.js
+- getCollectionDetail: "Lấy chi tiết Bộ sưu tập và danh sách sản phẩm bên trong" dòng thứ 362 backend/src/services/customer/collectionService.js
+- updateCollection: "Cập nhật thông tin Bộ sưu tập (Tên, mô tả, ảnh bìa, ngày sự kiện)" dòng thứ 408 backend/src/services/customer/collectionService.js
+- deleteCollection: "Xóa một Bộ sưu tập Tùy chỉnh và các sản phẩm bên trong" dòng thứ 465 backend/src/services/customer/collectionService.js
+- addItemToCollection: "Thêm sản phẩm vào Bộ sưu tập kèm Ghi chú phong cách" dòng thứ 499 backend/src/services/customer/collectionService.js
+- removeItemFromCollection: "Xóa một sản phẩm khỏi Bộ sưu tập tùy chỉnh" dòng thứ 569 backend/src/services/customer/collectionService.js
+- updateItemNotes: "Cập nhật Ghi chú phong cách và Ngày sự kiện dự định của sản phẩm" dòng thứ 604 backend/src/services/customer/collectionService.js
+- toggleShareCollection: "Bật hoặc Tắt chia sẻ công khai cho Bộ sưu tập tùy chỉnh" dòng thứ 649 backend/src/services/customer/collectionService.js
+- getSharedLookbook: "Xem Lookbook công khai theo mã shareCode (Chỉ đọc, không lộ thông tin cá nhân)" dòng thứ 688 backend/src/services/customer/collectionService.js
+- cloneSharedLookbook: "Sao chép một Lookbook công khai vào Tủ đồ cá nhân của người dùng" dòng thứ 735 backend/src/services/customer/collectionService.js
+- populateRecord: "Nạp thông tin món hàng, nhân sự liên quan và kệ đích cho truy vấn phiếu giặt sửa" dòng thứ 60 backend/src/services/maintenance/maintenanceService.js
+- populateDisposal: "Nạp thông tin món hàng, người duyệt và phiếu giặt sửa liên quan cho truy vấn thanh lý" dòng thứ 69 backend/src/services/maintenance/maintenanceService.js
+- centralWarehouse: "Lấy thông tin kho tổng duy nhất đang hoạt động trong phiên giao dịch hiện tại" dòng thứ 79 backend/src/services/maintenance/maintenanceService.js
+- requireManager: "Kiểm tra người dùng có vai trò quản lý kho hay không, nếu không thì ném lỗi 403" dòng thứ 88 backend/src/services/maintenance/maintenanceService.js
+- requireWarehouseUser: "Kiểm tra người dùng thuộc nhóm quản lý kho hoặc nhân viên kho trước khi xem phiếu bảo trì" dòng thứ 94 backend/src/services/maintenance/maintenanceService.js
+- loadEligibleItem: "Món ở kho tổng, đang available/unavailable, không có phiếu giặt/sửa hay đề xuất thanh lý đang mở." dòng thứ 99 backend/src/services/maintenance/maintenanceService.js
+- lockItemForProcessing: "Khóa món sang maintenance qua itemStateService (ghi có điều kiện → 409 nếu tranh chấp). Balance: maintenance vẫn tính onHand nhưng là không khả dụng (unavailable +1 nếu món đang available)." dòng thứ 122 backend/src/services/maintenance/maintenanceService.js
+- duplicateGuard: "Index unique (một phiếu mở / một đề xuất chờ duyệt cho mỗi món) bị vi phạm khi hai người tạo cùng lúc → 409." dòng thứ 131 backend/src/services/maintenance/maintenanceService.js
+- listMaintenanceCandidates: "Món ở kho tổng đang `unavailable` (cần xử lý — TASK-016) và chưa có phiếu xử lý nào đang mở." dòng thứ 139 backend/src/services/maintenance/maintenanceService.js
+- listMaintenanceStaff: "Lấy danh sách nhân viên kho đang hoạt động để quản lý kho phân công phiếu giặt sửa" dòng thứ 161 backend/src/services/maintenance/maintenanceService.js
+- attachDisposals: "Gắn đề xuất thanh lý (nếu có) vào từng phiếu bằng một truy vấn $in." dòng thứ 170 backend/src/services/maintenance/maintenanceService.js
+- listMaintenanceRecords: "Lấy danh sách phiếu giặt sửa theo trạng thái và phạm vi quyền quản lý hoặc nhân viên được giao" dòng thứ 182 backend/src/services/maintenance/maintenanceService.js
+- getMaintenanceRecord: "Lấy chi tiết một phiếu giặt sửa kèm đề xuất thanh lý liên quan và kiểm tra quyền truy cập" dòng thứ 193 backend/src/services/maintenance/maintenanceService.js
+- maintenanceSourceOf: "TASK-019: nguồn phiếu giặt/sửa. Lần trả chi nhánh → kho tổng gần nhất (đã hoàn tất) của món ghi món cần xử lý → nguồn là phiếu trả đó; ngược lại là kiểm tra tại kho." dòng thứ 209 backend/src/services/maintenance/maintenanceService.js
+- createMaintenanceRecord: "Quản lý tạo phiếu giặt/sửa cho một món và giao nhân viên; món bị khóa ở trạng thái maintenance." dòng thứ 223 backend/src/services/maintenance/maintenanceService.js
+- assertCanOperate: "Quản lý / admin luôn được thao tác; nhân viên chỉ thao tác phiếu giao cho mình." dòng thứ 259 backend/src/services/maintenance/maintenanceService.js
+- startMaintenance: "Chuyển trạng thái phiếu giặt sửa từ chờ làm sang đang thực hiện và ghi nhận thời điểm bắt đầu" dòng thứ 273 backend/src/services/maintenance/maintenanceService.js
+- storageChainOf: "Danh sách kệ từ `storageId` lên các cấp cha (Kệ → Dãy → Khu)." dòng thứ 285 backend/src/services/maintenance/maintenanceService.js
+- assertShelfCapacity: "Kệ đích và các cấp cha (trừ cấp chung với kệ cũ) phải còn chỗ cho 1 món. 'Đã dùng' chỉ đọc InventoryBalance.quantityOnHand, cộng phần các phiếu tách/gộp đang mở sẽ đưa vào." dòng thứ 295 backend/src/services/maintenance/maintenanceService.js
+- add: "Cộng dồn số lượng tồn dự kiến cho các kệ và khu vực cha bị ảnh hưởng khi kiểm tra sức chứa" dòng thứ 307 backend/src/services/maintenance/maintenanceService.js
+- recordShelfMove: "Ghi cặp sổ transfer_out / transfer_in khi món đã sửa được xếp sang kệ khác (balance do itemStateService dời)." dòng thứ 335 backend/src/services/maintenance/maintenanceService.js
+- returnRepairedItemToShelf: "Sửa thành công: maintenance (kệ cũ) → available ở kệ mới; balance hai kệ dời đúng 1 món." dòng thứ 345 backend/src/services/maintenance/maintenanceService.js
+- proposeDisposalForUnrepairable: "Không sửa được: món vẫn khóa `maintenance` và sinh đề xuất thanh lý chờ duyệt (như trước TASK-016); duyệt → disposed, từ chối → unavailable (decideDisposal)." dòng thứ 360 backend/src/services/maintenance/maintenanceService.js
+- applyRepairResult: "Xử lý trạng thái món hàng sau bảo trì theo kết quả sửa thành công, thất bại hoặc đề xuất thanh lý" dòng thứ 376 backend/src/services/maintenance/maintenanceService.js
+- completeMaintenance: "Nhân viên hoàn tất phiếu với kết quả sửa: thành công / thất bại / không sửa được." dòng thứ 390 backend/src/services/maintenance/maintenanceService.js
+- cancelMaintenance: "Quản lý hủy phiếu đang mở: món trở lại trạng thái trước khi xử lý." dòng thứ 422 backend/src/services/maintenance/maintenanceService.js
+- listDisposals: "Lấy danh sách đề xuất thanh lý hàng hỏng tại kho tổng dành cho quản lý kho" dòng thứ 452 backend/src/services/maintenance/maintenanceService.js
+- getDisposal: "Lấy thông tin chi tiết một đề xuất thanh lý theo mã và báo lỗi 404 nếu không tồn tại" dòng thứ 462 backend/src/services/maintenance/maintenanceService.js
+- createDisposal: "Quản lý đề xuất thanh lý trực tiếp: món bị khóa ở trạng thái maintenance cho tới khi duyệt / từ chối, để không bị điều chuyển hoặc gán đơn trong lúc chờ." dòng thứ 472 backend/src/services/maintenance/maintenanceService.js
+- disposalDecisionFields: "Tổng hợp các trường cập nhật trạng thái, người duyệt và giá trị khi phê duyệt hoặc từ chối thanh lý" dòng thứ 504 backend/src/services/maintenance/maintenanceService.js
+- decideDisposal: "Duyệt → món disposed (onHand -1, unavailable -1) và ghi sổ disposal; từ chối → món về unavailable." dòng thứ 514 backend/src/services/maintenance/maintenanceService.js
+- loadCatalogMetadata: "Tổng hợp số lượng sản phẩm hiển thị với khách theo từng danh mục, kích cỡ, màu sắc và tình trạng" dòng thứ 9 backend/src/services/masterdata/catalogMetadataService.js
+- createCatalogMetadataCache: "One public metadata key, with in-flight coalescing and no cached failures." dòng thứ 99 backend/src/services/masterdata/catalogMetadataService.js
+- get: "Lấy metadata danh mục từ bộ nhớ đệm 60 giây hoặc gộp các yêu cầu tải song song đang chờ" dòng thứ 106 backend/src/services/masterdata/catalogMetadataService.js
+- readImages: "Truy vấn danh sách ảnh sản phẩm theo tập ID sản phẩm phục vụ hiển thị danh mục" dòng thứ 11 backend/src/services/masterdata/catalogProductsService.js
+- loadCatalogProducts: "Compact catalog cards; calendar/location eligibility must be evaluated before slicing a page." dòng thứ 15 backend/src/services/masterdata/catalogProductsService.js
+- list: "Loại chưa xóa, sắp theo tên kiểu tiếng Việt để Á đứng cạnh A" dòng thứ 10 backend/src/services/masterdata/categoryService.js
+- remove: "Xóa mềm, loại đang có sản phẩm dùng thì không cho xóa" dòng thứ 12 backend/src/services/masterdata/categoryService.js
+- parseHomeSummaryLimit: "Kiểm tra và trích xuất tham số giới hạn số lượng hợp lệ từ 1 đến 10 cho API tóm tắt trang chủ" dòng thứ 15 backend/src/services/masterdata/homeProductSummaryService.js
+- loadHomeProductSummary: "Public card projection only; rental pool semantics remain identical to the full inventory query." dòng thứ 33 backend/src/services/masterdata/homeProductSummaryService.js
+- createHomeSummaryCache: "At most ten keys (validated limits), with one in-flight load per key. Failed loads are never cached." dòng thứ 89 backend/src/services/masterdata/homeProductSummaryService.js
+- get: "Lấy dữ liệu tóm tắt sản phẩm trang chủ từ cache theo limit hoặc gộp truy vấn đang thực thi" dòng thứ 96 backend/src/services/masterdata/homeProductSummaryService.js
+- escapeRegex: "Thoát các ký tự đặc biệt trong chuỗi tìm kiếm để tạo biểu thức chính quy an toàn" dòng thứ 12 backend/src/services/masterdata/pricingService.js
+- updateProductPricing: "Shop Owner lưu bảng giá (giá bán, giá thuê theo ngày, tiền cọc) cho sản phẩm. Giá phải đủ theo `tag` (TASK-008); lưu xong thì sản phẩm được mở bán (`isSetPrice = true`). Ghi chú: trước đây có `ProductVariant.updateMany` ghi salePrice/rentalPricePerDay/depositAmount lên biến thể, nhưng schema biến thể (strict) không có các field này nên thực tế không ghi gì → đã bỏ. Giá biến thể vẫn đọc từ `variant.attributes` qua `resolveProductPricing`." dòng thứ 29 backend/src/services/masterdata/pricingService.js
+- listOwnerPricingProducts: "Danh sách sản phẩm cho trang định giá của Shop Owner: gồm cả sản phẩm chưa định giá (vẫn lọc isDeleted). Query: pricingStatus=unset|set|all (mặc định all), search, page, limit." dòng thứ 78 backend/src/services/masterdata/pricingService.js
+- base: "Tạo bộ lọc MongoDB cơ bản theo từ khóa tên, mã hoặc thương hiệu cho danh sách định giá" dòng thứ 86 backend/src/services/masterdata/pricingService.js
+- normalizeColorKey: "Ảnh đại diện: ảnh chính chung → ảnh chính của màu đầu tiên → ảnh đầu tiên theo displayOrder." dòng thứ 6 backend/src/services/masterdata/productImageHelper.js
+- byDisplayOrder: "So sánh sắp xếp ảnh sản phẩm tăng dần theo thứ tự hiển thị và thời gian tạo" dòng thứ 11 backend/src/services/masterdata/productImageHelper.js
+- visibleImageRecords: "Ẩn ảnh của màu không còn biến thể đang bán (chỉ dùng khi hiển thị cho khách)." dòng thứ 15 backend/src/services/masterdata/productImageHelper.js
+- pickRepresentativeImage: "Chọn ảnh đại diện cho sản phẩm, ưu tiên ảnh chính chung, ảnh chính theo màu rồi đến ảnh đầu" dòng thứ 24 backend/src/services/masterdata/productImageHelper.js
+- orderedImageUrls: "Danh sách URL với ảnh đại diện đứng đầu, phần còn lại theo displayOrder." dòng thứ 33 backend/src/services/masterdata/productImageHelper.js
+- colorImageMap: "{ [màu]: url ảnh chính (hoặc ảnh đầu) của màu đó }" dòng thứ 41 backend/src/services/masterdata/productImageHelper.js
+- representativeUrlByProduct: "Ảnh đại diện cho nhiều sản phẩm: Map<productId, url>." dòng thứ 52 backend/src/services/masterdata/productImageHelper.js
+- imageUrlForColor: "Ảnh đại diện cho một màu: ảnh chính (hoặc ảnh đầu) của màu đó, không có thì ảnh đại diện chung." dòng thứ 62 backend/src/services/masterdata/productImageHelper.js
+- groupImagesByProduct: "Gom bản ghi ảnh theo productId: Map<productId, records[]>." dòng thứ 73 backend/src/services/masterdata/productImageHelper.js
+- uploadProductImage: "Nén ảnh sản phẩm sang WebP (cạnh dài tối đa 2000px) rồi tải lên Cloudinary; trả về URL để lưu vào ProductImage. Không lưu tạm ở máy chủ khi Cloudinary lỗi: DB dùng chung nên URL cục bộ sẽ hỏng ở máy khác." dòng thứ 17 backend/src/services/masterdata/productImageUploadService.js
+- resolveProductPricing: "Trích xuất giá bán, giá thuê mỗi ngày và tiền cọc ưu tiên từ biến thể rồi đến sản phẩm gốc" dòng thứ 5 backend/src/services/masterdata/productPricing.js
+- isActiveProduct: "Kiểm tra sản phẩm chưa bị xóa mềm và không ở trạng thái ngừng bán" dòng thứ 14 backend/src/services/masterdata/productPricing.js
+- isActiveVariant: "Kiểm tra biến thể sản phẩm chưa bị xóa mềm và không ở trạng thái ngừng hoạt động" dòng thứ 20 backend/src/services/masterdata/productPricing.js
+- positive: "TASK-008 — Sản phẩm chỉ hiện cho khách sau khi Shop Owner định giá." dòng thứ 24 backend/src/services/masterdata/productPricing.js
+- nonNegative: "Kiểm tra giá trị có thể chuyển thành số hữu hạn không âm hay không" dòng thứ 28 backend/src/services/masterdata/productPricing.js
+- missingRequiredPrices: "Danh sách giá còn thiếu theo `tag`: - rental: rentalPricePerDay > 0, deposit ≥ 0 - sale: salePrice > 0 - both: rentalPricePerDay > 0 và salePrice > 0 (deposit ≥ 0) - chưa có tag: cần ít nhất một trong hai giá > 0" dòng thứ 37 backend/src/services/masterdata/productPricing.js
+- hasRequiredPrices: "Kiểm tra sản phẩm đã thiết lập đủ các mức giá bắt buộc theo loại giao dịch hay chưa" dòng thứ 54 backend/src/services/masterdata/productPricing.js
+- isCustomerVisibleProduct: "Kiểm tra sản phẩm đủ điều kiện hiển thị cho khách hàng gồm đang hoạt động, đã định giá và còn hàng" dòng thứ 59 backend/src/services/masterdata/productPricing.js
+- customerVisibleProductFilter: "Điều kiện Mongo dùng chung cho mọi truy vấn sản phẩm khách nhìn thấy. Dùng hàm (trả object mới mỗi lần) khi đưa vào query, vì Mongoose có thể sửa filter tại chỗ khi cast. TASK-012: Thêm điều kiện isOutOfStock !== true để ẩn sản phẩm hết hàng toàn hệ thống. Sản phẩm sẽ hiện lại khi: 1. Branch manager tạo phiếu nhập hàng (restockRequestedAt được ghi, isOutOfStock = false). 2. Hàng thực tế vào chi nhánh sau bước putaway (refreshOutOfStockStatus cập nhật lại)." dòng thứ 70 backend/src/services/masterdata/productPricing.js
+- imageError: "Tạo đối tượng lỗi chuẩn kèm mã trạng thái 400 cho thao tác dữ liệu và ảnh sản phẩm" dòng thứ 16 backend/src/services/masterdata/productService.js
+- populateProduct: "Nạp thông tin danh mục sản phẩm và trả về dữ liệu thuần JavaScript từ truy vấn Mongoose" dòng thứ 20 backend/src/services/masterdata/productService.js
+- assertActiveCategories: "Loại gắn cho sản phẩm phải còn và đang hoạt động" dòng thứ 22 backend/src/services/masterdata/productService.js
+- normalizeImages: "Kiểm tra tính hợp lệ, chuẩn hóa danh sách ảnh sản phẩm và đảm bảo mỗi nhóm chỉ có một ảnh chính" dòng thứ 32 backend/src/services/masterdata/productService.js
+- saveImages: "Đối chiếu màu sắc biến thể hợp lệ, đồng bộ xóa ảnh cũ và cập nhật danh sách ảnh sản phẩm" dòng thứ 70 backend/src/services/masterdata/productService.js
+- withImages: "Gắn danh sách ảnh từ bảng ProductImage hoặc chuyển đổi trường ảnh cũ vào đối tượng sản phẩm" dòng thứ 111 backend/src/services/masterdata/productService.js
+- regenerateVariantSkus: "Đổi mã sản phẩm thì sinh lại SKU của các biến thể đang có" dòng thứ 127 backend/src/services/masterdata/productService.js
+- list: "Lấy danh sách sản phẩm chưa xóa kèm ảnh, biến thể và thông tin tồn kho tổng hợp" dòng thứ 139 backend/src/services/masterdata/productService.js
+- create: "Xác thực dữ liệu, kiểm tra danh mục hoạt động, tạo sản phẩm mới và lưu ảnh kèm hoàn tác nếu lỗi" dòng thứ 162 backend/src/services/masterdata/productService.js
+- update: "Cập nhật thông tin sản phẩm, ảnh, ẩn sản phẩm nếu thiếu giá bắt buộc và sinh lại SKU khi đổi mã" dòng thứ 183 backend/src/services/masterdata/productService.js
+- remove: "Xóa mềm sản phẩm cùng biến thể và xóa ảnh liên kết sau khi kiểm tra không còn hàng tồn kho" dòng thứ 204 backend/src/services/masterdata/productService.js
+- buildSku: "Tạo mã SKU duy nhất cho biến thể dựa trên mã sản phẩm và thuộc tính biến thể" dòng thứ 18 backend/src/services/masterdata/productVariantService.js
+- validateProductOwnership: "Kiểm tra sản phẩm cha hợp lệ, tồn tại và đang hoạt động trước khi thao tác với biến thể" dòng thứ 23 backend/src/services/masterdata/productVariantService.js
+- referenced: "Kiểm tra biến thể đã phát sinh tham chiếu trong tồn kho, phiếu nhập hoặc đơn hàng hay chưa" dòng thứ 33 backend/src/services/masterdata/productVariantService.js
+- list: "Lấy danh sách biến thể chưa bị xóa kèm thông tin cơ bản của sản phẩm cha" dòng thứ 43 backend/src/services/masterdata/productVariantService.js
+- create: "Kiểm tra sản phẩm cha, xác thực dữ liệu, sinh mã SKU tự động và tạo mới biến thể" dòng thứ 47 backend/src/services/masterdata/productVariantService.js
+- update: "Cập nhật thông tin biến thể, chặn đổi sản phẩm cha nếu đã phát sinh giao dịch và tính lại SKU" dòng thứ 56 backend/src/services/masterdata/productVariantService.js
+- remove: "Xóa mềm biến thể và chuyển sang trạng thái ngừng hoạt động khi không còn hàng tồn kho" dòng thứ 75 backend/src/services/masterdata/productVariantService.js
+- skuPart: "đ / Đ không tách được bằng NFD nên phải đổi tay trước" dòng thứ 7 backend/src/services/masterdata/skuRules.js
+- buildVariantSku: "SKU = mã sản phẩm + màu + size + thuộc tính, trùng thì thêm hậu tố -2, -3..." dòng thứ 17 backend/src/services/masterdata/skuRules.js
+- remove: "NCC đã có phiếu nhập (kể cả phiếu đã hủy) thì giữ lại để tra cứu, chỉ cho ngừng hợp tác" dòng thứ 12 backend/src/services/masterdata/supplierService.js
+- day: "Quy đổi mốc thời gian sang chỉ số ngày theo múi giờ Việt Nam để so sánh lịch giao trả" dòng thứ 19 backend/src/services/order/branch-order-worklist.js
+- id: "Trích xuất chuỗi định danh từ một đối tượng tài liệu hoặc giá trị ID trực tiếp" dòng thứ 23 backend/src/services/order/branch-order-worklist.js
+- group: "Nhóm danh sách bản ghi thành Map theo chuỗi định danh của một khóa chỉ định" dòng thứ 30 backend/src/services/order/branch-order-worklist.js
+- collectionStage: "Xác định giai đoạn điều phối và gom hàng hiện tại của đơn dựa trên đơn và phiếu chuyển kho" dòng thứ 43 backend/src/services/order/branch-order-worklist.js
+- describeWork: "Phân tích trạng thái vận hành, cảnh báo ưu tiên, tồn kho giữ chỗ và chỉ số doanh thu cho từng đơn hàng" dòng thứ 60 backend/src/services/order/branch-order-worklist.js
+- rank: "Trả về thứ hạng độ ưu tiên của cảnh báo chính trên dòng công việc để phục vụ sắp xếp" dòng thứ 130 backend/src/services/order/branch-order-worklist.js
+- oldest: "So sánh hai dòng công việc theo thời gian tạo tăng dần và mã đơn để phá thế hòa" dòng thứ 134 backend/src/services/order/branch-order-worklist.js
+- byPriority: "Sắp xếp dòng công việc theo mức độ cảnh báo ưu tiên, số ngày trễ giảm dần và thời gian tạo" dòng thứ 138 backend/src/services/order/branch-order-worklist.js
+- matches: "Kiểm tra dòng công việc của đơn hàng có khớp với thẻ lọc trạng thái đang chọn hay không" dòng thứ 142 backend/src/services/order/branch-order-worklist.js
+- summarizeWork: "Lọc, thống kê số lượng theo trạng thái, tổng hợp doanh thu cọc, trích xuất đơn khẩn và phân trang công việc" dòng thứ 158 backend/src/services/order/branch-order-worklist.js
+- sum: "Tính tổng giá trị của một chỉ số tài chính trên tập hợp các dòng công việc đã lọc" dòng thứ 170 backend/src/services/order/branch-order-worklist.js
+- describeBatch: "Load related rows in batches, never by calling the assessment API (which records a view)." dòng thứ 181 backend/src/services/order/branch-order-worklist.js
+- localHolds: "Lọc các bản ghi giữ chỗ tồn kho đang hoạt động thuộc đúng chi nhánh của đơn hàng" dòng thứ 192 backend/src/services/order/branch-order-worklist.js
+- branchWorklist: "Truy vấn theo lô các đơn thuê hoặc đơn mua của chi nhánh và dựng bảng công việc kèm thống kê" dòng thứ 238 backend/src/services/order/branch-order-worklist.js
+- resolveCustomerOrderStatus: "Tổng hợp trạng thái hiển thị cho khách hàng từ trạng thái đơn, vận đơn giao trả và tiến độ trả đồ" dòng thứ 35 backend/src/services/order/customerOrderHistoryService.js
+- normalizeHistoryPagination: "Chuẩn hóa tham số trang và giới hạn bản ghi lịch sử đơn hàng tối đa 100 dòng mỗi trang" dòng thứ 89 backend/src/services/order/customerOrderHistoryService.js
+- positive: "Chuyển đổi giá trị sang số nguyên dương từ 1 trở lên hoặc trả về giá trị mặc định" dòng thứ 93 backend/src/services/order/customerOrderHistoryService.js
+- loadRentalReturnProgress: "Tính tổng số lượng đã đặt và trạng thái hoàn trả thực tế cho danh sách đơn thuê của khách hàng" dòng thứ 101 backend/src/services/order/customerOrderHistoryService.js
+- selectCustomerHistoryPage: "Filter compact customer-scoped candidates before paging; enrich only the selected IDs later." dòng thứ 154 backend/src/services/order/customerOrderHistoryService.js
+- enrichRentalOrdersPartialProgress: "Gắn tiến độ trả từng món (returnedQuantity / remainingQuantity) và cờ settled cho danh sách đơn thuê, dùng chung cho monitoring & rentalOrderService." dòng thứ 28 backend/src/services/order/orderMonitoringService.js
+- mapSalesReturnItems: "Chọn ra vận đơn đại diện đang hoạt động cho đơn hàng Chỉ lấy vận đơn chưa hủy (preparing, shipped, delivered) Nếu tất cả vận đơn đều đã hủy -> trả về null để đơn hàng hiển thị đúng trạng thái vòng đời của đơn" dòng thứ 82 backend/src/services/order/orderMonitoringService.js
+- resolvePrimaryShipment: "Chọn vận đơn đại diện đang hoạt động, ưu tiên vận đơn thu hồi hoặc vận đơn có mã vận chuyển mới nhất" dòng thứ 101 backend/src/services/order/orderMonitoringService.js
+- attachProductImages: "Ảnh của dòng đơn: ảnh theo màu của biến thể → ảnh đại diện sản phẩm (TASK-007)." dòng thứ 120 backend/src/services/order/orderMonitoringService.js
+- productIdOf: "Trích xuất chuỗi ID sản phẩm từ cấu trúc dòng chi tiết đơn hàng đã hoặc chưa populate" dòng thứ 125 backend/src/services/order/orderMonitoringService.js
+- normalizeRole: "Chuẩn hóa tên vai trò người dùng về chữ thường và loại bỏ khoảng trắng, gạch dưới, gạch nối" dòng thứ 166 backend/src/services/order/orderMonitoringService.js
+- escapeRegex: "Thoát ký tự đặc biệt trong chuỗi tìm kiếm đơn hàng trước khi dựng biểu thức chính quy" dòng thứ 175 backend/src/services/order/orderMonitoringService.js
+- buildMonitoringSearchOr: "Xây dựng điều kiện tìm kiếm $or theo mã đơn, người nhận, số điện thoại và thông tin khách hàng" dòng thứ 180 backend/src/services/order/orderMonitoringService.js
+- applyOrGroups: "Gắn một hoặc nhiều nhóm điều kiện $or vào bộ lọc MongoDB bằng $or hoặc $and" dòng thứ 207 backend/src/services/order/orderMonitoringService.js
+- isLocationAllowed: "Kiểm tra mã chi nhánh của đơn hàng có nằm trong phạm vi location được phép truy cập hay không" dòng thứ 218 backend/src/services/order/orderMonitoringService.js
+- resolveLocationScope: "Xác định phạm vi chi nhánh hoặc toàn chuỗi được phép xem dựa trên vai trò và chi nhánh yêu cầu" dòng thứ 230 backend/src/services/order/orderMonitoringService.js
+- readBranchWorklist: "Kiểm tra quyền quản lý chi nhánh, áp dụng từ khóa tìm kiếm và tải danh sách công việc chi nhánh" dòng thứ 386 backend/src/services/order/orderMonitoringService.js
+- getRentalOrders: "Get Paginated List of Rental Orders with dynamic scoping" dòng thứ 399 backend/src/services/order/orderMonitoringService.js
+- getRentalOrderById: "Get Rental Order Details by ID" dòng thứ 565 backend/src/services/order/orderMonitoringService.js
+- getSalesOrders: "Get Paginated List of Sales Orders with dynamic scoping" dòng thứ 672 backend/src/services/order/orderMonitoringService.js
+- getSalesOrderById: "Get Sales Order Details by ID" dòng thứ 823 backend/src/services/order/orderMonitoringService.js
+- getOrderMetrics: "Get Order Metrics (KPI overview) for Rentals and Sales" dòng thứ 931 backend/src/services/order/orderMonitoringService.js
+- getCustomerRentalOrders: "Lấy danh sách đơn thuê của khách hàng kèm chi tiết, ảnh, vận đơn GHN và tiến độ trả từng phần" dòng thứ 1089 backend/src/services/order/orderMonitoringService.js
+- createCustomerCheckoutOrder: "Xử lý thanh toán tạo đơn mua hoặc đơn thuê, xác thực địa chỉ nhận hàng, chi nhánh và biến thể" dòng thứ 1170 backend/src/services/order/orderMonitoringService.js
+- resolveVariantId: "Xác định ID biến thể hợp lệ từ biến thể chỉ định hoặc tìm biến thể hoạt động đầu tiên của sản phẩm" dòng thứ 1239 backend/src/services/order/orderMonitoringService.js
+- getCustomerSalesOrders: "Lấy danh sách đơn mua của khách hàng kèm chi tiết, ảnh sản phẩm và trạng thái vận đơn GHN" dòng thứ 1354 backend/src/services/order/orderMonitoringService.js
+- fail: "Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ cho dịch vụ xử lý thiếu hàng gom đơn" dòng thứ 26 backend/src/services/sale&rental/consolidationShortageService.js
+- idOf: "Chuẩn hóa định danh đối tượng hoặc chuỗi thành giá trị chuỗi ID" dòng thứ 32 backend/src/services/sale&rental/consolidationShortageService.js
+- assertDeliveryManager: "Chỉ quản lý chi nhánh giao hàng của đơn được xử lý" dòng thứ 50 backend/src/services/sale&rental/consolidationShortageService.js
+- getOrderConsolidation: "Lấy thông tin gom hàng, phần thiếu và đề xuất điều chỉnh giá cho đơn hàng" dòng thứ 70 backend/src/services/sale&rental/consolidationShortageService.js
+- refundToWallet: "Ghi giao dịch hoàn tiền vào ví khách; lockedDelta âm là mở khóa tiền cọc" dòng thứ 95 backend/src/services/sale&rental/consolidationShortageService.js
+- splitShortage: "Chia số thiếu của một biến thể cho các dòng đơn cùng biến thể" dòng thứ 118 backend/src/services/sale&rental/consolidationShortageService.js
+- cutDetail: "Dòng không còn món nào thì xóa" dòng thứ 132 backend/src/services/sale&rental/consolidationShortageService.js
+- shortageOffer: "Derive the offer from order prices and actual shortage, not client amounts." dòng thứ 145 backend/src/services/sale&rental/consolidationShortageService.js
+- settleSalePartial: "Điều chỉnh đơn bán giao một phần, cắt giảm số lượng thiếu và hoàn tiền ví" dòng thứ 179 backend/src/services/sale&rental/consolidationShortageService.js
+- settleRentalPartial: "Giao phần đang có của đơn thuê: hoàn tiền thuê và tiền cọc của phần thiếu" dòng thứ 211 backend/src/services/sale&rental/consolidationShortageService.js
+- cancelRentalByStore: "Hủy đơn phía cửa hàng: hoàn 100%, nhả hàng giữ ở chi nhánh giao" dòng thứ 232 backend/src/services/sale&rental/consolidationShortageService.js
+- normalizeConsentQuantities: "Kiểm tra và chuẩn hóa danh sách số lượng biến thể khách đồng ý nhận một phần" dòng thứ 252 backend/src/services/sale&rental/consolidationShortageService.js
+- settleConsolidationShortage: "Quản lý chi nhánh giao xử lý đơn thiếu hàng: decision là 'partial' (giao phần đang có) hoặc 'cancel'" dòng thứ 267 backend/src/services/sale&rental/consolidationShortageService.js
+- notifyCustomer: "Báo khách cách cửa hàng xử lý phần thiếu, lỗi chỉ ghi log" dòng thứ 333 backend/src/services/sale&rental/consolidationShortageService.js
+- id: "Trích xuất chuỗi định danh từ đối tượng hoặc giá trị ID đầu vào" dòng thứ 18 backend/src/services/sale&rental/decision-context.js
+- pair: "Tạo khóa ghép giữa mã đơn hàng và mã biến thể sản phẩm" dòng thứ 22 backend/src/services/sale&rental/decision-context.js
+- add: "Cộng dồn số lượng theo khóa vào bảng ánh xạ" dòng thứ 26 backend/src/services/sale&rental/decision-context.js
+- pending: "Kiểm tra đơn hàng có đang ở trạng thái chờ duyệt hay không" dòng thứ 30 backend/src/services/sale&rental/decision-context.js
+- competingLines: "Match variants before loading any orders. A duplicate detail is demand, not a second competitor." dòng thứ 33 backend/src/services/sale&rental/decision-context.js
+- inboundFor: "Tính lượng hàng đang vận chuyển về chi nhánh cho các đơn cạnh tranh" dòng thứ 62 backend/src/services/sale&rental/decision-context.js
+- externalCapacity: "These are alternative sources, not transfers or holds. Never expose another shop's identity." dòng thứ 80 backend/src/services/sale&rental/decision-context.js
+- buildDecisionContext: "Tổng hợp ngữ cảnh tồn kho, đơn cạnh tranh và cảnh báo phục vụ duyệt đơn" dòng thứ 96 backend/src/services/sale&rental/decision-context.js
+- decisionSnapshot: "The view timestamp does not invalidate another tab. Only decision inputs are versioned." dòng thứ 201 backend/src/services/sale&rental/decision-context.js
+- recordDecisionView: "Ghi nhận nhật ký xem đánh giá tồn kho và trả về lịch sử xem gần đây" dòng thứ 213 backend/src/services/sale&rental/decision-context.js
+- id: "Chuyển đổi giá trị hoặc tài liệu sang chuỗi định danh an toàn" dòng thứ 11 backend/src/services/sale&rental/order-readiness.js
+- activeApproval: "Kiểm tra đơn hàng đã được duyệt và đang ở trạng thái chuẩn bị hợp lệ" dòng thứ 18 backend/src/services/sale&rental/order-readiness.js
+- destinationCoverage: "Kiểm tra mức độ đủ hàng giữ chỗ tại chi nhánh giao của đơn hàng" dòng thứ 29 backend/src/services/sale&rental/order-readiness.js
+- readCoverage: "Truy vấn dữ liệu tồn giữ chỗ và đánh giá mức độ sẵn sàng của đơn" dòng thứ 81 backend/src/services/sale&rental/order-readiness.js
+- refreshOrderReadiness: "Cập nhật pha chuẩn bị và trạng thái sẵn sàng giao của đơn hàng" dòng thứ 101 backend/src/services/sale&rental/order-readiness.js
+- assertPreparationReady: "Xác nhận đơn đã khóa đủ hàng tại chi nhánh trước khi xuất kho" dòng thứ 121 backend/src/services/sale&rental/order-readiness.js
+- idOf: "Lấy chuỗi định danh từ đối tượng có trường _id hoặc giá trị gốc" dòng thứ 9 backend/src/services/sale&rental/rental-commitment-protection.js
+- pairKey: "Ghép mã biến thể và mã chi nhánh thành khóa tra cứu duy nhất" dòng thứ 13 backend/src/services/sale&rental/rental-commitment-protection.js
+- commitmentProtectionDays: "Lấy số ngày bảo vệ cam kết giữ hàng thuê từ biến môi trường" dòng thứ 19 backend/src/services/sale&rental/rental-commitment-protection.js
+- deadlineOf: "Xác định mốc thời gian hạn khóa hàng của cam kết thuê" dòng thứ 27 backend/src/services/sale&rental/rental-commitment-protection.js
+- isProtectedCommitment: "Kiểm tra cam kết thuê có nằm trong khoảng thời gian cần bảo vệ tồn bán" dòng thứ 42 backend/src/services/sale&rental/rental-commitment-protection.js
+- sumCommittedRental: "Tính tổng số lượng hàng thuê đã cam kết cần bảo vệ theo từng biến thể" dòng thứ 51 backend/src/services/sale&rental/rental-commitment-protection.js
+- loadCommittedRentalProtection: "Tải dữ liệu cam kết đơn thuê để bảo vệ tồn kho khỏi bị bán trùng" dòng thứ 65 backend/src/services/sale&rental/rental-commitment-protection.js
+- sellableQuantity: "Tính số lượng khả dụng để bán sau khi trừ phần cam kết đơn thuê" dòng thứ 92 backend/src/services/sale&rental/rental-commitment-protection.js
+- idOf: "Trả về chuỗi ID từ đối tượng tài liệu hoặc giá trị định danh" dòng thứ 21 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- rentalSourcePriority: "Đơn thuê lấy Kho tổng trước, sau đó lấy từ gần đến xa kể cả khi phải chia nguồn." dòng thứ 24 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- distance: "Tính khoảng cách địa lý từ chi nhánh nhận đến điểm nguồn hàng" dòng thứ 28 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- assessRentalDispatch: "Đánh giá tồn kho và nguồn cung cấp khi kho điều phối đơn thuê" dòng thứ 37 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- assessFulfillmentStock: "Đánh giá chi tiết lượng đã khóa, đang về và còn thiếu của đơn thuê" dòng thứ 46 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- assessRentalRequest: "Read-only assessment; pending orders never consume inventory." dòng thứ 79 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- assessAt: "Đánh giá khả năng đáp ứng lịch thuê và các nguồn bổ sung tại một chi nhánh" dòng thứ 132 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- assessPendingOrder: "Đánh giá tồn kho cho đơn thuê hiện tại kèm danh sách đơn chờ cạnh tranh" dòng thứ 212 backend/src/services/sale&rental/rental-fulfillment-assessment.js
+- workingMinutesBetween: "Tính số phút làm việc thực tế trong khung giờ hành chính giữa hai mốc thời gian" dòng thứ 12 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- calendarDaysFromToday: "Tính số ngày theo lịch từ hôm nay đến ngày bắt đầu thuê" dòng thứ 28 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- rentalLockDeadline: "Tính mốc thời gian hạn chót phải khóa hàng trước ngày bắt đầu thuê" dòng thứ 35 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- assessPeriod: "Đánh giá số lượng khả dụng trong kỳ thuê và các đơn trả sát hạn liên quan" dòng thứ 49 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- fulfillmentAssessmentFingerprint: "Tạo mã băm SHA-256 đại diện cho kết quả đánh giá khả năng đáp ứng đơn thuê" dòng thứ 72 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- validateApproval: "Kiểm tra xác nhận chấp nhận rủi ro khi đơn phụ thuộc lịch trả đơn khác" dòng thứ 86 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- paidRequestRefund: "Tổng hợp số tiền phí thuê và tiền cọc đã thu để hoàn trả cho khách" dòng thứ 96 backend/src/services/sale&rental/rental-fulfillment-rules.js
+- idOf: "Chuyển giá trị đối tượng hoặc mã định danh sang chuỗi ID" dòng thứ 31 backend/src/services/sale&rental/rental-fulfillment-service.js
+- fail: "Ném lỗi nghiệp vụ đơn hàng kèm mã trạng thái HTTP và mã lỗi" dòng thứ 36 backend/src/services/sale&rental/rental-fulfillment-service.js
+- overdueRentalCauses: "Tìm các đơn thuê quá hạn trả gây thiếu hụt tồn kho cho đơn hiện tại" dòng thứ 41 backend/src/services/sale&rental/rental-fulfillment-service.js
+- inTransaction: "Thực thi thao tác trong giao dịch MongoDB và phát thông báo sau khi xác nhận" dòng thứ 72 backend/src/services/sale&rental/rental-fulfillment-service.js
+- loadOrder: "Kiểm tra mã đơn hợp lệ và tải thông tin đơn thuê từ cơ sở dữ liệu" dòng thứ 89 backend/src/services/sale&rental/rental-fulfillment-service.js
+- branchScope: "Kiểm tra quyền quản lý chi nhánh hoặc chủ shop đối với đơn thuê" dòng thứ 99 backend/src/services/sale&rental/rental-fulfillment-service.js
+- notify: "Lưu thông báo xử lý đơn thuê theo giao dịch cho danh sách người nhận" dòng thứ 112 backend/src/services/sale&rental/rental-fulfillment-service.js
+- alertKeyFromMessage: "Phân loại khóa cảnh báo tồn kho từ nội dung tin nhắn thông báo" dòng thứ 122 backend/src/services/sale&rental/rental-fulfillment-service.js
+- lastOrderAlert: "Lấy thông tin cảnh báo tồn kho gần nhất của một đơn thuê" dòng thứ 136 backend/src/services/sale&rental/rental-fulfillment-service.js
+- canSendAlert: "Kiểm tra điều kiện gửi cảnh báo mới tránh trùng lặp và quá tần suất" dòng thứ 151 backend/src/services/sale&rental/rental-fulfillment-service.js
+- getFulfillment: "Lấy chi tiết đánh giá tồn kho, ngữ cảnh quyết định và lịch sử duyệt đơn thuê" dòng thứ 162 backend/src/services/sale&rental/rental-fulfillment-service.js
+- lockDueCommitments: "Khóa tồn kho thực tế cho các cam kết đơn thuê đã đến hạn" dòng thứ 196 backend/src/services/sale&rental/rental-fulfillment-service.js
+- holdAvailableStock: "Preserve existing holds and reserve only additional quantities when stock arrives." dòng thứ 207 backend/src/services/sale&rental/rental-fulfillment-service.js
+- heldAt: "Tính tổng số lượng đang giữ chỗ của một biến thể tại chi nhánh chỉ định" dòng thứ 213 backend/src/services/sale&rental/rental-fulfillment-service.js
+- remaining: "Tính số lượng biến thể còn thiếu cần giữ chỗ thêm cho dòng đơn" dòng thứ 218 backend/src/services/sale&rental/rental-fulfillment-service.js
+- approveFulfillment: "Duyệt yêu cầu thuê đã thanh toán, giữ chỗ tồn kho hoặc ghi nhận cam kết theo hạn" dòng thứ 269 backend/src/services/sale&rental/rental-fulfillment-service.js
+- sendConsolidationRequest: "Gửi yêu cầu gom hàng từ chi nhánh lên quản lý kho để điều phối" dòng thứ 325 backend/src/services/sale&rental/rental-fulfillment-service.js
+- refundRequested: "Hủy yêu cầu thuê, đối soát giao dịch và hoàn trả tiền thuê cùng cọc về ví" dòng thứ 365 backend/src/services/sale&rental/rental-fulfillment-service.js
+- rejectFulfillment: "Từ chối yêu cầu thuê đang chờ duyệt và hoàn tiền về ví khách hàng" dòng thứ 398 backend/src/services/sale&rental/rental-fulfillment-service.js
+- cancelRequestedRental: "Cho phép khách hàng hủy yêu cầu thuê đang chờ duyệt và nhận hoàn tiền ví" dòng thứ 418 backend/src/services/sale&rental/rental-fulfillment-service.js
+- listConsolidationRequests: "Lấy danh sách yêu cầu gom hàng theo vai trò quản lý kho hoặc chi nhánh" dòng thứ 441 backend/src/services/sale&rental/rental-fulfillment-service.js
+- dispatchConsolidationRequest: "Điều phối yêu cầu gom hàng, phân bổ nguồn xuất và tạo phiếu chuyển kho" dòng thứ 472 backend/src/services/sale&rental/rental-fulfillment-service.js
+- processFulfillmentSla: "Xử lý mốc thời gian SLA duyệt đơn thuê: nhắc nhở, leo thang hoặc tự động hủy" dòng thứ 631 backend/src/services/sale&rental/rental-fulfillment-service.js
+- listPriorityAudit: "Liệt kê báo cáo các đơn thuê bị bỏ qua thứ tự ưu tiên trong khoảng ngày chọn" dòng thứ 659 backend/src/services/sale&rental/rental-fulfillment-service.js
+- refreshFulfillmentAvailability: "Kiểm tra lại khả năng đáp ứng tồn kho đơn thuê và gửi cảnh báo khi thay đổi" dòng thứ 676 backend/src/services/sale&rental/rental-fulfillment-service.js
+- generateDisputeCode: "Sinh mã khiếu nại đơn thuê ngẫu nhiên theo định dạng DSP-YYYYMMDD-XXXX" dòng thứ 32 backend/src/services/sale&rental/rentalDisputeService.js
+- createReturnClaim: "Tạo khiếu nại đổi trả sản phẩm lỗi ban đầu (24h window)" dòng thứ 43 backend/src/services/sale&rental/rentalDisputeService.js
+- respondReturnClaim: "CSKH phản hồi phê duyệt hoặc từ chối khiếu nại (72h SLA)" dòng thứ 139 backend/src/services/sale&rental/rentalDisputeService.js
+- confirmReturnReceived: "Xác nhận tiếp nhận đồ hoàn về chi nhánh/kho (trong hạn 10 ngày)" dòng thứ 195 backend/src/services/sale&rental/rentalDisputeService.js
+- completeDisputeKCS: "Nghiệm thu KCS & Quyết toán hoàn tiền khiếu nại (100% tiền thuê + cọc)" dòng thứ 233 backend/src/services/sale&rental/rentalDisputeService.js
+- notifyNewRentalOrder: "Phát thông báo bất đồng bộ khi đơn thuê mới được tạo thành công" dòng thứ 70 backend/src/services/sale&rental/rentalOrderService.js
+- notifyCancelledRentalOrder: "Phát thông báo khi đơn thuê bị hủy" dòng thứ 156 backend/src/services/sale&rental/rentalOrderService.js
+- notifyHandoverRentalOrder: "Phát thông báo khi đơn thuê được bàn giao trang phục (renting)" dòng thứ 232 backend/src/services/sale&rental/rentalOrderService.js
+- notifyAssignedRentalOrder: "Phát thông báo khi đơn thuê được chuẩn bị & gán hiện vật trang phục" dòng thứ 319 backend/src/services/sale&rental/rentalOrderService.js
+- constructor: "Khởi tạo đối tượng lỗi nghiệp vụ ServiceError kèm mã trạng thái và chi tiết" dòng thứ 357 backend/src/services/sale&rental/rentalOrderService.js
+- generateOrderCode: "Sinh mã đơn thuê ngẫu nhiên định dạng RNT-YYYYMMDD-XXXX" dòng thứ 369 backend/src/services/sale&rental/rentalOrderService.js
+- generateWalletTxCode: "Sinh mã giao dịch ví ngẫu nhiên" dòng thứ 378 backend/src/services/sale&rental/rentalOrderService.js
+- calculateRentalPriceAndDeposit: "Tính toán đơn giá thuê và tiền cọc độc lập từ DB (Price Tampering Defense)" dòng thứ 388 backend/src/services/sale&rental/rentalOrderService.js
+- createRentalOrder: "Tạo đơn thuê và giữ chỗ kho trong MongoDB ACID Session" dòng thứ 497 backend/src/services/sale&rental/rentalOrderService.js
+- assignPhysicalItems: "Gán barcode hiện vật kho vật lý cho từng chi tiết đơn thuê" dòng thứ 785 backend/src/services/sale&rental/rentalOrderService.js
+- handoverRentalOrder: "Bàn giao trang phục cho khách hàng & chuyển trạng thái sang renting" dòng thứ 959 backend/src/services/sale&rental/rentalOrderService.js
+- cancelRentalOrder: "Hủy đơn thuê trang phục và hoàn trả tiền cọc/tiền thuê theo quy định" dòng thứ 1095 backend/src/services/sale&rental/rentalOrderService.js
+- getRentalOrderById: "Lấy chi tiết đơn thuê" dòng thứ 1317 backend/src/services/sale&rental/rentalOrderService.js
+- listRentalOrders: "Danh sách đơn thuê với bộ lọc và phân trang" dòng thứ 1383 backend/src/services/sale&rental/rentalOrderService.js
+- ensureRentalInventory: "Đảm bảo liên kết đủ hiện vật kho và thực hiện bàn giao cho đơn thuê" dòng thứ 1474 backend/src/services/sale&rental/rentalOrderService.js
+- execute: "Xử lý gán mã hiện vật, đối soát giữ chỗ và bàn giao xuất kho trong giao dịch" dòng thứ 1482 backend/src/services/sale&rental/rentalOrderService.js
+- assertRentalInventoryReady: "Kiểm tra đơn thuê đã được gán đủ hiện vật kho hợp lệ ở trạng thái giữ chỗ trước khi tạo vận đơn GHN." dòng thứ 1856 backend/src/services/sale&rental/rentalOrderService.js
+- withSession: "Gắn phiên giao dịch MongoDB vào truy vấn kiểm tra hiện vật nếu có" dòng thứ 1861 backend/src/services/sale&rental/rentalOrderService.js
+- runLean: "Chuyển truy vấn Mongoose sang chế độ lean để lấy đối tượng thuần" dòng thứ 1865 backend/src/services/sale&rental/rentalOrderService.js
+- invalid: "Tạo đối tượng lỗi định giá kèm mã lỗi và mã trạng thái HTTP" dòng thứ 7 backend/src/services/sale&rental/rentalRequestPricing.js
+- assertSafeMoney: "Kiểm tra số tiền là số nguyên an toàn không âm trong giới hạn" dòng thứ 11 backend/src/services/sale&rental/rentalRequestPricing.js
+- assertSafeQuantity: "Kiểm tra số lượng thuê là số nguyên an toàn lớn hơn không" dòng thứ 22 backend/src/services/sale&rental/rentalRequestPricing.js
+- authoritativeValue: "Lấy giá trị định giá ưu tiên theo biến thể, sản phẩm hoặc mặc định" dòng thứ 32 backend/src/services/sale&rental/rentalRequestPricing.js
+- resolveRentalRequestPricing: "Xác thực sản phẩm cho thuê và trích xuất đơn giá thuê ngày cùng tiền cọc" dòng thứ 45 backend/src/services/sale&rental/rentalRequestPricing.js
+- calculateRentalRequestPricing: "Tính phí thuê, tiền cọc và tổng dự tính cho một dòng yêu cầu thuê" dòng thứ 81 backend/src/services/sale&rental/rentalRequestPricing.js
+- calculateRentalRequestTotals: "Tính tổng phí thuê, tổng tiền cọc và tổng thanh toán cho toàn bộ yêu cầu thuê" dòng thứ 115 backend/src/services/sale&rental/rentalRequestPricing.js
+- validateRentalRequestPriceConfirmation: "Đối chiếu tổng tiền khách xác nhận với tổng giá hệ thống vừa tính lại" dòng thứ 152 backend/src/services/sale&rental/rentalRequestPricing.js
+- failure: "Tạo đối tượng lỗi dịch vụ yêu cầu thuê kèm trạng thái và mã lỗi" dòng thứ 22 backend/src/services/sale&rental/rentalRequestService.js
+- normalizeId: "Chuẩn hóa mã định danh sang chuỗi chữ thường để so khớp nhất quán" dòng thứ 26 backend/src/services/sale&rental/rentalRequestService.js
+- requestFingerprint: "Tạo dấu vân tay SHA-256 từ nội dung yêu cầu thuê để đảm bảo tính lũy đẳng" dòng thứ 35 backend/src/services/sale&rental/rentalRequestService.js
+- isRequestKeyDuplicate: "Kiểm tra lỗi MongoDB có phải do trùng khóa yêu cầu của cùng khách hàng" dòng thứ 55 backend/src/services/sale&rental/rentalRequestService.js
+- assertSameFingerprint: "Kiểm tra yêu cầu trùng mã có khớp hoàn toàn nội dung với đơn đã tạo" dòng thứ 65 backend/src/services/sale&rental/rentalRequestService.js
+- mapRequestItem: "Chuyển đổi chi tiết đơn thuê thành dữ liệu dòng sản phẩm trả về cho khách" dòng thứ 75 backend/src/services/sale&rental/rentalRequestService.js
+- toRentalRequestDto: "Biến đổi đơn thuê và danh sách chi tiết thành đối tượng DTO phản hồi API" dòng thứ 98 backend/src/services/sale&rental/rentalRequestService.js
+- loadRentalRequestDetails: "Tải danh sách chi tiết sản phẩm kèm thông tin biến thể cho các yêu cầu thuê" dòng thứ 131 backend/src/services/sale&rental/rentalRequestService.js
+- toRentalRequestDtos: "Chuyển đổi danh sách đơn thuê sang mảng DTO kèm đầy đủ chi tiết sản phẩm" dòng thứ 141 backend/src/services/sale&rental/rentalRequestService.js
+- readCommittedRequest: "Tìm đơn yêu cầu thuê đã lưu theo mã khách hàng và khóa yêu cầu" dòng thứ 156 backend/src/services/sale&rental/rentalRequestService.js
+- createRentalRequest: "Receive a paid customer demand without reserving inventory." dòng thứ 171 backend/src/services/sale&rental/rentalRequestService.js
+- listRentalRequests: "Lấy danh sách yêu cầu thuê chờ duyệt hoặc tra cứu theo khóa của khách hàng" dòng thứ 344 backend/src/services/sale&rental/rentalRequestService.js
+- getRentalRequestById: "Lấy chi tiết một yêu cầu thuê của khách hàng kèm kiểm tra quyền sở hữu" dòng thứ 369 backend/src/services/sale&rental/rentalRequestService.js
+- checkRentalRequest: "Kiểm tra nhanh khả năng đáp ứng và gợi ý chi nhánh thay thế cho khách" dòng thứ 388 backend/src/services/sale&rental/rentalRequestService.js
+- generateReturnCode: "Sinh mã phiếu trả đồ ngẫu nhiên theo định dạng RET-YYYYMMDD-XXXX" dòng thứ 58 backend/src/services/sale&rental/rentalReturnService.js
+- calculateLateFee: "Tính toán phí trễ hạn (lateFee) lateFee = lateDays * (basisRentalFee / rentalDays) * 1.5" dòng thứ 70 backend/src/services/sale&rental/rentalReturnService.js
+- returnSimulatorEnabled: "Kiểm tra chế độ mô phỏng trả đồ trên môi trường phát triển có bật hay không" dòng thứ 111 backend/src/services/sale&rental/rentalReturnService.js
+- returnable: "Kiểm tra đơn thuê có đang ở trạng thái được phép thực hiện trả đồ" dòng thứ 116 backend/src/services/sale&rental/rentalReturnService.js
+- remainingLockedDepositOf: "Tính số tiền cọc còn đang tạm giữ chưa hoàn trả hoặc khấu trừ của đơn" dòng thứ 124 backend/src/services/sale&rental/rentalReturnService.js
+- getRentalReturnProgress: "Tổng hợp tiến độ đã trả / còn lại trên từng dòng RentalOrderDetail." dòng thứ 135 backend/src/services/sale&rental/rentalReturnService.js
+- calcUnitDeposit: "Tính tiền cọc cho một đơn vị trang phục." dòng thứ 286 backend/src/services/sale&rental/rentalReturnService.js
+- findCurrentReturnShipment: "[Đồng phụ trách - Trả hàng GHN] Tìm vận đơn thu hồi GHN (`OrderShipment` `shipmentType: 'return'`) hiện hành mới nhất của đơn thuê. - Gọi từ: `getReturnFlow`, `checkEvidenceAccess` và route upload video bằng chứng (`rentalReturnRoutes.js`). - Bước tiếp theo: Nếu vận đơn `delivered` gần nhất đã có biên bản `RentalReturn` `completed` và đơn đang ở trạng thái trả một phần (`partially_returned`), trả về `shipment: null` để cho phép tạo vận đơn thu hồi GHN cho đợt tiếp theo." dòng thứ 315 backend/src/services/sale&rental/rentalReturnService.js
+- prepareRentalReturnRequest: "[Đồng phụ trách - Trả hàng GHN] Kiểm tra điều kiện hoàn trả từng phần/toàn phần đơn thuê và đóng gói danh sách sản phẩm gửi tạo vận đơn thu hồi GHN. - Gọi từ: `shipmentService.executeReturnShipment` (từ API `POST /api/shipping/create-return`). - Bước tiếp theo: Kiểm tra trạng thái đơn cho phép trả -> lấy tiến độ đã trả qua `getRentalReturnProgress` -> kiểm tra số lượng từng dòng không vượt quá `remainingQuantity` -> đóng gói `ghnItems` (gửi API GHN) và `snapshotItems` (lưu `OrderShipment`) cùng tiền cọc hoàn dự kiến." dòng thứ 356 backend/src/services/sale&rental/rentalReturnService.js
+- roleKey: "Chuẩn hóa tên vai trò người dùng về dạng viết thường thống nhất" dòng thứ 524 backend/src/services/sale&rental/rentalReturnService.js
+- staffRole: "Kiểm tra người dùng có thuộc vai trò chủ shop hoặc quản lý chi nhánh" dòng thứ 533 backend/src/services/sale&rental/rentalReturnService.js
+- evidencePermissions: "Xác định quyền tải lên các loại video bằng chứng theo vai trò và trạng thái đơn" dòng thứ 548 backend/src/services/sale&rental/rentalReturnService.js
+- accessReturnOrder: "quản lý phải đúng phạm vi chi nhánh." dòng thứ 589 backend/src/services/sale&rental/rentalReturnService.js
+- signedEvidence: "Tạo liên kết tải video bằng chứng Cloudinary có chữ ký và thời hạn 15 phút" dòng thứ 639 backend/src/services/sale&rental/rentalReturnService.js
+- linkRentalInventory: "Liên kết các mã hiện vật thực tế vào đơn thuê theo quyền quản lý chi nhánh" dòng thứ 666 backend/src/services/sale&rental/rentalReturnService.js
+- getReturnFlow: "Tổng hợp toàn bộ dữ liệu luồng giao nhận, trả đồ và bằng chứng của đơn thuê" dòng thứ 691 backend/src/services/sale&rental/rentalReturnService.js
+- readEvidenceField: "Đọc và ký URL video bằng chứng, bỏ qua video trả nếu vận đơn bị hủy" dòng thứ 885 backend/src/services/sale&rental/rentalReturnService.js
+- checkEvidenceAccess: "Kiểm tra quyền và điều kiện chống ghi đè trước khi tải lên video bằng chứng" dòng thứ 982 backend/src/services/sale&rental/rentalReturnService.js
+- requestSimulatedReturn: "Tạo vận đơn thu hồi trả đồ thử nghiệm khi chế độ mô phỏng được bật" dòng thứ 1047 backend/src/services/sale&rental/rentalReturnService.js
+- releaseSimulatedReservations: "`simulateReturnProgress` dành riêng cho role `shipper` đã tách sang `services/shipper/shipperService.js`." dòng thứ 1068 backend/src/services/sale&rental/rentalReturnService.js
+- validateDepositHold: "Xác thực giao dịch giữ cọc và số dư khóa trong ví trước khi hoàn hoặc trừ cọc" dòng thứ 1155 backend/src/services/sale&rental/rentalReturnService.js
+- releasePartialRentalReservations: "Giải phóng một phần giữ chỗ tồn kho theo số lượng trang phục khách đã trả" dòng thứ 1264 backend/src/services/sale&rental/rentalReturnService.js
+- completeSimulatedReturn: "Hoàn tất nghiệm thu đợt trả hàng thuê mô phỏng, đối trừ phí phát sinh và hoàn cọc vào ví khách" dòng thứ 1369 backend/src/services/sale&rental/rentalReturnService.js
+- rentalCompensationBasis: "Xác định đơn giá căn cứ tính bồi thường cho sản phẩm thuê từ chi tiết đơn hoặc bảng giá gốc" dòng thứ 2024 backend/src/services/sale&rental/rentalReturnService.js
+- assessRentalReturnItems: "Kiểm tra danh sách hiện vật trả theo đợt và tính tổng phí bồi thường hư hỏng hoặc mất hàng" dòng thứ 2047 backend/src/services/sale&rental/rentalReturnService.js
+- allocateCollectedDamage: "Phân bổ số tiền bồi thường thực thu cho từng hiện vật theo tỷ lệ thiệt hại đánh giá" dòng thứ 2286 backend/src/services/sale&rental/rentalReturnService.js
+- conflict: "Ném lỗi xung đột 409 khi sổ giao dịch thanh toán không khớp trạng thái đơn mua" dòng thứ 9 backend/src/services/sale&rental/sale-payment-ledger.js
+- salePaymentBalance: "Reconcile before any pre-delivery refund. Never create an empty wallet to repair a missing ledger." dòng thứ 13 backend/src/services/sale&rental/sale-payment-ledger.js
+- assessSaleStock: "Đánh giá tồn kho toàn hệ thống, lập phương án gom hàng và xác định lượng hàng bảo vệ cho đơn thuê" dòng thứ 13 backend/src/services/sale&rental/sale-stock.js
+- saleDecisionSnapshot: "Tạo ảnh chụp ngữ cảnh tồn kho và mã băm đánh giá phục vụ quyết định duyệt đơn mua" dòng thứ 33 backend/src/services/sale&rental/sale-stock.js
+- saleAssessmentFingerprint: "Fingerprint of the stock data shown for a decision, independent of the server-revised route." dòng thứ 52 backend/src/services/sale&rental/sale-stock.js
+- reserveProtectedSaleStock: "Giữ chỗ tồn kho cho đơn mua có kiểm tra bảo vệ lượng hàng đã cam kết cho đơn thuê" dòng thứ 67 backend/src/services/sale&rental/sale-stock.js
+- previewSaleStock: "Xem trước khả năng đáp ứng tồn kho, nhu cầu gom hàng và ngày bắt đầu gom sớm nhất cho đơn mua" dòng thứ 92 backend/src/services/sale&rental/sale-stock.js
+- normalizeSaleItems: "Gộp các dòng sản phẩm trùng biến thể và ghi chú rồi sắp xếp cố định danh sách hàng mua" dòng thứ 14 backend/src/services/sale&rental/sales-checkout.js
+- salesRequestFingerprint: "Tạo mã băm SHA-256 chuẩn hóa từ nội dung đặt mua để kiểm tra trùng lặp yêu cầu" dòng thứ 29 backend/src/services/sale&rental/sales-checkout.js
+- activeStores: "Truy vấn danh sách cửa hàng và vị trí kho bán hàng đang hoạt động hợp lệ" dòng thứ 40 backend/src/services/sale&rental/sales-checkout.js
+- waitLevel: "Xác định mức độ chờ của đơn mua gồm có sẵn, cần gom hàng hoặc cần bổ sung tồn kho" dòng thứ 53 backend/src/services/sale&rental/sales-checkout.js
+- sameArea: "So sánh hai tên khu vực hành chính sau khi chuẩn hóa chữ thường và bỏ khoảng trắng thừa" dòng thứ 61 backend/src/services/sale&rental/sales-checkout.js
+- areaRank: "Xếp hạng mức độ gần khu vực giữa cửa hàng và địa chỉ nhận theo tỉnh thành và phường xã" dòng thứ 67 backend/src/services/sale&rental/sales-checkout.js
+- rankSaleBranches: "Sắp xếp danh sách chi nhánh theo tình trạng sẵn hàng, khoảng cách địa lý hoặc độ khớp khu vực" dòng thứ 79 backend/src/services/sale&rental/sales-checkout.js
+- listSaleBranches: "Lấy danh sách chi nhánh tiếp nhận đơn mua kèm mức độ chờ và thứ tự ưu tiên theo khu vực" dòng thứ 97 backend/src/services/sale&rental/sales-checkout.js
+- available: "Tính số lượng tồn kho khả dụng để bán sau khi trừ phần bảo vệ cho đơn thuê" dòng thứ 114 backend/src/services/sale&rental/sales-checkout.js
+- branchWaitLevels: "Tính mức độ chờ giao hàng của từng chi nhánh dựa trên tồn kho tại chỗ và nguồn gom toàn hệ thống" dòng thứ 129 backend/src/services/sale&rental/sales-checkout.js
+- resolveSaleCheckout: "Kiểm tra chi nhánh tiếp nhận, đánh giá tồn kho và xác nhận sự đồng ý chờ của khách khi đặt mua" dòng thứ 148 backend/src/services/sale&rental/sales-checkout.js
+- fail: "Tạo đối tượng lỗi kèm mã HTTP và mã lỗi nghiệp vụ cho luồng hủy đơn mua" dòng thứ 21 backend/src/services/sale&rental/salesCancellationService.js
+- hasOutbound: "Kiểm tra danh sách vận đơn có chứa vận đơn giao đi hay chưa" dòng thứ 25 backend/src/services/sale&rental/salesCancellationService.js
+- isBranchManager: "Kiểm tra người dùng có vai trò quản lý chi nhánh sau khi chuẩn hóa chuỗi vai trò" dòng thứ 29 backend/src/services/sale&rental/salesCancellationService.js
+- cancelSalesOrderByManager: "Thực hiện từ chối đơn mua đang chờ duyệt nhân danh quản lý chi nhánh" dòng thứ 35 backend/src/services/sale&rental/salesCancellationService.js
+- cancelSalesOrderAfterApproval: "Thực hiện hủy đơn mua đã duyệt trước khi tạo vận đơn nhân danh quản lý chi nhánh" dòng thứ 43 backend/src/services/sale&rental/salesCancellationService.js
+- canCancelSalesOrder: "Kiểm tra đơn mua còn đủ điều kiện hủy dựa trên trạng thái đơn và tình trạng vận đơn giao đi" dòng thứ 53 backend/src/services/sale&rental/salesCancellationService.js
+- releaseSalesShipmentClaim: "Giải phóng cờ khóa đang tạo vận đơn giao đi trên bản ghi đơn mua" dòng thứ 60 backend/src/services/sale&rental/salesCancellationService.js
+- withSalesShipmentCreation: "Khóa lạc quan quá trình tạo vận đơn giao đi cho đơn mua để tránh xung đột với thao tác hủy" dòng thứ 67 backend/src/services/sale&rental/salesCancellationService.js
+- cancelSalesOrder: "Xử lý hủy hoặc từ chối đơn mua trong transaction, nhả giữ hàng, hủy gom hàng và hoàn tiền ví" dòng thứ 110 backend/src/services/sale&rental/salesCancellationService.js
+- isSalesBranchManager: "Kiểm tra người dùng có quyền quản lý chi nhánh cho nghiệp vụ tồn kho đơn bán" dòng thứ 19 backend/src/services/sale&rental/salesInventoryService.js
+- assertSalesInventoryManager: "Xác thực quản lý chi nhánh hiện tại có quyền thao tác hiện vật thuộc chi nhánh của đơn bán" dòng thứ 26 backend/src/services/sale&rental/salesInventoryService.js
+- assertDetails: "Kiểm tra danh sách dòng chi tiết đơn bán phải tồn tại và có số lượng nguyên dương hợp lệ" dòng thứ 41 backend/src/services/sale&rental/salesInventoryService.js
+- assertSalesReservations: "Mỗi mẫu của đơn: phần giữ theo số còn active cộng số món đã gán phải bằng số lượng đặt" dòng thứ 48 backend/src/services/sale&rental/salesInventoryService.js
+- getSelectedSalesInventory: "Chỉ đọc đúng các mã đã lưu; không chọn thay thế theo FIFO." dòng thứ 67 backend/src/services/sale&rental/salesInventoryService.js
+- assertSalesInventoryReady: "Xác nhận đơn bán đã sẵn sàng chuẩn bị và đủ hiện vật cùng giữ chỗ trước khi xuất kho" dòng thứ 96 backend/src/services/sale&rental/salesInventoryService.js
+- selectSalesInventory: "Gán hoặc cập nhật danh sách mã hiện vật cụ thể cho từng dòng đơn bán trong transaction" dòng thứ 107 backend/src/services/sale&rental/salesInventoryService.js
+- countByVariant: "Chọn thêm món so với trước thì phần giữ theo số tương ứng chuyển sang món nên tổng không đổi" dòng thứ 192 backend/src/services/sale&rental/salesInventoryService.js
+- balanceRow: "Tạo bản ghi điều chỉnh số lượng giữ chỗ tồn kho theo biến thể tại chi nhánh của đơn bán" dòng thứ 200 backend/src/services/sale&rental/salesInventoryService.js
+- commitSalesStock: "Xuất kho chính thức các hiện vật đã chọn, đóng giữ chỗ và ghi sổ biến động kho cho đơn bán" dòng thứ 247 backend/src/services/sale&rental/salesInventoryService.js
+- releaseSalesInventory: "Đơn đang gom hàng thì phần chưa về chưa có giữ ở chi nhánh giao nên không so số giữ (strict = false)" dòng thứ 274 backend/src/services/sale&rental/salesInventoryService.js
+- assignSalesItems: "Dùng khi tạo đơn (phần có sẵn ở chi nhánh) và khi hàng gom về tới chi nhánh" dòng thứ 298 backend/src/services/sale&rental/salesInventoryService.js
+- linkSalesInventory: "Mở transaction kiểm tra quyền truy cập và gán danh sách hiện vật cho đơn mua" dòng thứ 91 backend/src/services/sale&rental/salesOrderService.js
+- notifyNewSalesOrder: "Gửi thông báo đơn mua mới tới khách hàng và quản lý chi nhánh phụ trách đơn" dòng thứ 101 backend/src/services/sale&rental/salesOrderService.js
+- notifySalesOrderStatusChanged: "Thông báo khi trạng thái đơn mua thay đổi." dòng thứ 259 backend/src/services/sale&rental/salesOrderService.js
+- cancelSalesOrder: "Hủy đơn mua, cập nhật lại cờ sản phẩm và gửi thông báo thay đổi trạng thái đơn" dòng thứ 471 backend/src/services/sale&rental/salesOrderService.js
+- constructor: "Khởi tạo đối tượng lỗi nghiệp vụ ServiceError kèm mã trạng thái HTTP, mã lỗi và chi tiết" dòng thứ 488 backend/src/services/sale&rental/salesOrderService.js
+- generateSalesOrderCode: "Sinh mã đơn mua hàng duy nhất theo định dạng ngày hiện tại và hậu tố hex ngẫu nhiên" dòng thứ 500 backend/src/services/sale&rental/salesOrderService.js
+- generateWalletTxCode: "Sinh mã giao dịch ví duy nhất theo tiền tố, dấu thời gian base36 và chuỗi hex ngẫu nhiên" dòng thứ 517 backend/src/services/sale&rental/salesOrderService.js
+- calculateSalesOrderPrice: "Tính giá bán từ dữ liệu phía server." dòng thứ 528 backend/src/services/sale&rental/salesOrderService.js
+- readSaleAttempt: "Đọc đơn mua đã tạo theo mã yêu cầu và kiểm tra tính nhất quán dấu vân tay dữ liệu" dòng thứ 646 backend/src/services/sale&rental/salesOrderService.js
+- getSalesOrderByRequestKey: "Tra cứu lại thông tin đơn mua và chi tiết sản phẩm theo mã yêu cầu idempotency của khách hàng" dòng thứ 662 backend/src/services/sale&rental/salesOrderService.js
+- debitSale: "Kiểm tra điều kiện ví và trừ tiền thanh toán đơn mua trong transaction" dòng thứ 674 backend/src/services/sale&rental/salesOrderService.js
+- writeSale: "Tạo bản ghi đơn mua, chi tiết sản phẩm và thực hiện thanh toán ví nếu được chọn" dòng thứ 697 backend/src/services/sale&rental/salesOrderService.js
+- validateSaleInput: "Kiểm tra dữ liệu đầu vào đơn mua bằng schema Zod và ném lỗi 400 nếu không hợp lệ" dòng thứ 719 backend/src/services/sale&rental/salesOrderService.js
+- getSaleCheckoutBranches: "Xác thực danh sách sản phẩm mua và trả về danh sách chi nhánh tiếp nhận phù hợp" dòng thứ 729 backend/src/services/sale&rental/salesOrderService.js
+- previewSaleCheckout: "Kiểm tra biến động giá và xem trước mức độ chờ xử lý tại chi nhánh khi đặt mua" dòng thứ 739 backend/src/services/sale&rental/salesOrderService.js
+- createSalesOrder: "Tạo yêu cầu đặt mua hàng an toàn theo mã idempotency, kiểm tra giá, tồn kho và phát thông báo" dòng thứ 752 backend/src/services/sale&rental/salesOrderService.js
+- read: "Đọc lại kết quả đặt mua theo khóa yêu cầu và dấu vân tay trong phiên giao dịch" dòng thứ 761 backend/src/services/sale&rental/salesOrderService.js
+- submit: "Thực thi quy trình kiểm tra trùng, tính giá, ghi đơn mua chờ duyệt và lưu thông báo trong transaction" dòng thứ 765 backend/src/services/sale&rental/salesOrderService.js
+- createLegacySalesOrder: "Tạo đơn mua theo luồng cũ, kiểm tra giá, giữ tồn kho và kích hoạt gom hàng nếu thiếu tại chỗ" dòng thứ 813 backend/src/services/sale&rental/salesOrderService.js
+- write: "Đánh giá tồn kho, giữ hàng tại chi nhánh, ghi đơn mua và tạo phiếu gom hàng trong transaction" dòng thứ 823 backend/src/services/sale&rental/salesOrderService.js
+- notifyLegacySaleCreated: "Gửi thông báo đơn mua mới và cảnh báo điều phối gom hàng khi đơn cần chuyển kho" dòng thứ 848 backend/src/services/sale&rental/salesOrderService.js
+- getMySalesOrders: "Lấy danh sách đơn mua phân trang của khách hàng kèm chi tiết sản phẩm, vận đơn và hàng trả" dòng thứ 856 backend/src/services/sale&rental/salesOrderService.js
+- getSalesOrderById: "Lấy chi tiết đơn mua theo mã đơn sau khi kiểm tra quyền chủ sở hữu hoặc nhân sự quản lý" dòng thứ 1051 backend/src/services/sale&rental/salesOrderService.js
+- getSalesFulfillment: "Tổng hợp đánh giá khả năng đáp ứng tồn kho, ngữ cảnh quyết định và lịch sử xem cho quản lý chi nhánh" dòng thứ 1119 backend/src/services/sale&rental/salesOrderService.js
+- cancelApprovedSalesOrder: "Kiểm tra quyền và lý do rồi hủy đơn mua đã duyệt thay cho quản lý chi nhánh" dòng thứ 1166 backend/src/services/sale&rental/salesOrderService.js
+- rejectSalesOrder: "Kiểm tra quyền, lý do và dấu vân tay tồn kho rồi từ chối đơn mua đang chờ duyệt" dòng thứ 1176 backend/src/services/sale&rental/salesOrderService.js
+- approveSalesOrder: "Duyệt đơn mua trong transaction, đối chiếu dấu vân tay tồn kho, giữ hàng tại chỗ và tạo yêu cầu gom" dòng thứ 1186 backend/src/services/sale&rental/salesOrderService.js
+- getBranchSalesOrders: "Lấy danh sách đơn mua của chi nhánh có lọc trạng thái, thanh toán, tìm kiếm và phân trang" dòng thứ 1240 backend/src/services/sale&rental/salesOrderService.js
+- updateSalesOrderStatus: "Cập nhật trạng thái đơn mua thủ công." dòng thứ 1386 backend/src/services/sale&rental/salesOrderService.js
+- salesReturnSimulatorEnabled: "Kiểm tra cấu hình hệ thống có đang bật luồng mô phỏng trả hàng mua hay không" dòng thứ 1567 backend/src/services/sale&rental/salesOrderService.js
+- normalizeSaleRole: "Chuẩn hóa chuỗi vai trò người dùng về dạng chữ thường viết liền để kiểm tra quyền đơn bán" dòng thứ 1572 backend/src/services/sale&rental/salesOrderService.js
+- salesManager: "Kiểm tra người dùng có thuộc nhóm quản lý hoặc chủ shop được thao tác đơn bán" dòng thứ 1583 backend/src/services/sale&rental/salesOrderService.js
+- saleReturnable: "Kiểm tra đơn mua đã hoàn tất, đã thanh toán và chưa hoàn tất trả hàng hay chưa" dòng thứ 1591 backend/src/services/sale&rental/salesOrderService.js
+- getSalesReturnWindow: "Tính mốc giao hàng, hạn cuối 24 giờ và trạng thái còn trong thời hạn trả đơn mua" dòng thứ 1599 backend/src/services/sale&rental/salesOrderService.js
+- prepareSalesReturnRequest: "Chuẩn bị danh sách hàng khách yêu cầu trả." dòng thứ 1631 backend/src/services/sale&rental/salesOrderService.js
+- accessSalesReturnOrder: "Tải bản ghi đơn mua kèm các trường video bằng chứng và xác thực quyền truy cập của người dùng" dòng thứ 1904 backend/src/services/sale&rental/salesOrderService.js
+- salesEvidencePermissions: "Xác định quyền tải lên từng loại video bằng chứng đóng gói, nhận hàng và trả hàng cho đơn mua" dòng thứ 1961 backend/src/services/sale&rental/salesOrderService.js
+- signedSalesEvidence: "Tạo URL tải xuống có chữ ký thời hạn 15 phút từ Cloudinary cho video bằng chứng đơn mua" dòng thứ 2013 backend/src/services/sale&rental/salesOrderService.js
+- saleId: "Trích xuất chuỗi định danh từ giá trị ObjectId hoặc đối tượng đã populate" dòng thứ 2039 backend/src/services/sale&rental/salesOrderService.js
+- saleMoney: "Kiểm tra giá trị tiền tệ phải là số nguyên an toàn không âm" dòng thứ 2045 backend/src/services/sale&rental/salesOrderService.js
+- allocateSaleMoney: "Phân bổ tiền nguyên VND, bảo đảm tổng bằng total." dòng thứ 2051 backend/src/services/sale&rental/salesOrderService.js
+- salesInspectionPlan: "Tạo các dòng nghiệm thu theo phiếu trả." dòng thứ 2111 backend/src/services/sale&rental/salesOrderService.js
+- saleDamageFee: "Tính khấu trừ theo từng hiện vật." dòng thứ 2239 backend/src/services/sale&rental/salesOrderService.js
+- assessSalesInspection: "Đối chiếu từng hiện vật trả hàng mua khi nghiệm thu, kiểm tra giá gốc và tính phí hư hỏng" dòng thứ 2306 backend/src/services/sale&rental/salesOrderService.js
+- getSalesReturnFlow: "Dữ liệu màn hình trả hàng mua." dòng thứ 2423 backend/src/services/sale&rental/salesOrderService.js
+- checkSalesEvidenceAccess: "Kiểm tra quyền tải video bằng chứng theo loại video và bảo đảm chưa ghi đè video đã lưu" dòng thứ 2816 backend/src/services/sale&rental/salesOrderService.js
+- requestSalesReturn: "Tạo yêu cầu trả hàng mô phỏng. Áp dụng thời hạn 24 giờ và tạo chi tiết phiếu trả." dòng thứ 2871 backend/src/services/sale&rental/salesOrderService.js
+- validateSalesRefundPayment: "`advanceSalesReturn` dành riêng cho role `shipper` đã tách sang `services/shipper/shipperService.js`." dòng thứ 3133 backend/src/services/sale&rental/salesOrderService.js
+- restoreSalesReturnStock: "Nhập lại đúng các hiện vật đã được nghiệm thu." dòng thứ 3228 backend/src/services/sale&rental/salesOrderService.js
+- matches: "So sánh số lượng tổng hợp theo từng biến thể của danh sách bản ghi với kỳ vọng đơn trả" dòng thứ 3320 backend/src/services/sale&rental/salesOrderService.js
+- completeSalesReturn: "Nghiệm thu và hoàn tiền đơn mua." dòng thứ 3568 backend/src/services/sale&rental/salesOrderService.js
+- refreshSalesProductFlags: "Cập nhật cờ hết hàng sau khi transaction đã commit." dòng thứ 3960 backend/src/services/sale&rental/salesOrderService.js
+- recordSalesDelivery: "GHN xác nhận giao đơn mua thành công. Cập nhật trạng thái và xuất kho trong cùng transaction." dòng thứ 3993 backend/src/services/sale&rental/salesOrderService.js
+- returnedItemStatus: "Trạng thái món sau khi nhận trả theo kết quả kiểm." dòng thứ 9 backend/src/services/sale&rental/salesReturnRules.js
+- badRequest: "Tạo đối tượng lỗi HTTP 400 với thông báo lỗi cho quy tắc trả hàng bán" dòng thứ 14 backend/src/services/sale&rental/salesReturnRules.js
+- conflict: "Tạo đối tượng lỗi xung đột HTTP 409 cho quy tắc trả hàng bán" dòng thứ 18 backend/src/services/sale&rental/salesReturnRules.js
+- idOf: "Chuyển đổi ObjectId hoặc tài liệu chứa _id sang chuỗi định danh chuẩn" dòng thứ 22 backend/src/services/sale&rental/salesReturnRules.js
+- isObjectId: "Kiểm tra chuỗi đầu vào có đúng định dạng ObjectId 24 ký tự hex hay không" dòng thứ 26 backend/src/services/sale&rental/salesReturnRules.js
+- splitItemsByLines: "Chia các món đã bán của MỘT biến thể cho các dòng đơn cùng biến thể, theo thứ tự dòng và `quantity` của từng dòng. Trả về [{ detailId, itemIds }]. Thiếu món → dòng sau nhận ít hơn (caller đã chặn thiếu từ trước)." dòng thứ 33 backend/src/services/sale&rental/salesReturnRules.js
+- parseInspection: "Kết quả kiểm theo món: `inspectionResults` [{ itemId, result }]; món không ghi → Đạt." dòng thứ 42 backend/src/services/sale&rental/salesReturnRules.js
+- parseSalesReturnPayload: "Đọc payload tạo phiếu trả: { returnReason, items: [{ salesOrderDetailId, itemIds, inspectionResults?, unitRefundAmount?, note? }] }. Trả về dữ liệu đã chuẩn hóa hoặc ném 400." dòng thứ 58 backend/src/services/sale&rental/salesReturnRules.js
+- checkReturnLines: "Kiểm từng dòng trả với dữ liệu của đơn: - `detailById`: Map id dòng đơn → { _id, variantId, quantity, itemIds } - `returnedCountByDetail`: Map id dòng đơn → số món đã nằm trong phiếu trả khác (chưa hủy/từ chối) - `returnedItemIds`: Set id món đã nằm trong phiếu trả khác - `itemById`: Map id món → { _id, variantId, status }" dòng thứ 98 backend/src/services/sale&rental/salesReturnRules.js
+- returnableItemsOf: "Món còn trả được của một dòng đơn: trong `itemIds`, đang `sold`, chưa nằm trong phiếu trả có hiệu lực." dòng thứ 124 backend/src/services/sale&rental/salesReturnRules.js
+- totalRefundAmount: "Tổng tiền hoàn ghi trên phiếu (chỉ ghi nhận, không thực hiện hoàn tiền)." dòng thứ 130 backend/src/services/sale&rental/salesReturnRules.js
+- serviceError: "Tạo lỗi ServiceError kèm mã trạng thái HTTP cho dịch vụ trả hàng bán" dòng thứ 32 backend/src/services/sale&rental/salesReturnService.js
+- idOf: "Lấy chuỗi định danh từ ObjectId hoặc đối tượng tài liệu trả hàng bán" dòng thứ 36 backend/src/services/sale&rental/salesReturnService.js
+- makeReturnCode: "Sinh mã phiếu trả hàng bán duy nhất theo ngày hiện tại và chuỗi hex ngẫu nhiên" dòng thứ 40 backend/src/services/sale&rental/salesReturnService.js
+- assertCanManageReturns: "Admin, hoặc quản lý chi nhánh đang phụ trách chi nhánh của đơn." dòng thứ 48 backend/src/services/sale&rental/salesReturnService.js
+- loadOrder: "Kiểm tra mã đơn hợp lệ và tải bản ghi đơn bán từ cơ sở dữ liệu" dòng thứ 61 backend/src/services/sale&rental/salesReturnService.js
+- previousReturnsOfOrder: "Các dòng trả đang có hiệu lực của đơn: số món đã trả theo dòng đơn và tập id món đã trả." dòng thứ 69 backend/src/services/sale&rental/salesReturnService.js
+- listSalesReturns: "Danh sách phiếu trả của một đơn (kèm dòng và mã món)." dòng thứ 88 backend/src/services/sale&rental/salesReturnService.js
+- getReturnableItems: "Món còn trả được của đơn, theo dòng đơn: món đã bán của đơn, đang `sold`, chưa nằm trong phiếu trả có hiệu lực. Dùng cho màn chọn món khi tạo phiếu trả." dòng thứ 103 backend/src/services/sale&rental/salesReturnService.js
+- restockReturnLine: "Đổi trạng thái các món trả của một dòng theo kết quả kiểm và ghi sổ `sales_return`." dòng thứ 127 backend/src/services/sale&rental/salesReturnService.js
+- createSalesReturn: "Tạo phiếu trả hàng bán theo món và nhập lại kho chi nhánh của đơn (một transaction). Chỉ áp dụng cho đơn `completed`. Trả về phiếu kèm các dòng." dòng thứ 150 backend/src/services/sale&rental/salesReturnService.js
+- checkReturnEligibility: "Kiểm tra đơn bán còn nằm trong số ngày cho phép đổi trả theo chính sách hệ thống" dòng thứ 215 backend/src/services/sale&rental/salesReturnService.js
+- sanitizePartyInfo: "Chuẩn hóa thông tin tên, số điện thoại và địa chỉ của bên gửi hoặc nhận cho cổng shipper" dòng thứ 40 backend/src/services/shipper/shipperService.js
+- assertParentOrderAllowsTransition: "Xác thực đơn hàng gốc vẫn cho phép Shipper tiếp nhận/cập nhật vận đơn (chặn khi đơn đã bị hủy hoặc đơn chiều giao đi đã ở trạng thái kết thúc)." dòng thứ 61 backend/src/services/shipper/shipperService.js
+- loadParentOrderForShipper: "Tải đơn mua hoặc đơn thuê gốc và xác thực trạng thái còn cho phép shipper cập nhật vận đơn" dòng thứ 81 backend/src/services/shipper/shipperService.js
+- listShipperShipments: "Lấy danh sách vận đơn toàn hệ thống dành riêng cho cổng Shipper. Chỉ trả các trường phục vụ giao nhận (cố ý loại bỏ tiền COD, cước phí, ví và đơn giá sản phẩm)." dòng thứ 95 backend/src/services/shipper/shipperService.js
+- simulateGhnShipmentTransition: "Shipper mô phỏng tiến trình vận đơn GHN (delivering / delivered / delivery_fail / cancel). Bước xử lý: kiểm tra môi trường mô phỏng -> xác thực vận đơn & đơn gốc xuyên chi nhánh -> loại bỏ thẻ kỹ thuật ở `reason` -> ủy quyền cho `processGHNWebhook` xử lý FSM & đồng bộ đơn -> gửi thông báo khách." dòng thứ 232 backend/src/services/shipper/shipperService.js
+- updateManualShipmentStatus: "Cập nhật trạng thái vận đơn thủ công theo FSM tuần tự (không cho bỏ bước hoặc đi lùi). Route HTTP chỉ mở cho role `shipper`; nhánh else vẫn giữ scope guard cho script/test nội bộ." dòng thứ 298 backend/src/services/shipper/shipperService.js
+- simulateReturnProgress: "Shipper chuyển tiến trình vận đơn thu hồi đồ thuê nội bộ (`isSimulated: true`): `preparing -> shipped -> delivered` (chống nhảy cóc bằng CAS `findOneAndUpdate`)." dòng thứ 425 backend/src/services/shipper/shipperService.js
+- advanceSalesReturn: "Shipper chuyển tiến trình vận đơn hoàn hàng mua nội bộ (`isSimulated: true`): đồng bộ cả `SalesOrder.returnStatus` (`returning` / `received`) và `OrderShipment` trong cùng transaction." dòng thứ 512 backend/src/services/shipper/shipperService.js
+- getApiUrl: "[UC-53] Lấy URL cổng API GHN (mặc định Dev Sandbox; chặn tuyệt đối việc gọi nhầm cổng Production khi NODE_ENV !== 'production')." dòng thứ 2 backend/src/services/shipping/ghnConfig.js
+- getToken: "[UC-53] Đọc token xác thực GHN từ biến môi trường GHN_API_TOKEN (ném lỗi nếu chưa cấu hình)." dòng thứ 12 backend/src/services/shipping/ghnConfig.js
+- getShopId: "[UC-53] Lấy ShopId mặc định của cửa hàng trên GHN từ biến môi trường GHN_SHOP_ID." dòng thứ 21 backend/src/services/shipping/ghnConfig.js
+- getWebhookSecret: "[UC-53 / UC-72] Lấy chuỗi bí mật xác thực Webhook GHN gửi về hệ thống." dòng thứ 24 backend/src/services/shipping/ghnConfig.js
+- apiUrl: "Getter trả về URL cổng API GHN hiện hành theo cấu hình môi trường" dòng thứ 31 backend/src/services/shipping/ghnConfig.js
+- token: "Getter đọc mã token xác thực API GHN từ biến môi trường" dòng thứ 35 backend/src/services/shipping/ghnConfig.js
+- shopId: "Getter lấy mã cửa hàng GHN dạng số nguyên từ biến môi trường" dòng thứ 39 backend/src/services/shipping/ghnConfig.js
+- webhookSecret: "Getter trả về chuỗi bí mật dùng xác thực webhook từ GHN" dòng thứ 43 backend/src/services/shipping/ghnConfig.js
+- ghnRequest: "[UC-53] HTTP client gọi trực tiếp API Giao Hàng Nhanh (GHN) dựa trên fetch gốc kèm giới hạn timeout. - Được gọi từ: Các hàm trong ghnService (master data, tính cước, tạo đơn, hủy đơn, lấy token in phiếu A5...). - Chức năng: Tự gắn Token/ShopId, áp dụng AbortSignal.timeout (mặc định 10s), chuẩn hóa lỗi timeout -> HTTP 504 (GHN_TIMEOUT) và ẩn thông báo lỗi xác thực/5xx từ GHN thành HTTP 502 (GHN_UPSTREAM_ERROR) trước khi trả về FE. - Bước tiếp theo: Trả về toàn bộ JSON phản hồi từ GHN khi code === 200." dòng thứ 53 backend/src/services/shipping/ghnConfig.js
+- parsePositiveIntId: "[UC-53] Kiểm tra và ép kiểu ID hành chính GHN (tỉnh/quận) thành số nguyên dương hợp lệ. Gọi từ: getDistricts, getWards, getWardsByProvince, getNewWards trước khi gọi GHN Master Data API." dòng thứ 22 backend/src/services/shipping/ghnService.js
+- setBoundedCache: "[UC-53] Lưu dữ liệu danh mục GHN vào Map cache có giới hạn kích thước FIFO. Nếu cache đạt ngưỡng MAX_CACHE_ENTRIES thì xóa mục cũ nhất trước khi ghi mới để tránh tràn RAM." dòng thứ 34 backend/src/services/shipping/ghnService.js
+- clearMasterDataCache: "[UC-53] Xóa toàn bộ cache danh mục địa giới hành chính GHN (v2 và v3) trong bộ nhớ tiến trình. Bước tiếp theo: các lần tra cứu tỉnh/quận/phường sau đó sẽ tải lại dữ liệu mới nhất từ GHN." dòng thứ 46 backend/src/services/shipping/ghnService.js
+- getNewProvinces: "Danh mục GHN v3 theo mô hình địa chỉ 2 cấp (tỉnh/thành -> phường/xã). API cũ bên dưới vẫn được giữ cho các màn hình vận hành đang dùng mã quận/huyện cũ." dòng thứ 61 backend/src/services/shipping/ghnService.js
+- getNewWards: "Tải toàn bộ danh sách phường xã mới từ API GHN v3 theo tỉnh thành kèm phân trang và cache" dòng thứ 87 backend/src/services/shipping/ghnService.js
+- getProvinces: "[UC-53] Lấy danh sách Tỉnh/Thành từ GHN v2 API (Endpoint: master-data/province) kèm cache 24h. Gọi từ: getProvincesHandler (`GET /api/shipping/provinces`), resolveGpsToGhn. Bước tiếp theo: loại bỏ các tỉnh test/rác trên Sandbox và ưu tiên Hà Nội, TP.HCM, Đà Nẵng lên đầu danh sách." dòng thứ 128 backend/src/services/shipping/ghnService.js
+- getDistricts: "[UC-53] Lấy danh sách Quận/Huyện theo Tỉnh/Thành từ GHN v2 API (Endpoint: master-data/district) kèm cache 24h theo provinceId. Gọi từ: getDistrictsHandler (`GET /api/shipping/districts/:provinceId`), getWardsByProvince, resolveGpsToGhn. Bước tiếp theo: làm sạch dữ liệu thử nghiệm và sắp xếp theo thứ tự bảng chữ cái tiếng Việt." dòng thứ 176 backend/src/services/shipping/ghnService.js
+- getWards: "[UC-53] Lấy danh sách Phường/Xã theo Quận/Huyện từ GHN v2 API (Endpoint: master-data/ward) kèm cache 24h theo districtId. Gọi từ: getWardsHandler (`GET /api/shipping/wards/:districtId`), getWardsByProvince, resolveGpsToGhn. Bước tiếp theo: sắp xếp danh sách Phường/Xã theo bảng chữ cái tiếng Việt và chuẩn hóa WardCode dạng chuỗi." dòng thứ 209 backend/src/services/shipping/ghnService.js
+- getWardsByProvince: "[UC-53] Lấy toàn bộ danh sách Phường/Xã theo Tỉnh/Thành bằng cách tải song song danh sách Quận/Huyện theo từng chunk (tối đa 6 request/lượt) kèm cache 24h. Gọi từ: getWardsByProvinceHandler (`GET /api/shipping/wards-by-province/:provinceId`), resolveGpsToGhn. Bước tiếp theo: gộp, gắn kèm DistrictID/DistrictName và sắp xếp A-Z để FE hiển thị chọn xã theo tỉnh." dòng thứ 242 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện thông báo lỗi giới hạn tần suất hoặc đang xử lý từ API GHN" dòng thứ 293 backend/src/services/shipping/ghnService.js
+- match: "GHN Sandbox đôi lúc bọc timeout microservice nội bộ (vd: hub-stg-api.ghn.dev/hms/v2/route-by-address) trong HTTP 400" dòng thứ 303 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi kỹ thuật nội bộ hoặc URL nhạy cảm rò rỉ trong thông báo lỗi GHN" dòng thứ 325 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi không tìm thấy hoặc không hợp lệ phường xã khi tính phí giao hàng GHN" dòng thứ 346 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi xung đột địa chỉ người nhận khi tạo vận đơn trên GHN" dòng thứ 365 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi xung đột địa chỉ người gửi khi tạo vận đơn trên GHN" dòng thứ 374 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi xung đột địa chỉ hoàn hàng khi tạo vận đơn trên GHN" dòng thứ 383 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi phường xã mới của người gửi không tồn tại khi tạo vận đơn GHN" dòng thứ 392 backend/src/services/shipping/ghnService.js
+- match: "Nhận diện lỗi phường xã mới của người nhận không tồn tại khi tạo vận đơn GHN" dòng thứ 403 backend/src/services/shipping/ghnService.js
+- mapGhnErrorByTable: "[UC-53] Ánh xạ mã lỗi hoặc thông báo kỹ thuật từ GHN API thành lỗi HTTP tiếng Việt thân thiện dựa trên bảng quy tắc (rate-limit 429 -> timeout cổng -> quy tắc theo nghiệp vụ -> fallback 502). Gọi từ: mapGhnFeeError, mapGhnCreateError." dòng thứ 417 backend/src/services/shipping/ghnService.js
+- mapGhnFeeError: "Ánh xạ lỗi API tính cước GHN sang thông báo tiếng Việt thân thiện theo bảng quy tắc" dòng thứ 437 backend/src/services/shipping/ghnService.js
+- mapGhnCreateError: "Ánh xạ lỗi API tạo vận đơn GHN sang thông báo tiếng Việt thân thiện theo bảng quy tắc" dòng thứ 441 backend/src/services/shipping/ghnService.js
+- isDemoFallbackAllowed: "Kiểm tra hệ thống có đang cho phép dùng dữ liệu giả lập dự phòng ngoài môi trường production" dòng thứ 459 backend/src/services/shipping/ghnService.js
+- isNetworkFailure: "Kiểm tra lỗi phát sinh có thuộc nhóm sự cố kết nối mạng hoặc ngắt socket hay không" dòng thứ 466 backend/src/services/shipping/ghnService.js
+- isGhnServerDownError: "Xác định lỗi gọi GHN có phải do timeout, máy chủ GHN sập 5xx hoặc mất kết nối mạng" dòng thứ 480 backend/src/services/shipping/ghnService.js
+- estimateDemoFallbackFee: "Ước tính cước vận chuyển dự phòng theo khối lượng kiện hàng khi chạy chế độ mô phỏng" dòng thứ 497 backend/src/services/shipping/ghnService.js
+- buildDemoFallbackOrder: "Tạo dữ liệu phản hồi vận đơn GHN mô phỏng dự phòng kèm mã đơn, cước và ngày giao dự kiến" dòng thứ 503 backend/src/services/shipping/ghnService.js
+- calculateShippingFee: "[UC-53] Tính cước phí vận chuyển thực tế qua GHN API (Endpoint: v2/shipping-order/fee). Gọi từ: shipmentService.calculateOrderShippingFee (`POST /api/shipping/calculate-fee`). Bước tiếp theo: dựng payload theo chế độ GHN v3 (is_new_from_address/is_new_to_address) hoặc v2 (DistrictID/WardCode), gọi ghnRequest và ánh xạ lỗi qua mapGhnFeeError nếu thất bại." dòng thứ 520 backend/src/services/shipping/ghnService.js
+- normGeoToken: "[UC-53] Chuẩn hóa xâu địa danh tiếng Việt (bỏ dấu NFD, bỏ tiền tố phường/xã/thành phố) phục vụ kiểm tra trùng lắp trong appendNewAddressSuffix." dòng thứ 632 backend/src/services/shipping/ghnService.js
+- appendNewAddressSuffix: "[UC-53] Bổ sung tên Phường/Xã và Tỉnh/Thành vào cuối địa chỉ chi tiết khi gửi GHN v3 nếu địa chỉ gốc chưa chứa các đơn vị hành chính này. Gọi từ: shipmentService.calculateOrderShippingFee, createGHNOrder. Mục đích: tránh lỗi phân giải địa giới của GHN v3 (`to ward not found`, `TO_ADDRESS_CONFLICT`) khi địa chỉ chỉ ghi số nhà ngắn." dòng thứ 645 backend/src/services/shipping/ghnService.js
+- normKeepAccent: "Chuẩn hóa tên địa danh giữ nguyên dấu tiếng Việt, đổi dấu chấm thành khoảng trắng và cắt gọn" dòng thứ 701 backend/src/services/shipping/ghnService.js
+- stripAdminPrefix: "Loại bỏ dấu tiếng Việt, tiền tố đơn vị hành chính và ký tự ngăn cách khỏi tên địa danh" dòng thứ 707 backend/src/services/shipping/ghnService.js
+- isDeprecatedGhnV2Ward: "Kiểm tra mã phường xã GHN v2 có thuộc dải 910 cũ đã ngừng sử dụng hay không" dòng thứ 716 backend/src/services/shipping/ghnService.js
+- isV3WardInvalidError: "Kiểm tra lỗi GHN trả về có phải lỗi phường xã v3 không tồn tại để kích hoạt quy đổi v2" dòng thứ 721 backend/src/services/shipping/ghnService.js
+- resolveGhnV2Address: "[UC-53] Quy đổi địa chỉ GHN v3 (provinceName, wardName) sang mã GHN v2 (districtId, wardCode) làm phương án dự phòng khi GHN Sandbox tạm lỗi tra cứu `is_new_from_address` / `is_new_to_address` trên `/create`." dòng thứ 736 backend/src/services/shipping/ghnService.js
+- createGHNOrder: "[UC-53] Tạo vận đơn thực tế trên hệ thống GHN API (Endpoint: v2/shipping-order/create). Dữ liệu người gửi (Shop) và người nhận (Khách hàng/Chi nhánh) lấy 100% từ MongoDB Atlas, hỗ trợ cả địa chỉ mới GHN v3 (`from_ward_name`/`to_ward_name`) và v2 (`district_id`/`ward_code`). Gọi từ: shipmentService.createGhnOrderWithTimeoutTracking -> createOutboundShipment / executeReturnShipment. Bước tiếp theo: gắn `appendNewAddressSuffix` cho địa chỉ v3 để tránh lỗi `TO_ADDRESS_CONFLICT`, gửi request timeout 40s và ánh xạ lỗi qua `mapGhnCreateError`." dòng thứ 800 backend/src/services/shipping/ghnService.js
+- isMissingOrNumericWardName: "Kiểm tra tên phường xã bị thiếu hoặc chỉ là chuỗi chữ số trùng mã phường" dòng thứ 842 backend/src/services/shipping/ghnService.js
+- getGHNOrderDetail: "[UC-53] Tra cứu chi tiết vận đơn trực tiếp từ GHN API (Endpoint: v2/shipping-order/detail). Gọi từ: shipmentSyncService để đối soát trạng thái và log hành trình thực tế từ GHN." dòng thứ 1068 backend/src/services/shipping/ghnService.js
+- cancelGHNOrder: "[UC-53] Hủy vận đơn trực tiếp trên hệ thống GHN API (Endpoint: v2/shipping-order/cancel). Gọi từ: shipmentService.cancelShipment (`PUT /api/shipping/:id/cancel`), rollbackGhnOrder (khi ghi DB thất bại sau khi đã tạo đơn GHN)." dòng thứ 1088 backend/src/services/shipping/ghnService.js
+- generatePrintToken: "[UC-53] Tạo token in phiếu gửi hàng khổ A5 trực tiếp từ GHN API (Endpoint: v2/a5/gen-token). Gọi từ: getPrintTokenHandler (`GET /api/shipping/print-token/:trackingCode`). Bước tiếp theo: trả về token và đường dẫn in phiếu gửi hàng khổ A5 để Frontend mở tab in trực tiếp từ GHN." dòng thứ 1108 backend/src/services/shipping/ghnService.js
+- mapGhnStatus: "Map a raw GHN status code to internal status and friendly text" dòng thứ 99 backend/src/services/shipping/ghnStatusMapper.js
+- assertValidSimulatedTransition: "Kiểm tra tính hợp lệ của bước chuyển trạng thái vận đơn mô phỏng và chặn sửa trạng thái cuối" dòng thứ 142 backend/src/services/shipping/ghnStatusMapper.js
+- normalizeAndValidateVnPhone: "[UC-53] Chuẩn hóa và kiểm tra định dạng số điện thoại Việt Nam (chuyển +84/84 về 0, hỗ trợ di động và cố định). Bước tiếp theo: số điện thoại sau chuẩn hóa được dùng trong senderInfo/receiverInfo gửi GHN API." dòng thứ 28 backend/src/services/shipping/shipmentHelpers.js
+- formatPartyInfo: "Chuẩn hóa đối tượng người gửi / người nhận (Tỉnh/Thành, Quận/Huyện, Phường/Xã)" dòng thứ 42 backend/src/services/shipping/shipmentHelpers.js
+- fetchOrderAndValidateScope: "[UC-53] Lấy chi tiết đơn hàng (bán/thuê) từ DB và kiểm tra quyền thao tác theo chủ đơn hoặc phạm vi chi nhánh. Gọi từ: calculateOrderShippingFee, createOutboundShipment, executeReturnShipment, cancelShipment, getShipmentsByOrderId. Bước tiếp theo: trả về document đơn hàng đã populate customerId và locationId->shopId để lấy địa chỉ gửi/nhận." dòng thứ 75 backend/src/services/shipping/shipmentHelpers.js
+- resolveBranchShippingInfo: "[UC-53] Xác định thông tin Cửa hàng gửi/nhận hàng (SĐT, địa chỉ, tọa độ GPS và mã hành chính GHN v2/v3). Gọi từ: calculateOrderShippingFee, createOutboundShipment, executeReturnShipment, cancelShipment. Bước tiếp theo: ưu tiên fast-path GHN v3 nếu shop đủ tên Tỉnh/Xã hợp lệ; nếu thiếu mã v2 thì gọi resolveGpsToGhn và tự động cập nhật lại vào DB (không ghi đè shop v3)." dòng thứ 139 backend/src/services/shipping/shipmentHelpers.js
+- fetchOrderItemsForGHN: "[UC-53] Lấy danh sách sản phẩm từ chi tiết đơn hàng (bán/thuê) để đóng gói danh sách items khai báo với GHN và lưu snapshot vận đơn. Gọi từ: createOutboundShipment. Bước tiếp theo: ánh xạ tên, SKU, số lượng, đơn giá từng sản phẩm (dùng item mặc định nếu đơn không có chi tiết)." dòng thứ 299 backend/src/services/shipping/shipmentHelpers.js
+- calculateCodAmount: "[UC-53] Tính số tiền thu hộ (COD) gửi GHN dựa trên loại đơn, trạng thái thanh toán và số tiền customCod (nếu có). Gọi từ: createOutboundShipment. Bước tiếp theo: trả về 0 nếu đơn đã thanh toán đủ (chặn customCod > 0); ngược lại trả customCod hoặc số tiền còn thiếu của đơn." dòng thứ 339 backend/src/services/shipping/shipmentHelpers.js
+- saveShipmentRecord: "[UC-53] Lưu bản ghi vận đơn (OrderShipment) vào MongoDB (hỗ trợ chạy trong transaction session nếu truyền vào). Gọi từ: saveShipmentOrRollbackGhn (trong shipmentService.js). Bước tiếp theo: sinh mã vận đơn nội bộ `SHP-...`, khởi tạo `statusHistory` với trạng thái `preparing`, lưu thông tin gửi/nhận, COD, kích thước kiện và danh sách sản phẩm snapshot." dòng thứ 380 backend/src/services/shipping/shipmentHelpers.js
+- runLeanInSession: "[UC-53/UC-72] Helper thực thi Mongoose query ở chế độ lean bên trong transaction session (tương thích mock query không có `.session`/`.lean`)." dòng thứ 459 backend/src/services/shipping/shipmentHelpers.js
+- runRentalDeliveryTxn: "[UC-53/UC-72] Thực thi hàm công việc trong MongoDB transaction session (ưu tiên `session.withTransaction` khi replica set đã kết nối, fallback `startTransaction`/`commitTransaction` thủ công). Gọi từ: activateRentalDeliveryIfEligible để cập nhật đơn thuê, hiện vật kho và biến động tồn kho nguyên tử." dòng thứ 470 backend/src/services/shipping/shipmentHelpers.js
+- activateRentalDeliveryIfEligible: "[UC-53/UC-72] Kích hoạt trạng thái đang thuê (`renting`) và bàn giao hiện vật kho (nếu đơn đã gán mã kho) khi GHN giao thành công. Gọi từ: dùng chung cho webhook/manual delivery và auto-sync (UC-72); chạy trọn vẹn trong transaction để chống split-brain & lệch tồn kho. Bước tiếp theo: claim nguyên tử RentalOrder từ `confirmed` -> `renting`, chuyển InventoryItem `reserved` -> `rented`, ghi StockMovement (`rental_out`) và làm mới trạng thái hết hàng." dòng thứ 500 backend/src/services/shipping/shipmentHelpers.js
+- isSimulatorEnabled: "Kiểm tra môi trường có bật giả lập giao nhận/trả hàng hay không (tắt cứng trên production)." dòng thứ 659 backend/src/services/shipping/shipmentHelpers.js
+- handleShippingHttpError: "Bộ xử lý lỗi HTTP dùng chung cho controller Vận đơn và Cổng Shipper để map các mã lỗi nghiệp vụ 4xx/502/504 và đẩy lỗi hệ thống về Express middleware." dòng thứ 666 backend/src/services/shipping/shipmentHelpers.js
+- stripTechnicalMarkers: "Loại bỏ các thẻ kỹ thuật/mô phỏng/ShopID nội bộ trước khi lưu hoặc hiển thị ra UI." dòng thứ 701 backend/src/services/shipping/shipmentHelpers.js
+- stripInternalReasonTags: "Làm sạch chuỗi `reason` gửi từ cổng Shipper/webhook, bỏ các nhãn nút trùng lặp để tránh ghi đè mô tả chuẩn." dòng thứ 722 backend/src/services/shipping/shipmentHelpers.js
+- canQueryModel: "Kiểm tra model Mongoose đã sẵn sàng kết nối hoặc đã được mock để truy vấn an toàn" dòng thứ 731 backend/src/services/shipping/shipmentHelpers.js
+- toValidGhnShopId: "Chuyển đổi giá trị sang mã shop GHN số nguyên dương hợp lệ hoặc trả về undefined" dòng thứ 737 backend/src/services/shipping/shipmentHelpers.js
+- resolveShipmentGhnShopId: "Tra cứu `ghnShopId` chi nhánh của vận đơn (qua `fromShopId` -> `fromLocationId` -> đơn hàng gốc) để gọi GHN `/detail` đúng shop." dòng thứ 743 backend/src/services/shipping/shipmentHelpers.js
+- cleanUserFriendlyDescription: "Chuẩn hóa mô tả hành trình thân thiện cho khách hàng và chi nhánh." dòng thứ 789 backend/src/services/shipping/shipmentHelpers.js
+- syncSalesOutboundShippedStatus: "Đồng bộ trạng thái `shipped` (+ mốc `shippedAt`) sang `SalesOrder` cho chiều giao đi (`sale + outbound`). Chặn kéo lùi các đơn đã `cancelled` hoặc đã `completed`." dòng thứ 798 backend/src/services/shipping/shipmentHelpers.js
+- executeShipmentTransitionCas: "Thực thi chuyển trạng thái `OrderShipment` nguyên tử theo Compare-And-Swap (`shipmentStatus === previousStatus`), kèm hoàn tác bù trừ nếu đồng bộ đơn hàng khi `delivered` thất bại để tránh kẹt trạng thái cuối. Giữ fallback `.save()` khi chạy unit test cô lập chưa kết nối DB và chưa mock `OrderShipment.findOneAndUpdate`." dòng thứ 818 backend/src/services/shipping/shipmentHelpers.js
+- syncSalesReturnShipmentStatus: "Đồng bộ trạng thái vận đơn trả hàng (`sale + return`) về `SalesOrder.returnStatus` và `SalesReturn`. Tôn trọng unit test offline khi DB chưa kết nối và method DB chưa được mock." dòng thứ 895 backend/src/services/shipping/shipmentHelpers.js
+- handleDeliveredOrderSync: "Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công. Dùng chung cho webhook GHN, polling cron/track (`shipmentSyncService`), và `shipperService`." dòng thứ 942 backend/src/services/shipping/shipmentHelpers.js
+- updateOrderStatusOnCancelled: "Đồng bộ hủy vận đơn return từ GHN sang đơn bán hàng; vận đơn outbound giữ nguyên trạng thái đơn hàng." dòng thứ 959 backend/src/services/shipping/shipmentHelpers.js
+- notifyCustomerOnShipmentStatusChange: "Gửi thông báo đến Khách hàng khi trạng thái vận chuyển / giao hàng của đơn thay đổi" dòng thứ 16 backend/src/services/shipping/shipmentNotificationHelper.js
+- withOrderLock: "[UC-53] Khóa tuần tự theo lockKey cho thao tác tạo vận đơn đi/thu hồi trên cùng một đơn hàng. Gọi từ: createOutboundShipment, createReturnShipment. Bước tiếp theo: nếu lockKey đang tồn tại trả về HTTP 409; ngược lại thực thi fn() và luôn giải phóng lock trong finally." dòng thứ 55 backend/src/services/shipping/shipmentService.js
+- createGhnOrderWithTimeoutTracking: "[UC-53] Gọi GHN API tạo đơn và tăng ghnCreateAttempts khi bị timeout để lần thử lại sinh clientOrderCode mới, tránh GHN chặn trùng mã. Gọi từ: executeShipment (trong createOutboundShipment), executeReturnShipment." dòng thứ 71 backend/src/services/shipping/shipmentService.js
+- rollbackGhnOrder: "[UC-53] Hoàn tác hủy vận đơn vừa tạo trên GHN khi bước lưu DB hoặc cập nhật trạng thái đơn hàng sau đó gặp lỗi. Bước tiếp theo: nếu GHN báo quá tải ('too many'/'processing') thì đợi 1.2s rồi thử hủy lại một lần nữa; nếu vẫn lỗi thì ghi log cảnh báo vận đơn mồ côi." dòng thứ 90 backend/src/services/shipping/shipmentService.js
+- rollbackSavedShipmentAndGhn: "[UC-53] Hoàn tác đồng bộ cả vận đơn trên GHN và bản ghi OrderShipment trong MongoDB khi cập nhật Order sau đó thất bại. Bước tiếp theo: chỉ xóa OrderShipment sau khi GHN hủy thành công; nếu GHN hủy thất bại thì giữ bản ghi để đối soát và tăng ghnCreateAttempts." dòng thứ 116 backend/src/services/shipping/shipmentService.js
+- parsePositiveMeasure: "[UC-53] Chuẩn hóa và kiểm tra thông số kiện hàng (khối lượng/dài/rộng/cao) phải là số hữu hạn lớn hơn 0, áp dụng giá trị mặc định nếu bỏ trống." dòng thứ 130 backend/src/services/shipping/shipmentService.js
+- handleDbSaveErrorWithGhnRollback: "[UC-53] Hoàn tác vận đơn GHN khi ghi DB thất bại; nếu GHN không hủy được thì tăng ghnCreateAttempts để lần thử lại tạo clientOrderCode mới, đồng thời ánh xạ lỗi E11000 sang HTTP 409." dòng thứ 142 backend/src/services/shipping/shipmentService.js
+- saveShipmentOrRollbackGhn: "[UC-53] Lưu bản ghi OrderShipment vào MongoDB; tự động hoàn tác hủy đơn trên GHN nếu ghi DB lỗi để tránh tạo đơn mồ côi. Nếu gặp lỗi trùng khóa unique E11000 thì trả về HTTP 409 yêu cầu người dùng tải lại." dòng thứ 157 backend/src/services/shipping/shipmentService.js
+- resolvePartyGhnAddress: "[UC-53] Chuẩn hóa và phân giải địa giới hành chính 2 cấp (GHN v3) hoặc 3 cấp (GHN v2) cho đầu nhận (outbound) hoặc đầu lấy hàng trả (return)." dòng thứ 169 backend/src/services/shipping/shipmentService.js
+- calculateOrderShippingFee: "[UC-53] Tính cước phí giao hàng ước tính theo vị trí Cửa hàng chi nhánh (hỗ trợ cả GHN v3 và v2). Gọi từ: calculateFeeHandler (`POST /api/shipping/calculate-fee`). Bước tiếp theo: kiểm tra input qua calculateFeeSchema -> lấy thông tin chi nhánh từ DB -> chuẩn hóa điểm đi/đến (v3 hoặc fallback resolveGpsToGhn) -> gọi ghnService.calculateShippingFee." dòng thứ 270 backend/src/services/shipping/shipmentService.js
+- createOutboundShipment: "[UC-53] Tạo vận đơn xuất hàng chiều đi (Outbound: Cửa hàng -> Khách hàng) qua GHN (hỗ trợ cả GHN v3 và v2). Gọi từ: createOutboundHandler (`POST /api/shipping/create-outbound`). Bước tiếp theo: khóa đơn theo orderId -> kiểm tra điều kiện giao/nhận showroom & trạng thái đơn -> chuẩn hóa người gửi/nhận -> gọi GHN tạo đơn & lưu OrderShipment (hoàn tác nếu lỗi DB) -> cập nhật shippingAddress/orderStatus về đơn hàng." dòng thứ 420 backend/src/services/shipping/shipmentService.js
+- executeShipment: "Gọi API GHN tạo vận đơn giao đi, lưu bản ghi vận đơn và cập nhật địa chỉ vào đơn hàng" dòng thứ 557 backend/src/services/shipping/shipmentService.js
+- createReturnShipment: "[UC-53] Tạo vận đơn thu hồi hàng trả về cửa hàng (Return: Khách hàng -> Cửa hàng) cho Đơn thuê và Đơn mua (hỗ trợ GHN v3 và v2). Gọi từ: createReturnHandler (`POST /api/shipping/create-return`). Bước tiếp theo: khóa tuần tự theo `return:<orderType>:<orderId>` qua withOrderLock rồi gọi executeReturnShipment." dòng thứ 692 backend/src/services/shipping/shipmentService.js
+- executeReturnShipment: "[UC-53] Luồng thực thi tạo vận đơn thu hồi qua GHN: kiểm tra trạng thái đơn/vận đơn đang chạy -> chuẩn bị dữ liệu trả (sale/rental) -> suy luận địa chỉ lấy hàng v3/v2 -> đảo chiều gửi (Khách)/nhận (Cửa hàng) -> tạo đơn GHN (phí chiều thu hồi shop chịu `paymentTypeId: 2`) -> lưu DB hoặc hoàn tác GHN nếu lỗi." dòng thứ 703 backend/src/services/shipping/shipmentService.js
+- closeFailedReturnShipments: "Đóng các vận đơn thu hồi bị lỗi trước đó thành đã hủy khi tạo vận đơn thu hồi mới thay thế" dòng thứ 931 backend/src/services/shipping/shipmentService.js
+- cancelShipment: "[UC-53] Hủy vận đơn đang ở trạng thái chuẩn bị lấy hàng (`preparing`) trên cổng GHN và cập nhật DB. Gọi từ: cancelShipmentHandler (`PUT /api/shipping/:id/cancel`). Bước tiếp theo: xác thực quyền chi nhánh -> chặn vận đơn mô phỏng hoặc khác `preparing` -> gọi ghnService.cancelGHNOrder (bỏ qua nếu GHN đã hủy/không tồn tại) -> lưu trạng thái `cancelled` và đồng bộ `syncSalesReturnShipmentStatus` nếu là đơn hoàn hàng mua." dòng thứ 1097 backend/src/services/shipping/shipmentService.js
+- getShipmentsByOrderId: "[UC-53] Lấy danh sách toàn bộ vận đơn (outbound & return) theo Order ID và tự động đồng bộ trạng thái mới nhất từ GHN cho các vận đơn đang xử lý/đang giao (`preparing`, `shipped`). Gọi từ: getShipmentsByOrderHandler (`GET /api/shipping/order/:orderType/:orderId`). Bước tiếp theo: kiểm tra quyền truy cập đơn hàng -> truy vấn OrderShipment sắp xếp mới nhất -> gọi song song `syncSingleShipmentFromGHN` (thuộc UC-72) -> trả về danh sách vận đơn." dòng thứ 1176 backend/src/services/shipping/shipmentService.js
+- updateOrderStatusOnDelivered: "Tự động cập nhật trạng thái đơn thuê / đơn bán khi bưu tá giao hàng thành công. Export để cả webhook GHN lẫn `shipperService` dùng chung một nguồn sự thật." dòng thứ 1220 backend/src/services/shipping/shipmentService.js
+- processGHNWebhook: "6. Xử lý tín hiệu Webhook từ GHN" dòng thứ 1226 backend/src/services/shipping/shipmentService.js
+- delay: "Tạm dừng thực thi bất đồng bộ trong khoảng thời gian mili giây chỉ định" dòng thứ 18 backend/src/services/shipping/shipmentSyncService.js
+- syncSingleShipmentFromGHN: "Đồng bộ một vận đơn trực tiếp từ GHN vào MongoDB." dòng thứ 26 backend/src/services/shipping/shipmentSyncService.js
+- onDelivered: "Callback xử lý đồng bộ đơn hàng gốc khi vận đơn chuyển sang trạng thái đã giao thành công" dòng thứ 308 backend/src/services/shipping/shipmentSyncService.js
+- syncInFlightShipments: "Quét đối soát các vận đơn đang trong hành trình." dòng thứ 331 backend/src/services/shipping/shipmentSyncService.js
+- startShipmentSyncJob: "Khởi động đồng bộ định kỳ, mặc định mỗi 2 phút." dòng thứ 397 backend/src/services/shipping/shipmentSyncService.js
+- calculateDistanceKm: "[UC-53] Tính khoảng cách đường chim bay giữa 2 tọa độ GPS theo công thức Haversine (km)." dòng thứ 7 backend/src/services/shipping/storeGpsResolver.js
+- findNearestStore: "[UC-53] Tìm Cửa hàng/chi nhánh gần nhất với tọa độ khách hàng bằng khoảng cách Haversine (phục vụ định tuyến đơn hàng/thu hồi). - Bước tiếp theo: Trả về { store, distanceKm } cho shipmentHelpers / shipmentService hoặc null nếu thiếu tọa độ hợp lệ." dòng thứ 35 backend/src/services/shipping/storeGpsResolver.js
+- cleanString: "[UC-53] Chuẩn hóa tên hành chính tiếng Việt (chuyển 'đ' -> 'd', bỏ dấu NFD, bỏ tiền tố tp/tỉnh/quận/huyện/phường/xã và dấu câu) để so khớp linh hoạt." dòng thứ 60 backend/src/services/shipping/storeGpsResolver.js
+- normalizeRawAscii: "[UC-53] Chuẩn hóa xâu giữ khoảng trắng giữa các từ không dấu để so khớp chính xác ranh giới tên Quận/Huyện trong địa chỉ đầy đủ." dòng thứ 70 backend/src/services/shipping/storeGpsResolver.js
+- findBestMatch: "[UC-53] Helper tìm phần tử khớp nhất trong danh mục: luôn ưu tiên khớp chính xác (isExact) trước, chỉ tìm gần đúng (isPartial) nếu chưa thấy." dòng thứ 80 backend/src/services/shipping/storeGpsResolver.js
+- resolveGpsToGhn: "[UC-53] Tự động suy xuất bộ mã GHN v2 (provinceId, districtId, wardCode) từ tọa độ GPS và địa chỉ văn bản của Cửa hàng/Khách hàng. - Được gọi từ: shipmentHelpers.resolveBranchShippingInfo & shipmentService (tính cước / tạo đơn GHN). - Chức năng: Chuyển đổi tỉnh v3 (1000000 Hà Nội -> 201), gọi geoService.resolveReverseGeocode nếu có GPS, lần lượt đối soát Tỉnh -> Quận/Huyện (hoặc tra ngược Quận từ Phường qua getWardsByProvince) -> Phường/Xã -> fallback Quận Ba Đình (1488) nếu là Hà Nội. - Bước tiếp theo: Trả về { provinceId, districtId, wardCode, districtName } để gọi API tính cước/tạo vận đơn GHN." dòng thứ 92 backend/src/services/shipping/storeGpsResolver.js
+- findShopsMissingStoreLocation: "[UC-13] Lọc các chi nhánh chưa bị xóa mềm nhưng chưa có bất kỳ InventoryLocation (type: 'store') nào liên kết." dòng thứ 6 backend/src/services/shop/branchLocationBackfill.js
+- runBranchLocationBackfill: "[UC-13] Tạo bù InventoryLocation (type: 'store') cho các Shop cũ chưa có kho liên kết. Mặc định chạy dryRun = true để kiểm tra trước; truyền dryRun = false để ghi vào DB (idempotent)." dòng thứ 23 backend/src/services/shop/branchLocationBackfill.js
+- branchLocationCode: "Sinh mã kho cửa hàng duy nhất theo _id chi nhánh (<= 60 ký tự)." dòng thứ 10 backend/src/services/shop/branchLocationRules.js
+- branchLocationName: "Chuẩn hóa tên kho cửa hàng theo giới hạn schema InventoryLocation (<= 160 ký tự)." dòng thứ 13 backend/src/services/shop/branchLocationRules.js
+- branchLocationAddress: "Ghép địa chỉ đầy đủ từ [address, ward, city], loại bỏ phần trùng lặp và cắt tối đa 500 ký tự." dòng thứ 17 backend/src/services/shop/branchLocationRules.js
+- toLocationStatus: "Ánh xạ trạng thái hoạt động của Shop sang trạng thái InventoryLocation ('active' | 'inactive')." dòng thứ 31 backend/src/services/shop/branchLocationRules.js
+- buildBranchLocation: "Tạo payload khởi tạo InventoryLocation loại 'store' từ document Shop mới tạo. - managerId: null (luồng kho kiểm soát quản lý kho tổng; quyền chi nhánh tra qua Shop.managerId)." dòng thứ 43 backend/src/services/shop/branchLocationRules.js
+- buildBranchLocationSyncFields: "Tạo object $set đồng bộ các trường thay đổi từ Shop sang InventoryLocation liên kết. Trả về null nếu không có trường liên quan nào thay đổi." dòng thứ 57 backend/src/services/shop/branchLocationRules.js
+- normalizeRole: "Chuẩn hóa chuỗi vai trò về chữ thường không khoảng trắng hoặc ký tự gạch nối" dòng thứ 25 backend/src/services/shop/branchReportService.js
+- extractCustomerName: "Lấy tên hiển thị của khách hàng từ hồ sơ người dùng hoặc địa chỉ giao hàng" dòng thứ 34 backend/src/services/shop/branchReportService.js
+- extractCustomerPhone: "Trích xuất số điện thoại liên hệ của khách hàng từ mảng thông tin, tài khoản hoặc địa chỉ giao" dòng thứ 40 backend/src/services/shop/branchReportService.js
+- daysInMonth: "Tính tổng số ngày của một tháng trong năm dương lịch" dòng thứ 51 backend/src/services/shop/branchReportService.js
+- resolveReportTimeWindow: "Tính khoảng thời gian hiện tại và kỳ đối chiếu trước tương đương" dòng thứ 57 backend/src/services/shop/branchReportService.js
+- buildRevenueSeries: "Dựng chuỗi số liệu doanh thu theo mốc thời gian thực tế cho biểu đồ" dòng thứ 149 backend/src/services/shop/branchReportService.js
+- buildEmptyReport: "Khởi tạo cấu trúc báo cáo chi nhánh rỗng với các chỉ số KPI và biểu đồ mặc định bằng 0" dòng thứ 307 backend/src/services/shop/branchReportService.js
+- resolveAuthorizedBranch: "Xác định chi nhánh được phép xem cho Quản lý chi nhánh (hoặc Admin)" dòng thứ 387 backend/src/services/shop/branchReportService.js
+- getBranchPerformanceReportData: "Lấy dữ liệu báo cáo hiệu suất & vận hành chi nhánh" dòng thứ 440 backend/src/services/shop/branchReportService.js
+- ensureProductBucket: "Khởi tạo hoặc trả về mục gom số liệu hiệu suất của sản phẩm trong báo cáo chi nhánh" dòng thứ 788 backend/src/services/shop/branchReportService.js
+- getCachedGeo: "Đọc kết quả reverse-geocode từ bộ nhớ đệm GEO_CACHE theo tọa độ làm tròn 3 chữ số thập phân (hết hạn sau 12 giờ)." dòng thứ 6 backend/src/services/shop/geoService.js
+- setCachedGeo: "Lưu kết quả reverse-geocode vào GEO_CACHE (giới hạn tối đa 500 mục theo cơ chế FIFO)." dòng thứ 24 backend/src/services/shop/geoService.js
+- resolveReverseGeocode: "[UC-12 / UC-74] Giải mã tọa độ GPS sang địa chỉ hành chính Việt Nam với cache + 3 tầng API ngoài dự phòng. - Được gọi từ: shopController.reverseGeocodeAddress (GET /api/shops/reverse-geocode). - Luồng xử lý: Kiểm tra GEO_CACHE -> BigDataCloud -> Photon Komoot -> OpenStreetMap Nominatim -> fallback rỗng nếu đều lỗi. - Bước tiếp theo: Lưu kết quả vào cache (nếu tìm thấy) và trả về { source, data } chứa city, ward, district, street cho FE." dòng thứ 49 backend/src/services/shop/geoService.js
+- error: "Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ cho báo cáo chủ shop" dòng thứ 15 backend/src/services/shop/owner-performance-service.js
+- sourceError: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo chủ shop không khả dụng" dòng thứ 19 backend/src/services/shop/owner-performance-service.js
+- object: "Xác thực giá trị là đối tượng hợp lệ và ném lỗi nguồn báo cáo nếu sai kiểu" dòng thứ 23 backend/src/services/shop/owner-performance-service.js
+- array: "Xác thực giá trị là mảng hợp lệ và ném lỗi nguồn báo cáo nếu sai kiểu" dòng thứ 27 backend/src/services/shop/owner-performance-service.js
+- requireOwner: "Kiểm tra xác thực đăng nhập và quyền chủ shop trước khi truy xuất báo cáo hiệu suất" dòng thứ 40 backend/src/services/shop/owner-performance-service.js
+- period: "Gộp các chỉ số đơn hàng, tài chính và khách hàng cùng trạng thái khả dụng cho một kỳ báo cáo" dòng thứ 50 backend/src/services/shop/owner-performance-service.js
+- growth: "Tính phần trăm tăng trưởng và cờ mốc so sánh giữa kỳ hiện tại và kỳ đối chiếu" dòng thứ 62 backend/src/services/shop/owner-performance-service.js
+- metric: "Chuẩn hóa một chỉ số cùng trạng thái khả dụng từ dữ liệu kỳ báo cáo để tính tăng trưởng" dòng thứ 70 backend/src/services/shop/owner-performance-service.js
+- snapshot: "Gắn số liệu ảnh chụp tiền cọc đang giữ và trạng thái khả dụng vào dữ liệu kỳ hiện tại" dòng thứ 82 backend/src/services/shop/owner-performance-service.js
+- comparisons: "Tổng hợp số liệu kỳ hiện tại, kỳ đối chiếu, tỷ lệ tăng trưởng và trạng thái khả dụng" dòng thứ 93 backend/src/services/shop/owner-performance-service.js
+- branches: "Tổng hợp chỉ số hiệu suất, tiền cọc và tăng trưởng theo từng chi nhánh trong phạm vi báo cáo" dòng thứ 102 backend/src/services/shop/owner-performance-service.js
+- series: "Khớp và gộp chuỗi thời gian đơn hàng với tài chính theo từng mốc thời gian của bộ lọc" dòng thứ 117 backend/src/services/shop/owner-performance-service.js
+- assemble: "Lắp ráp toàn bộ cấu trúc báo cáo hiệu suất chủ shop từ kết quả truy vấn các nguồn" dòng thứ 136 backend/src/services/shop/owner-performance-service.js
+- readSources: "Thực thi song song các truy vấn nguồn báo cáo và kiểm tra kết quả trả về dạng đối tượng" dòng thứ 153 backend/src/services/shop/owner-performance-service.js
+- getOwnerPerformanceReport: "Dependencies are server-internal; transport supplies only trusted user/query." dòng thứ 168 backend/src/services/shop/owner-performance-service.js
+- failure: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu thống kê khách hàng không khả dụng" dòng thứ 8 backend/src/services/shop/owner-report-customer-query.js
+- completedSource: "Tạo các bước pipeline lọc đơn thuê hoặc đơn bán đã hoàn tất theo danh sách vị trí" dòng thứ 14 backend/src/services/shop/owner-report-customer-query.js
+- cohortFacet: "Tạo nhánh tổng hợp đếm số khách hàng duy nhất và khách quay lại trong một kỳ báo cáo" dòng thứ 24 backend/src/services/shop/owner-report-customer-query.js
+- ownerCustomerPipeline: "Xây dựng pipeline tổng hợp khách hàng mới, quay lại và lỗi thiếu dữ liệu từ đơn thuê và bán" dòng thứ 33 backend/src/services/shop/owner-report-customer-query.js
+- inPeriod: "Tạo biểu thức điều kiện MongoDB kiểm tra ngày hoàn tất nằm trong khoảng thời gian chỉ định" dòng thứ 39 backend/src/services/shop/owner-report-customer-query.js
+- metric: "Tính số khách mới, tỷ lệ khách quay lại và trạng thái khả dụng từ kết quả tổng hợp" dòng thứ 55 backend/src/services/shop/owner-report-customer-query.js
+- reduceOwnerCustomers: "Chuyển đổi kết quả truy vấn khách hàng thành số liệu kỳ hiện tại và kỳ đối chiếu" dòng thứ 66 backend/src/services/shop/owner-report-customer-query.js
+- queryOwnerCustomers: "Truy vấn cơ sở dữ liệu để lấy thống kê khách hàng cho báo cáo hiệu suất chủ shop" dòng thứ 78 backend/src/services/shop/owner-report-customer-query.js
+- safe: "Kiểm tra giá trị là số nguyên an toàn không âm" dòng thứ 11 backend/src/services/shop/owner-report-finance-query.js
+- failure: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo tài chính không khả dụng" dòng thứ 15 backend/src/services/shop/owner-report-finance-query.js
+- cell: "Khởi tạo bộ đếm BigInt rỗng lưu tổng tiền hợp lệ, số dòng đúng và dòng lỗi" dòng thứ 19 backend/src/services/shop/owner-report-finance-query.js
+- summary: "Khởi tạo cấu trúc tổng hợp tài chính gồm các ô thu tiền thuê, bán hàng và hoàn tiền" dòng thứ 23 backend/src/services/shop/owner-report-finance-query.js
+- idsFor: "Chuyển đổi danh sách mã vị trí kho cửa hàng trong phạm vi thành mảng ObjectId MongoDB" dòng thứ 27 backend/src/services/shop/owner-report-finance-query.js
+- validAmount: "Tạo biểu thức MongoDB kiểm tra trường số tiền là số nguyên nằm trong ngưỡng hợp lệ" dòng thứ 31 backend/src/services/shop/owner-report-finance-query.js
+- parentLookup: "Tạo bước lookup liên kết giao dịch với chứng từ gốc thuộc danh sách vị trí được phép" dòng thứ 38 backend/src/services/shop/owner-report-finance-query.js
+- disputeLookup: "Tạo bước lookup qua khiếu nại đơn thuê để xác định mã vị trí của giao dịch ví" dòng thứ 48 backend/src/services/shop/owner-report-finance-query.js
+- ownerFinancePipeline: "Xây dựng pipeline tổng hợp giao dịch thu tiền và hoàn tiền ví theo chi nhánh và kỳ báo cáo" dòng thứ 60 backend/src/services/shop/owner-report-finance-query.js
+- ownerDepositPipeline: "Xây dựng pipeline thống kê tổng tiền cọc đang giữ và phát hiện trạng thái cọc bất thường" dòng thứ 86 backend/src/services/shop/owner-report-finance-query.js
+- add: "Cộng dồn số tiền, số lượng hợp lệ và số bản ghi lỗi từ kết quả truy vấn vào ô tổng hợp" dòng thứ 98 backend/src/services/shop/owner-report-finance-query.js
+- financialMetric: "Chuyển ô số liệu tài chính thành chỉ số báo cáo kèm trạng thái khả dụng và mã lý do" dòng thứ 108 backend/src/services/shop/owner-report-finance-query.js
+- moneySummary: "Tổng hợp chỉ số thu tiền thành công, chi hoàn tiền và trạng thái khả dụng cho một kỳ" dòng thứ 117 backend/src/services/shop/owner-report-finance-query.js
+- reduceOwnerFinance: "Tổng hợp kết quả giao dịch ví và tiền cọc theo kỳ, chi nhánh và chuỗi thời gian" dòng thứ 130 backend/src/services/shop/owner-report-finance-query.js
+- depositMetric: "Đóng gói tổng tiền cọc đang giữ thành chỉ số báo cáo kèm trạng thái đầy đủ dữ liệu" dòng thứ 155 backend/src/services/shop/owner-report-finance-query.js
+- queryOwnerFinance: "Only timestamped, typed-parent events enter aggregates. No balance decryption, COD/order-value reconstruction, or fallback to a missing event reference/time." dòng thứ 168 backend/src/services/shop/owner-report-finance-query.js
+- safe: "Kiểm tra giá trị tồn kho là số nguyên an toàn không âm" dòng thứ 11 backend/src/services/shop/owner-report-inventory-query.js
+- failure: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu snapshot tồn kho không khả dụng" dòng thứ 15 backend/src/services/shop/owner-report-inventory-query.js
+- key: "Tạo khóa định danh kết hợp giữa mã vị trí và mã biến thể sản phẩm" dòng thứ 19 backend/src/services/shop/owner-report-inventory-query.js
+- bucket: "Khởi tạo bộ đếm tồn kho BigInt cho các trạng thái cùng tập trường thiếu và lỗi" dòng thứ 23 backend/src/services/shop/owner-report-inventory-query.js
+- ownerInventoryPipeline: "Xây dựng pipeline tổng hợp dữ liệu tồn kho theo từng món hoặc theo bảng cân đối số lượng" dòng thứ 29 backend/src/services/shop/owner-report-inventory-query.js
+- itemCounts: "Đếm số lượng từng trạng thái của món hàng trong kho và đánh dấu bản ghi lỗi" dòng thứ 58 backend/src/services/shop/owner-report-inventory-query.js
+- partition: "Đối soát số liệu cân đối kho với từng món hàng theo kiểu theo dõi của sản phẩm" dòng thứ 74 backend/src/services/shop/owner-report-inventory-query.js
+- add: "Cộng dồn các bộ đếm tồn kho của một phân vùng biến thể vào nhóm tổng hợp" dòng thứ 95 backend/src/services/shop/owner-report-inventory-query.js
+- presentBucket: "Định dạng nhóm bộ đếm tồn kho thành đối tượng số liệu kèm trạng thái khả dụng" dòng thứ 108 backend/src/services/shop/owner-report-inventory-query.js
+- reduceOwnerInventory: "Tổng hợp dữ liệu tồn kho theo chi nhánh, kho tổng và danh sách sản phẩm khả dụng" dòng thứ 124 backend/src/services/shop/owner-report-inventory-query.js
+- ensure: "Lấy hoặc khởi tạo bản ghi gom nhóm tồn kho theo cặp mã vị trí và biến thể" dòng thứ 130 backend/src/services/shop/owner-report-inventory-query.js
+- queryOwnerInventory: "Truy vấn bảng cân đối, danh sách món tồn kho và biến thể để tổng hợp snapshot tồn" dòng thứ 153 backend/src/services/shop/owner-report-inventory-query.js
+- failure: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu cảnh báo vận hành không khả dụng" dòng thứ 12 backend/src/services/shop/owner-report-operations-query.js
+- count: "Tạo bước group MongoDB đếm số bản ghi theo trường chỉ định và điều kiện tùy chọn" dòng thứ 16 backend/src/services/shop/owner-report-operations-query.js
+- parentJoin: "Tạo bước lookup liên kết chứng từ vận hành với đơn hàng gốc thuộc vị trí quản lý" dòng thứ 22 backend/src/services/shop/owner-report-operations-query.js
+- ownerOperationsPipeline: "Xây dựng pipeline đếm các chỉ số cảnh báo vận hành theo từng loại chứng từ nguồn" dòng thứ 32 backend/src/services/shop/owner-report-operations-query.js
+- reduceOwnerOperations: "Tổng hợp số liệu cảnh báo vận hành và trạng thái thiếu dữ liệu theo từng chi nhánh" dòng thứ 60 backend/src/services/shop/owner-report-operations-query.js
+- missing: "Đánh dấu null và trạng thái thiếu nguồn cho các chỉ số vận hành không truy vấn được" dòng thứ 65 backend/src/services/shop/owner-report-operations-query.js
+- add: "Kiểm tra và cộng dồn số lượng cảnh báo vận hành từ vị trí kho vào chi nhánh" dòng thứ 69 backend/src/services/shop/owner-report-operations-query.js
+- queryOwnerOperations: "Truy vấn các nguồn đơn hàng, trả đồ, khiếu nại, điều chuyển và giao vận để tổng hợp vận hành" dòng thứ 96 backend/src/services/shop/owner-report-operations-query.js
+- sourceError: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo đơn hàng không khả dụng" dòng thứ 11 backend/src/services/shop/owner-report-order-query.js
+- safe: "Kiểm tra giá trị đếm hoặc tiền đơn hàng là số nguyên an toàn không âm" dòng thứ 15 backend/src/services/shop/owner-report-order-query.js
+- emptyCell: "Khởi tạo bộ đếm BigInt rỗng cho số lượng, giá trị đơn hàng và các lỗi dữ liệu" dòng thứ 19 backend/src/services/shop/owner-report-order-query.js
+- emptySummary: "Khởi tạo cấu trúc tổng hợp đơn thuê, đơn bán và bộ đếm theo từng trạng thái đơn" dòng thứ 23 backend/src/services/shop/owner-report-order-query.js
+- ownerOrderPipeline: "Xây dựng pipeline tổng hợp số đơn, giá trị đơn hàng và lỗi dữ liệu theo kỳ báo cáo" dòng thứ 29 backend/src/services/shop/owner-report-order-query.js
+- addRow: "Cập nhật bộ đếm trạng thái, số lượng và giá trị đơn hợp lệ từ dòng kết quả truy vấn" dòng thứ 53 backend/src/services/shop/owner-report-order-query.js
+- cellMetric: "Tính chỉ số số đơn hoặc giá trị đơn kèm trạng thái khả dụng và nguyên nhân thiếu dữ liệu" dòng thứ 71 backend/src/services/shop/owner-report-order-query.js
+- combine: "Cộng gộp chỉ số kênh thuê và kênh bán thành tổng chung kèm trạng thái khả dụng" dòng thứ 83 backend/src/services/shop/owner-report-order-query.js
+- presentSummary: "Định dạng dữ liệu tổng hợp đơn hàng thành chỉ số giá trị, số đơn và phân bổ trạng thái" dòng thứ 94 backend/src/services/shop/owner-report-order-query.js
+- reduceOwnerOrderAggregates: "Tổng hợp kết quả truy vấn đơn thuê và bán theo kỳ, chi nhánh và chuỗi thời gian" dòng thứ 111 backend/src/services/shop/owner-report-order-query.js
+- queryOwnerOrders: "Database-side grouping returns bounded summaries, never the individual order rows." dòng thứ 144 backend/src/services/shop/owner-report-order-query.js
+- integer: "Chuyển giá trị số nguyên hoặc BigInt không âm trong giới hạn an toàn về BigInt" dòng thứ 9 backend/src/services/shop/owner-report-presenter.js
+- reason: "Chuẩn hóa mã lý do thiếu dữ liệu về danh sách mã hợp lệ hoặc giá trị mặc định" dòng thứ 15 backend/src/services/shop/owner-report-presenter.js
+- createReportMetric: "Tạo đối tượng chỉ số báo cáo chuẩn hóa giá trị, trạng thái khả dụng và mã lý do lỗi" dòng thứ 21 backend/src/services/shop/owner-report-presenter.js
+- sumIntegerVnd: "Cộng an toàn mảng số tiền VND nguyên bằng BigInt và trả về chỉ số báo cáo chuẩn" dòng thứ 32 backend/src/services/shop/owner-report-presenter.js
+- roundedPercent: "Tính tỷ lệ phần trăm làm tròn hai chữ số thập phân bằng phép toán số nguyên BigInt" dòng thứ 46 backend/src/services/shop/owner-report-presenter.js
+- calculatePercentChange: "Tính phần trăm thay đổi tăng trưởng giữa chỉ số hiện tại và mốc so sánh khả dụng" dòng thứ 59 backend/src/services/shop/owner-report-presenter.js
+- calculateReturningRate: "Tính tỷ lệ phần trăm khách hàng quay lại trên tổng số khách hàng duy nhất" dòng thứ 73 backend/src/services/shop/owner-report-presenter.js
+- amount: "Xác thực và chuyển giá trị số tiền nguyên không âm sang kiểu Number hoặc null" dòng thứ 83 backend/src/services/shop/owner-report-presenter.js
+- percent: "Kiểm tra giá trị phần trăm hữu hạn có tối đa hai chữ số thập phân" dòng thứ 88 backend/src/services/shop/owner-report-presenter.js
+- flag: "Kiểm tra và giữ nguyên giá trị boolean hoặc trả về null nếu sai kiểu" dòng thứ 92 backend/src/services/shop/owner-report-presenter.js
+- text: "Kiểm tra và giữ nguyên chuỗi văn bản hoặc trả về null nếu sai kiểu" dòng thứ 96 backend/src/services/shop/owner-report-presenter.js
+- id: "Kiểm tra chuỗi ObjectId 24 ký tự hex và chuẩn hóa về chữ thường" dòng thứ 100 backend/src/services/shop/owner-report-presenter.js
+- timestamp: "Kiểm tra chuỗi thời gian ISO 8601 hợp lệ hoặc trả về null" dòng thứ 104 backend/src/services/shop/owner-report-presenter.js
+- availability: "Chuẩn hóa trạng thái khả dụng của chỉ số về danh sách hợp lệ hoặc UNAVAILABLE" dòng thứ 108 backend/src/services/shop/owner-report-presenter.js
+- status: "Xác thực trạng thái hoạt động của chi nhánh thuộc ACTIVE hoặc SUSPENDED trong schema nhãn" dòng thứ 117 backend/src/services/shop/owner-report-presenter.js
+- preset: "Xác thực giá trị bộ lọc khoảng thời gian thuộc danh sách preset hợp lệ của báo cáo" dòng thứ 121 backend/src/services/shop/owner-report-presenter.js
+- metricPaths: "Trích xuất đệ quy toàn bộ đường dẫn khóa lồng nhau từ lược đồ cấu trúc chỉ số" dòng thứ 128 backend/src/services/shop/owner-report-presenter.js
+- pick: "Lọc và chuẩn hóa đệ quy dữ liệu đầu vào theo lược đồ trường cho phép" dòng thứ 141 backend/src/services/shop/owner-report-presenter.js
+- metricMap: "Lọc các mục bản đồ có đường dẫn chỉ số hợp lệ và chuẩn hóa theo lược đồ" dòng thứ 153 backend/src/services/shop/owner-report-presenter.js
+- changes: "Lọc và chuẩn hóa bản đồ tỷ lệ phần trăm tăng trưởng theo các đường dẫn chỉ số" dòng thứ 160 backend/src/services/shop/owner-report-presenter.js
+- baselines: "Lọc và chuẩn hóa bản đồ cờ xác định mốc so sánh theo các đường dẫn chỉ số" dòng thứ 164 backend/src/services/shop/owner-report-presenter.js
+- metadata: "Lọc và chuẩn hóa siêu dữ liệu trạng thái khả dụng và mã lý do theo đường dẫn chỉ số" dòng thứ 168 backend/src/services/shop/owner-report-presenter.js
+- normalizeMetricAvailability: "Đồng bộ trạng thái khả dụng và mã lý do khi chỉ số bị thiếu hoặc không hợp lệ" dòng thứ 187 backend/src/services/shop/owner-report-presenter.js
+- presentOwnerPerformanceReport: "Only canonical scope and clock from the service may provide headers; caller payload cannot override them. Missing metrics stay missing/null, never zero." dòng thứ 221 backend/src/services/shop/owner-report-presenter.js
+- safe: "Kiểm tra số lượng hoặc giá trị sản phẩm là số nguyên an toàn không âm" dòng thứ 12 backend/src/services/shop/owner-report-product-query.js
+- id: "Xác thực mã ObjectId 24 ký tự hex của sản phẩm và chuyển về chữ thường" dòng thứ 16 backend/src/services/shop/owner-report-product-query.js
+- failure: "Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo sản phẩm không khả dụng" dòng thứ 20 backend/src/services/shop/owner-report-product-query.js
+- validNumber: "Tạo biểu thức MongoDB kiểm tra trường số lượng hoặc thành tiền là số nguyên hợp lệ" dòng thứ 26 backend/src/services/shop/owner-report-product-query.js
+- variantLookup: "Tạo bước lookup qua biến thể sản phẩm để lấy mã và tên sản phẩm gốc" dòng thứ 35 backend/src/services/shop/owner-report-product-query.js
+- ownerProductPipeline: "Xây dựng pipeline tổng hợp sản lượng, doanh số và số đơn theo từng sản phẩm và kênh" dòng thứ 48 backend/src/services/shop/owner-report-product-query.js
+- collect: "Gom số liệu bán hoặc thuê theo từng sản phẩm và phát hiện thiếu liên kết hoặc sai tiền" dòng thứ 69 backend/src/services/shop/owner-report-product-query.js
+- ranking: "Xếp hạng năm sản phẩm dẫn đầu theo giá trị đơn hàng kèm trạng thái khả dụng" dòng thứ 91 backend/src/services/shop/owner-report-product-query.js
+- slowMoving: "Lọc danh sách sản phẩm còn tồn khả dụng nhưng không phát sinh đơn trong kỳ báo cáo" dòng thứ 110 backend/src/services/shop/owner-report-product-query.js
+- reduceOwnerProducts: "Tổng hợp top sản phẩm thuê, bán chạy và sản phẩm chậm luân chuyển kèm trạng thái dữ liệu" dòng thứ 131 backend/src/services/shop/owner-report-product-query.js
+- queryOwnerProducts: "Truy vấn số liệu sản phẩm từ đơn thuê và đơn bán để tính bảng xếp hạng hiệu suất" dòng thứ 142 backend/src/services/shop/owner-report-product-query.js
+- idOf: "Kiểm tra ObjectId hợp lệ và chuẩn hóa về chuỗi chữ thường hoặc null" dòng thứ 10 backend/src/services/shop/owner-report-scope-query.js
+- roleOf: "Chuẩn hóa chuỗi vai trò người dùng về dạng chữ thường bỏ khoảng trắng và dấu gạch" dòng thứ 14 backend/src/services/shop/owner-report-scope-query.js
+- scopeError: "Tạo đối tượng lỗi kèm mã HTTP và mã lỗi khi xác định phạm vi báo cáo" dòng thứ 19 backend/src/services/shop/owner-report-scope-query.js
+- requireOwnerIdentity: "Xác thực người dùng đã đăng nhập với vai trò chủ shop và trả về mã định danh" dòng thứ 27 backend/src/services/shop/owner-report-scope-query.js
+- readChainShops: "Truy vấn toàn bộ cửa hàng chưa xóa đang hoạt động hoặc tạm ngưng trong chuỗi" dòng thứ 44 backend/src/services/shop/owner-report-scope-query.js
+- readChainLocations: "Truy vấn các vị trí kho và cửa hàng thuộc danh sách chi nhánh hợp lệ trong chuỗi" dòng thứ 67 backend/src/services/shop/owner-report-scope-query.js
+- resolveOwnerReportScope: "Resolve the scope for a trusted authenticated user; dependencies are internal, never forwarded from transport input. Maps/IDs are internal query context; the report presenter must allowlist the public response separately." dòng thứ 93 backend/src/services/shop/owner-report-scope-query.js
+- iso: "Chuyển đổi dấu thời gian mili-giây sang chuỗi định dạng ISO UTC" dòng thứ 9 backend/src/services/shop/owner-report-time-window.js
+- local: "Dịch dấu thời gian UTC sang đối tượng Date theo múi giờ Việt Nam UTC+7" dòng thứ 13 backend/src/services/shop/owner-report-time-window.js
+- invalid: "Tạo lỗi HTTP 400 khi tham số bộ lọc thời gian báo cáo không hợp lệ" dòng thứ 17 backend/src/services/shop/owner-report-time-window.js
+- calendarStamp: "Tính dấu thời gian UTC ứng với 0 giờ theo lịch Việt Nam của ngày chỉ định" dòng thứ 23 backend/src/services/shop/owner-report-time-window.js
+- addMonths: "Cộng thêm số tháng theo lịch Việt Nam và giới hạn ngày không vượt cuối tháng" dòng thứ 33 backend/src/services/shop/owner-report-time-window.js
+- parseLocalReportDate: "Kiểm tra định dạng YYYY-MM-DD và chuyển ngày báo cáo sang dấu thời gian đầu ngày UTC+7" dòng thứ 45 backend/src/services/shop/owner-report-time-window.js
+- presetRange: "Tính khoảng thời gian kỳ hiện tại và kỳ đối chiếu theo bộ lọc preset cài sẵn" dòng thứ 56 backend/src/services/shop/owner-report-time-window.js
+- customRange: "Kiểm tra bộ lọc ngày tùy chọn và tính khoảng thời gian đối chiếu tương ứng" dòng thứ 78 backend/src/services/shop/owner-report-time-window.js
+- resolutionFor: "Xác định đơn vị chia trục thời gian theo giờ, ngày, tuần hoặc tháng cho biểu đồ" dòng thứ 92 backend/src/services/shop/owner-report-time-window.js
+- resolveOwnerReportTimeWindow: "Calendar arithmetic uses the approved Vietnamese +07 report clock, never host-local Date getters; returned timestamps are UTC query boundaries." dòng thứ 104 backend/src/services/shop/owner-report-time-window.js
+- floorBucket: "Làm tròn xuống dấu thời gian về mốc đầu của khung giờ, ngày, tuần hoặc tháng" dòng thứ 126 backend/src/services/shop/owner-report-time-window.js
+- bucketLabel: "Định dạng nhãn hiển thị tiếng Việt cho mốc thời gian trên chuỗi biểu đồ báo cáo" dòng thứ 138 backend/src/services/shop/owner-report-time-window.js
+- buildOwnerReportBuckets: "Empty buckets are temporal only, without fabricated metric zeroes or snapshots." dòng thứ 149 backend/src/services/shop/owner-report-time-window.js
+- isLiveMongoConnection: "Kiểm tra kết nối Mongoose hiện tại đang ở trạng thái sẵn sàng hoạt động" dòng thứ 23 backend/src/services/shop/shopBranchService.js
+- isOverriddenMethod: "Kiểm tra phương thức trên đối tượng có bị ghi đè hay mock so với bản gốc" dòng thứ 28 backend/src/services/shop/shopBranchService.js
+- canUseBranchTransaction: "Kiểm tra môi trường hiện tại có hỗ trợ mở transaction Mongoose cho thao tác chi nhánh" dòng thứ 34 backend/src/services/shop/shopBranchService.js
+- canRunLocationOp: "Kiểm tra khả năng thực thi thao tác dữ liệu trên model InventoryLocation" dòng thứ 41 backend/src/services/shop/shopBranchService.js
+- runInBranchTransaction: "Thực thi hàm xử lý chi nhánh trong transaction MongoDB hoặc chạy trực tiếp khi không hỗ trợ" dòng thứ 49 backend/src/services/shop/shopBranchService.js
+- syncBranchStoreLocations: "Cập nhật đồng bộ thông tin các vị trí kho cửa hàng thuộc chi nhánh" dòng thứ 68 backend/src/services/shop/shopBranchService.js
+- saveShopAndSyncLocations: "Lưu chi nhánh và đồng bộ vị trí kho trong transaction, xóa cache khi đổi trạng thái" dòng thứ 81 backend/src/services/shop/shopBranchService.js
+- cleanUserRole: "Chuẩn hóa chuỗi role của user (chữ thường, bỏ khoảng trắng / '_' / '-') để so sánh phân quyền đồng nhất." dòng thứ 93 backend/src/services/shop/shopBranchService.js
+- isShopOwner: "Kiểm tra tài khoản hiện tại có phải Shop Owner thực sự sở hữu chi nhánh (nếu chi nhánh đã có ownerId) hay không." dòng thứ 95 backend/src/services/shop/shopBranchService.js
+- resolveEligibleBranchManager: "Kiểm tra tài khoản quản lý chi nhánh hợp lệ, đang hoạt động và chưa gán nơi khác" dòng thứ 103 backend/src/services/shop/shopBranchService.js
+- checkDuplicateBranchName: "[UC-13] Kiểm tra trùng lặp tên chi nhánh trên toàn hệ thống (so khớp chính xác không phân biệt hoa/thường, bỏ qua chi nhánh đã xóa mềm). - Được gọi từ: createNewBranch và updateBranchInfo (khi đổi tên). - Bước tiếp theo: Thoát regex an toàn và truy vấn Shop.findOne(); ném lỗi HTTP 400 nếu trùng với chi nhánh khác excludeShopId." dòng thứ 123 backend/src/services/shop/shopBranchService.js
+- checkManagerAssignment1to1: "[UC-13] Kiểm tra ràng buộc 1:1 giữa Quản lý và Chi nhánh (mỗi chi nhánh chỉ 1 quản lý, mỗi quản lý chỉ phụ trách tối đa 1 chi nhánh). - Được gọi từ: createNewBranch và updateBranchInfo (khi Owner bổ nhiệm hoặc đổi managerId). - Bước tiếp theo: Truy vấn Shop chưa xóa mềm có cùng managerId (loại trừ excludeShopId); ném lỗi 400 nếu quản lý đã phụ trách cơ sở khác." dòng thứ 152 backend/src/services/shop/shopBranchService.js
+- listShopApplications: "[UC-13 / UC-43] Lấy danh sách hồ sơ chi nhánh có phân trang, bộ lọc (status, ownerId, city) và tìm kiếm đa năng. - Được gọi từ: shopController.getShopApplications (GET /api/shops). - Chức năng: Lọc bỏ bản ghi isDeleted; parse danh sách status; chuẩn hóa tiền tố Tỉnh/TP khi lọc city; tìm theo tên/SĐT/địa chỉ Shop hoặc theo FullName/Email của chủ sở hữu (ownerId) và phân trang safePage/safeLimit. - Bước tiếp theo: Truy vấn MongoDB kết hợp populate ownerId, managerId và trả { data, total, page, totalPages }." dòng thứ 183 backend/src/services/shop/shopBranchService.js
+- getShopStatistics: "[UC-13] Thống kê tổng hợp số lượng chi nhánh theo trạng thái hoạt động (ACTIVE, SUSPENDED, PENDING, REJECTED). - Được gọi từ: shopController.getShopStats (GET /api/shops/stats). - Chức năng: Chạy MongoDB Aggregation $facet gồm statusCounts (nhóm theo status), total và newToday (hồ sơ PENDING tạo hôm nay). - Bước tiếp theo: Chuẩn hóa map countsMap và tính tỷ lệ duyệt (approvalRate) trả về controller." dòng thứ 379 backend/src/services/shop/shopBranchService.js
+- getShopDetails: "[UC-13] Lấy thông tin chi tiết một chi nhánh theo ID (bỏ qua chi nhánh đã xóa mềm). - Được gọi từ: shopController.getShopById (GET /api/shops/:id). - Bước tiếp theo: Kiểm tra ObjectId -> truy vấn Shop kèm populate ownerId, managerId; ném 404 nếu không tồn tại." dòng thứ 437 backend/src/services/shop/shopBranchService.js
+- toggleShopSuspension: "[UC-13] Chuyển đổi trạng thái hoạt động của chi nhánh giữa Đang hoạt động (ACTIVE) và Tạm ngưng (SUSPENDED). - Được gọi từ: shopController.toggleSuspendShop (PUT /api/shops/:id/toggle-suspend). - Chức năng: Kiểm tra quyền (Chủ shop, Admin hoặc Operation Staff) và kiểm tra shop đang ở trạng thái ACTIVE/SUSPENDED trước khi đảo trạng thái. - Bước tiếp theo: Lưu trạng thái mới vào MongoDB và trả về { shopId, status, message } cho controller." dòng thứ 461 backend/src/services/shop/shopBranchService.js
+- resolveMyShopProfile: "[UC-13] Tìm gian hàng gắn với người dùng hiện tại hoặc gian hàng mặc định của hệ thống theo 5 tầng ưu tiên. - Được gọi từ: shopController.getMyShop (GET /api/shops/my-shop). - Bước tiếp theo: Populate ownerId, managerId và trả về document Shop đầu tiên tìm thấy (ném 404 nếu toàn hệ thống chưa có)." dòng thứ 499 backend/src/services/shop/shopBranchService.js
+- resolveAssignedBranchForUser: "[UC-12] Lấy chi nhánh được phân công cho tài khoản đã xác thực (được gọi từ shopController.getAssignedBranch). - Chức năng: 1) Tìm Shop theo managerId = userId (ưu tiên theo branchId nếu hợp lệ). 2) Nếu chưa có và user là Shop Owner / Admin thì fallback lấy chi nhánh thuộc quyền sở hữu/quản trị. 3) Truy vấn thêm danh sách toàn bộ chi nhánh user được gán (assignedBranches) để phục vụ chuyển đổi trên Header. - Bước tiếp theo: Trả về { shop, assignedBranches, hasAssignment } cho getAssignedBranch gửi về FE." dòng thứ 573 backend/src/services/shop/shopBranchService.js
+- populateShop: "Nạp thông tin chủ sở hữu và quản lý cho truy vấn chi nhánh dạng lean" dòng thứ 581 backend/src/services/shop/shopBranchService.js
+- findManagedShop: "Tìm chi nhánh chưa bị xóa do người dùng hiện tại quản lý theo bộ lọc" dòng thứ 592 backend/src/services/shop/shopBranchService.js
+- findOwnedActiveShop: "Tìm chi nhánh đang hoạt động thuộc sở hữu của người dùng theo bộ lọc" dòng thứ 617 backend/src/services/shop/shopBranchService.js
+- applyShopGhnLocationFields: "[UC-12 / UC-13] Đồng bộ các trường mã địa giới hành chính GHN (provinceId, districtId, wardCode, isNewAddress) vào document Shop. - Được gọi từ: updateBranchAddress, updateBranchInfo và createNewBranch. - Chức năng: Kiểm tra đồng bộ cặp provinceId + wardCode (phân biệt mã GHN v3 2 cấp >= 1_000_000 với v2 3 cấp); nếu địa chỉ thay đổi mà không gửi kèm mã GHN thì xóa trắng các mã GHN cũ để tránh lệch khi tính cước/tạo vận đơn." dòng thứ 656 backend/src/services/shop/shopBranchService.js
+- updateBranchAddress: "[UC-12] Cập nhật riêng địa chỉ hành chính, tọa độ GPS và mã GHN của chi nhánh (được gọi từ shopController.updateShopAddress). - Chức năng: Kiểm tra Shop tồn tại & quyền sở hữu/quản lý (Owner, managerId của shop hoặc Admin) -> gán address, city, ward, latitude, longitude -> đồng bộ mã GHN qua applyShopGhnLocationFields() -> lưu DB. - Bước tiếp theo: Populate thông tin ownerId và trả document shop mới cho controller." dòng thứ 709 backend/src/services/shop/shopBranchService.js
+- updateBranchInfo: "[UC-12 / UC-13] Cập nhật hồ sơ thông tin chi nhánh và quản lý bổ nhiệm (được gọi từ shopController.updateShopInfo). - Chức năng: 1) Kiểm tra tồn tại Shop và quyền cập nhật (Owner, Branch Manager đang phụ trách shop, hoặc Admin). 2) Chặn Branch Manager gửi managerId (403 - chỉ Owner/Admin được đổi quản lý). 3) Check trùng tên qua checkDuplicateBranchName(), cập nhật các trường hồ sơ, gọi applyShopGhnLocationFields() nếu đổi địa chỉ/mã GHN, kiểm tra trạng thái (không đổi khi PENDING/REJECTED) và kiểm tra ràng buộc 1:1 qua checkManagerAssignment1to1() nếu Owner đổi managerId. - Bước tiếp theo: Lưu shop vào MongoDB, populate ownerId & managerId rồi trả về cho controller." dòng thứ 765 backend/src/services/shop/shopBranchService.js
+- assignBranchManager: "[UC-13] Bổ nhiệm hoặc thay đổi Quản lý chi nhánh cho một chi nhánh thuộc sở hữu của Shop Owner. - Chỉ Shop Owner sở hữu chi nhánh mới được phép bổ nhiệm; chặn Admin và giữ nguyên tắc 1 quản lý / 1 chi nhánh." dòng thứ 855 backend/src/services/shop/shopBranchService.js
+- createNewBranch: "[UC-13] Khởi tạo một chi nhánh mới trong mạng lưới chuỗi cửa hàng và tự động tạo kho cửa hàng liên kết (type: 'store') trong cùng transaction. - Được gọi từ: shopController.createBranch (POST /api/shops) sau khi validateCreateBranchInput()." dòng thứ 884 backend/src/services/shop/shopBranchService.js
+- removeBranch: "[UC-13] Xóa mềm chi nhánh đã bị khóa theo chính sách phân quyền và ngừng kích hoạt kho cửa hàng liên kết." dòng thứ 952 backend/src/services/shop/shopBranchService.js
+- listEligibleBranchManagers: "[UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đủ điều kiện bổ nhiệm kèm đếm số chi nhánh đang phụ trách. - Được gọi từ: shopController.getBranchManagers (GET /api/shops/managers). - Chức năng: Lọc User đang ACTIVE có vai trò Branch Manager -> chạy Aggregation Pipeline đếm số chi nhánh chưa xóa mềm theo managerId -> chỉ giữ những tài khoản chưa phụ trách chi nhánh nào (ràng buộc 1:1) để trả về dropdown bổ nhiệm ở FE." dòng thứ 991 backend/src/services/shop/shopBranchService.js
+- processAndUploadShopMedia: "[UC-12 / UC-13] Xử lý tối ưu hóa và lưu trữ ảnh Logo/Banner chi nhánh (được gọi từ shopController.uploadShopImage). - Route đầu vào: POST /api/shops/upload-image 1. Kiểm tra file buffer tồn tại và dung lượng tối đa 10MB. 2. Nén và định cỡ bằng Sharp (WebP chất lượng 85%): - Logo chi nhánh (avatar): 512x512 pixels (fit cover). - Ảnh bìa cửa hàng (banner): 1920x1080 pixels (fit inside). 3. Tải lên dịch vụ lưu trữ đám mây Cloudinary (uploadToCloudinary). 4. Tự động dự phòng lưu cục bộ (/uploads/shops/...) nếu Cloudinary lỗi/mất mạng. - Bước tiếp theo: Trả về { success, url, public_id, message } cho controller trả về FE." dòng thứ 24 backend/src/services/shop/shopMediaService.js
+- saveTransactionalNotifications: "Persist with the business transaction; emit only after its commit." dòng thứ 8 backend/src/services/system/notificationService.js
+- emitCommittedNotifications: "Phát thông báo mới qua Socket.IO tới phòng riêng của từng người nhận" dòng thứ 23 backend/src/services/system/notificationService.js
+- isOrderNotification: "Kiểm tra xem thông báo có liên quan đến Đơn hàng / Đơn thuê / Đổi trả không" dòng thứ 34 backend/src/services/system/notificationService.js
+- createNotification: "Gửi thông báo tới 1 người dùng cụ thể" dòng thứ 79 backend/src/services/system/notificationService.js
+- getRoleRegexList: "Chuyển đổi danh sách role thành danh sách RegExp hỗ trợ đầy đủ các biến thể role (VD: branch_manager vs branchmanager, shopOwner vs owner, etc.)" dòng thứ 130 backend/src/services/system/notificationService.js
+- resolveLinkForUser: "Điều hướng link phù hợp cho từng role để tránh lỗi phân quyền 403" dòng thứ 162 backend/src/services/system/notificationService.js
+- notifyRoles: "Gửi thông báo tới một nhóm vai trò (VD: tất cả Admin, Shop Owner hoặc Branch Manager)" dòng thứ 208 backend/src/services/system/notificationService.js
+- getUserNotifications: "Lấy danh sách thông báo phân trang của người dùng" dòng thứ 266 backend/src/services/system/notificationService.js
+- getUnreadCount: "Đếm số lượng thông báo chưa đọc" dòng thứ 309 backend/src/services/system/notificationService.js
+- markAsRead: "Đánh dấu 1 thông báo là đã đọc" dòng thứ 326 backend/src/services/system/notificationService.js
+- markAllAsRead: "Đánh dấu tất cả thông báo của người dùng là đã đọc" dòng thứ 346 backend/src/services/system/notificationService.js
+- deleteNotification: "Xóa 1 thông báo" dòng thứ 363 backend/src/services/system/notificationService.js
+- createServiceError: "Tạo đối tượng lỗi kèm mã trạng thái HTTP và thuộc tính bổ sung cho service" dòng thứ 12 backend/src/services/system/userService.js
+- cleanRoleStr: "Chuẩn hóa chuỗi vai trò về chữ thường và xóa khoảng trắng, gạch dưới, gạch nối" dòng thứ 22 backend/src/services/system/userService.js
+- normalizeStaffRole: "Chuyển đổi chuỗi vai trò đầu vào sang tên vai trò chuẩn của nhân viên" dòng thứ 29 backend/src/services/system/userService.js
+- buildLockEmailText: "Mẫu email thông báo khóa tài khoản dạng văn bản thuần (plain text)" dòng thứ 40 backend/src/services/system/userService.js
+- buildNewStaffEmailText: "Mẫu email gửi thông tin tài khoản và mật khẩu khởi tạo cho nhân viên mới" dòng thứ 72 backend/src/services/system/userService.js
+- buildResetPasswordEmailText: "Mẫu email thông báo đặt lại mật khẩu cho người dùng và yêu cầu đổi mật khẩu" dòng thứ 114 backend/src/services/system/userService.js
+- listUsers: "Lấy danh sách người dùng có lọc vai trò, trạng thái, từ khóa, phân trang và chi nhánh" dòng thứ 153 backend/src/services/system/userService.js
+- findUserDetailById: "Lấy chi tiết người dùng theo ID kèm thông tin chi nhánh nếu là quản lý" dòng thứ 275 backend/src/services/system/userService.js
+- toggleUserLockStatus: "Khóa hoặc mở khóa tài khoản người dùng, ghi lịch sử và gửi email thông báo khi khóa" dòng thứ 308 backend/src/services/system/userService.js
+- fetchUserStats: "Thống kê số lượng tài khoản theo từng vai trò và trạng thái hoạt động hoặc khóa" dòng thứ 412 backend/src/services/system/userService.js
+- createStaffUser: "Tạo tài khoản nhân viên hoặc quản lý mới, kiểm tra trùng và gửi email mật khẩu" dòng thứ 430 backend/src/services/system/userService.js
+- updateStaffUser: "Cập nhật thông tin tài khoản nhân viên và gỡ gán chi nhánh nếu đổi vai trò" dòng thứ 546 backend/src/services/system/userService.js
+- resetStaffPassword: "Đặt lại mật khẩu tài khoản nhân viên nội bộ, buộc đổi mật khẩu và gửi email" dòng thứ 694 backend/src/services/system/userService.js
+- getReplicateClient: "Khởi tạo và trả về singleton Replicate client từ biến môi trường REPLICATE_API_TOKEN" dòng thứ 91 backend/src/services/tryOnService.js
+- safeReplicateRun: "Wrapper gọi Replicate có cơ chế tự động chờ và thử lại (Auto-retry & Backoff) khi gặp mã lỗi 429 Too Many Requests (Rate limit / Throttled)." dòng thứ 106 backend/src/services/tryOnService.js
+- extractReplicateOutputUrl: "Trích xuất URL ảnh từ các dạng output khác nhau của Replicate SDK." dòng thứ 150 backend/src/services/tryOnService.js
+- detectGarmentSubType: "Phân biệt chi tiết nhóm trang phục bên trong category 'dresses' để tách riêng Đầm/Váy liền (không ống quần) với Bộ Suit/Jumpsuit (có ống quần)." dòng thứ 171 backend/src/services/tryOnService.js
+- matchDictionary: "Helper khớp từ điển: trả về token đầu tiên (single) hoặc tất cả token khớp (multi)." dòng thứ 216 backend/src/services/tryOnService.js
+- buildProductPromptSource: "Ghép thông tin từ Product (name + material + description + selectedColor) để bộ từ điển 4 trục trích xuất đầy đủ phom dáng, độ dài, cổ/tay và chất liệu." dòng thứ 231 backend/src/services/tryOnService.js
+- enhanceGarmentDescription: "Bộ từ điển 4 trục chuyển đổi mô tả sản phẩm sang prompt tiếng Anh chuẩn thời trang: Trục 1: Loại trang phục | Trục 2: Phom dáng & Độ dài | Trục 3: Cổ/Tay/Chi tiết | Trục 4: Chất liệu, Họa tiết & Màu sắc" dòng thứ 259 backend/src/services/tryOnService.js
+- detectGarmentCategory: "Tự động phân loại danh mục quần áo cho AI IDM-VTON: Hỗ trợ 4 categories: 'dresses', 'upper_body', 'lower_body', 'accessories'" dòng thứ 350 backend/src/services/tryOnService.js
+- isolateGarmentImage: "Tách trang phục ra khỏi ảnh người mẫu cũ bằng AI BiRefNet (High-resolution background/subject matting) Sau đó đưa trang phục lên nền trắng chuẩn (RGB 255, 255, 255) qua Cloudinary để mô hình IDM-VTON nhận diện ve áo, cổ áo và nếp gấp hoàn hảo nhất." dòng thứ 396 backend/src/services/tryOnService.js
+- generateTryOn: "Gọi Replicate AI IDM-VTON để ghép trang phục lên người mẫu/khách hàng" dòng thứ 475 backend/src/services/tryOnService.js
+- sanitizeProviderSecret: "Che giấu chuỗi bí mật của nhà cung cấp khỏi nội dung thông báo lỗi" dòng thứ 684 backend/src/services/tryOnService.js
+- getConfiguredWebcamProviders: "Lấy danh sách các nhà cung cấp thử đồ webcam đã cấu hình API key" dòng thứ 693 backend/src/services/tryOnService.js
+- getWebcamProviderStatus: "Trả về trạng thái cấu hình nhà cung cấp thử đồ webcam và chế độ dự phòng ảnh" dòng thứ 703 backend/src/services/tryOnService.js
+- createDecartToken: "Tạo ephemeral token cho phiên Decart Video Try-On" dòng thứ 723 backend/src/services/tryOnService.js
+- createIkawnSession: "Tạo phiên thử đồ AI thời gian thực qua iKawn Mirror (Backup cho Decart AI)" dòng thứ 784 backend/src/services/tryOnService.js
+- endIkawnSession: "Chủ động kết thúc phiên iKawn Mirror để tránh phát sinh thời lượng chờ" dòng thứ 863 backend/src/services/tryOnService.js
+- createWebcamTryOnSession: "Khởi tạo phiên thử đồ webcam với cơ chế tự động chuyển sang dịch vụ dự phòng (Decart AI -> iKawn Mirror) khi dịch vụ chính lỗi, thiếu key hoặc hết token/credit." dòng thứ 897 backend/src/services/tryOnService.js
+- executePhotoTryOn: "Nghiệp vụ đầy đủ cho Photo Try-On (upload ảnh người dùng, tra cứu sản phẩm chính/phối, chạy AI 1 hoặc 2 bước)" dòng thứ 990 backend/src/services/tryOnService.js
+- config: "Đọc và kiểm tra bộ thông số cấu hình payOS từ biến môi trường theo tiền tố" dòng thứ 14 backend/src/services/walletProvider.js
+- getCollectClient: "Khởi tạo và trả về singleton payOS client cho luồng thu tiền nạp ví" dòng thứ 40 backend/src/services/walletProvider.js
+- getPayoutClient: "Khởi tạo và trả về singleton payOS client cho luồng chi tiền rút ví" dòng thứ 48 backend/src/services/walletProvider.js
+- checkPayoutConfig: "Kiểm tra tính hợp lệ của cấu hình payOS cho chức năng chi tiền rút ví" dòng thứ 56 backend/src/services/walletProvider.js
+- getPayoutProxyUrl: "Lấy URL proxy tĩnh từ biến môi trường để gửi yêu cầu rút tiền tới payOS" dòng thứ 63 backend/src/services/walletProvider.js
+- requestViaProxy: "Gửi HTTPS request tới api-merchant.payos.vn thông qua HTTP/HTTPS CONNECT proxy (như Fixie) để giữ cố định địa chỉ IP gọi ra mà không cần thêm dependency ngoài." dòng thứ 75 backend/src/services/walletProvider.js
+- finishError: "Đóng kết nối proxy, hủy timer và từ chối promise khi yêu cầu qua proxy lỗi" dòng thứ 85 backend/src/services/walletProvider.js
+- payoutRequest: "Gửi yêu cầu tạo hoặc tra cứu lệnh chi payOS kèm chữ ký trực tiếp hoặc qua proxy" dòng thứ 209 backend/src/services/walletProvider.js
+- onTunnelReady: "Đánh dấu yêu cầu đã bắt đầu gửi khi kết nối đường hầm proxy sẵn sàng" dòng thứ 263 backend/src/services/walletProvider.js
+- createPayout: "Gửi yêu cầu tạo lệnh chi payOS chuyển tiền rút ví tới tài khoản ngân hàng" dòng thứ 323 backend/src/services/walletProvider.js
+- findPayout: "Tra cứu thông tin lệnh chi payOS theo payoutId hoặc mã tham chiếu giao dịch" dòng thứ 341 backend/src/services/walletProvider.js
+- providerAmount: "Kiểm tra và chuyển giá trị số tiền từ nhà cung cấp thành số nguyên không âm" dòng thứ 41 backend/src/services/walletService.js
+- expiredQueueFilter: "Tạo bộ lọc truy vấn các giao dịch rút tiền đang chờ gửi đã quá hạn" dòng thứ 59 backend/src/services/walletService.js
+- markTopupReview: "Đánh dấu giao dịch nạp ví chưa hoàn tất sang trạng thái đối soát kèm lỗi" dòng thứ 73 backend/src/services/walletService.js
+- inTransaction: "Thực thi callback trong transaction MongoDB với mức đọc snapshot và ghi majority" dòng thứ 95 backend/src/services/walletService.js
+- ensureWallet: "Tìm hoặc tạo ví mới cho người dùng với số dư mã hóa bằng 0 an toàn" dòng thứ 115 backend/src/services/walletService.js
+- readyWallet: "Lấy ví người dùng và xác minh đã thiết lập mật khẩu cũng như đang hoạt động" dòng thứ 144 backend/src/services/walletService.js
+- readBalances: "Giải mã số dư tổng, số dư khóa và tính số dư khả dụng của ví" dòng thứ 169 backend/src/services/walletService.js
+- transactionDTO: "Chuyển đổi document giao dịch ví sang DTO trả về client có che số tài khoản" dòng thứ 203 backend/src/services/walletService.js
+- changeFunds: "Chỉ gọi bên trong MongoDB transaction." dòng thứ 238 backend/src/services/walletService.js
+- syncTopup: "Đối soát giao dịch nạp ví từ payOS và cộng tiền vào ví trong transaction" dòng thứ 303 backend/src/services/walletService.js
+- finishWithdrawal: "Hoàn tất giao dịch rút ví bằng cách trừ tiền hoặc mở khóa số dư trong transaction" dòng thứ 531 backend/src/services/walletService.js
+- expireQueuedWithdrawals: "Giải phóng số dư khóa cho tối đa 100 giao dịch rút tiền chờ gửi quá hạn" dòng thứ 591 backend/src/services/walletService.js
+- syncWithdrawal: "Gửi lệnh rút tiền đang chờ hoặc đối soát lệnh chi payOS để cập nhật ví" dòng thứ 619 backend/src/services/walletService.js
+- resolveOptionalUserFromToken: "Giải mã JWT token tùy chọn để lấy thông tin người dùng nếu hợp lệ" dòng thứ 10 backend/src/services/wardrobeService.js
+- listWardrobeItems: "Lấy danh sách trang phục trong tủ đồ theo userId hoặc guestId kèm ngày lưu" dòng thứ 21 backend/src/services/wardrobeService.js
+- saveWardrobeItem: "Kiểm tra sản phẩm, chống trùng ảnh thử đồ và lưu trang phục vào tủ đồ" dòng thứ 50 backend/src/services/wardrobeService.js
+- deleteWardrobeItemById: "Xóa một trang phục khỏi tủ đồ theo ID và báo lỗi 404 nếu không thấy" dòng thứ 154 backend/src/services/wardrobeService.js
+- num: "Chuyển giá trị thành số hữu hạn không âm và mặc định về 0 nếu sai" dòng thứ 9 backend/src/services/warehouse/balanceQueryService.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp" dòng thứ 13 backend/src/services/warehouse/balanceQueryService.js
+- availableOf: "Số còn dùng được của một dòng tồn, trừ hàng đang giữ và hàng hỏng" dòng thứ 18 backend/src/services/warehouse/balanceQueryService.js
+- sumAvailable: "Cộng số còn dùng được của nhiều dòng" dòng thứ 22 backend/src/services/warehouse/balanceQueryService.js
+- sumOnHand: "Cộng số đang có trong kho, không tính hàng đang cho thuê" dòng thứ 25 backend/src/services/warehouse/balanceQueryService.js
+- sumByVariantLocation: "Muốn chỉ tính một số địa điểm thì lọc trước khi gọi" dòng thứ 29 backend/src/services/warehouse/balanceQueryService.js
+- stockMismatchError: "Báo lỗi khi số món tìm được không khớp với tồn, có ghi log để dò lại" dòng thứ 51 backend/src/services/warehouse/balanceQueryService.js
+- balanceFilter: "Tạo điều kiện lọc cho InventoryBalance, tham số nào trống thì bỏ qua" dòng thứ 77 backend/src/services/warehouse/balanceQueryService.js
+- getBalances: "Truyền mảng rỗng thì hiểu là không có gì để tìm" dòng thứ 89 backend/src/services/warehouse/balanceQueryService.js
+- getAvailable: "Số còn dùng được của một biến thể tại một nơi" dòng thứ 115 backend/src/services/warehouse/balanceQueryService.js
+- getManagedBranchLocation: "Xác thực quyền quản lý chi nhánh và lấy chi nhánh cùng kho cửa hàng duy nhất" dòng thứ 15 backend/src/services/warehouse/branchInventoryReportService.js
+- getBranchInventoryReport: "Báo cáo tồn theo biến thể của chi nhánh" dòng thứ 40 backend/src/services/warehouse/branchInventoryReportService.js
+- getBranchInventoryItemDetails: "Xem từng món của một mặt hàng tại chi nhánh" dòng thứ 51 backend/src/services/warehouse/branchInventoryReportService.js
+- getBranchAvailability: "Tối đa 200 biến thể, không có tồn thì trả 0" dòng thứ 58 backend/src/services/warehouse/branchInventoryReportService.js
+- isObjectId: "Kiểm tra giá trị đầu vào có khớp định dạng chuỗi MongoDB ObjectId hợp lệ hay không" dòng thứ 12 backend/src/services/warehouse/branchReturnRules.js
+- idOf: "Trích xuất chuỗi ID chuẩn hóa từ đối tượng có _id hoặc giá trị ID gốc" dòng thứ 16 backend/src/services/warehouse/branchReturnRules.js
+- parseReturnLines: "Đọc danh sách hàng gửi lên, không cho trùng biến thể hay trùng món" dòng thứ 19 backend/src/services/warehouse/branchReturnRules.js
+- invalidReturnItems: "Tìm các món không trả được, ví dụ khác kho, sai trạng thái hoặc đang nằm ở phiếu khác" dòng thứ 49 backend/src/services/warehouse/branchReturnRules.js
+- assertReturnItems: "Có món không trả được thì báo lỗi kèm mã món" dòng thứ 66 backend/src/services/warehouse/branchReturnRules.js
+- splitReturnItemIds: "Tách món đang giữ và món cần xử lý của một dòng" dòng thứ 74 backend/src/services/warehouse/branchReturnRules.js
+- dispatchChangeOf: "Món thay đổi thế nào khi chi nhánh gửi hàng đi" dòng thứ 84 backend/src/services/warehouse/branchReturnRules.js
+- parseNeedsServiceReason: "Lý do báo món cần xử lý, bắt buộc nhập" dòng thứ 91 backend/src/services/warehouse/branchReturnRules.js
+- isRecord: "Kiểm tra giá trị có phải đối tượng thuần khác null và không phải mảng" dòng thứ 54 backend/src/services/warehouse/branchReturnService.js
+- integer: "Kiểm tra giá trị là số nguyên đạt ngưỡng tối thiểu và báo lỗi nếu sai" dòng thứ 58 backend/src/services/warehouse/branchReturnService.js
+- appendNote: "Nối thêm một dòng ghi chú kèm nhãn vào cuối ghi chú hiện tại" dòng thứ 68 backend/src/services/warehouse/branchReturnService.js
+- findDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 86 backend/src/services/warehouse/branchReturnService.js
+- branchLocationFor: "Quyền và đọc phiếu" dòng thứ 101 backend/src/services/warehouse/branchReturnService.js
+- assertBranchAccess: "Kiểm tra quyền xem phiếu trả hàng cho kho tổng, nhân viên hoặc quản lý chi nhánh" dòng thứ 118 backend/src/services/warehouse/branchReturnService.js
+- assertAssignedStaff: "Xác minh nhân viên kho chỉ thao tác trên phiếu trả hàng được phân công cho mình" dòng thứ 136 backend/src/services/warehouse/branchReturnService.js
+- getBranchReturn: "Xem chi tiết phiếu trả hàng" dòng thứ 143 backend/src/services/warehouse/branchReturnService.js
+- loadReturnInStatus: "Lấy phiếu đang ở đúng bước cần xử lý, không đúng thì báo lỗi" dòng thứ 152 backend/src/services/warehouse/branchReturnService.js
+- scopeFilterFor: "Danh sách" dòng thứ 160 backend/src/services/warehouse/branchReturnService.js
+- listBranchReturns: "Danh sách phiếu trả hàng, có gửi page hoặc limit thì mới phân trang" dòng thứ 171 backend/src/services/warehouse/branchReturnService.js
+- decorate: "Nạp các trường tham chiếu liên quan cho truy vấn danh sách phiếu trả hàng chi nhánh" dòng thứ 187 backend/src/services/warehouse/branchReturnService.js
+- listBranchReturnStaff: "Danh sách nhân viên kho để giao việc" dòng thứ 199 backend/src/services/warehouse/branchReturnService.js
+- assertVariantsActive: "Tạo phiếu" dòng thứ 209 backend/src/services/warehouse/branchReturnService.js
+- inactive: "Kiểm tra biến thể thiếu sản phẩm cha, ngừng kinh doanh hoặc đã bị xóa" dòng thứ 213 backend/src/services/warehouse/branchReturnService.js
+- busyReturnItemIds: "Các món đang nằm trong phiếu trả khác chưa gửi" dòng thứ 221 backend/src/services/warehouse/branchReturnService.js
+- holdReturnLine: "Phải kiểm tra tồn vì có thể một phần hàng đã dành cho đơn của khách" dòng thứ 237 backend/src/services/warehouse/branchReturnService.js
+- createBranchReturn: "Quản lý chi nhánh tạo phiếu trả, món được giữ luôn" dòng thứ 259 backend/src/services/warehouse/branchReturnService.js
+- findWaitingItems: "Các món vẫn đang chờ gửi đúng như lúc tạo phiếu" dòng thứ 311 backend/src/services/warehouse/branchReturnService.js
+- releaseReturnItems: "Nhả món khi phiếu bị từ chối hoặc hủy, món cần xử lý thì để nguyên" dòng thứ 324 backend/src/services/warehouse/branchReturnService.js
+- rejectReturn: "Duyệt phiếu" dòng thứ 340 backend/src/services/warehouse/branchReturnService.js
+- loadReturnStaffOrThrow: "Tìm nhân viên kho tổng đang hoạt động theo ID và báo lỗi nếu không hợp lệ" dòng thứ 352 backend/src/services/warehouse/branchReturnService.js
+- approveReturnLines: "Duyệt hết các món trong phiếu, món nào đã thay đổi thì không cho duyệt" dòng thứ 361 backend/src/services/warehouse/branchReturnService.js
+- decideBranchReturn: "Quản lý kho duyệt hoặc từ chối cả phiếu, không duyệt từng phần" dòng thứ 381 backend/src/services/warehouse/branchReturnService.js
+- transferOutMovement: "Gửi hàng / hủy" dòng thứ 415 backend/src/services/warehouse/branchReturnService.js
+- dispatchReturnItems: "Chuyển món sang đang vận chuyển và trừ tồn chi nhánh" dòng thứ 426 backend/src/services/warehouse/branchReturnService.js
+- dispatchBranchReturn: "Chi nhánh xác nhận đã gửi hàng về kho tổng" dòng thứ 441 backend/src/services/warehouse/branchReturnService.js
+- assertCanCancelReturn: "Quản lý kho hủy được mọi phiếu, quản lý chi nhánh chỉ hủy phiếu của mình" dòng thứ 479 backend/src/services/warehouse/branchReturnService.js
+- cancelBranchReturn: "Hủy phiếu khi chưa gửi hàng và nhả lại các món đang giữ" dòng thứ 491 backend/src/services/warehouse/branchReturnService.js
+- assertManagesItem: "Món phải thuộc chi nhánh mà người này quản lý" dòng thứ 526 backend/src/services/warehouse/branchReturnService.js
+- markItemNeedsService: "Lý do lưu vào lịch sử của món" dòng thứ 539 backend/src/services/warehouse/branchReturnService.js
+- readLinesByDetail: "Ghép dữ liệu gửi lên với từng dòng của phiếu" dòng thứ 583 backend/src/services/warehouse/branchReturnService.js
+- readReceivedItemIds: "Kiểm tra danh sách món nhận và món hỏng" dòng thứ 596 backend/src/services/warehouse/branchReturnService.js
+- recordReceiptLine: "Kiểm tra số lượng nhận, hàng hỏng và lưu danh sách món nhận cho dòng phiếu trả" dòng thứ 620 backend/src/services/warehouse/branchReturnService.js
+- submitBranchReturnReceipt: "Nhân viên kho ghi số nhận thực tế, lúc này chưa cộng tồn" dòng thứ 636 backend/src/services/warehouse/branchReturnService.js
+- resetReceiptResult: "Xóa kết quả đã ghi để nhân viên kiểm lại" dòng thứ 677 backend/src/services/warehouse/branchReturnService.js
+- decideBranchReturnReceipt: "Quản lý kho duyệt kết quả kiểm nhận hoặc yêu cầu kiểm lại" dòng thứ 693 backend/src/services/warehouse/branchReturnService.js
+- checkPutawayAllocation: "Kiểm tra kệ và các món được xếp vào kệ đó" dòng thứ 724 backend/src/services/warehouse/branchReturnService.js
+- planPutawayLine: "Kiểm tra cách xếp của một dòng và tính số hàng thêm vào từng kệ" dòng thứ 744 backend/src/services/warehouse/branchReturnService.js
+- assertPutawayCapacity: "Kệ và các cấp cha còn đủ chỗ cho hàng trả về" dòng thứ 771 backend/src/services/warehouse/branchReturnService.js
+- transferInMovement: "Tạo dữ liệu biến động nhập chuyển kho cho dòng phiếu trả hàng về kho tổng" dòng thứ 784 backend/src/services/warehouse/branchReturnService.js
+- putawayReturnItems: "Đưa món vào kho tổng, món tốt lên kệ còn món hỏng thì không có kệ" dòng thứ 795 backend/src/services/warehouse/branchReturnService.js
+- putawayBranchReturn: "Dòng nào thiếu hàng thì mở phiếu chênh lệch" dòng thứ 826 backend/src/services/warehouse/branchReturnService.js
+- assertCentralWarehouse: "Không phải kho tổng thì báo lỗi" dòng thứ 6 backend/src/services/warehouse/centralWarehouseService.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng chứa trường _id hoặc giá trị ID trực tiếp" dòng thứ 32 backend/src/services/warehouse/consolidationDispatchService.js
+- assertDispatcher: "Chỉ quản lý kho hoặc admin được điều phối" dòng thứ 35 backend/src/services/warehouse/consolidationDispatchService.js
+- readSource: "Đọc loại nguồn và id từ đường dẫn, groups giới hạn loại nào được dùng thao tác này" dòng thứ 42 backend/src/services/warehouse/consolidationDispatchService.js
+- availableFor: "Khả dụng mỗi nơi cho các mẫu còn thiếu, cộng lại phần nguồn này đang giữ ở nơi đó" dòng thứ 50 backend/src/services/warehouse/consolidationDispatchService.js
+- availableOf: "Tính tồn khả dụng của biến thể tại kho bằng tồn trống cộng phần đang giữ" dòng thứ 60 backend/src/services/warehouse/consolidationDispatchService.js
+- variantInfo: "Mã SKU và tên sản phẩm của các mẫu" dòng thứ 66 backend/src/services/warehouse/consolidationDispatchService.js
+- decisionReasons: "Lấy lý do theo từng đơn trên trang, rồi theo từng cặp nguồn và biến thể trong ma trận." dòng thứ 76 backend/src/services/warehouse/consolidationDispatchService.js
+- rentalReasonsByOrder: "Lấy map lý do điều phối lại theo từng đơn thuê cần gom hàng bổ sung" dòng thứ 107 backend/src/services/warehouse/consolidationDispatchService.js
+- rentalRedispatchReasons: "Lấy map lý do điều phối lại cho một đơn thuê cụ thể" dòng thứ 119 backend/src/services/warehouse/consolidationDispatchService.js
+- assertRentalDispatcher: "Kiểm tra chỉ quản lý kho được phép điều phối đơn thuê theo luồng fulfillment" dòng thứ 125 backend/src/services/warehouse/consolidationDispatchService.js
+- reserveMissingLocal: "Chỉ giữ bổ sung ở chi nhánh nhận cho đơn giữ ngay, trừ phần còn trên đường." dòng thứ 132 backend/src/services/warehouse/consolidationDispatchService.js
+- rentalDispatchStock: "Tổng hợp tồn khả dụng tại các kho nguồn ngoài kho giao cho đơn thuê" dòng thứ 143 backend/src/services/warehouse/consolidationDispatchService.js
+- availableOf: "Tra cứu tồn khả dụng của biến thể tại một vị trí trong bảng tồn điều phối" dòng thứ 158 backend/src/services/warehouse/consolidationDispatchService.js
+- byPlace: "Kho tổng đứng đầu, chi nhánh sắp theo tên" dòng thứ 163 backend/src/services/warehouse/consolidationDispatchService.js
+- byQueueOrder: "Đơn khách luôn ở trên, trong mỗi loại thì chờ lâu nhất lên đầu" dòng thứ 169 backend/src/services/warehouse/consolidationDispatchService.js
+- receiptReminders: "Gồm yêu cầu bổ sung của chi nhánh và phiếu NCC của đơn khách, kind lọc theo tab" dòng thứ 176 backend/src/services/warehouse/consolidationDispatchService.js
+- getDispatchQueue: "Danh sách chờ điều phối, kind là all, order (đơn khách) hoặc replenishment (bổ sung chi nhánh)" dòng thứ 202 backend/src/services/warehouse/consolidationDispatchService.js
+- getDispatchMatrix: "Ô có gợi ý, số còn và lý do từ chối gần nhất" dòng thứ 244 backend/src/services/warehouse/consolidationDispatchService.js
+- checkAllocations: "Dòng nhập NCC có ở yêu cầu bổ sung và đơn khách, trừ đơn thuê theo đợt gom" dòng thứ 308 backend/src/services/warehouse/consolidationDispatchService.js
+- checkStockLeft: "Kiểm từng nơi lấy còn đủ hàng thật lúc xác nhận" dòng thứ 330 backend/src/services/warehouse/consolidationDispatchService.js
+- createSourceTransfer: "Kho tổng thì phiếu đã duyệt luôn, chi nhánh thì chờ chi nhánh lấy xác nhận" dòng thứ 348 backend/src/services/warehouse/consolidationDispatchService.js
+- createRentalSourceTransfer: "Tạo phiếu chuyển kho nguồn gom hàng cho đơn thuê theo phân bổ đã chọn" dòng thứ 379 backend/src/services/warehouse/consolidationDispatchService.js
+- supplierLinesOf: "Các mẫu còn chưa tạo phiếu nhập của yêu cầu, kèm tên mẫu để điền sẵn form tạo phiếu nhập" dòng thứ 383 backend/src/services/warehouse/consolidationDispatchService.js
+- upsertOrderSupplierParent: "Đơn đã có phiếu cha còn mở thì cộng dồn vào phiếu đó, không tạo phiếu thứ hai" dòng thứ 398 backend/src/services/warehouse/consolidationDispatchService.js
+- confirmDispatch: "Yêu cầu bổ sung trả thêm supplierLines để mở form tạo phiếu nhập NCC đã điền sẵn" dòng thứ 453 backend/src/services/warehouse/consolidationDispatchService.js
+- notifyDispatched: "Báo chi nhánh lấy có phiếu chờ xác nhận, báo chi nhánh nhận kho tổng đã điều phối" dòng thứ 531 backend/src/services/warehouse/consolidationDispatchService.js
+- markNoSource: "Ghi unsourced, nhả phần giữ theo id đơn; mọi phiếu đã nhận xong thì bật shortage ngay, không thì chờ" dòng thứ 580 backend/src/services/warehouse/consolidationDispatchService.js
+- dropShortage: "Phần bỏ ghi vào dropped, yêu cầu về đã điều phối rồi xét tự đóng, báo chi nhánh xin" dòng thứ 615 backend/src/services/warehouse/consolidationDispatchService.js
+- reopenDispatch: "excluded là Map biến thể → Set nơi đã từ chối" dòng thứ 657 backend/src/services/warehouse/consolidationDispatchService.js
+- notifyRedispatch: "Báo quản lý kho đơn cần điều phối lại kèm lý do của chi nhánh lấy" dòng thứ 752 backend/src/services/warehouse/consolidationDispatchService.js
+- notifySupplierRedispatch: "Phiếu nhập NCC của đơn về thiếu hoặc bị hủy: báo quản lý kho đơn đã quay lại hàng chờ" dòng thứ 765 backend/src/services/warehouse/consolidationDispatchService.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp" dòng thứ 9 backend/src/services/warehouse/consolidationPlanRules.js
+- mergeLines: "Gộp các dòng cùng biến thể, bỏ dòng số lượng không dương" dòng thứ 12 backend/src/services/warehouse/consolidationPlanRules.js
+- distanceFrom: "Khoảng cách từ chi nhánh giao tới một nơi, thiếu tọa độ thì coi là xa nhất" dòng thứ 24 backend/src/services/warehouse/consolidationPlanRules.js
+- byDistance: "So hai nơi theo khoảng cách, bằng nhau thì ưu tiên nơi đã được chọn cho biến thể khác" dòng thứ 31 backend/src/services/warehouse/consolidationPlanRules.js
+- byStock: "So hai nơi theo số hàng còn lại, bằng nhau thì ưu tiên nơi đã chọn rồi tới nơi gần hơn" dòng thứ 36 backend/src/services/warehouse/consolidationPlanRules.js
+- groupTransfers: "Gom các nguồn ngoài chi nhánh giao thành phiếu chuyển, mỗi nơi lấy một phiếu" dòng thứ 42 backend/src/services/warehouse/consolidationPlanRules.js
+- buildConsolidationPlan: "locations gồm { locationId, type: 'warehouse' | 'store', latitude, longitude }" dòng thứ 56 backend/src/services/warehouse/consolidationPlanRules.js
+- left: "Lấy số lượng tồn khả dụng còn lại tại vị trí kho và chặn dưới bằng 0" dòng thứ 72 backend/src/services/warehouse/consolidationPlanRules.js
+- take: "Trích lấy hàng từ kho nguồn, cập nhật tồn còn lại và tập kho đã chọn" dòng thứ 78 backend/src/services/warehouse/consolidationPlanRules.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp" dòng thứ 9 backend/src/services/warehouse/customer-stock-query.js
+- keyOf: "Tạo khóa ghép giữa ID biến thể và ID vị trí kho cho dòng tồn" dòng thứ 13 backend/src/services/warehouse/customer-stock-query.js
+- uniqueIds: "Loại bỏ các phần tử trùng ID trong danh sách giá trị hoặc document" dòng thứ 17 backend/src/services/warehouse/customer-stock-query.js
+- groupedQuantities: "One grouped read, restricted to pairs with no Balance; aggregates do not cast IDs automatically." dòng thứ 21 backend/src/services/warehouse/customer-stock-query.js
+- fallbackRows: "Read-only Balance-shaped snapshots, not persisted balances or authorization to reserve stock." dòng thứ 32 backend/src/services/warehouse/customer-stock-query.js
+- getCustomerStock: "Callers resolve active store/variant scope first. Balance existence, including zero, wins per pair. Keep the supplied transaction session on all reads; final atomic reservation remains Balance-only." dòng thứ 54 backend/src/services/warehouse/customer-stock-query.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp" dòng thứ 19 backend/src/services/warehouse/dispatchSources.js
+- dateOnly: "Chuyển đổi giá trị ngày sang chuỗi YYYY-MM-DD hoặc null nếu rỗng" dòng thứ 23 backend/src/services/warehouse/dispatchSources.js
+- fail: "Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ điều phối" dòng thứ 27 backend/src/services/warehouse/dispatchSources.js
+- withSession: "Gắn phiên transaction MongoDB vào truy vấn Mongoose nếu có session truyền vào" dòng thứ 33 backend/src/services/warehouse/dispatchSources.js
+- isFulfillmentRental: "Kiểm tra đơn thuê có sử dụng luồng gom hàng fulfillment mới hay không" dòng thứ 37 backend/src/services/warehouse/dispatchSources.js
+- batchOf: "Tìm đợt yêu cầu gom hàng đang ở trạng thái requested trong đơn thuê" dòng thứ 41 backend/src/services/warehouse/dispatchSources.js
+- rentalDispatchLink: "Tạo đường dẫn tới màn hình điều phối gom hàng cho đơn thuê và đợt gom" dòng thứ 45 backend/src/services/warehouse/dispatchSources.js
+- missingForRental: "Tạo map số lượng cần thu gom theo từng biến thể từ đánh giá đơn thuê" dòng thứ 53 backend/src/services/warehouse/dispatchSources.js
+- orderSource: "Bộ chuyển cho đơn mua hoặc đơn thuê đang chờ gom hàng" dòng thứ 57 backend/src/services/warehouse/dispatchSources.js
+- isPending: "Kiểm tra đơn bán hoặc đơn thuê có đang chờ điều phối gom hàng không" dòng thứ 62 backend/src/services/warehouse/dispatchSources.js
+- supplierAllowed: "Đơn khách được nhập NCC (TASK-034), trừ đơn thuê theo đợt gom vì đợt gom duyệt ở module thuê" dòng thứ 74 backend/src/services/warehouse/dispatchSources.js
+- load: "Lấy đơn đang chờ điều phối, không có thì 404, đổi trạng thái rồi thì 409" dòng thứ 77 backend/src/services/warehouse/dispatchSources.js
+- listPending: "Truy vấn danh sách đơn bán hoặc đơn thuê đang chờ điều phối gom hàng" dòng thứ 86 backend/src/services/warehouse/dispatchSources.js
+- missingOf: "Tính map số lượng biến thể còn thiếu cần gom cho đơn bán hoặc đơn thuê" dòng thứ 101 backend/src/services/warehouse/dispatchSources.js
+- deliveryLocationId: "Trả về ID kho giao hàng của đơn bán hoặc đơn thuê" dòng thứ 106 backend/src/services/warehouse/dispatchSources.js
+- period: "Đơn thuê tính khả dụng theo kỳ thuê như lúc đặt" dòng thứ 108 backend/src/services/warehouse/dispatchSources.js
+- heldOf: "Phần đơn đang giữ ở từng nơi, cộng lại vào số còn để quản lý kho thấy đúng" dòng thứ 112 backend/src/services/warehouse/dispatchSources.js
+- suggest: "Đơn thuê dùng khả dụng hiện tại. Đơn mua tiếp tục dùng kế hoạch giữ lúc đặt đơn." dòng thứ 114 backend/src/services/warehouse/dispatchSources.js
+- reasonFilter: "Tạo bộ lọc tìm phiếu chuyển kho theo đơn nguồn để lấy lý do điều phối" dòng thứ 141 backend/src/services/warehouse/dispatchSources.js
+- summary: "Tạo dữ liệu tóm tắt đơn hàng chờ điều phối gồm mã đơn, đợt gom và thời gian chờ" dòng thứ 145 backend/src/services/warehouse/dispatchSources.js
+- releaseHolds: "Giải phóng toàn bộ phần hàng đang giữ cho đơn bán hoặc đơn thuê" dòng thứ 165 backend/src/services/warehouse/dispatchSources.js
+- linkFields: "Tạo các trường liên kết đơn nguồn và ghi chú gom hàng cho phiếu chuyển kho" dòng thứ 169 backend/src/services/warehouse/dispatchSources.js
+- onConfirmed: "Ghi kết quả điều phối lên đơn, không còn gì phải lấy thì xét luôn đơn đã đủ hàng chưa" dòng thứ 175 backend/src/services/warehouse/dispatchSources.js
+- isRequestPending: "Kiểm tra yêu cầu bổ sung hàng có đang chờ điều phối hay không" dòng thứ 218 backend/src/services/warehouse/dispatchSources.js
+- supplierAllowed: "Cho phép nguồn yêu cầu bổ sung hàng được phân bổ nhập từ nhà cung cấp" dòng thứ 231 backend/src/services/warehouse/dispatchSources.js
+- load: "Tải yêu cầu bổ sung hàng theo ID và kiểm tra còn đang chờ điều phối" dòng thứ 236 backend/src/services/warehouse/dispatchSources.js
+- listPending: "Truy vấn danh sách yêu cầu bổ sung hàng đang chờ điều phối kèm kho nhận" dòng thứ 245 backend/src/services/warehouse/dispatchSources.js
+- missingOf: "Tính map số lượng biến thể còn thiếu của yêu cầu bổ sung hàng" dòng thứ 252 backend/src/services/warehouse/dispatchSources.js
+- deliveryLocationId: "Trả về ID kho đích nhận hàng của yêu cầu bổ sung" dòng thứ 256 backend/src/services/warehouse/dispatchSources.js
+- period: "Trả về đối tượng rỗng vì yêu cầu bổ sung không giới hạn theo kỳ thuê" dòng thứ 260 backend/src/services/warehouse/dispatchSources.js
+- heldOf: "Trả về map rỗng do yêu cầu bổ sung không giữ tồn trước khi điều phối" dòng thứ 264 backend/src/services/warehouse/dispatchSources.js
+- suggest: "Kho tổng lấy tối đa số đang có, phần còn lại điền vào cột nhập NCC" dòng thứ 266 backend/src/services/warehouse/dispatchSources.js
+- reasonFilter: "Tạo bộ lọc tìm các phiếu điều phối con của yêu cầu bổ sung để lấy lý do" dòng thứ 279 backend/src/services/warehouse/dispatchSources.js
+- summary: "Tạo dữ liệu tóm tắt cho yêu cầu bổ sung hàng đang chờ điều phối" dòng thứ 283 backend/src/services/warehouse/dispatchSources.js
+- releaseHolds: "Bỏ qua bước giải phóng hàng giữ vì yêu cầu bổ sung không giữ tồn trước" dòng thứ 297 backend/src/services/warehouse/dispatchSources.js
+- linkFields: "Tạo các trường liên kết phiếu cha và ghi chú bổ sung cho phiếu chuyển kho con" dòng thứ 301 backend/src/services/warehouse/dispatchSources.js
+- onConfirmed: "Cộng dồn phần NCC, yêu cầu chuyển sang đã điều phối rồi xét tự đóng" dòng thứ 307 backend/src/services/warehouse/dispatchSources.js
+- placeType: "Xác định loại nguồn xuất của dòng kế hoạch điều phối là store hay central" dòng thứ 329 backend/src/services/warehouse/dispatchSources.js
+- orderSourceByModel: "Bộ chuyển của đơn theo tên model lưu trên phiếu gom (SalesOrder, RentalOrder)" dòng thứ 350 backend/src/services/warehouse/dispatchSources.js
+- sameId: "So sánh hai ID hoặc document có _id xem có trùng nhau hay không" dòng thứ 19 backend/src/services/warehouse/holdReleaseService.js
+- appendNote: "Nối thêm dòng ghi chú mới vào ghi chú hiện tại và bỏ qua chuỗi rỗng" dòng thứ 23 backend/src/services/warehouse/holdReleaseService.js
+- usersOf: "Lọc bỏ giá trị rỗng và chuyển danh sách ID người dùng sang dạng chuỗi" dòng thứ 27 backend/src/services/warehouse/holdReleaseService.js
+- notFound: "Tạo lỗi xung đột 409 khi món hàng đang giữ không tìm thấy phiếu giữ" dòng thứ 32 backend/src/services/warehouse/holdReleaseService.js
+- releaseFromRelocation: "Phiếu chuyển kệ: bỏ món khỏi dòng, phiếu hết món thì tự hủy" dòng thứ 38 backend/src/services/warehouse/holdReleaseService.js
+- releaseFromTransfer: "Phần giữ theo số được mở lại sau khi món đã đổi trạng thái (afterMove)" dòng thứ 77 backend/src/services/warehouse/holdReleaseService.js
+- afterMove: "Mở lại trạng thái giữ hàng cho biến thể sau khi bỏ món khỏi phiếu chuyển kho" dòng thứ 110 backend/src/services/warehouse/holdReleaseService.js
+- releaseFromBranchReturn: "Phiếu trả về kho tổng chưa gửi: bỏ món khỏi phiếu, phiếu hết món thì tự hủy" dòng thứ 117 backend/src/services/warehouse/holdReleaseService.js
+- rejectOrderHold: "Món giữ cho đơn khách: phải đổi món ở đơn trước, không nhả trong điều chỉnh" dòng thứ 152 backend/src/services/warehouse/holdReleaseService.js
+- releaseItemHold: "Trả về { release, afterMove }: release để báo người phụ trách, afterMove gọi sau khi món đã đổi trạng thái" dòng thứ 161 backend/src/services/warehouse/holdReleaseService.js
+- releaseMessage: "Câu báo cho người phụ trách phiếu" dòng thứ 171 backend/src/services/warehouse/holdReleaseService.js
+- sumQuantity: "Hàng hỏng cũng xếp lên kệ và chiếm chỗ như hàng thường" dòng thứ 4 backend/src/services/warehouse/inboundPutawayRules.js
+- receivedParts: "Tách số hàng tốt và số hàng hỏng của một dòng" dòng thứ 13 backend/src/services/warehouse/inboundPutawayRules.js
+- buildPutawayPlan: "Tổng phải khớp với số hàng tốt và số hàng hỏng" dòng thứ 21 backend/src/services/warehouse/inboundPutawayRules.js
+- inboundItemDocs: "Chuẩn bị dữ liệu món mới cho một kệ" dòng thứ 60 backend/src/services/warehouse/inboundPutawayRules.js
+- capacityOf: "Chuẩn hóa sức chứa vị trí lưu trữ về số nguyên dương hoặc 0 nếu sai" dòng thứ 61 backend/src/services/warehouse/inboundReceiptService.js
+- findDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 81 backend/src/services/warehouse/inboundReceiptService.js
+- refreshStockStatusOfReceipt: "Nếu lỗi thì chỉ ghi log, không ảnh hưởng tới phiếu" dòng thứ 94 backend/src/services/warehouse/inboundReceiptService.js
+- getPhysicalCapacity: "Tính số hàng đang chứa của kho và từng kệ" dòng thứ 111 backend/src/services/warehouse/inboundReceiptService.js
+- listWarehouseStaff: "Danh sách nhân viên kho để giao việc" dòng thứ 136 backend/src/services/warehouse/inboundReceiptService.js
+- listInboundReceipts: "Có gửi page hoặc limit thì mới phân trang" dòng thứ 146 backend/src/services/warehouse/inboundReceiptService.js
+- decorate: "Nạp thông tin liên kết cho truy vấn danh sách phiếu nhập kho" dòng thứ 162 backend/src/services/warehouse/inboundReceiptService.js
+- getInboundReceipt: "Chi tiết phiếu nhập, nhân viên kho chỉ xem được phiếu giao cho mình" dòng thứ 174 backend/src/services/warehouse/inboundReceiptService.js
+- loadCreateReferences: "Đọc lần lượt vì trong cùng transaction không được chạy song song" dòng thứ 187 backend/src/services/warehouse/inboundReceiptService.js
+- checkCreateReferences: "Kiểm tra kho tổng, nhà cung cấp, nhân viên và biến thể trước khi tạo phiếu nhập" dòng thứ 208 backend/src/services/warehouse/inboundReceiptService.js
+- createSupplierReceiptInSession: "Lưu phiếu nhập trong transaction của nơi gọi, forTransferId là yêu cầu bổ sung hàng nếu nhập cho phần thiếu" dòng thứ 230 backend/src/services/warehouse/inboundReceiptService.js
+- loadForTransfer: "Được tăng số và thêm mẫu khác, phần ngoài phần NCC đã điều phối chỉ thành tồn kho tổng" dòng thứ 256 backend/src/services/warehouse/inboundReceiptService.js
+- reopenOrderFromReceipt: "Phiếu nhập của đơn khách về thiếu hoặc bị hủy: đưa đơn về hàng chờ điều phối trong cùng transaction" dòng thứ 272 backend/src/services/warehouse/inboundReceiptService.js
+- createInboundReceipt: "Tạo phiếu nhập kho trong transaction, đánh dấu hàng sắp về và trả về chi tiết" dòng thứ 281 backend/src/services/warehouse/inboundReceiptService.js
+- recordReceipt: "Nhân viên ghi số hàng nhận được và số hỏng, chưa cộng tồn" dòng thứ 305 backend/src/services/warehouse/inboundReceiptService.js
+- notifyRecount: "Báo cho nhân viên biết phiếu cần kiểm lại, gửi lỗi thì thôi" dòng thứ 355 backend/src/services/warehouse/inboundReceiptService.js
+- approveReceipt: "Kiểm lại thì phải có lý do, số đã ghi vẫn giữ để nhân viên sửa" dòng thứ 374 backend/src/services/warehouse/inboundReceiptService.js
+- assertShelvesValid: "Xếp hàng lên kệ" dòng thứ 408 backend/src/services/warehouse/inboundReceiptService.js
+- assertReceiptCapacity: "Kiểm tra từng kệ và các cấp cha còn đủ chỗ không, kho tổng không còn sức chứa riêng" dòng thứ 419 backend/src/services/warehouse/inboundReceiptService.js
+- storeOnShelf: "Tạo món mới trên kệ và ghi lịch sử cho từng món" dòng thứ 436 backend/src/services/warehouse/inboundReceiptService.js
+- inboundMovement: "Tạo thông tin biến động kho nhập hàng gắn với phiếu nhập và kệ lưu trữ" dòng thứ 446 backend/src/services/warehouse/inboundReceiptService.js
+- saveDetailAllocations: "Lưu phân bổ vị trí kệ hàng đạt chuẩn và hàng hỏng vào chi tiết phiếu nhập" dòng thứ 459 backend/src/services/warehouse/inboundReceiptService.js
+- putawayReceipt: "Đổi trạng thái phiếu trước để không cộng tồn cho phiếu vừa bị hủy" dòng thứ 473 backend/src/services/warehouse/inboundReceiptService.js
+- labelOf: "Câu lỗi phân bổ in SKU cho dễ đọc" dòng thứ 497 backend/src/services/warehouse/inboundReceiptService.js
+- cancelInboundReceipt: "Hủy phiếu chưa xếp kho, chưa cộng tồn nên không phải trừ lại" dòng thứ 529 backend/src/services/warehouse/inboundReceiptService.js
+- parseHistoryQuery: "Đọc tab và trang từ query" dòng thứ 8 backend/src/services/warehouse/inventoryInsightRules.js
+- describeMovement: "Cho biết dòng lịch sử này đi từ đâu hoặc đến đâu" dòng thứ 21 backend/src/services/warehouse/inventoryInsightRules.js
+- sameRef: "Kiểm tra hai bản ghi biến động kho có cùng referenceId và referenceType hay không" dòng thứ 31 backend/src/services/warehouse/inventoryInsightRules.js
+- pairItemMovements: "Chỉ gộp hai dòng nằm cạnh nhau trong một trang" dòng thứ 36 backend/src/services/warehouse/inventoryInsightRules.js
+- isHistoryIncomplete: "Món có trước khi ghi lịch sử theo từng món thì lịch sử sẽ không đủ" dòng thứ 64 backend/src/services/warehouse/inventoryInsightRules.js
+- capacityTone: "Chọn màu theo phần trăm đã chứa, trên 80 là vàng và trên 95 là đỏ" dòng thứ 73 backend/src/services/warehouse/inventoryInsightRules.js
+- capacityPercent: "Phần trăm đã chứa" dòng thứ 85 backend/src/services/warehouse/inventoryInsightRules.js
+- capacityNode: "Tạo node sức chứa gồm số đang dùng, tỷ lệ và trạng thái cho vị trí lưu trữ" dòng thứ 94 backend/src/services/warehouse/inventoryInsightRules.js
+- buildCapacityTree: "Số đang chứa đã cộng sẵn lên cấp cha nên ở đây không cộng nữa" dòng thứ 113 backend/src/services/warehouse/inventoryInsightRules.js
+- sortTree: "Sắp xếp đệ quy cây vị trí lưu trữ theo mã code chuẩn tiếng Việt có số" dòng thứ 132 backend/src/services/warehouse/inventoryInsightRules.js
+- isAncestor: "Kiểm tra để tránh vòng lặp cha con" dòng thứ 141 backend/src/services/warehouse/inventoryInsightRules.js
+- capacitySummary: "Số tổng của kho, kho không có sức chứa nên chỉ trả số đang chứa" dòng thứ 153 backend/src/services/warehouse/inventoryInsightRules.js
+- referenceCodes: "Lấy mã phiếu cho các dòng lịch sử" dòng thứ 40 backend/src/services/warehouse/inventoryInsightService.js
+- loadItem: "Tải chi tiết món hàng theo ID kèm biến thể, vị trí và đơn đã bán nếu có" dòng thứ 59 backend/src/services/warehouse/inventoryInsightService.js
+- movementHistory: "Lấy lịch sử biến động kho phân trang của món hàng, ghép cặp và gắn mã phiếu" dòng thứ 88 backend/src/services/warehouse/inventoryInsightService.js
+- maintenanceHistory: "Lịch sử giặt sửa và thanh lý của món, mới nhất lên trước" dòng thứ 116 backend/src/services/warehouse/inventoryInsightService.js
+- getItemHistory: "Lịch sử của một món, chia theo tab và trang" dòng thứ 144 backend/src/services/warehouse/inventoryInsightService.js
+- getCentralCapacity: "Sức chứa kho tổng: số đang chứa của cả kho và cây vị trí có % theo từng khu, dãy, kệ" dòng thứ 154 backend/src/services/warehouse/inventoryInsightService.js
+- recordStockMovement: "Ghi một dòng lịch sử" dòng thứ 5 backend/src/services/warehouse/inventoryLedgerService.js
+- toObjectIds: "Chuyển đổi mảng chuỗi ID sang mảng đối tượng mongoose.Types.ObjectId" dòng thứ 34 backend/src/services/warehouse/inventoryReconcileService.js
+- withSession: "Gắn phiên transaction MongoDB vào truy vấn Mongoose nếu có session truyền vào" dòng thứ 38 backend/src/services/warehouse/inventoryReconcileService.js
+- balanceFieldsInUse: "Các cột số lượng cần so" dòng thứ 41 backend/src/services/warehouse/inventoryReconcileService.js
+- variantIdsToReconcile: "Không truyền biến thể thì so hết" dòng thứ 46 backend/src/services/warehouse/inventoryReconcileService.js
+- warehouseHeldItemIds: "Món giữ cho đơn khách thì không tính vì đã có InventoryReservation" dòng thứ 54 backend/src/services/warehouse/inventoryReconcileService.js
+- computeExpectedIndividualBalances: "Tính tồn đúng ra phải có dựa theo các món" dòng thứ 97 backend/src/services/warehouse/inventoryReconcileService.js
+- describeRows: "Bổ sung mã kho, mã kệ và mã SKU vào các dòng kết quả đối soát tồn" dòng thứ 278 backend/src/services/warehouse/inventoryReconcileService.js
+- codeOf: "Tạo map ánh xạ từ ID sang trường mã tương ứng cho danh sách bản ghi" dòng thứ 296 backend/src/services/warehouse/inventoryReconcileService.js
+- reconcileIndividualBalances: "Mặc định chỉ đọc chứ không sửa" dòng thứ 310 backend/src/services/warehouse/inventoryReconcileService.js
+- run: "Tính tồn kỳ vọng, đối chiếu chênh lệch với tồn lưu và sửa dữ liệu nếu chọn fix" dòng thứ 314 backend/src/services/warehouse/inventoryReconcileService.js
+- num: "Chuyển giá trị thành số hữu hạn không âm và mặc định về 0 nếu sai" dòng thứ 7 backend/src/services/warehouse/inventoryReportRules.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng chứa trường _id hoặc giá trị ID trực tiếp" dòng thứ 11 backend/src/services/warehouse/inventoryReportRules.js
+- reportKey: "Tạo khóa duy nhất kết hợp locationId, storageId và variantId cho dòng báo cáo" dòng thứ 15 backend/src/services/warehouse/inventoryReportRules.js
+- categoryNamesForProduct: "Ghép tên các danh mục của sản phẩm" dòng thứ 35 backend/src/services/warehouse/inventoryReportRules.js
+- storageNodeAtLevel: "Tìm khu, dãy hoặc kệ chứa vị trí này" dòng thứ 43 backend/src/services/warehouse/inventoryReportRules.js
+- storagePathFor: "Đường dẫn đầy đủ của vị trí" dòng thứ 57 backend/src/services/warehouse/inventoryReportRules.js
+- buildBalanceReportRows: "Hàng quá hạn trả cộng vào dòng không có kệ" dòng thứ 72 backend/src/services/warehouse/inventoryReportRules.js
+- ensureRow: "Khởi tạo hoặc lấy dòng báo cáo tồn kho theo bộ ba kho, kệ và biến thể" dòng thứ 83 backend/src/services/warehouse/inventoryReportRules.js
+- resolve: "Tra cứu biến thể và vị trí kho tương ứng cho dòng tồn hoặc hàng quá hạn" dòng thứ 120 backend/src/services/warehouse/inventoryReportRules.js
+- rollupReportRows: "Gom báo cáo theo cấp vị trí và mặt hàng người dùng chọn" dòng thứ 145 backend/src/services/warehouse/inventoryReportRules.js
+- summarizeReport: "Tính dòng tổng" dòng thứ 190 backend/src/services/warehouse/inventoryReportRules.js
+- invalid: "Tạo đối tượng lỗi đầu vào với mã trạng thái HTTP 400 cho báo cáo tồn kho" dòng thứ 26 backend/src/services/warehouse/inventoryReportService.js
+- overdueByVariantLocation: "Số này tính lúc xem chứ không lưu lại" dòng thứ 31 backend/src/services/warehouse/inventoryReportService.js
+- getInventoryReport: "Báo cáo tồn kho theo kho, kệ và mặt hàng" dòng thứ 60 backend/src/services/warehouse/inventoryReportService.js
+- parseStatuses: "Phân tách danh sách trạng thái món hàng và kiểm tra toàn bộ giá trị hợp lệ" dòng thứ 110 backend/src/services/warehouse/inventoryReportService.js
+- attachSoldOrders: "Gắn thêm đơn bán cho các món đã bán" dòng thứ 121 backend/src/services/warehouse/inventoryReportService.js
+- model: "Trả về Mongoose model SalesOrder để tra cứu mã đơn bán đang giữ hàng" dòng thứ 141 backend/src/services/warehouse/inventoryReportService.js
+- model: "Trả về Mongoose model RentalOrder để tra cứu mã đơn thuê đang giữ hàng" dòng thứ 142 backend/src/services/warehouse/inventoryReportService.js
+- model: "Trả về Mongoose model StockRelocation để tra cứu mã phiếu chuyển kệ đang giữ hàng" dòng thứ 143 backend/src/services/warehouse/inventoryReportService.js
+- model: "Trả về Mongoose model StockTransfer để tra cứu mã phiếu điều chuyển đang giữ hàng" dòng thứ 144 backend/src/services/warehouse/inventoryReportService.js
+- model: "Trả về Mongoose model StockTransfer để tra cứu mã phiếu trả về kho đang giữ hàng" dòng thứ 145 backend/src/services/warehouse/inventoryReportService.js
+- attachHolders: "Bổ sung mã chứng từ và nhãn loại phiếu đang giữ vào danh sách món reserved" dòng thứ 151 backend/src/services/warehouse/inventoryReportService.js
+- getIndividualItemDetails: "Xem từng món của một sản phẩm hoặc biến thể" dòng thứ 166 backend/src/services/warehouse/inventoryReportService.js
+- idOf: "Lấy id dạng chuỗi" dòng thứ 18 backend/src/services/warehouse/itemBalanceRules.js
+- bucketOf: "Một món được tính vào những cột nào, trạng thái lạ thì báo lỗi" dòng thứ 25 backend/src/services/warehouse/itemBalanceRules.js
+- balanceKey: "Tạo khóa định danh dòng tồn kho từ mã kho, mã vị trí lưu trữ và mã biến thể" dòng thứ 37 backend/src/services/warehouse/itemBalanceRules.js
+- emptyLine: "Khởi tạo đối tượng dòng biến động tồn kho với các bộ đếm số lượng ban đầu bằng 0" dòng thứ 43 backend/src/services/warehouse/itemBalanceRules.js
+- addTo: "Cộng dồn lượng biến động vào đúng trường số lượng của dòng tồn kho tương ứng" dòng thứ 51 backend/src/services/warehouse/itemBalanceRules.js
+- addBucket: "Phân bổ biến động tồn kho theo trạng thái món hàng vào các cột khả dụng, không khả dụng và đang thuê" dòng thứ 61 backend/src/services/warehouse/itemBalanceRules.js
+- compactLines: "Lọc bỏ các trường số lượng bằng 0 và các dòng biến động tồn kho rỗng" dòng thứ 72 backend/src/services/warehouse/itemBalanceRules.js
+- computeBalanceDeltas: "Có thể truyền thêm việc phiếu kho giữ hoặc nhả món" dòng thứ 82 backend/src/services/warehouse/itemBalanceRules.js
+- mergeBalanceDeltas: "Gộp thêm các thay đổi không gắn với món nào, ví dụ nhả hàng khách đặt" dòng thứ 113 backend/src/services/warehouse/itemBalanceRules.js
+- checkBalanceInvariant: "Kiểm tra dòng tồn có hợp lý không, sai thì trả về câu báo lỗi" dòng thứ 131 backend/src/services/warehouse/itemBalanceRules.js
+- value: "Đọc và chuẩn hóa giá trị số của một trường tồn kho từ dòng dữ liệu" dòng thứ 135 backend/src/services/warehouse/itemBalanceRules.js
+- assertBalanceInvariant: "Dòng tồn sai thì báo lỗi luôn" dòng thứ 148 backend/src/services/warehouse/itemBalanceRules.js
+- applyBalanceDeltas: "Thử cộng phần thay đổi vào tồn xem có lỗi không, dùng khi viết test" dòng thứ 162 backend/src/services/warehouse/itemBalanceRules.js
+- computeExpectedBalances: "Tính tồn mong đợi từ số món, số đang giữ và số khách đặt" dòng thứ 186 backend/src/services/warehouse/itemBalanceRules.js
+- diffBalances: "So tồn mong đợi với tồn đang lưu, trả về các dòng lệch cần sửa hoặc xóa" dòng thứ 214 backend/src/services/warehouse/itemBalanceRules.js
+- expectedValue: "Lấy giá trị số của một trường tồn kho kỳ vọng khi đối soát chênh lệch" dòng thứ 240 backend/src/services/warehouse/itemBalanceRules.js
+- actualValue: "Lấy giá trị số của một trường tồn kho thực tế khi đối soát chênh lệch" dòng thứ 244 backend/src/services/warehouse/itemBalanceRules.js
+- escapeRegex: "Thoát các ký tự đặc biệt của biểu thức chính quy trong chuỗi đầu vào" dòng thứ 8 backend/src/services/warehouse/itemCodeRules.js
+- itemCodePattern: "Mẫu mã món của một SKU" dòng thứ 11 backend/src/services/warehouse/itemCodeRules.js
+- formatItemCode: "Ghép SKU với số thứ tự" dòng thứ 14 backend/src/services/warehouse/itemCodeRules.js
+- maxItemCodeNumber: "Số lớn nhất đang dùng của SKU" dòng thứ 17 backend/src/services/warehouse/itemCodeRules.js
+- nextItemCodesFrom: "Sinh tiếp các mã sau số lớn nhất" dòng thứ 28 backend/src/services/warehouse/itemCodeRules.js
+- time: "Chuyển đổi giá trị ngày giờ sang mốc thời gian mili-giây hoặc trả về null" dòng thứ 28 backend/src/services/warehouse/itemPerformanceRules.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID đầu vào" dòng thứ 32 backend/src/services/warehouse/itemPerformanceRules.js
+- inRange: "Kiểm tra mốc thời gian có nằm trong khoảng thời gian nửa mở của kỳ thống kê" dòng thứ 36 backend/src/services/warehouse/itemPerformanceRules.js
+- ratio: "Tính tỷ lệ giữa phần tử và tổng thể, trả về null nếu mẫu số bằng 0" dòng thứ 43 backend/src/services/warehouse/itemPerformanceRules.js
+- clipDays: "Số ngày của [start, end) nằm trong kỳ [from, to), không âm" dòng thứ 46 backend/src/services/warehouse/itemPerformanceRules.js
+- buildRentalPeriods: "Không có phiếu trả thì lấy ngày trả của đơn, rồi hạn trả (đánh dấu ước tính); món còn ở khách thì tính tới now" dòng thứ 54 backend/src/services/warehouse/itemPerformanceRules.js
+- computeItemMetrics: "range = { from, to, now } (ms); item = { createdAt, endedAt, unitCost }" dòng thứ 94 backend/src/services/warehouse/itemPerformanceRules.js
+- isCostly: "Tốn chi phí: chi phí từ một nửa doanh thu trở lên, hoặc giặt / sửa nhiều lần" dòng thứ 137 backend/src/services/warehouse/itemPerformanceRules.js
+- classifyItem: "Xếp loại theo thứ tự, gặp nhãn đầu tiên thì dừng" dòng thứ 142 backend/src/services/warehouse/itemPerformanceRules.js
+- time: "Chuyển đổi giá trị thời gian sang mili-giây để phục vụ tính toán hiệu suất thuê" dòng thứ 31 backend/src/services/warehouse/itemPerformanceService.js
+- round: "Làm tròn số thực theo số chữ số thập phân chỉ định, giữ nguyên giá trị null" dòng thứ 35 backend/src/services/warehouse/itemPerformanceService.js
+- assertManager: "Chỉ quản lý kho và admin xem được vì có số tiền" dòng thứ 38 backend/src/services/warehouse/itemPerformanceService.js
+- presentMetrics: "Làm tròn để trả về: ngày 2 số lẻ, tỷ lệ 4 số lẻ, tiền làm tròn đồng" dòng thứ 45 backend/src/services/warehouse/itemPerformanceService.js
+- loadItemFacts: "Lần giao, lần trả, phiếu giặt / sửa, ngày hết đời và giá vốn của món" dòng thứ 71 backend/src/services/warehouse/itemPerformanceService.js
+- rentalEntry: "Một dòng của bảng lần thuê" dòng thứ 107 backend/src/services/warehouse/itemPerformanceService.js
+- getItemPerformanceDetail: "Không gửi from / to thì kỳ là cả đời món: từ ngày món về kho tới hôm nay hoặc ngày món hết đời" dòng thứ 121 backend/src/services/warehouse/itemPerformanceService.js
+- stateOf: "Trích xuất trạng thái hiện tại gồm kho, kệ, biến thể và tình trạng của món hàng" dòng thứ 20 backend/src/services/warehouse/itemStateService.js
+- sameId: "So sánh hai giá trị định danh sau khi chuẩn hóa về dạng chuỗi" dòng thứ 30 backend/src/services/warehouse/itemStateService.js
+- heldByOf: "Chuẩn hóa người giữ món, thiếu loại hoặc id thì coi như không truyền" dòng thứ 33 backend/src/services/warehouse/itemStateService.js
+- createItemStateService: "Truyền model vào để lúc test thay được bằng model giả" dòng thứ 40 backend/src/services/warehouse/itemStateService.js
+- rentingEnabled: "Kiểm tra schema tồn kho có hỗ trợ cột số lượng đang cho thuê hay không" dòng thứ 44 backend/src/services/warehouse/itemStateService.js
+- requireSession: "Xác thực sự tồn tại của phiên transaction MongoDB trước khi cập nhật trạng thái món hàng" dòng thứ 51 backend/src/services/warehouse/itemStateService.js
+- applyDeltas: "Cộng trừ tồn rồi kiểm tra lại, sai thì hủy cả transaction" dòng thứ 56 backend/src/services/warehouse/itemStateService.js
+- moveItems: "Các thay đổi không gắn với món nào (giữ theo số của đơn) thì cộng trừ thêm bằng adjustments" dòng thứ 81 backend/src/services/warehouse/itemStateService.js
+- moveItem: "Cập nhật trạng thái hoặc vị trí cho một món hàng đơn lẻ trong transaction" dòng thứ 150 backend/src/services/warehouse/itemStateService.js
+- lockItems: "Khóa món lại chứ không đổi gì, tránh hai phiếu cùng chọn một món" dòng thứ 154 backend/src/services/warehouse/itemStateService.js
+- createItems: "Tạo món mới và cộng tồn" dòng thứ 173 backend/src/services/warehouse/itemStateService.js
+- generateItemCodes: "Hai người tạo cùng lúc có thể trùng mã, khi đó DB sẽ chặn" dòng thứ 188 backend/src/services/warehouse/itemStateService.js
+- adjustOrderReservation: "Số dương là giữ thêm, số âm là nhả, không đủ thì trả về null" dòng thứ 200 backend/src/services/warehouse/itemStateService.js
+- orderReservationFilter: "Điều kiện để giữ hoặc nhả được hàng khách đặt" dòng thứ 222 backend/src/services/warehouse/itemStateService.js
+- itemMovementDocs: "Mỗi món ghi một dòng lịch sử để sau này xem lại được" dòng thứ 243 backend/src/services/warehouse/itemStateService.js
+- recordItemMovements: "Ghi lịch sử cho nhiều món" dòng thứ 254 backend/src/services/warehouse/itemStateService.js
+- pickCentralWarehouseChanges: "Bỏ các thông tin không được phép sửa, riêng trường đã bỏ thì báo lỗi để client biết" dòng thứ 9 backend/src/services/warehouse/locationRules.js
+- capacityConflict: "Tạo đối tượng lỗi xung đột sức chứa kèm mã trạng thái HTTP 409" dòng thứ 24 backend/src/services/warehouse/locationService.js
+- capacityOf: "Chuẩn hóa giá trị sức chứa thành số nguyên không âm, mặc định bằng 0 nếu không hợp lệ" dòng thứ 28 backend/src/services/warehouse/locationService.js
+- childCapacityTotal: "Tính tổng sức chứa tối đa của các vị trí lưu trữ con khớp bộ lọc" dòng thứ 32 backend/src/services/warehouse/locationService.js
+- onHandTotal: "Tổng số hàng đang có trong kho" dòng thứ 38 backend/src/services/warehouse/locationService.js
+- getCentralWarehouseSettings: "Thông tin kho tổng cho màn thiết lập" dòng thứ 47 backend/src/services/warehouse/locationService.js
+- list: "Lấy danh sách toàn bộ kho và cửa hàng kèm thông tin người quản lý và chi nhánh" dòng thứ 59 backend/src/services/warehouse/locationService.js
+- create: "Xác thực dữ liệu, kiểm tra ràng buộc kho tổng hoặc chi nhánh và tạo địa điểm kho mới" dòng thứ 67 backend/src/services/warehouse/locationService.js
+- update: "Quản lý kho chỉ sửa được vài thông tin của kho tổng, admin thì sửa được hết" dòng thứ 76 backend/src/services/warehouse/locationService.js
+- remove: "Xóa địa điểm kho hoặc cửa hàng sau khi kiểm tra không còn vị trí con và hàng tồn" dòng thứ 101 backend/src/services/warehouse/locationService.js
+- assertSingleCentral: "Hệ thống chỉ có một kho tổng đang hoạt động" dòng thứ 113 backend/src/services/warehouse/locationService.js
+- validateShopLink: "Kiểm tra tính hợp lệ và tính duy nhất của chi nhánh liên kết với kho cửa hàng" dòng thứ 125 backend/src/services/warehouse/locationService.js
+- validateWarehouseManager: "Kiểm tra người quản lý được gán có phải tài khoản warehouse manager đang hoạt động" dòng thứ 151 backend/src/services/warehouse/locationService.js
+- listStorageLocations: "Lấy danh sách toàn bộ vị trí lưu trữ trong kho kèm thông tin kho và vị trí cha" dòng thứ 166 backend/src/services/warehouse/locationService.js
+- validateParentAndCapacity: "Kiểm tra cấu trúc phân cấp Khu - Dãy - Kệ, mã tiền tố và ràng buộc sức chứa" dòng thứ 171 backend/src/services/warehouse/locationService.js
+- storedInStorage: "Số hàng đang chứa ở một vị trí, tính cả các vị trí con" dòng thứ 234 backend/src/services/warehouse/locationService.js
+- assertCapacityCoversStock: "Không giảm sức chứa xuống dưới số hàng đang chứa" dòng thứ 250 backend/src/services/warehouse/locationService.js
+- create: "Vị trí luôn thuộc kho tổng nên không lấy kho do client gửi lên" dòng thứ 264 backend/src/services/warehouse/locationService.js
+- update: "Cập nhật thông tin vị trí lưu trữ thuộc kho tổng sau khi kiểm tra phân cấp và sức chứa" dòng thứ 273 backend/src/services/warehouse/locationService.js
+- remove: "Xóa vị trí lưu trữ sau khi xác nhận không còn vị trí con và hàng tồn" dòng thứ 298 backend/src/services/warehouse/locationService.js
+- supplierPendingOfOrder: "Phần NCC của đơn chưa có phiếu chuyển tiếp, cộng mọi phiếu cha còn hiệu lực" dòng thứ 41 backend/src/services/warehouse/orderConsolidationService.js
+- idOf: "Chuyển đổi đối tượng bản ghi hoặc giá trị ID thành chuỗi định danh an toàn" dòng thứ 57 backend/src/services/warehouse/orderConsolidationService.js
+- addTo: "Cộng dồn số lượng vào Map theo id" dòng thứ 59 backend/src/services/warehouse/orderConsolidationService.js
+- isWriteConflict: "Nhận diện lỗi xung đột ghi hoặc lỗi giao dịch tạm thời từ MongoDB để xử lý thử lại" dòng thứ 63 backend/src/services/warehouse/orderConsolidationService.js
+- earliestConsolidationStart: "Ngày sớm nhất được bắt đầu thuê khi đơn cần gom hàng, dạng yyyy-mm-dd theo giờ máy chủ" dòng thứ 67 backend/src/services/warehouse/orderConsolidationService.js
+- pad: "Đệm số 0 vào trước giá trị ngày tháng để đạt đủ hai chữ số" dòng thứ 72 backend/src/services/warehouse/orderConsolidationService.js
+- loadActiveLocations: "Kho tổng và các chi nhánh đang hoạt động, kèm tọa độ của chi nhánh để so khoảng cách" dòng thứ 77 backend/src/services/warehouse/orderConsolidationService.js
+- deliveryAvailable: "Khả dụng của chi nhánh giao, đơn thuê tính theo kỳ thuê như lúc đặt đơn thường" dòng thứ 93 backend/src/services/warehouse/orderConsolidationService.js
+- centralAvailable: "Khả dụng của kho tổng, đã trừ hàng đang giữ cho các phiếu chuyển tiếp" dòng thứ 101 backend/src/services/warehouse/orderConsolidationService.js
+- loadSystemStock: "Tổng hợp số lượng tồn khả dụng theo từng biến thể tại các kho và chi nhánh đang hoạt động" dòng thứ 113 backend/src/services/warehouse/orderConsolidationService.js
+- summarizeStock: "Tồn của biến thể tại chi nhánh giao và trên toàn hệ thống, dùng cho trang chi tiết và xem trước" dòng thứ 153 backend/src/services/warehouse/orderConsolidationService.js
+- previewConsolidation: "Xem trước, chỉ đọc: có cần gom hàng không, đặt tối đa được bao nhiêu, ngày thuê sớm nhất" dòng thứ 164 backend/src/services/warehouse/orderConsolidationService.js
+- planOrderStock: "Trả phần lấy ở chi nhánh giao và kế hoạch gom; thiếu toàn hệ thống hoặc khách chưa đồng ý thì báo lỗi" dòng thứ 191 backend/src/services/warehouse/orderConsolidationService.js
+- holdAtStore: "Giữ hàng ở chi nhánh lấy bằng cách tăng quantityReserved, hết hàng hoặc bị khách khác giành thì báo 409" dòng thứ 242 backend/src/services/warehouse/orderConsolidationService.js
+- assertCentralHas: "Kiểm kho tổng còn đủ hàng, không đủ thì báo 409" dòng thứ 259 backend/src/services/warehouse/orderConsolidationService.js
+- holdSource: "Chi nhánh thì tăng quantityReserved, kho tổng chỉ cần bản ghi giữ hàng" dòng thứ 271 backend/src/services/warehouse/orderConsolidationService.js
+- holdPlanForOrder: "Giữ hàng theo id đơn cho từng dòng gợi ý { variantId, fromLocationId, quantity }" dòng thứ 285 backend/src/services/warehouse/orderConsolidationService.js
+- planRows: "Đổi nhóm phiếu của kế hoạch thành từng dòng { variantId, fromLocationId, quantity }" dòng thứ 299 backend/src/services/warehouse/orderConsolidationService.js
+- totalsByVariant: "Cộng số lượng theo biến thể" dòng thứ 306 backend/src/services/warehouse/orderConsolidationService.js
+- holdConsolidationSources: "Lúc đặt đơn: giữ hàng theo gợi ý bằng id đơn, chưa tạo phiếu, đơn chờ quản lý kho điều phối" dòng thứ 313 backend/src/services/warehouse/orderConsolidationService.js
+- heldForOrder: "Số đơn đang giữ ở từng nơi, khóa là 'nơi|biến thể'" dòng thứ 329 backend/src/services/warehouse/orderConsolidationService.js
+- releaseOrderHolds: "Nhả mọi phần đang giữ theo id đơn, chi nhánh thì giảm lại quantityReserved" dòng thứ 343 backend/src/services/warehouse/orderConsolidationService.js
+- isDispatchedSource: "Phiếu lấy hàng do quản lý kho điều phối: phiếu gom của đơn hoặc phiếu con của yêu cầu bổ sung" dòng thứ 367 backend/src/services/warehouse/orderConsolidationService.js
+- cancelOrderConsolidation: "Hủy các yêu cầu, phiếu điều chuyển gom hàng chưa xuất và giải phóng hàng đang giữ cho đơn" dòng thứ 375 backend/src/services/warehouse/orderConsolidationService.js
+- missingOfOrder: "Tính số lượng còn thiếu cần điều phối theo từng biến thể của đơn hàng" dòng thứ 418 backend/src/services/warehouse/orderConsolidationService.js
+- add: "Cộng dồn số lượng cần điều phối hoặc đã phân bổ vào bản đồ thiếu hụt theo biến thể" dòng thứ 438 backend/src/services/warehouse/orderConsolidationService.js
+- holdArrivedStock: "Tạo giữ hàng cho đơn thuê hoặc đơn bán đối với số lượng hàng đạt vừa nhập về chi nhánh" dòng thứ 456 backend/src/services/warehouse/orderConsolidationService.js
+- reconcileReceiptHolds: "Đối soát và điều chỉnh lại phần hàng đang giữ của đơn khi nhận phiếu điều chuyển gom hàng" dòng thứ 493 backend/src/services/warehouse/orderConsolidationService.js
+- onOrderTransferCompleted: "Cập nhật giữ hàng và đánh giá lại tiến độ sẵn sàng của đơn khi phiếu gom hàng hoàn tất" dòng thứ 553 backend/src/services/warehouse/orderConsolidationService.js
+- immediateRentalShortage: "Phiếu nhận thiếu có thể đã được bù từ nguồn khác. Chỉ tính lượng đơn còn thiếu tại đích." dòng thứ 622 backend/src/services/warehouse/orderConsolidationService.js
+- evaluateOrderProgress: "Đánh giá tiến độ gom hàng của đơn để chuyển sang trạng thái sẵn sàng, đang chờ hoặc thiếu hàng" dòng thứ 639 backend/src/services/warehouse/orderConsolidationService.js
+- branchManagerOf: "Quản lý chi nhánh của một kho cửa hàng" dòng thứ 684 backend/src/services/warehouse/orderConsolidationService.js
+- notify: "Gửi thông báo, lỗi chỉ ghi log" dòng thứ 691 backend/src/services/warehouse/orderConsolidationService.js
+- notifyWarehouseManagers: "Báo mọi quản lý kho đang hoạt động" dòng thứ 701 backend/src/services/warehouse/orderConsolidationService.js
+- notifyDispatchPending: "Gọi sau khi đặt đơn xong: báo quản lý kho có đơn chờ điều phối, báo chi nhánh giao đơn đang gom hàng" dòng thứ 709 backend/src/services/warehouse/orderConsolidationService.js
+- notifyConsolidationProgress: "Báo khách đơn đã gom đủ, hoặc báo chi nhánh giao đơn đang thiếu hàng, gọi sau khi chốt nhận phiếu" dòng thứ 731 backend/src/services/warehouse/orderConsolidationService.js
+- supplierWaitingOfOrder: "Phần đơn đang chờ hàng NCC theo từng phiếu cha, để màn chi tiết đơn hiện 'Chờ hàng NCC'" dòng thứ 758 backend/src/services/warehouse/orderConsolidationService.js
+- findOrderTransfers: "Các phiếu gom của một đơn, để màn chi tiết đơn hiện nơi lấy và trạng thái" dòng thứ 772 backend/src/services/warehouse/orderConsolidationService.js
+- shortageOfOrder: "Số món đạt còn thiếu theo từng biến thể: phần các phiếu nhận thiếu cộng phần đã báo không còn nguồn" dòng thứ 780 backend/src/services/warehouse/orderConsolidationService.js
+- add: "Cộng dồn số lượng hàng còn thiếu vào bản đồ thiếu hụt theo từng biến thể của đơn" dòng thứ 799 backend/src/services/warehouse/orderConsolidationService.js
+- orderError: "Lỗi dùng chung cho phần đơn hàng" dòng thứ 25 backend/src/services/warehouse/orderStockService.js
+- withStatus: "Lỗi từ phần kho chỉ có statusCode nên gán thêm status cho controller đơn hàng" dòng thứ 29 backend/src/services/warehouse/orderStockService.js
+- num: "Chuyển đổi giá trị đầu vào thành số không âm, trả về 0 nếu không hợp lệ" dòng thứ 41 backend/src/services/warehouse/orderStockService.js
+- canReserve: "Còn đủ để giữ thêm không" dòng thứ 55 backend/src/services/warehouse/orderStockService.js
+- aggregateLines: "Gộp các dòng cùng biến thể lại" dòng thứ 59 backend/src/services/warehouse/orderStockService.js
+- returnTransition: "Lấy trạng thái mới của món theo kết quả kiểm tra" dòng thứ 81 backend/src/services/warehouse/orderStockService.js
+- isWriteConflict: "Kiểm tra lỗi có phải xung đột ghi hoặc lỗi giao dịch tạm thời của MongoDB" dòng thứ 90 backend/src/services/warehouse/orderStockService.js
+- createOrderStockService: "Truyền model vào để lúc test thay được bằng model giả" dòng thứ 96 backend/src/services/warehouse/orderStockService.js
+- requireSession: "Kiểm tra bắt buộc phải có phiên transaction MongoDB trước khi thao tác tồn kho đơn hàng" dòng thứ 107 backend/src/services/warehouse/orderStockService.js
+- withSession: "Gắn phiên transaction vào câu truy vấn Mongoose nếu đối tượng truy vấn hỗ trợ" dòng thứ 113 backend/src/services/warehouse/orderStockService.js
+- lean: "Thực thi chế độ truy vấn lean trên query Mongoose để trả về dữ liệu thuần" dòng thứ 119 backend/src/services/warehouse/orderStockService.js
+- canQuery: "Kiểm tra model MongoDB đã sẵn sàng kết nối hoặc có hàm giả lập để truy vấn" dòng thứ 123 backend/src/services/warehouse/orderStockService.js
+- loadVariantScheduleContext: "Tải tổng tồn kho, các đặt giữ hiện tại và lịch thuê đang chạy của biến thể tại chi nhánh" dòng thứ 129 backend/src/services/warehouse/orderStockService.js
+- reserveRentalStock: "Tăng scheduleVersion để hai người đặt cùng lúc phải chờ nhau" dòng thứ 234 backend/src/services/warehouse/orderStockService.js
+- reserveStock: "Giữ chỗ cho đơn, có ngày thuê thì tính theo lịch, không có thì giữ luôn" dòng thứ 390 backend/src/services/warehouse/orderStockService.js
+- closeReservations: "Chỗ này chưa trừ tồn, nơi gọi phải tự xử lý" dòng thứ 433 backend/src/services/warehouse/orderStockService.js
+- releaseReserved: "Nếu còn đơn khác đang chờ thì chỉ nhả phần dư" dòng thứ 472 backend/src/services/warehouse/orderStockService.js
+- raiseRentalHold: "Gọi khi lịch thuê vừa có thêm đơn, hoặc khi món vừa thành available ở chi nhánh (refillOrderHolds)" dòng thứ 540 backend/src/services/warehouse/orderStockService.js
+- takeOrderHold: "Dòng giữ bị tách đôi nếu chỉ dùng một phần, để sau này mở lại đúng số đó" dòng thứ 577 backend/src/services/warehouse/orderStockService.js
+- reopenOrderHold: "Không cộng balance ở đây: nơi gọi tự cộng cùng lúc với việc nhả món để tổng không đổi" dòng thứ 602 backend/src/services/warehouse/orderStockService.js
+- assignItemsToOrder: "Không đủ món thì báo 409 và cả transaction bị hủy" dòng thứ 628 backend/src/services/warehouse/orderStockService.js
+- refillOrderHolds: "Gọi cuối transaction của luồng đó để không ai chen vào giữa" dòng thứ 655 backend/src/services/warehouse/orderStockService.js
+- reserveItemsForOrder: "Gán món cho đơn thuê, ghi lại món giữ cho đơn nào" dòng thứ 664 backend/src/services/warehouse/orderStockService.js
+- releaseItemsFromOrder: "Bỏ gán món khi hủy đơn thuê" dòng thứ 670 backend/src/services/warehouse/orderStockService.js
+- handoverItems: "Hai việc phải làm cùng lúc, tách ra sẽ bị báo thiếu tồn" dòng thứ 675 backend/src/services/warehouse/orderStockService.js
+- returnItems: "Khách trả đồ, món chuyển trạng thái theo kết quả kiểm tra" dòng thứ 688 backend/src/services/warehouse/orderStockService.js
+- sellItems: "Bán hàng, lấy món cũ nhất trước" dòng thứ 706 backend/src/services/warehouse/orderStockService.js
+- idOf: "Chỉ là gợi ý, lúc lưu vẫn kiểm tra lại" dòng thứ 4 backend/src/services/warehouse/pickSuggestionRules.js
+- positive: "Làm tròn xuống và ép giá trị số lượng thành số nguyên không âm" dòng thứ 8 backend/src/services/warehouse/pickSuggestionRules.js
+- compareStorageCode: "So sánh mã vị trí để sắp xếp" dòng thứ 11 backend/src/services/warehouse/pickSuggestionRules.js
+- byCode: "So sánh hai kệ lưu trữ theo mã kệ tự nhiên và mã định danh" dòng thứ 18 backend/src/services/warehouse/pickSuggestionRules.js
+- suggestIndividualPicks: "Chọn món cho một biến thể, kệ nào nhiều hàng thì lấy trước" dòng thứ 22 backend/src/services/warehouse/pickSuggestionRules.js
+- buildPickSuggestion: "Gợi ý cho cả phiếu, món đã gợi ý cho dòng trước thì dòng sau không dùng nữa" dòng thứ 55 backend/src/services/warehouse/pickSuggestionRules.js
+- formatLocationAddress: "Định dạng địa chỉ hiển thị của kho từ địa chỉ trực tiếp hoặc thông tin chi nhánh" dòng thứ 12 backend/src/services/warehouse/productInventoryHelper.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng địa điểm hoặc giá trị ID" dòng thứ 30 backend/src/services/warehouse/productInventoryHelper.js
+- isWarehouseLocation: "TASK-011: nhận diện kho tổng chỉ theo `type` (bỏ đoán theo tên 'kho tổng'/'kho trung tâm')." dòng thứ 32 backend/src/services/warehouse/productInventoryHelper.js
+- isActiveStoreLocation: "Màn khách chỉ tính chi nhánh: InventoryLocation `type: 'store'`, `status: 'active'`, shop (nếu có) còn hoạt động." dòng thứ 34 backend/src/services/warehouse/productInventoryHelper.js
+- isActiveCustomerInventoryLocation: "Màn hiển thị khách tính cả kho tổng (`type: 'warehouse'`) lẫn chi nhánh (`type: 'store'`) đang hoạt động." dòng thứ 38 backend/src/services/warehouse/productInventoryHelper.js
+- loadCustomerStoreLocations: "Tải danh sách các kho chi nhánh đang hoạt động hợp lệ để hiển thị cho khách hàng" dòng thứ 46 backend/src/services/warehouse/productInventoryHelper.js
+- loadCustomerInventoryLocations: "Tải danh sách kho tổng và kho chi nhánh đang hoạt động hợp lệ cho màn hình khách hàng" dòng thứ 51 backend/src/services/warehouse/productInventoryHelper.js
+- validateActiveStoreLocation: "Kiểm tra địa điểm tiếp nhận đơn có phải là kho chi nhánh đang hoạt động hợp lệ" dòng thứ 57 backend/src/services/warehouse/productInventoryHelper.js
+- enrichProductsWithInventory: "Customer snapshot: Balance ưu tiên, Item fallback chỉ khi thiếu Balance; chỉ chi nhánh `store` + `active`. Trả thêm `variantAvailability: { [variantId]: { total, byLocation } }`; giữ nguyên các field cũ cho giao diện." dòng thứ 70 backend/src/services/warehouse/productInventoryHelper.js
+- checkAvailability: "Kiểm tra snapshot Balance-first/Item fallback. Nhận `session` để đọc trong transaction tạo đơn. Đây chỉ là kiểm tra sớm để báo lỗi đẹp; chốt chặn thật là lệnh giữ chỗ nguyên tử (orderStockService.reserveStock)." dòng thứ 168 backend/src/services/warehouse/productInventoryHelper.js
+- checkRentalAvailability: "Kiểm tra số lượng khả dụng của biến thể cho thuê tại chi nhánh theo khoảng ngày chọn" dòng thứ 183 backend/src/services/warehouse/productInventoryHelper.js
+- checkSalesAvailability: "Kiểm tra số lượng tồn khả dụng để bán của biến thể tại một chi nhánh cụ thể" dòng thứ 217 backend/src/services/warehouse/productInventoryHelper.js
+- availableOf: "Tính số lượng khả dụng = max(0, onHand − reserved − unavailable)." dòng thứ 9 backend/src/services/warehouse/productStockStatusService.js
+- getActiveStoreLocationIds: "Lấy danh sách mã kho tổng và chi nhánh đang hoạt động với bộ nhớ đệm 5 giây khi không dùng transaction" dòng thứ 23 backend/src/services/warehouse/productStockStatusService.js
+- clearStoreLocationCache: "Xóa cache khi cần (ví dụ sau khi thêm/xóa chi nhánh)." dòng thứ 41 backend/src/services/warehouse/productStockStatusService.js
+- refreshOutOfStockStatus: "Kiểm tra và cập nhật trạng thái hết hàng (isOutOfStock) cho một hoặc nhiều product. Hàm tính tổng quantityAvailable của tất cả biến thể thuộc product tại tất cả chi nhánh đang hoạt động. Nếu total = 0 → isOutOfStock = true; nếu > 0 → isOutOfStock = false." dòng thứ 55 backend/src/services/warehouse/productStockStatusService.js
+- markRestockRequested: "Reset isOutOfStock = false cho các product có biến thể trong danh sách variantIds. Gọi khi branch_manager/warehouse_manager tạo phiếu nhập hàng. Sản phẩm sẽ hiện lại với customer ngay lập tức (hàng sắp về)." dòng thứ 164 backend/src/services/warehouse/productStockStatusService.js
+- syncAllProductsOutOfStockStatus: "Đồng bộ lại trạng thái hết hàng (kho tổng + chi nhánh) cho toàn bộ sản phẩm đang hoạt động." dòng thứ 200 backend/src/services/warehouse/productStockStatusService.js
+- id: "Ép kiểu giá trị định danh đầu vào sang dạng chuỗi" dòng thứ 16 backend/src/services/warehouse/rental-deadline-stock.js
+- reserveLocalRentalLines: "Giữ tồn kho tại chi nhánh và tạo bản ghi đặt giữ cho các dòng sản phẩm thuê" dòng thứ 22 backend/src/services/warehouse/rental-deadline-stock.js
+- lockRentalSchedule: "Tăng phiên bản lịch tồn kho cho các biến thể trong đơn thuê để chống xung đột cập nhật" dòng thứ 35 backend/src/services/warehouse/rental-deadline-stock.js
+- rentalInbound: "Quantities still expected at the destination, counted at the leaf transfer." dòng thứ 41 backend/src/services/warehouse/rental-deadline-stock.js
+- orderInbound: "Tính số lượng hàng đang trên đường điều chuyển về chi nhánh đích cho đơn hàng" dòng thứ 47 backend/src/services/warehouse/rental-deadline-stock.js
+- applyDueRentalLock: "Chuyển giữ hàng từ cam kết theo lịch sang giữ vật lý khi đơn thuê đến hạn khóa" dòng thứ 83 backend/src/services/warehouse/rental-deadline-stock.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID" dòng thứ 17 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- pairKey: "Tạo khóa ghép giữa mã biến thể và mã địa điểm kho để tra cứu lịch thuê" dòng thứ 21 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- num: "Chuyển đổi giá trị đầu vào sang số không âm, mặc định là 0 nếu không hợp lệ" dòng thứ 25 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- canQueryModel: "Kiểm tra model Mongoose đã kết nối cơ sở dữ liệu hoặc có mock để thực hiện truy vấn" dòng thứ 32 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- withOptionalSession: "Gắn phiên transaction vào câu truy vấn nếu truyền vào session hợp lệ" dòng thứ 37 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- loadRentalBookingsByPair: "Load active (`confirmed`) and in-flight (`renting` / `overdue` / `partially_returned`) rental bookings grouped by `${variantId}:${locationId}`." dòng thứ 43 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- canQueryRentalSchedule: "Kiểm tra model giữ hàng tồn kho có sẵn sàng để truy vấn lịch thuê hay không" dòng thứ 127 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- loadDateAvailabilityContext: "Load pool and booking schedule context once for `(locationIds, variantIds)` so callers like `cartValidationService` or `shopBranchService` can evaluate multiple date windows with O(1) DB round-trips." dòng thứ 133 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- getRentalDateAvailability: "Compute date-aware rental availability rows in Balance-compatible shape for `(locationIds, variantIds)` over `[startDate, dueDate]` (including the default 5-day turnaround buffer for new bookings). Returns `{ rows, poolByPair, bookingsByPair }`: - `rows`: array of `{ variantId, locationId, quantityOnHand, quantityReserved, quantityUnavailable, quantityRenting, available }` so existing `sumAvailable(rows)` and `sumByVariantLocation(rows)` return exact date-aware availability!" dòng thứ 241 backend/src/services/warehouse/rentalDateAvailabilityService.js
+- toCalendarDayIndex: "Convert a Date or date string ('YYYY-MM-DD' or ISO) into an integer calendar-day index matching local calendar dates used in rentalOrderValidation.js." dòng thứ 18 backend/src/services/warehouse/rentalScheduleRules.js
+- effectiveBookingInterval: "Compute effective inclusive blocked day interval [startDay, endDay] for a rental booking, including KCS/cleaning turnaround buffer after dueDate and overdue extension while in-flight." dòng thứ 35 backend/src/services/warehouse/rentalScheduleRules.js
+- intervalsOverlap: "Kiểm tra hai khoảng ngày thuê có giao nhau hay không" dòng thứ 68 backend/src/services/warehouse/rentalScheduleRules.js
+- maxConcurrentQuantity: "Sweep-line maximum concurrent quantity across a list of intervals, optionally restricted to days inside `windowRange` = { startDay, endDay }." dòng thứ 74 backend/src/services/warehouse/rentalScheduleRules.js
+- overlappingReservedQty: "Compute maximum concurrent reserved quantity overlapping a requested [startDate, dueDate] range (including KCS/cleaning turnaround buffer on both existing bookings and the requested range)." dòng thứ 104 backend/src/services/warehouse/rentalScheduleRules.js
+- peakConcurrentDemand: "Peak concurrent rental demand across all provided rental bookings (confirmed + in-flight)." dòng thứ 128 backend/src/services/warehouse/rentalScheduleRules.js
+- computeRentalHoldOnHand: "Compute how many units of currently on-hand stock at a branch must remain held in `InventoryBalance.quantityReserved` for confirmed rental orders: holdOnHand = max(0, peakTotalRental - rentingCount) Capped at `maxOnHandAvailable` (`onHand - unavailable - nonRentalReserved`) so the balance invariant `onHand >= reserved + unavailable` is preserved even if an item returns damaged/lost." dòng thứ 143 backend/src/services/warehouse/rentalScheduleRules.js
+- computePeriodAvailability: "Compute date-aware available rental quantity for a variant at a branch." dòng thứ 171 backend/src/services/warehouse/rentalScheduleRules.js
+- positive: "Chuẩn hóa giá trị số lượng thành số không âm, trả về 0 nếu nhỏ hơn hoặc rỗng" dòng thứ 10 backend/src/services/warehouse/shared/capacity.js
+- addToStorageChain: "Cộng số lượng cho kệ và các cấp cha của nó, có chặn vòng lặp" dòng thứ 13 backend/src/services/warehouse/shared/capacity.js
+- sumUsedByStorage: "Tính tổng hàng đang chứa của toàn kho và cộng dồn sức chứa lên từng cấp vị trí cha" dòng thứ 27 backend/src/services/warehouse/shared/capacity.js
+- capacitySnapshot: "Tính số đang chứa của cả kho và của từng vị trí (đã cộng lên cấp cha)" dòng thứ 41 backend/src/services/warehouse/shared/capacity.js
+- makeCode: "Sinh mã phiếu tự động theo tiền tố, ngày hiện tại và chuỗi ngẫu nhiên từ ObjectId" dòng thứ 7 backend/src/services/warehouse/shared/codes.js
+- appError: "Tạo lỗi kèm mã HTTP để controller trả về cho người dùng" dòng thứ 2 backend/src/services/warehouse/shared/errors.js
+- toPlain: "Chuyển đổi tài liệu Mongoose thành đối tượng JavaScript thuần nếu có phương thức toObject" dòng thứ 11 backend/src/services/warehouse/shared/listing.js
+- andFilter: "Thêm điều kiện mà không làm mất điều kiện đang có" dòng thứ 14 backend/src/services/warehouse/shared/listing.js
+- buildSearchFilter: "Tìm theo mã phiếu, tên kho, chi nhánh hoặc tên người" dòng thứ 20 backend/src/services/warehouse/shared/listing.js
+- summarizeDetailLines: "Đếm số dòng và tổng số lượng của từng phiếu" dòng thứ 37 backend/src/services/warehouse/shared/listing.js
+- attachAllDetails: "Lấy chi tiết cho nhiều phiếu một lần rồi chia về từng phiếu" dòng thứ 55 backend/src/services/warehouse/shared/listing.js
+- attachSummary: "Gắn số dòng và tổng số lượng vào phiếu" dòng thứ 63 backend/src/services/warehouse/shared/listing.js
+- listSlips: "Không phân trang thì trả mảng kèm chi tiết, có phân trang thì chỉ kèm số tổng" dòng thứ 74 backend/src/services/warehouse/shared/listing.js
+- getCentralWarehouse: "Mỗi nơi gọi có thể truyền câu báo lỗi riêng" dòng thứ 10 backend/src/services/warehouse/shared/locations.js
+- hasValue: "Kiểm tra giá trị đầu vào có khác undefined và null hay không" dòng thứ 9 backend/src/services/warehouse/shared/pagination.js
+- toPositiveInteger: "Phân tích chuỗi thành số nguyên dương hợp lệ hoặc trả về giá trị mặc định" dòng thứ 14 backend/src/services/warehouse/shared/pagination.js
+- parsePaging: "Đọc page và limit, không gửi thì coi như không phân trang" dòng thứ 21 backend/src/services/warehouse/shared/pagination.js
+- pagedResult: "Dữ liệu trả về khi có phân trang" dòng thứ 29 backend/src/services/warehouse/shared/pagination.js
+- escapeRegex: "Xử lý ký tự đặc biệt để tìm kiếm không bị lỗi" dòng thứ 37 backend/src/services/warehouse/shared/pagination.js
+- searchRegex: "Tạo regex tìm kiếm, không có từ khóa thì trả null" dòng thứ 40 backend/src/services/warehouse/shared/pagination.js
+- groupByField: "Gom các bản ghi theo một trường" dòng thứ 47 backend/src/services/warehouse/shared/pagination.js
+- normalizeRole: "Đưa role về cùng một dạng" dòng thứ 17 backend/src/services/warehouse/shared/roles.js
+- hasRole: "Người dùng có thuộc một trong các vai trò này không" dòng thứ 26 backend/src/services/warehouse/shared/roles.js
+- isAdmin: "Kiểm tra người dùng có vai trò quản trị viên hệ thống hay không" dòng thứ 31 backend/src/services/warehouse/shared/roles.js
+- isWarehouseManager: "Kiểm tra người dùng có vai trò quản lý kho tổng hay không" dòng thứ 35 backend/src/services/warehouse/shared/roles.js
+- isWarehouseStaff: "Kiểm tra người dùng có vai trò nhân viên kho hay không" dòng thứ 39 backend/src/services/warehouse/shared/roles.js
+- isBranchManager: "Kiểm tra người dùng có vai trò quản lý chi nhánh hay không" dòng thứ 43 backend/src/services/warehouse/shared/roles.js
+- isShipper: "Kiểm tra người dùng có vai trò nhân viên giao hàng hay không" dòng thứ 47 backend/src/services/warehouse/shared/roles.js
+- isWarehouseManagerOrAdmin: "Quản lý kho hoặc admin" dòng thứ 50 backend/src/services/warehouse/shared/roles.js
+- isBranchManagerOrAdmin: "Quản lý chi nhánh hoặc admin" dòng thứ 53 backend/src/services/warehouse/shared/roles.js
+- requireRole: "Không đúng vai trò thì báo lỗi" dòng thứ 56 backend/src/services/warehouse/shared/roles.js
+- isSameUser: "So sánh người dùng, dùng được cả khi đã populate" dòng thứ 61 backend/src/services/warehouse/shared/roles.js
+- withSession: "Gắn phiên transaction vào truy vấn Mongoose nếu có truyền vào session" dòng thứ 21 backend/src/services/warehouse/shared/stockPresence.js
+- hasStock: "Có món hoặc balance nào khớp điều kiện không" dòng thứ 24 backend/src/services/warehouse/shared/stockPresence.js
+- hasStockAtLocation: "Kho tổng hoặc kho cửa hàng còn hàng" dòng thứ 33 backend/src/services/warehouse/shared/stockPresence.js
+- hasStockInStorage: "Một hoặc nhiều vị trí lưu trữ còn hàng" dòng thứ 36 backend/src/services/warehouse/shared/stockPresence.js
+- hasStockForVariants: "Một hoặc nhiều biến thể còn hàng ở bất kỳ đâu" dòng thứ 39 backend/src/services/warehouse/shared/stockPresence.js
+- findAdjustmentDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 43 backend/src/services/warehouse/stockAdjustmentService.js
+- listStockAdjustments: "Danh sách phiếu điều chỉnh, có gửi page hoặc limit thì mới phân trang" dòng thứ 59 backend/src/services/warehouse/stockAdjustmentService.js
+- decorate: "Nạp thông tin liên kết cho truy vấn danh sách phiếu điều chỉnh tồn kho" dòng thứ 73 backend/src/services/warehouse/stockAdjustmentService.js
+- getStockAdjustment: "Chi tiết phiếu điều chỉnh" dòng thứ 85 backend/src/services/warehouse/stockAdjustmentService.js
+- createAdjustmentFromStocktake: "Tạo phiếu điều chỉnh từ các dòng lệch của kiểm kê" dòng thứ 95 backend/src/services/warehouse/stockAdjustmentService.js
+- assertAdjustmentId: "Id phiếu sai định dạng thì báo 400 thay vì để CastError thành 500" dòng thứ 112 backend/src/services/warehouse/stockAdjustmentService.js
+- decideStockAdjustment: "Quản lý kho duyệt hoặc từ chối, chưa thay đổi tồn" dòng thứ 117 backend/src/services/warehouse/stockAdjustmentService.js
+- notifyReleasedHolds: "Báo cho người phụ trách biết món đã bị bỏ khỏi phiếu" dòng thứ 140 backend/src/services/warehouse/stockAdjustmentService.js
+- refreshStockStatusForVariants: "Tính lại trạng thái hết hàng sau khi tồn thay đổi" dòng thứ 153 backend/src/services/warehouse/stockAdjustmentService.js
+- assertAdjustmentCapacity: "Kiểm tra kệ có đủ chỗ sau khi điều chỉnh không" dòng thứ 167 backend/src/services/warehouse/stockAdjustmentService.js
+- itemCodeForNewItem: "Lấy mã cho món mới, chưa có mã thì tự sinh" dòng thứ 178 backend/src/services/warehouse/stockAdjustmentService.js
+- loadLineItem: "Món phải còn giống lúc duyệt thì mới áp dụng được" dòng thứ 195 backend/src/services/warehouse/stockAdjustmentService.js
+- applyAdjustmentLine: "Nếu món đang bị phiếu khác giữ thì trả về thông tin để báo cho người phụ trách" dòng thứ 213 backend/src/services/warehouse/stockAdjustmentService.js
+- movement: "Ghi nhận lịch sử biến động tồn kho phát sinh từ một dòng phiếu điều chỉnh" dòng thứ 218 backend/src/services/warehouse/stockAdjustmentService.js
+- applyStockAdjustment: "Áp dụng phiếu đã duyệt, có một dòng lỗi thì không áp dụng dòng nào" dòng thứ 286 backend/src/services/warehouse/stockAdjustmentService.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID" dòng thứ 37 backend/src/services/warehouse/stockDiscrepancyService.js
+- findMissingItems: "Món đã xuất mà không thấy trong danh sách nhận" dòng thứ 59 backend/src/services/warehouse/stockDiscrepancyService.js
+- openTransferDiscrepancies: "Lúc xuất đã ghi lịch sử rồi nên ở đây không ghi nữa" dòng thứ 74 backend/src/services/warehouse/stockDiscrepancyService.js
+- branchLocationIds: "Xem / danh sách" dòng thứ 102 backend/src/services/warehouse/stockDiscrepancyService.js
+- assertCanView: "Kiểm tra quyền xem phiếu chênh lệch theo vai trò hoặc phạm vi chi nhánh quản lý" dòng thứ 112 backend/src/services/warehouse/stockDiscrepancyService.js
+- buildListFilter: "Tạo điều kiện lọc, chi nhánh chỉ thấy phiếu của mình" dòng thứ 123 backend/src/services/warehouse/stockDiscrepancyService.js
+- listDiscrepancies: "Danh sách phiếu chênh lệch, có gửi page hoặc limit thì mới phân trang" dòng thứ 141 backend/src/services/warehouse/stockDiscrepancyService.js
+- decorate: "Nạp thông tin tham chiếu và chuyển kết quả phiếu chênh lệch sang đối tượng thuần" dòng thứ 149 backend/src/services/warehouse/stockDiscrepancyService.js
+- countDiscrepancies: "Đếm phiếu để hiện số ở sidebar" dòng thứ 155 backend/src/services/warehouse/stockDiscrepancyService.js
+- getDiscrepancy: "Chi tiết phiếu chênh lệch" dòng thứ 161 backend/src/services/warehouse/stockDiscrepancyService.js
+- loadOpenDiscrepancyOrThrow: "Kết luận phiếu" dòng thứ 171 backend/src/services/warehouse/stockDiscrepancyService.js
+- pickResolutionQuantity: "Món kết luận phải thuộc phiếu và chưa được kết luận trước đó" dòng thứ 182 backend/src/services/warehouse/stockDiscrepancyService.js
+- claimResolution: "Tránh hai người cùng kết luận một lúc" dòng thứ 201 backend/src/services/warehouse/stockDiscrepancyService.js
+- writeOffLostItems: "Món bị mất, tồn đã trừ lúc xuất nên không trừ nữa" dòng thứ 229 backend/src/services/warehouse/stockDiscrepancyService.js
+- resolveTarget: "Chọn nơi nhập lại hàng, kho tổng thì phải chọn kệ" dòng thứ 238 backend/src/services/warehouse/stockDiscrepancyService.js
+- assertCentralShelfCapacity: "Kiểm tra kệ kho tổng và các cấp cha còn đủ sức chứa trước khi nhập lại hàng" dòng thứ 262 backend/src/services/warehouse/stockDiscrepancyService.js
+- restoreFoundItems: "Nhập lại món tìm thấy" dòng thứ 282 backend/src/services/warehouse/stockDiscrepancyService.js
+- restockFoundGoods: "Nhập lại các món hàng tìm thấy vào kho tổng hoặc chi nhánh và bổ sung giữ hàng nếu cần" dòng thứ 294 backend/src/services/warehouse/stockDiscrepancyService.js
+- resolveDiscrepancy: "Quản lý kho kết luận hàng thiếu, có thể kết luận nhiều lần" dòng thứ 314 backend/src/services/warehouse/stockDiscrepancyService.js
+- populated: "Nạp thông tin kho, người tạo và nhân viên phụ trách cho truy vấn phiếu chuyển kệ" dòng thứ 41 backend/src/services/warehouse/stockRelocationService.js
+- findDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 47 backend/src/services/warehouse/stockRelocationService.js
+- getStockRelocation: "Chi tiết phiếu, nhân viên kho chỉ xem được phiếu giao cho mình" dòng thứ 60 backend/src/services/warehouse/stockRelocationService.js
+- listStockRelocations: "Danh sách phiếu chuyển kệ, có gửi page hoặc limit thì mới phân trang" dòng thứ 75 backend/src/services/warehouse/stockRelocationService.js
+- listRelocationStaff: "Danh sách nhân viên kho để giao việc" dòng thứ 97 backend/src/services/warehouse/stockRelocationService.js
+- storageChain: "Lấy kệ và các cấp cha, tất cả phải đang hoạt động" dòng thứ 108 backend/src/services/warehouse/stockRelocationService.js
+- addMoveDeltas: "Tính số hàng thay đổi ở kệ đi và kệ đến" dòng thứ 127 backend/src/services/warehouse/stockRelocationService.js
+- checkCapacity: "Kiểm tra kệ còn đủ chỗ không, tính cả các phiếu khác đang mở" dòng thứ 135 backend/src/services/warehouse/stockRelocationService.js
+- assertVariantsActive: "Các biến thể phải còn kinh doanh" dòng thứ 176 backend/src/services/warehouse/stockRelocationService.js
+- inactive: "Kiểm tra biến thể có thuộc sản phẩm không tồn tại, ngừng kinh doanh hoặc đã xóa" dòng thứ 189 backend/src/services/warehouse/stockRelocationService.js
+- holdSourceStock: "Giữ hàng ở kệ đi, món cũ lấy trước" dòng thứ 196 backend/src/services/warehouse/stockRelocationService.js
+- createStockRelocation: "Quản lý kho tạo phiếu chuyển kệ" dòng thứ 221 backend/src/services/warehouse/stockRelocationService.js
+- startStockRelocation: "Nhân viên bắt đầu làm" dòng thứ 272 backend/src/services/warehouse/stockRelocationService.js
+- checkConfirmation: "Số lượng và món xác nhận phải đúng như phiếu" dòng thứ 288 backend/src/services/warehouse/stockRelocationService.js
+- relocationMovement: "Tạo dữ liệu ghi nhận biến động tồn kho cho thao tác chuyển kệ nội bộ" dòng thứ 305 backend/src/services/warehouse/stockRelocationService.js
+- moveReservedItemsToTarget: "Chuyển món sang kệ mới và ghi lịch sử" dòng thứ 315 backend/src/services/warehouse/stockRelocationService.js
+- completeStockRelocation: "Nhân viên xác nhận đã chuyển xong" dòng thứ 338 backend/src/services/warehouse/stockRelocationService.js
+- cancelStockRelocation: "Hủy phiếu chưa xong, hàng vẫn ở kệ cũ nên chỉ cần nhả ra" dòng thứ 375 backend/src/services/warehouse/stockRelocationService.js
+- appendNote: "Nối thêm dòng ghi chú có nhãn vào nội dung ghi chú hiện tại của phiếu" dòng thứ 73 backend/src/services/warehouse/stockTransferService.js
+- findDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 94 backend/src/services/warehouse/stockTransferService.js
+- centralWarehouse: "Lấy thông tin kho tổng duy nhất đang hoạt động phục vụ nghiệp vụ điều chuyển" dòng thứ 111 backend/src/services/warehouse/stockTransferService.js
+- getBranchShops: "Chi nhánh và quyền xem" dòng thứ 118 backend/src/services/warehouse/stockTransferService.js
+- getShopInventoryLocation: "Lấy kho cửa hàng duy nhất đang hoạt động của một chi nhánh cụ thể" dòng thứ 131 backend/src/services/warehouse/stockTransferService.js
+- pickSelectedBranch: "Lấy chi nhánh đang chọn, chưa chọn thì lấy chi nhánh đầu tiên có kho" dòng thứ 141 backend/src/services/warehouse/stockTransferService.js
+- getBranchTransferContext: "Lấy thông tin chi nhánh và kho tổng cho màn tạo yêu cầu" dòng thứ 150 backend/src/services/warehouse/stockTransferService.js
+- ownedStoreLocation: "Kho cửa hàng nếu người dùng là quản lý của chi nhánh đó, không thì null" dòng thứ 175 backend/src/services/warehouse/stockTransferService.js
+- assertBranchOwnsLocation: "Xác thực người dùng có quyền quản lý kho chi nhánh đang thao tác điều chuyển" dòng thứ 190 backend/src/services/warehouse/stockTransferService.js
+- canAccessTransfer: "Phiếu chi nhánh sang chi nhánh không thuộc việc của kho tổng nên báo như không có phiếu" dòng thứ 205 backend/src/services/warehouse/stockTransferService.js
+- assertAssignedStaff: "Kiểm tra nhân viên kho hiện tại có phải người được phân công xử lý phiếu điều chuyển" dòng thứ 221 backend/src/services/warehouse/stockTransferService.js
+- getStockTransfer: "Chi tiết phiếu điều chuyển" dòng thứ 228 backend/src/services/warehouse/stockTransferService.js
+- requestProgressOf: "Phiếu cha NCC của đơn khách (TASK-034) chỉ có phần NCC, không phải yêu cầu của chi nhánh" dòng thứ 247 backend/src/services/warehouse/stockTransferService.js
+- withDiscrepancyFlag: "Đánh dấu phiếu nào có chênh lệch" dòng thứ 274 backend/src/services/warehouse/stockTransferService.js
+- isParentRow: "Kiểm tra bản ghi điều chuyển có phải phiếu cha cần tính tiến độ tổng hợp hay không" dòng thứ 301 backend/src/services/warehouse/stockTransferService.js
+- readTransferScope: "Tab danh sách của chi nhánh: incoming là hàng về, outgoing là hàng phải gửi đi" dòng thứ 305 backend/src/services/warehouse/stockTransferService.js
+- branchLocationIds: "Tab Hàng về của chi nhánh chỉ hiện phiếu cha, phiếu con xem trong chi tiết phiếu cha" dòng thứ 315 backend/src/services/warehouse/stockTransferService.js
+- scopeFilterFor: "Tạo bộ lọc phạm vi truy vấn phiếu điều chuyển phù hợp với vai trò người dùng" dòng thứ 324 backend/src/services/warehouse/stockTransferService.js
+- parentIdsOfChildren: "Id phiếu cha có phiếu con khớp điều kiện, chỉ xét phiếu con gửi về kho của chi nhánh" dòng thứ 339 backend/src/services/warehouse/stockTransferService.js
+- withChildCodeSearch: "Gõ mã phiếu con ở tab Hàng về thì ra phiếu cha của nó" dòng thứ 346 backend/src/services/warehouse/stockTransferService.js
+- incomingStateFilter: "Xây dựng điều kiện lọc trạng thái cho tab hàng về của quản lý chi nhánh" dòng thứ 359 backend/src/services/warehouse/stockTransferService.js
+- withParentProgress: "requested: số chi nhánh xin, shipped: đã xuất, received: đã nhận tốt, incoming: số phiếu con đang về" dòng thứ 384 backend/src/services/warehouse/stockTransferService.js
+- sumOf: "Tính tổng một trường số lượng từ danh sách chi tiết của một phiếu điều chuyển" dòng thứ 398 backend/src/services/warehouse/stockTransferService.js
+- listStockTransfers: "Danh sách phiếu điều chuyển, có gửi page hoặc limit thì mới phân trang" dòng thứ 417 backend/src/services/warehouse/stockTransferService.js
+- decorate: "Nạp các thông tin liên quan cho truy vấn danh sách phiếu điều chuyển" dòng thứ 436 backend/src/services/warehouse/stockTransferService.js
+- listWarehouseTransferStaff: "Danh sách nhân viên kho để giao việc" dòng thứ 449 backend/src/services/warehouse/stockTransferService.js
+- pickRequestShop: "Tạo yêu cầu" dòng thứ 459 backend/src/services/warehouse/stockTransferService.js
+- assertVariantsActive: "Kiểm tra toàn bộ biến thể điều chuyển đều tồn tại và thuộc sản phẩm đang kinh doanh" dòng thứ 475 backend/src/services/warehouse/stockTransferService.js
+- createTransferRequest: "Quản lý chi nhánh tạo yêu cầu bổ sung hàng" dòng thứ 482 backend/src/services/warehouse/stockTransferService.js
+- rejectRequest: "Từ chối yêu cầu chưa điều phối, yêu cầu đóng luôn" dòng thứ 530 backend/src/services/warehouse/stockTransferService.js
+- loadActiveStaffOrThrow: "Tìm nhân viên kho đang hoạt động theo mã hoặc báo lỗi nếu không hợp lệ" dòng thứ 542 backend/src/services/warehouse/stockTransferService.js
+- decideTransferRequest: "Duyệt thì làm ở màn Điều phối gom hàng nên gửi approve sẽ báo 409" dòng thứ 551 backend/src/services/warehouse/stockTransferService.js
+- sourceApprovedQuantities: "Số giao được của từng dòng: từ chối thì mọi dòng bằng 0, xác nhận thì phải gửi đủ dòng" dòng thứ 580 backend/src/services/warehouse/stockTransferService.js
+- releaseSourceCut: "Nhả phần chi nhánh lấy không giao: giảm quantityReserved và giảm bản ghi giữ hàng theo id phiếu" dòng thứ 595 backend/src/services/warehouse/stockTransferService.js
+- reopenAfterCut: "Phần bị giảm làm đơn hoặc yêu cầu bổ sung quay lại chờ quản lý kho điều phối" dòng thứ 618 backend/src/services/warehouse/stockTransferService.js
+- decideSourceTransfer: "Có dòng bị giảm thì bắt buộc có lý do; phần giảm được nhả và nguồn quay lại chờ quản lý kho điều phối" dòng thứ 638 backend/src/services/warehouse/stockTransferService.js
+- assertCanPick: "Soạn hàng" dòng thứ 698 backend/src/services/warehouse/stockTransferService.js
+- assertCanPickTransfer: "còn lại là nhân viên kho được giao hoặc quản lý kho" dòng thứ 704 backend/src/services/warehouse/stockTransferService.js
+- assignTransferStaff: "Quản lý kho giao nhân viên soạn hàng cho phiếu lấy hàng từ kho tổng do điều phối tạo" dòng thứ 716 backend/src/services/warehouse/stockTransferService.js
+- groupBy: "Nhóm danh sách phần tử thành Map theo khóa tạo bởi hàm trích xuất" dòng thứ 743 backend/src/services/warehouse/stockTransferService.js
+- getTransferPickShelves: "Kho tổng nhóm theo kệ đang hoạt động, chi nhánh lấy không chia kệ nên chỉ có một nhóm" dòng thứ 753 backend/src/services/warehouse/stockTransferService.js
+- toRow: "Chuyển đổi bản ghi món hàng sang dữ liệu hiển thị cho màn hình soạn hàng" dòng thứ 795 backend/src/services/warehouse/stockTransferService.js
+- byCode: "Sắp xếp hai món hàng theo mã cá thể theo thứ tự tự nhiên" dòng thứ 801 backend/src/services/warehouse/stockTransferService.js
+- assertNoDuplicateItems: "Một món chỉ được nằm ở một ô phân bổ, kể cả giữa các dòng" dòng thứ 821 backend/src/services/warehouse/stockTransferService.js
+- unavailableItemCodes: "Các món đã chọn nhưng không còn lấy được nữa" dòng thứ 834 backend/src/services/warehouse/stockTransferService.js
+- checkPickAllocation: "Kiểm tra kệ và món nhân viên chọn" dòng thứ 846 backend/src/services/warehouse/stockTransferService.js
+- saveTransferPick: "Soạn lại khi đang soạn thì nhả các món cũ trước rồi giữ các món mới" dòng thứ 884 backend/src/services/warehouse/stockTransferService.js
+- moveShippedItemsToInTransit: "Phiếu soạn trước khi có giữ món thì món còn available, vẫn xuất được để chạy hết dữ liệu cũ" dòng thứ 939 backend/src/services/warehouse/stockTransferService.js
+- shipDetailLine: "Xuất kho và chuyển sang trạng thái đang vận chuyển cho một dòng chi tiết điều chuyển" dòng thứ 981 backend/src/services/warehouse/stockTransferService.js
+- shipTransfer: "Xác nhận xuất kho, lúc này mới trừ tồn kho tổng" dòng thứ 1002 backend/src/services/warehouse/stockTransferService.js
+- cancelRequestWithChildren: "Phiếu nhập NCC đã tạo vẫn giữ, hàng về thành tồn kho tổng vì yêu cầu đã hủy" dòng thứ 1038 backend/src/services/warehouse/stockTransferService.js
+- cancelTransfer: "Phiếu gom của đơn và phiếu con của yêu cầu không hủy riêng" dòng thứ 1072 backend/src/services/warehouse/stockTransferService.js
+- checkReceiptQuantities: "Nhận hàng" dòng thứ 1133 backend/src/services/warehouse/stockTransferService.js
+- checkReceivedItemIds: "Món đã nhận lần trước thì không được bỏ ra" dòng thứ 1144 backend/src/services/warehouse/stockTransferService.js
+- receiveIndividualItems: "Cộng món mới nhận vào chi nhánh, món nhận rồi thì chỉ cập nhật nếu báo hỏng" dòng thứ 1165 backend/src/services/warehouse/stockTransferService.js
+- receiveDetailLine: "Kiểm tra, cập nhật số lượng nhận, hàng hỏng và trạng thái từng món khi chi nhánh nhận hàng" dòng thứ 1203 backend/src/services/warehouse/stockTransferService.js
+- receiveTransfer: "Chốt phiếu mà còn thiếu thì mở phiếu chênh lệch" dòng thứ 1221 backend/src/services/warehouse/stockTransferService.js
+- statusText: "Chuyển mã trạng thái món hàng sang nhãn tiếng Việt để hiển thị thông báo kiểm kê" dòng thứ 32 backend/src/services/warehouse/stocktakeApplyRules.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID" dòng thứ 37 backend/src/services/warehouse/stocktakeApplyRules.js
+- sameId: "So sánh hai định danh có trùng nhau sau khi chuẩn hóa sang chuỗi hay không" dòng thứ 41 backend/src/services/warehouse/stocktakeApplyRules.js
+- skip: "Tạo kết quả bỏ qua dòng kiểm kê kèm lý do giải thích" dòng thứ 45 backend/src/services/warehouse/stocktakeApplyRules.js
+- heldForOrder: "Kiểm tra món hàng có đang ở trạng thái giữ cho đơn bán hoặc đơn thuê hay không" dòng thứ 52 backend/src/services/warehouse/stocktakeApplyRules.js
+- snapshotOf: "Lưu lại thông tin món lúc bắt đầu kiểm" dòng thứ 56 backend/src/services/warehouse/stocktakeApplyRules.js
+- changedSinceStart: "Món đã thay đổi so với lúc bắt đầu thì trả về lý do" dòng thứ 63 backend/src/services/warehouse/stocktakeApplyRules.js
+- planPresent: "Xử lý món có mặt" dòng thứ 77 backend/src/services/warehouse/stocktakeApplyRules.js
+- planNotFound: "Lập phương án xử lý ghi mất đối với món hàng không tìm thấy khi kiểm kê" dòng thứ 110 backend/src/services/warehouse/stocktakeApplyRules.js
+- planExtraItem: "Xử lý món lạ đã có mã trong hệ thống" dòng thứ 124 backend/src/services/warehouse/stocktakeApplyRules.js
+- planStocktakeLine: "Tính cách xử lý cho một dòng, món mới chưa có mã thì item là null" dòng thứ 142 backend/src/services/warehouse/stocktakeApplyRules.js
+- capacityDeltasOf: "Số hàng thêm hoặc bớt ở từng kệ" dòng thứ 171 backend/src/services/warehouse/stocktakeApplyRules.js
+- addToChain: "Cộng dồn biến động sức chứa của kệ lên toàn bộ các vị trí cha trong phân cấp" dòng thứ 189 backend/src/services/warehouse/stocktakeApplyRules.js
+- capacityViolations: "Tìm kệ bị vượt sức chứa (tính cả cấp cha), chỉ xét nơi có thêm hàng" dòng thứ 201 backend/src/services/warehouse/stocktakeApplyRules.js
+- summarizeOutcomes: "Đếm kết quả kiểm kê để hiển thị" dòng thứ 219 backend/src/services/warehouse/stocktakeApplyRules.js
+- nullableId: "Trả về ID dạng thô của bản ghi hoặc null nếu không có giá trị" dòng thứ 264 backend/src/services/warehouse/stocktakeApplyRules.js
+- adjustmentLineFor: "Lưu lại trạng thái lúc duyệt để lúc áp dụng biết món có bị đổi không" dòng thứ 268 backend/src/services/warehouse/stocktakeApplyRules.js
+- actionOfLine: "Dòng này sẽ làm gì với món, dữ liệu cũ thì đoán theo số thay đổi" dòng thứ 301 backend/src/services/warehouse/stocktakeApplyRules.js
+- adjustmentCapacityDeltas: "Số hàng thêm hoặc bớt ở từng kệ khi áp dụng điều chỉnh" dòng thứ 304 backend/src/services/warehouse/stocktakeApplyRules.js
+- stocktakePairKey: "Khóa theo biến thể và vị trí" dòng thứ 4 backend/src/services/warehouse/stocktakeRules.js
+- filterRowsByLines: "Chỉ giữ các dòng đã chọn, không chọn gì thì lấy hết" dòng thứ 8 backend/src/services/warehouse/stocktakeRules.js
+- groupRowsToPairs: "Gom các món cùng biến thể và vị trí lại để xem trước" dòng thứ 15 backend/src/services/warehouse/stocktakeRules.js
+- pairsOutOfScope: "Tìm các dòng nằm ngoài phạm vi kiểm kê" dòng thứ 32 backend/src/services/warehouse/stocktakeRules.js
+- isStorageInScope: "Kiểm tra vị trí lưu trữ có nằm trong phạm vi kệ được chọn của phiếu kiểm kê" dòng thứ 52 backend/src/services/warehouse/stocktakeService.js
+- hasProductScopeOf: "Kiểm tra phiếu kiểm kê có giới hạn phạm vi theo sản phẩm hoặc biến thể hay không" dòng thứ 58 backend/src/services/warehouse/stocktakeService.js
+- storageScope: "Lấy các vị trí cần kiểm, chọn khu thì kiểm luôn dãy và kệ bên trong" dòng thứ 61 backend/src/services/warehouse/stocktakeService.js
+- findStocktakeDetails: "Lấy chi tiết của một hoặc nhiều phiếu" dòng thứ 98 backend/src/services/warehouse/stocktakeService.js
+- assertStaffAssigned: "Kiểm tra nhân viên kho có đúng là người được giao thực hiện phiếu kiểm kê" dòng thứ 113 backend/src/services/warehouse/stocktakeService.js
+- getStocktake: "Chi tiết phiếu kiểm kê, nhân viên kho chỉ xem được phiếu giao cho mình" dòng thứ 121 backend/src/services/warehouse/stocktakeService.js
+- listWarehouseStaffForStocktake: "Danh sách nhân viên kho để giao việc" dòng thứ 134 backend/src/services/warehouse/stocktakeService.js
+- assertScopeProductsActive: "Sản phẩm và biến thể được chọn phải còn hoạt động" dòng thứ 143 backend/src/services/warehouse/stocktakeService.js
+- validateScope: "Kiểm tra phạm vi kiểm kê, dùng cho cả tạo phiếu và xem trước" dòng thứ 177 backend/src/services/warehouse/stocktakeService.js
+- assertLinesInScope: "Các dòng đã chọn phải nằm trong phạm vi" dòng thứ 188 backend/src/services/warehouse/stocktakeService.js
+- createStocktake: "Tạo phiếu kiểm kê nháp, có thể chọn kiểm một số dòng thôi" dòng thứ 218 backend/src/services/warehouse/stocktakeService.js
+- listStocktakes: "Có gửi page hoặc limit thì mới phân trang" dòng thứ 247 backend/src/services/warehouse/stocktakeService.js
+- decorate: "Nạp thông tin liên kết cho truy vấn danh sách phiếu kiểm kê" dòng thứ 262 backend/src/services/warehouse/stocktakeService.js
+- resolveScopeVariants: "Lấy các biến thể cần kiểm" dòng thứ 270 backend/src/services/warehouse/stocktakeService.js
+- buildSnapshotRows: "Lưu lại tình trạng từng món lúc bắt đầu kiểm" dòng thứ 312 backend/src/services/warehouse/stocktakeService.js
+- selectStocktakeRows: "Lấy các dòng cần kiểm, dùng cho cả lúc xem trước và lúc bắt đầu" dòng thứ 327 backend/src/services/warehouse/stocktakeService.js
+- previewSortKey: "Tạo khóa sắp xếp danh sách xem trước kiểm kê theo mã kệ, tên sản phẩm và SKU" dòng thứ 343 backend/src/services/warehouse/stocktakeService.js
+- previewStocktake: "Xem trước các dòng sẽ kiểm, chưa lưu gì" dòng thứ 347 backend/src/services/warehouse/stocktakeService.js
+- startStocktake: "Bắt đầu kiểm kê và lưu lại tình trạng từng món, không khóa tồn" dòng thứ 375 backend/src/services/warehouse/stocktakeService.js
+- assertCanCount: "Kiểm tra quyền thực hiện kiểm đếm trên phiếu kiểm kê theo vai trò và người được giao" dòng thứ 401 backend/src/services/warehouse/stocktakeService.js
+- applyCountToDetail: "Ghi kết quả cho một dòng, món lạ mà chọn không thấy thì xóa dòng" dòng thứ 409 backend/src/services/warehouse/stocktakeService.js
+- assertShelfInScope: "Kệ của món lạ phải nằm trong phạm vi kiểm" dòng thứ 430 backend/src/services/warehouse/stocktakeService.js
+- assertVariantInScope: "Món mới phải thuộc phạm vi kiểm" dòng thứ 444 backend/src/services/warehouse/stocktakeService.js
+- extraResult: "Xác định kết quả kiểm đếm hợp lệ cho món hàng lạ phát sinh khi kiểm kê" dòng thứ 460 backend/src/services/warehouse/stocktakeService.js
+- recordKnownExtra: "Món lạ đã có mã, có dòng rồi thì cập nhật, chưa có thì thêm dòng" dòng thứ 463 backend/src/services/warehouse/stocktakeService.js
+- recordNewExtra: "Món chưa có mã, duyệt và áp dụng xong mới tạo món" dòng thứ 490 backend/src/services/warehouse/stocktakeService.js
+- recordFoundExtra: "Ghi nhận món lạ gặp trên kệ" dòng thứ 510 backend/src/services/warehouse/stocktakeService.js
+- recordStocktakeCounts: "Nhân viên lưu kết quả kiểm, lưu nhiều lần được" dòng thứ 524 backend/src/services/warehouse/stocktakeService.js
+- submitStocktake: "Gửi kết quả cho quản lý, phải kiểm hết các dòng" dòng thứ 555 backend/src/services/warehouse/stocktakeService.js
+- cancelStocktake: "Hủy kiểm kê, không khóa tồn nên không cần nhả gì" dòng thứ 574 backend/src/services/warehouse/stocktakeService.js
+- assertStocktakeCapacity: "Kiểm tra trước xem có vượt sức chứa không, lúc áp dụng sẽ kiểm lại" dòng thứ 608 backend/src/services/warehouse/stocktakeService.js
+- approveStocktake: "Dòng nào lệch thì đưa vào phiếu điều chỉnh, món đã thay đổi thì bỏ qua" dòng thứ 621 backend/src/services/warehouse/stocktakeService.js
+- itemOf: "Tra cứu đối tượng món hàng tương ứng với một dòng chi tiết kiểm kê" dòng thứ 648 backend/src/services/warehouse/stocktakeService.js
+- idOf: "Chuyển đổi đối tượng bản ghi hoặc giá trị ID thành chuỗi định danh" dòng thứ 15 backend/src/services/warehouse/transferAutoPick.js
+- fromStore: "Kiểm tra phiếu điều chuyển có phải chiều chuyển giữa hai chi nhánh hay không" dòng thứ 19 backend/src/services/warehouse/transferAutoPick.js
+- allocatedOf: "Tính tổng số lượng món hàng đã được phân bổ trên một dòng chi tiết điều chuyển" dòng thứ 23 backend/src/services/warehouse/transferAutoPick.js
+- activeShelves: "Kệ đang hoạt động của kho tổng, kèm mã để xếp thứ tự đi lấy" dòng thứ 26 backend/src/services/warehouse/transferAutoPick.js
+- freeItems: "Món available còn chọn được cho một mẫu, đã bỏ các món đã dùng" dòng thứ 33 backend/src/services/warehouse/transferAutoPick.js
+- chooseItems: "Chọn món cho số còn thiếu của một dòng, trả về các ô phân bổ mới" dòng thứ 46 backend/src/services/warehouse/transferAutoPick.js
+- mergeAllocations: "Gộp ô mới vào phân bổ sẵn có theo kệ" dòng thứ 64 backend/src/services/warehouse/transferAutoPick.js
+- skuOf: "Lấy mã SKU của biến thể từ cơ sở dữ liệu hoặc trả về ID nếu thiếu" dòng thứ 83 backend/src/services/warehouse/transferAutoPick.js
+- autoAssignTransferItems: "strict: thiếu món thì báo lỗi (chi nhánh lấy duyệt); không strict thì gán phần có, phần thiếu để soạn bù" dòng thứ 90 backend/src/services/warehouse/transferAutoPick.js
+- planAutoAssign: "Chỉ đọc: mỗi dòng còn thiếu bao nhiêu món chưa gán và nơi lấy còn bao nhiêu món rảnh (dùng cho script migration)" dòng thứ 121 backend/src/services/warehouse/transferAutoPick.js
+- toObjectId: "Chuyển đổi chuỗi định danh thành đối tượng ObjectId của Mongoose" dòng thứ 28 backend/src/services/warehouse/transferForwardService.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID" dòng thứ 32 backend/src/services/warehouse/transferForwardService.js
+- withSession: "Gắn phiên transaction vào câu truy vấn Mongoose nếu có truyền vào session" dòng thứ 36 backend/src/services/warehouse/transferForwardService.js
+- addTo: "Cộng dồn số lượng vào Map theo id biến thể" dòng thứ 39 backend/src/services/warehouse/transferForwardService.js
+- mapOf: "Tổng hợp danh sách dòng hàng thành Map cộng dồn số lượng theo biến thể" dòng thứ 43 backend/src/services/warehouse/transferForwardService.js
+- rowsOf: "Chuyển đổi Map số lượng theo biến thể thành mảng dòng hàng có số lượng dương" dòng thứ 47 backend/src/services/warehouse/transferForwardService.js
+- isDispatchRequest: "Yêu cầu tạo theo luồng điều phối mới thì có dispatch.status, yêu cầu cũ thì không" dòng thứ 52 backend/src/services/warehouse/transferForwardService.js
+- isOrderSupplierParent: "Phiếu cha giao phần thiếu của đơn khách cho NCC (TASK-034): có dispatch và trỏ về đơn" dòng thứ 55 backend/src/services/warehouse/transferForwardService.js
+- heldForTransfersByVariant: "Số đang giữ cho các phiếu chuyển tiếp theo từng biến thể, bỏ qua phần giữ của chính phiếu đang xét" dòng thứ 63 backend/src/services/warehouse/transferForwardService.js
+- shortageByVariant: "Phần thiếu của từng biến thể theo cách cũ: số yêu cầu trừ số đã duyệt" dòng thứ 80 backend/src/services/warehouse/transferForwardService.js
+- goodByVariant: "Số món đạt của phiếu nhập theo từng biến thể, món hỏng ở lại kho tổng chờ xử lý" dòng thứ 90 backend/src/services/warehouse/transferForwardService.js
+- requestedOf: "Số chi nhánh xin của từng mẫu" dòng thứ 97 backend/src/services/warehouse/transferForwardService.js
+- liveChildren: "Phiếu chuyển tiếp cũ không có childKind nên tính là forward" dòng thứ 104 backend/src/services/warehouse/transferForwardService.js
+- childQuantities: "Tổng số của các phiếu con theo mẫu, phiếu chờ chi nhánh lấy xác nhận thì tính số yêu cầu" dòng thứ 114 backend/src/services/warehouse/transferForwardService.js
+- missingOfRequest: "Số mỗi mẫu còn phải điều phối: số xin trừ phiếu con điều phối, phần NCC và phần đã bỏ" dòng thứ 130 backend/src/services/warehouse/transferForwardService.js
+- openReceiptExpected: "Số dự kiến của các phiếu nhập còn mở cho yêu cầu, bỏ qua một phiếu nếu cần" dòng thứ 140 backend/src/services/warehouse/transferForwardService.js
+- supplierPendingOf: "Phiếu cha của đơn tính hàng đang về bằng phần này, phiếu con tính riêng như phiếu gom thường" dòng thứ 153 backend/src/services/warehouse/transferForwardService.js
+- supplierProgress: "Tiến độ phần NCC theo mẫu: đã giao NCC, đã chuyển tiếp, phiếu nhập đang mở và phần chưa tạo phiếu nhập" dòng thứ 165 backend/src/services/warehouse/transferForwardService.js
+- notifyWarehouseManagers: "Báo mọi quản lý kho đang hoạt động, lỗi chỉ ghi log" dòng thứ 184 backend/src/services/warehouse/transferForwardService.js
+- requesterOf: "Quản lý chi nhánh xin hàng của một yêu cầu" dòng thứ 198 backend/src/services/warehouse/transferForwardService.js
+- notifyRequester: "Báo quản lý chi nhánh xin hàng, lỗi chỉ ghi log" dòng thứ 206 backend/src/services/warehouse/transferForwardService.js
+- reopenRequestDispatch: "Yêu cầu quay lại chờ điều phối cho phần còn thiếu, không giữ hàng khi chờ" dòng thứ 225 backend/src/services/warehouse/transferForwardService.js
+- notifyRequestReopened: "Báo quản lý kho yêu cầu cần điều phối lại" dòng thứ 236 backend/src/services/warehouse/transferForwardService.js
+- closeRequestIfDone: "Tự đóng yêu cầu khi không còn phần chờ điều phối, mọi phiếu con đã xong và phần NCC đã hết" dòng thứ 249 backend/src/services/warehouse/transferForwardService.js
+- legacyForwardLines: "Số chuyển tiếp của yêu cầu cũ: mỗi mẫu tối đa bằng số yêu cầu trừ số đã duyệt" dòng thứ 271 backend/src/services/warehouse/transferForwardService.js
+- plannedForwardLines: "Mỗi mẫu chuyển tối đa phần NCC chưa chuyển tiếp, phần thiếu chỉ tính khi không còn phiếu nhập khác bù" dòng thứ 280 backend/src/services/warehouse/transferForwardService.js
+- createForwardTransfer: "Tạo phiếu chuyển tiếp ở bước approved và giữ hàng ở kho tổng theo id phiếu" dòng thứ 301 backend/src/services/warehouse/transferForwardService.js
+- dropOrderSupplierPart: "Việc đưa đơn về hàng chờ do nơi gọi làm (reopenDispatch), file này không import service điều phối" dòng thứ 343 backend/src/services/warehouse/transferForwardService.js
+- forwardReceiptToBranch: "Phiếu nhập về thiếu mà không còn phiếu khác bù thì phần thiếu quay lại chờ điều phối" dòng thứ 360 backend/src/services/warehouse/transferForwardService.js
+- dropCancelledReceipt: "Trả các dòng đã bỏ để báo chi nhánh xin" dòng thứ 394 backend/src/services/warehouse/transferForwardService.js
+- notifyShortageReceiptCancelled: "Báo quản lý chi nhánh khi phiếu nhập cho yêu cầu bị hủy" dòng thứ 435 backend/src/services/warehouse/transferForwardService.js
+- childTotals: "Tổng số yêu cầu, đồng ý, đã xuất và đã nhận tốt của từng phiếu con" dòng thứ 452 backend/src/services/warehouse/transferForwardService.js
+- findLinkedDocuments: "Phiếu nhập và các phiếu con sinh ra từ một yêu cầu, để màn chi tiết liên kết qua lại" dòng thứ 470 backend/src/services/warehouse/transferForwardService.js
+- fromStore: "Phiếu lấy từ chi nhánh thì phần giữ theo số còn nằm trong quantityReserved của chi nhánh" dòng thứ 14 backend/src/services/warehouse/transferHoldService.js
+- adjustStoreHold: "Cộng / trừ quantityReserved của chi nhánh lấy theo phần giữ theo số" dòng thứ 17 backend/src/services/warehouse/transferHoldService.js
+- pickedItemIds: "Id các món đã soạn của phiếu" dòng thứ 24 backend/src/services/warehouse/transferHoldService.js
+- takeHold: "Phần trừ được tách thành dòng consumed để soạn lại thì mở lại đúng số đó" dòng thứ 29 backend/src/services/warehouse/transferHoldService.js
+- undoPick: "Món giữ cho phiếu (heldBy) mà không có trong pickAllocations do lệch dữ liệu cũng được nhả" dòng thứ 52 backend/src/services/warehouse/transferHoldService.js
+- holdPickedItems: "skipNumberHold: món thay cho món vừa bỏ ra, dùng lại phần giữ của món cũ" dòng thứ 72 backend/src/services/warehouse/transferHoldService.js
+- closeRemainingHold: "Đóng phần giữ theo số còn lại của phiếu: xuất kho thì consumed, hủy thì released" dòng thứ 88 backend/src/services/warehouse/transferHoldService.js
+- releaseAllHolds: "Hủy phiếu chưa xuất: món đã soạn về available, phần giữ theo số (kể cả phần đã chuyển sang món) nhả hết" dòng thứ 98 backend/src/services/warehouse/transferHoldService.js
+- reopenPickedHold: "để phiếu phải soạn bù. Chi nhánh lấy không còn hàng rảnh để giữ thì nhả luôn phần đó và trả về false" dòng thứ 105 backend/src/services/warehouse/transferHoldService.js
+- registerChatHandlers: "Đăng ký các sự kiện Socket.IO cho phòng chat, gửi nhận, đánh dấu đọc và đang nhập tin nhắn" dòng thứ 7 backend/src/socket/chatHandler.js
+- getIO: "Trả về instance Socket.IO server đang hoạt động của hệ thống" dòng thứ 14 backend/src/socket/index.js
+- extractCandidateTokens: "Trích xuất danh sách token ứng viên từ handshake Socket.IO" dòng thứ 19 backend/src/socket/index.js
+- initSocket: "Khởi tạo máy chủ Socket.IO với xác thực JWT, quản lý trạng thái online và đăng ký sự kiện chat" dòng thứ 57 backend/src/socket/index.js
+- origin: "Kiểm tra nguồn gốc yêu cầu CORS khi khởi tạo kết nối Socket.IO" dòng thứ 63 backend/src/socket/index.js
+- sendRequestError: "Trả về phản hồi lỗi chuẩn hóa kèm mã lỗi, thông điệp và request_id cho luồng yêu cầu thuê" dòng thứ 27 backend/src/utils/errorContract.js
+- wrapLegacyAuthResponse: "Middleware bọc res.json để chuẩn hóa phản hồi lỗi 401 hoặc 403 chưa có error_code" dòng thứ 43 backend/src/utils/errorContract.js
+- res.json: "Ghi đè res.json nhằm chuyển đổi các phản hồi lỗi xác thực cũ sang định dạng chuẩn" dòng thứ 48 backend/src/utils/errorContract.js
+- registerOtpTemplate: "Tạo nội dung email văn bản và HTML chứa mã OTP 6 chữ số xác thực đăng ký" dòng thứ 4 backend/src/utils/registerOtpTemplate.js
+- sanitizeOperationalRentalStatuses: "Lọc và chuẩn hóa danh sách trạng thái đơn thuê vận hành hợp lệ từ tham số truy vấn" dòng thứ 14 backend/src/utils/rentalStatus.js
+- operationalRentalFilter: "Tạo bộ lọc MongoDB theo danh sách trạng thái đơn thuê vận hành đã chuẩn hóa" dòng thứ 24 backend/src/utils/rentalStatus.js
+- revenueRentalFilter: "Tạo bộ lọc MongoDB lấy các đơn thuê được tính vào doanh thu kèm điều kiện bổ sung" dòng thứ 31 backend/src/utils/rentalStatus.js
+- resolveSender: "Phân tích và xác thực tên cùng địa chỉ email người gửi từ biến môi trường" dòng thứ 9 backend/src/utils/sendEmail.js
+- postEmailJson: "Gửi yêu cầu HTTP POST JSON tới API dịch vụ email kèm giới hạn thời gian chờ" dòng thứ 35 backend/src/utils/sendEmail.js
+- sendViaBrevo: "Gửi email qua API HTTPS của Brevo kèm thông tin người gửi và nội dung text hoặc HTML" dòng thứ 64 backend/src/utils/sendEmail.js
+- sendViaResend: "Gửi email qua API HTTPS của Resend kèm thông tin người gửi và nội dung text hoặc HTML" dòng thứ 91 backend/src/utils/sendEmail.js
+- getTransporter: "Khởi tạo và tái sử dụng transporter Nodemailer từ cấu hình SMTP trong biến môi trường" dòng thứ 117 backend/src/utils/sendEmail.js
+- verifyEmailConnection: "Kiểm tra cấu hình người gửi email API hoặc xác thực kết nối máy chủ SMTP" dòng thứ 153 backend/src/utils/sendEmail.js
+- sendEmail: "Gửi email qua Brevo, Resend hoặc SMTP tùy biến môi trường và kiểm tra người nhận được chấp nhận" dòng thứ 171 backend/src/utils/sendEmail.js
+- validateFullName: "Kiểm tra Họ và tên" dòng thứ 27 backend/src/utils/userValidation.js
+- validateEmail: "Kiểm tra Email" dòng thứ 47 backend/src/utils/userValidation.js
+- validatePhone: "Kiểm tra Số điện thoại (Việt Nam)" dòng thứ 64 backend/src/utils/userValidation.js
+- validateDateOfBirth: "Kiểm tra Ngày sinh" dòng thứ 78 backend/src/utils/userValidation.js
+- validateGender: "Kiểm tra Giới tính" dòng thứ 114 backend/src/utils/userValidation.js
+- validateAddress: "Kiểm tra Địa chỉ" dòng thứ 129 backend/src/utils/userValidation.js
+- validateAvatar: "Kiểm tra Avatar (URL hoặc Base64 data URI)" dòng thứ 142 backend/src/utils/userValidation.js
+- validateRole: "Kiểm tra Vai trò (Role)" dòng thứ 158 backend/src/utils/userValidation.js
+- validateUserUpdate: "Xác thực toàn diện cho cập nhật người dùng (Update User)" dòng thứ 171 backend/src/utils/userValidation.js
+- validateUserCreate: "Xác thực toàn diện khi tạo mới người dùng (Create User)" dòng thứ 218 backend/src/utils/userValidation.js
+- fail: "Tạo và ném lỗi kèm mã trạng thái HTTP tương ứng cho nghiệp vụ bảo mật ví" dòng thứ 6 backend/src/utils/walletSecurity.js
+- readKey: "Đọc khóa bảo mật ví dạng 64 ký tự hex từ biến môi trường và chuyển thành Buffer" dòng thứ 13 backend/src/utils/walletSecurity.js
+- checkWalletKeys: "Kiểm tra tính hợp lệ của các khóa mã hóa và bí mật OTP ví trong biến môi trường" dòng thứ 26 backend/src/utils/walletSecurity.js
+- encryptValue: "AAD ràng buộc dữ liệu mã hóa với đúng Ví và đúng trường dữ liệu." dòng thứ 32 backend/src/utils/walletSecurity.js
+- decryptValue: "Giải mã dữ liệu ví được mã hóa AES-256-GCM kèm AAD và parse về giá trị JSON ban đầu" dòng thứ 59 backend/src/utils/walletSecurity.js
+- newOTP: "Sinh ngẫu nhiên mã OTP gồm 6 chữ số phục vụ xác thực thao tác ví" dòng thứ 90 backend/src/utils/walletSecurity.js
+- hashOTP: "Tạo chuỗi băm HMAC-SHA256 cho mã OTP gắn theo ngữ cảnh thao tác ví" dòng thứ 97 backend/src/utils/walletSecurity.js
+- matchesOTP: "So sánh an toàn thời gian cố định giữa mã OTP người dùng nhập và chuỗi băm đã lưu" dòng thứ 107 backend/src/utils/walletSecurity.js
+- validateAmount: "Kiểm tra số tiền giao dịch ví là số nguyên an toàn trong khoảng từ 10.000đ đến 20.000.000đ" dòng thứ 120 backend/src/utils/walletSecurity.js
+- validateWalletPassword: "Kiểm tra mật khẩu ví từ 8 ký tự, tối đa 72 byte, đủ loại ký tự và không chứa khoảng trắng" dòng thứ 136 backend/src/utils/walletSecurity.js
+- maskEmail: "Che bớt phần tên tài khoản của địa chỉ email trước khi hiển thị cho người dùng" dòng thứ 157 backend/src/utils/walletSecurity.js
+- escapeRegex: "Escape các ký tự đặc biệt trong chuỗi trước khi ghép vào biểu thức chính quy" dòng thứ 53 backend/src/validations/chat/chatMessageValidation.js
+- stripVietnameseDiacritics: "Loại bỏ dấu thanh và ký tự tiếng Việt có dấu khỏi chuỗi để chuẩn hóa kiểm tra từ khóa" dòng thứ 58 backend/src/validations/chat/chatMessageValidation.js
+- buildWholeWordRegex: "Tạo biểu thức chính quy khớp chính xác nguyên từ không phân biệt hoa thường hỗ trợ Unicode" dòng thứ 68 backend/src/validations/chat/chatMessageValidation.js
+- createValidationError: "Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra hợp lệ nội dung tin nhắn chat" dòng thứ 137 backend/src/validations/chat/chatMessageValidation.js
+- containsProfanity: "Kiểm tra chuỗi có chứa từ ngữ thô tục / không phù hợp hay không." dòng thứ 146 backend/src/validations/chat/chatMessageValidation.js
+- validateChatMessage: "Chuẩn hóa và validate nội dung tin nhắn dùng chung cho cả Chat AI và Chat thường." dòng thứ 177 backend/src/validations/chat/chatMessageValidation.js
+- invalid: "Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu bảo trì và thanh lý" dòng thứ 6 backend/src/validations/maintenance/maintenanceValidation.js
+- objectId: "Tạo schema Zod kiểm tra chuỗi MongoDB ObjectId 24 ký tự hex kèm thông báo lỗi" dòng thứ 10 backend/src/validations/maintenance/maintenanceValidation.js
+- text: "Tạo schema Zod cắt khoảng trắng và giới hạn độ dài tối đa cho trường văn bản bảo trì" dòng thứ 14 backend/src/validations/maintenance/maintenanceValidation.js
+- money: "'' hoặc null => không nhập; còn lại ép về số >= 0." dòng thứ 16 backend/src/validations/maintenance/maintenanceValidation.js
+- parse: "Kiểm tra dữ liệu đầu vào theo schema Zod và ném lỗi 400 nếu không hợp lệ" dòng thứ 25 backend/src/validations/maintenance/maintenanceValidation.js
+- validateCreateMaintenance: "Kiểm tra và chuẩn hóa dữ liệu tạo phiếu bảo trì hoặc giặt sửa món hàng" dòng thứ 76 backend/src/validations/maintenance/maintenanceValidation.js
+- validateCompleteMaintenance: "Kiểm tra dữ liệu hoàn tất bảo trì và lọc kệ xếp lại hoặc phương thức thanh lý tương ứng" dòng thứ 80 backend/src/validations/maintenance/maintenanceValidation.js
+- validateCancelMaintenance: "Kiểm tra và chuẩn hóa lý do hủy phiếu bảo trì món hàng" dòng thứ 93 backend/src/validations/maintenance/maintenanceValidation.js
+- validateCreateDisposal: "Kiểm tra và chuẩn hóa dữ liệu tạo đề xuất thanh lý món hàng" dòng thứ 97 backend/src/validations/maintenance/maintenanceValidation.js
+- validateDecideDisposal: "Kiểm tra và chuẩn hóa dữ liệu phê duyệt hoặc từ chối phiếu thanh lý món hàng" dòng thứ 101 backend/src/validations/maintenance/maintenanceValidation.js
+- validateCategory: "Kiểm dữ liệu tạo hoặc sửa loại sản phẩm" dòng thứ 12 backend/src/validations/masterdata/categoryValidation.js
+- validateProduct: "Kiểm tra dữ liệu sản phẩm, loại bỏ trường chỉ chủ shop được sửa và chuẩn hóa danh sách loại sản phẩm" dòng thứ 47 backend/src/validations/masterdata/productValidation.js
+- validateProductVariant: "Kiểm tra và chuẩn hóa dữ liệu đầu vào khi tạo hoặc cập nhật biến thể sản phẩm" dòng thứ 16 backend/src/validations/masterdata/productVariantValidation.js
+- validateSupplier: "Kiểm tra và chuẩn hóa dữ liệu đầu vào khi tạo hoặc cập nhật thông tin nhà cung cấp" dòng thứ 17 backend/src/validations/masterdata/supplierValidation.js
+- errorMap: "Trả về thông báo lỗi tùy chỉnh khi lý do khiếu nại đơn thuê không nằm trong danh sách hỗ trợ" dòng thứ 26 backend/src/validations/sale&rental/rentalDisputeValidation.js
+- errorMap: "Trả về thông báo lỗi tùy chỉnh khi quyết định phản hồi khiếu nại của CSKH không hợp lệ" dòng thứ 48 backend/src/validations/sale&rental/rentalDisputeValidation.js
+- errorMap: "Trả về thông báo lỗi tùy chỉnh khi kết quả thẩm định KCS không phải valid hoặc invalid" dòng thứ 65 backend/src/validations/sale&rental/rentalDisputeValidation.js
+- parseCalendarDate: "Phân tích chuỗi ngày YYYY-MM-DD hoặc ISO thành đối tượng Date theo lịch địa phương nếu hợp lệ" dòng thứ 16 backend/src/validations/sale&rental/rentalOrderValidation.js
+- computeCalendarRentalDays: "Tính số ngày thuê theo lịch từ ngày nhận đến ngày trả với tối thiểu 1 ngày" dòng thứ 26 backend/src/validations/sale&rental/rentalOrderValidation.js
+- validateCalendarRentalRange: "Kiểm tra khoảng ngày thuê không nằm trong quá khứ, ngày trả hợp lệ và tối đa 30 ngày" dòng thứ 35 backend/src/validations/sale&rental/rentalOrderValidation.js
+- formatLocalDateString: "Format date sang chuỗi YYYY-MM-DD theo lịch địa phương" dòng thứ 133 backend/src/validations/sale&rental/rentalOrderValidation.js
+- optionalNonNegativeIntOrEmpty: "- optionalNonNegativeIntOrEmpty: cho phép rỗng/undefined hoặc số nguyên >= 0 (tiền thu hộ COD)." dòng thứ 7 backend/src/validations/shipping/shipmentValidation.js
+- optionalPositiveMeasure: "- optionalPositiveMeasure: kiểm tra kích thước/khối lượng > 0 và không vượt trần GHN (gram <= 50.000, cm <= 200)." dòng thứ 20 backend/src/validations/shipping/shipmentValidation.js
+- optionalStringField: "- optionalStringField: chuỗi tùy chọn giới hạn độ dài tối đa." dòng thứ 32 backend/src/validations/shipping/shipmentValidation.js
+- optionalIdLike: "- optionalIdLike: số nguyên dương đại diện cho mã Tỉnh/Quận GHN." dòng thứ 39 backend/src/validations/shipping/shipmentValidation.js
+- optionalCodeLike: "- optionalCodeLike: chuỗi hoặc số đại diện cho mã Phường/Xã GHN (<= 50 ký tự)." dòng thứ 51 backend/src/validations/shipping/shipmentValidation.js
+- validateShippingInput: "[UC-53] Hàm chạy kiểm tra Zod tổng quát cho controller vận đơn (gọi từ shipmentController.calculateFeeHandler & createOutboundHandler). - Bước tiếp theo: Trả về result.data đã xác thực; nếu sai định dạng thì ném lỗi HTTP 400 gộp toàn bộ thông báo lỗi." dòng thứ 155 backend/src/validations/shipping/shipmentValidation.js
+- validateOwnerPerformanceQuery: "Transport shape validation; calendar/future/duration validation follows in resolveOwnerReportTimeWindow, using the same injected now for the request. Never return Zod issues or caller values across the error boundary." dòng thứ 25 backend/src/validations/shop/owner-performance-validation.js
+- validationError: "[UC-12 / UC-13] Hàm tạo đối tượng Error kèm mã HTTP statusCode để controller trả về đúng HTTP status." dòng thứ 6 backend/src/validations/shop/shopValidation.js
+- validateObjectId: "[UC-12 / UC-13] Kiểm tra giá trị có phải MongoDB ObjectId hợp lệ hay không (ném 400 nếu sai)." dòng thứ 13 backend/src/validations/shop/shopValidation.js
+- validatePhone: "[UC-12 / UC-13] Chuẩn hóa (+84 -> 0, xóa khoảng trắng) và kiểm tra SĐT di động Việt Nam 10 chữ số (03/05/07/08/09)." dòng thứ 22 backend/src/validations/shop/shopValidation.js
+- validateCoordinates: "[UC-12 / UC-13] Kiểm tra tọa độ địa lý: vĩ độ trong [-90, 90] và kinh độ trong [-180, 180]." dòng thứ 43 backend/src/validations/shop/shopValidation.js
+- parseGhnLocationFields: "[UC-12 / UC-13] Kiểm tra và chuẩn hóa cặp mã địa chỉ GHN (provinceId, wardCode, isNewAddress) phân biệt v2 3 cấp với v3 2 cấp (>= 1_000_000)." dòng thứ 74 backend/src/validations/shop/shopValidation.js
+- validateShopImageUrl: "Kiểm tra đường dẫn ảnh cửa hàng là URL HTTP(S) hoặc đường dẫn tải lên cục bộ hợp lệ" dòng thứ 150 backend/src/validations/shop/shopValidation.js
+- validateCreateBranchInput: "[UC-13] Kiểm tra và chuẩn hóa toàn bộ payload đầu vào khi tạo chi nhánh mới (gọi từ shopController.createBranch - POST /api/shops). - Chức năng: Validate tên (3-100 ký tự), SĐT Việt Nam (validatePhone bắt buộc), Tỉnh/Thành, tọa độ GPS (không bắt buộc), địa chỉ (<= 255 ký tự), ObjectId của managerId/ownerId và cặp mã địa giới GHN (parseGhnLocationFields). - Bước tiếp theo: Trả về object validated sạch để truyền sang shopBranchService.createNewBranch()." dòng thứ 166 backend/src/validations/shop/shopValidation.js
+- validateAssignManagerInput: "[UC-13] Kiểm tra đầu vào khi Shop Owner bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách (PATCH /api/shops/:id/manager)." dòng thứ 237 backend/src/validations/shop/shopValidation.js
+- validateUpdateShopAddressInput: "[UC-12] Kiểm tra dữ liệu đầu vào khi cập nhật riêng địa chỉ & GPS chi nhánh (gọi bởi shopController.updateShopAddress). - Bước tiếp theo: Trả về object địa chỉ, tọa độ và mã GHN sạch để truyền sang shopBranchService.updateBranchAddress()." dòng thứ 253 backend/src/validations/shop/shopValidation.js
+- validateUpdateShopInfoInput: "[UC-12 / UC-13] Kiểm tra từng trường dữ liệu được gửi lên khi cập nhật thông tin chi nhánh (gọi bởi shopController.updateShopInfo). - Chức năng: Validate tên (3-100 ký tự), mô tả (10-1000 ký tự), hotline, địa chỉ (<= 255 ký tự), tọa độ, trạng thái (ACTIVE/SUSPENDED), managerId và mã GHN. - Bước tiếp theo: Trả về object result chứa các trường đã làm sạch cho shopBranchService.updateBranchInfo()." dòng thứ 292 backend/src/validations/shop/shopValidation.js
+- validateReverseGeocodeQuery: "[UC-12 / UC-74] Kiểm tra tham số query tọa độ (lat/latitude, lng/longitude) cho API GET /api/shops/reverse-geocode. - Bước tiếp theo: Trả về { targetLat, targetLng } cho shopController.reverseGeocodeAddress gọi geoService.resolveReverseGeocode()." dòng thứ 385 backend/src/validations/shop/shopValidation.js
+- parseCoord: "Chuyển giá trị tọa độ dạng số hoặc chuỗi sang số thực để kiểm tra kinh độ và vĩ độ" dòng thứ 390 backend/src/validations/shop/shopValidation.js
+- parseLocalCalendarDate: "Phân tích chuỗi ngày thành đối tượng Date theo lịch địa phương và chỉnh cuối ngày nếu cần" dòng thứ 417 backend/src/validations/shop/shopValidation.js
+- validateBranchPerformanceQuery: "Validate query parameters for branch performance report" dòng thứ 452 backend/src/validations/shop/shopValidation.js
+- badRequest: "Kiểm dữ liệu điều phối gom hàng và bước chi nhánh lấy xác nhận phiếu" dòng thứ 2 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- isObject: "Kiểm tra giá trị đầu vào có phải là object hợp lệ và không phải mảng hay không" dòng thứ 6 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- objectId: "Kiểm tra và chuẩn hóa chuỗi MongoDB ObjectId 24 ký tự hex cho điều phối gom hàng" dòng thứ 10 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- integer: "Ép kiểu và kiểm tra số lượng điều phối phải là số nguyên từ 0 trở lên" dòng thứ 18 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- validateDispatchConfirm: "Dòng nhập NCC của yêu cầu bổ sung gửi sourceType 'supplier' và không có fromLocationId" dòng thứ 28 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- validateSourceDecision: "Chi nhánh lấy xác nhận (kèm số giao được từng dòng) hoặc từ chối cả phiếu" dòng thứ 48 backend/src/validations/warehouse/consolidationDispatchValidation.js
+- badRequest: "Kiểm dữ liệu phiếu nhập kho." dòng thứ 2 backend/src/validations/warehouse/inboundReceiptValidation.js
+- isObjectId: "Kiểm tra chuỗi có đúng định dạng MongoDB ObjectId 24 ký tự hex hay không" dòng thứ 6 backend/src/validations/warehouse/inboundReceiptValidation.js
+- isQuantity: "Kiểm tra giá trị số lượng nhập kho có phải là số nguyên không âm hay không" dòng thứ 10 backend/src/validations/warehouse/inboundReceiptValidation.js
+- validateCreateInboundReceipt: "Kiểm tra và chuẩn hóa dữ liệu tạo phiếu nhập kho gồm kho, nhà cung cấp, nhân viên và mặt hàng" dòng thứ 15 backend/src/validations/warehouse/inboundReceiptValidation.js
+- isInvalidItem: "Kiểm tra một dòng mặt hàng nhập kho có thiếu biến thể, số lượng dương hoặc đơn giá hợp lệ không" dòng thứ 30 backend/src/validations/warehouse/inboundReceiptValidation.js
+- validateReceiptCheck: "Kiểm tra kết quả kiểm nhận từng dòng hàng nhập kho về số lượng thực nhận, hàng hỏng và ghi chú" dòng thứ 59 backend/src/validations/warehouse/inboundReceiptValidation.js
+- parseAllocations: "Danh sách phân bổ kệ `[{ storageId, quantity }]`: kệ hợp lệ, số nguyên dương, không lặp kệ." dòng thứ 90 backend/src/validations/warehouse/inboundReceiptValidation.js
+- validatePutaway: "Hàng hỏng cũng sinh món (`unavailable`) và nằm trên kệ như hàng thường." dòng thứ 110 backend/src/validations/warehouse/inboundReceiptValidation.js
+- validateCancelReason: "Kiểm tra và chuẩn hóa lý do hủy phiếu nhập kho không rỗng và tối đa 500 ký tự" dòng thứ 135 backend/src/validations/warehouse/inboundReceiptValidation.js
+- validateReceiptDecision: "'recount' bắt buộc lý do, tối đa 500 ký tự (đọc `reason`, không có thì đọc `note`)." dòng thứ 148 backend/src/validations/warehouse/inboundReceiptValidation.js
+- badRequest: "Kiểm kỳ xem của tab lịch sử thuê một mã hàng (UC-58)" dòng thứ 2 backend/src/validations/warehouse/itemPerformanceValidation.js
+- text: "Chuyển giá trị đầu vào sang chuỗi đã cắt khoảng trắng hai đầu hoặc chuỗi rỗng nếu null" dòng thứ 12 backend/src/validations/warehouse/itemPerformanceValidation.js
+- parseDay: "Ngày dạng YYYY-MM-DD → mốc 0 giờ (giờ Việt Nam); ngày không có thật như 2026-02-30 thì lỗi" dòng thứ 15 backend/src/validations/warehouse/itemPerformanceValidation.js
+- validateRentalPeriod: "Trả về [from, to) theo ms" dòng thứ 27 backend/src/validations/warehouse/itemPerformanceValidation.js
+- validateInventoryLocation: "Kiểm tra và chuẩn hóa dữ liệu khi tạo hoặc cập nhật kho và cửa hàng" dòng thứ 44 backend/src/validations/warehouse/locationValidation.js
+- validateStorageLocation: "Kiểm tra và chuẩn hóa dữ liệu khi tạo hoặc cập nhật vị trí lưu trữ trong kho" dòng thứ 49 backend/src/validations/warehouse/locationValidation.js
+- invalid: "Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu kiểm kê kho" dòng thứ 9 backend/src/validations/warehouse/stockControlValidation.js
+- isObject: "Kiểm tra giá trị đầu vào kiểm kê có phải là object thuần không phải mảng hay không" dòng thứ 13 backend/src/validations/warehouse/stockControlValidation.js
+- idList: "Kiểm tra danh sách ObjectId đầu vào và loại bỏ các mã trùng lặp trong phiếu kiểm kê" dòng thứ 17 backend/src/validations/warehouse/stockControlValidation.js
+- validateCreateStocktakeInput: "Kiểm tra và chuẩn hóa dữ liệu tạo phiếu kiểm kê theo phạm vi, nhân viên và dòng hàng chọn" dòng thứ 28 backend/src/validations/warehouse/stockControlValidation.js
+- parseStocktakeLines: "(lấy mọi dòng trong phạm vi). `storageId` null = dòng không có kệ. Cặp trùng được gộp." dòng thứ 73 backend/src/validations/warehouse/stockControlValidation.js
+- validateStocktakeCountInput: "Kiểm tra dữ liệu ghi nhận kết quả kiểm đếm, kệ thực tế và danh sách món lạ phát hiện" dòng thứ 95 backend/src/validations/warehouse/stockControlValidation.js
+- validateCancelReason: "Kiểm tra và chuẩn hóa lý do hủy phiếu kiểm kê không rỗng và tối đa 500 ký tự" dòng thứ 144 backend/src/validations/warehouse/stockControlValidation.js
+- badRequest: "Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu xử lý chênh lệch tồn kho" dòng thứ 7 backend/src/validations/warehouse/stockDiscrepancyValidation.js
+- objectId: "Tạo schema Zod kiểm tra chuỗi MongoDB ObjectId 24 ký tự hex kèm nhãn thông báo lỗi" dòng thứ 11 backend/src/validations/warehouse/stockDiscrepancyValidation.js
+- validateResolveDiscrepancy: "Kiểm tra và chuẩn hóa dữ liệu kết luận tìm thấy hoặc mất hàng cho phiếu chênh lệch tồn kho" dòng thứ 53 backend/src/validations/warehouse/stockDiscrepancyValidation.js
+- invalid: "Kiểm dữ liệu phiếu di chuyển kệ." dòng thứ 2 backend/src/validations/warehouse/stockRelocationValidation.js
+- isObjectId: "Kiểm tra giá trị có đúng định dạng MongoDB ObjectId 24 ký tự hex hay không" dòng thứ 6 backend/src/validations/warehouse/stockRelocationValidation.js
+- validateRelocationLines: "→ một đích) chỉ là cách điền nhiều dòng cùng kiểu. Kệ có thuộc kho tổng / là kệ hay không kiểm ở service." dòng thứ 13 backend/src/validations/warehouse/stockRelocationValidation.js
+- validateCreateStockRelocation: "Phiếu mới luôn là loại 'move'; 'split' / 'merge' chỉ còn để hiển thị dữ liệu cũ." dòng thứ 51 backend/src/validations/warehouse/stockRelocationValidation.js
+- validateCompleteStockRelocation: "Kiểm tra và chuẩn hóa danh sách dòng hàng, số lượng thực chuyển và mã món khi hoàn tất chuyển kệ" dòng thứ 68 backend/src/validations/warehouse/stockRelocationValidation.js
+- badRequest: "Kiểm dữ liệu phiếu điều chuyển kho tổng → chi nhánh." dòng thứ 2 backend/src/validations/warehouse/stockTransferValidation.js
+- isObject: "Kiểm tra giá trị đầu vào điều chuyển kho có phải là object thuần không phải mảng hay không" dòng thứ 6 backend/src/validations/warehouse/stockTransferValidation.js
+- objectId: "Kiểm tra và chuẩn hóa chuỗi MongoDB ObjectId 24 ký tự hex cho phiếu điều chuyển kho" dòng thứ 10 backend/src/validations/warehouse/stockTransferValidation.js
+- integer: "Ép kiểu và kiểm tra giá trị số nguyên không nhỏ hơn ngưỡng tối thiểu trong điều chuyển kho" dòng thứ 18 backend/src/validations/warehouse/stockTransferValidation.js
+- validateCreateTransferRequest: "Kiểm tra và chuẩn hóa dữ liệu tạo yêu cầu điều chuyển bổ sung hàng không trùng biến thể" dòng thứ 29 backend/src/validations/warehouse/stockTransferValidation.js
+- validateTransferDecision: "Kiểm tra dữ liệu duyệt hoặc từ chối phiếu điều chuyển kèm số lượng duyệt và nhân viên xuất kho" dòng thứ 54 backend/src/validations/warehouse/stockTransferValidation.js
+- validateTransferPick: "Kiểm tra phân bổ vị trí xuất, mã hàng cá thể không trùng lặp và lý do nếu xuất thiếu" dòng thứ 89 backend/src/validations/warehouse/stockTransferValidation.js
+- validateTransferReceipt: "Kiểm tra và chuẩn hóa dữ liệu nhận hàng điều chuyển gồm số lượng nhận, hỏng và mã cá thể" dòng thứ 136 backend/src/validations/warehouse/stockTransferValidation.js
+- validateCancelReason: "Kiểm tra và chuẩn hóa lý do hủy phiếu điều chuyển không rỗng và tối đa 500 ký tự" dòng thứ 168 backend/src/validations/warehouse/stockTransferValidation.js
+
+## Frontend
+
+- TrackingRedirect: "Component điều hướng mã tra cứu đơn hàng sang trang lịch sử đơn thuê tương ứng" dòng thứ 82 frontend/src/App.js
+- CustomerHomeRoute: "Component điều hướng trang chủ theo vai trò ADMIN, SHIPPER hoặc hiển thị trang chủ khách hàng" dòng thứ 91 frontend/src/App.js
+- App: "Component gốc cấu hình bộ định tuyến, thông báo, giỏ hàng và modal bắt buộc đổi mật khẩu" dòng thứ 107 frontend/src/App.js
+- AdminSidebar: "Component hiển thị thanh điều hướng bên cho trang quản trị hệ thống và vận hành" dòng thứ 10 frontend/src/components/AdminSidebar.js
+- handleLogout: "Xử lý đăng xuất tài khoản quản trị từ sidebar và chuyển hướng về trang đăng nhập" dòng thứ 19 frontend/src/components/AdminSidebar.js
+- isActive: "Kiểm tra đường dẫn hiện tại để xác định trạng thái đang chọn cho mục menu quản trị" dòng thứ 32 frontend/src/components/AdminSidebar.js
+- AdminTopHeader: "Component hiển thị thanh tiêu đề trên cùng với breadcrumb, chuông thông báo và menu tài khoản quản trị" dòng thứ 11 frontend/src/components/AdminTopHeader.js
+- renderAvatar: "Hiển thị ảnh đại diện người dùng hoặc chữ cái đầu tên tài khoản quản trị" dòng thứ 24 frontend/src/components/AdminTopHeader.js
+- handleClickOutside: "Đóng menu thả xuống hồ sơ quản trị viên khi người dùng nhấn chuột ra bên ngoài" dòng thứ 37 frontend/src/components/AdminTopHeader.js
+- handleNav: "Điều hướng tới đường dẫn chỉ định và đóng menu hồ sơ trên thanh tiêu đề quản trị" dòng thứ 53 frontend/src/components/AdminTopHeader.js
+- handleLogout: "Xử lý đăng xuất từ thanh tiêu đề quản trị và điều hướng về trang đăng nhập" dòng thứ 61 frontend/src/components/AdminTopHeader.js
+- AiStylistWidget: "Component hiển thị hộp thoại chat nổi tư vấn phối đồ AI Stylist tại trang chủ" dòng thứ 26 frontend/src/components/AiStylistWidget.js
+- handleSend: "Gửi tin nhắn kèm lịch sử hội thoại tới API AI Stylist và cập nhật gợi ý trang phục" dòng thứ 50 frontend/src/components/AiStylistWidget.js
+- AuthLayout: "Component bố cục hai cột cho các trang xác thực với hình ảnh thương hiệu và biểu mẫu" dòng thứ 10 frontend/src/components/AuthLayout.js
+- BarcodeScannerModal: "Component hiển thị modal nhập và gán mã vạch hiện vật kho cho từng món trong đơn thuê" dòng thứ 16 frontend/src/components/BarcodeScannerModal.js
+- handleInputChange: "Cập nhật giá trị mã vạch nhập cho từng sản phẩm và xóa thông báo lỗi hiện tại" dòng thứ 34 frontend/src/components/BarcodeScannerModal.js
+- handleAssign: "Kiểm tra danh sách mã vạch đã nhập và gọi API gán hiện vật vật lý cho đơn thuê" dòng thứ 45 frontend/src/components/BarcodeScannerModal.js
+- BranchSidebar: "Component hiển thị thanh điều hướng bên cho cổng quản lý chi nhánh cùng số tin nhắn chưa đọc" dòng thứ 27 frontend/src/components/BranchSidebar.js
+- handleToggle: "Chuyển đổi trạng thái thu gọn hoặc mở rộng thanh bên chi nhánh và lưu vào localStorage" dòng thứ 46 frontend/src/components/BranchSidebar.js
+- handleBranchChanged: "Cập nhật thông tin chi nhánh đang quản lý khi nhận sự kiện thay đổi chi nhánh" dòng thứ 103 frontend/src/components/BranchSidebar.js
+- handleStorage: "Đồng bộ lại thông tin chi nhánh từ bộ nhớ đệm localStorage khi có thay đổi giữa các tab" dòng thứ 111 frontend/src/components/BranchSidebar.js
+- fetchUnreadCount: "Gọi API lấy tổng số tin nhắn chat chưa đọc của tài khoản quản lý chi nhánh" dòng thứ 133 frontend/src/components/BranchSidebar.js
+- handleUpdate: "Kích hoạt tải lại số tin nhắn chưa đọc khi có cập nhật hội thoại qua socket hoặc sự kiện" dòng thứ 152 frontend/src/components/BranchSidebar.js
+- handleLogout: "Xóa bộ nhớ đệm chi nhánh, đăng xuất tài khoản quản lý và chuyển về trang đăng nhập" dòng thứ 173 frontend/src/components/BranchSidebar.js
+- isActive: "Kiểm tra đường dẫn hiện tại có khớp hoặc thuộc nhánh con của mục menu chi nhánh hay không" dòng thứ 194 frontend/src/components/BranchSidebar.js
+- Footer: "Component hiển thị chân trang thương hiệu với liên kết mạng xã hội, danh mục và thông tin liên hệ" dòng thứ 9 frontend/src/components/Footer.js
+- ForceChangePasswordModal: "Component hiển thị modal hoặc thanh nhắc bắt buộc đổi mật khẩu tạm thời khi đăng nhập" dòng thứ 19 frontend/src/components/ForceChangePasswordModal.js
+- handleSubmit: "Kiểm tra hợp lệ mật khẩu mới, gọi API đổi mật khẩu và làm mới thông tin người dùng" dòng thứ 43 frontend/src/components/ForceChangePasswordModal.js
+- handleLogout: "Thực hiện đăng xuất người dùng từ modal bắt buộc đổi mật khẩu" dòng thứ 85 frontend/src/components/ForceChangePasswordModal.js
+- HauteCoutureModal: "Component khung modal dùng chung hỗ trợ khóa cuộn trang, kích thước tùy biến và đóng bằng phím Escape" dòng thứ 23 frontend/src/components/HauteCoutureModal.js
+- handleKeyDown: "Đóng modal khi người dùng nhấn phím Escape trong lúc modal đang mở" dòng thứ 37 frontend/src/components/HauteCoutureModal.js
+- ImageLightboxModal: "ImageLightboxModal - Fullscreen modal for viewing high-resolution images Supports flexible prop signatures: - show (boolean) or auto-derived from Boolean(imageUrl) - onHide or onClose callbacks - imageUrl as a string (URL) or an object { url: string, title?: string }" dòng thứ 11 frontend/src/components/ImageLightboxModal.js
+- handleClose: "Gọi callback đóng hộp thoại phóng to ảnh theo prop onHide hoặc onClose được truyền vào" dòng thứ 21 frontend/src/components/ImageLightboxModal.js
+- handleKeyDown: "Đóng hộp thoại phóng to ảnh khi người dùng nhấn phím Escape lúc modal đang hiển thị" dòng thứ 38 frontend/src/components/ImageLightboxModal.js
+- createVestoraMarkerIcon: "Tạo icon ghim vị trí tùy chỉnh bằng SVG theo nhận diện thương hiệu Vestora (không gọi API)." dòng thứ 8 frontend/src/components/LeafletMapPicker.js
+- isValidCoordPair: "Kiểm tra cặp tọa độ vĩ độ và kinh độ có phải số hợp lệ trong phạm vi địa lý không" dòng thứ 37 frontend/src/components/LeafletMapPicker.js
+- LeafletMapPicker: "[UC-12 / UC-13] Component bản đồ tương tác Leaflet dùng để ghim hoặc xem tọa độ chi nhánh. - Tải bản đồ nền từ tile server Google Maps (Road & Satellite Hybrid), không gọi API backend Vestora. - Bước tiếp theo: Khi người dùng click lên bản đồ hoặc kéo thả ghim, phát tọa độ { latitude, longitude } qua callback onChange()." dòng thứ 45 frontend/src/components/LeafletMapPicker.js
+- handleWindowResize: "Lắng nghe sự kiện resize của window (được kích hoạt khi Modal hoàn tất hiệu ứng mở)" dòng thứ 190 frontend/src/components/LeafletMapPicker.js
+- handleToggleMapLayer: "Chuyển đổi qua lại giữa 2 lớp bản đồ: bản đồ đường phố (roadmap) và ảnh vệ tinh kết hợp tên đường (satellite), không gọi API backend." dòng thứ 250 frontend/src/components/LeafletMapPicker.js
+- handleRecenter: "Đưa khung nhìn bản đồ quay về đúng tâm điểm của ghim cửa hàng hiện tại (không gọi API)." dòng thứ 266 frontend/src/components/LeafletMapPicker.js
+- MultiSelect: "Component hiển thị hộp chọn nhiều giá trị có thanh tìm kiếm lọc tùy chọn" dòng thứ 7 frontend/src/components/MultiSelect.js
+- closeOnOutsideClick: "Đóng danh sách thả xuống của bộ chọn nhiều giá trị khi nhấp chuột ra ngoài thành phần" dòng thứ 25 frontend/src/components/MultiSelect.js
+- toggle: "Thêm hoặc bỏ giá trị tùy chọn khỏi mảng đã chọn và kích hoạt callback onChange" dòng thứ 35 frontend/src/components/MultiSelect.js
+- Navbar: "Component hiển thị thanh điều hướng chính với tìm vị trí, yêu thích, giỏ hàng, chat và menu tài khoản" dòng thứ 31 frontend/src/components/Navbar.js
+- isActive: "Xác định trạng thái đang hoạt động cho liên kết điều hướng dựa trên đường dẫn hiện tại" dòng thứ 49 frontend/src/components/Navbar.js
+- fetchUnreadChatCount: "Lấy tổng số tin nhắn chưa đọc từ Backend" dòng thứ 58 frontend/src/components/Navbar.js
+- handleUpdate: "Cập nhật lại số lượng tin nhắn chat chưa đọc khi nhận sự kiện socket hoặc thay đổi cục bộ" dòng thứ 94 frontend/src/components/Navbar.js
+- handleClickOutside: "Đóng menu thả xuống tài khoản trên thanh điều hướng khi người dùng nhấp ra ngoài" dòng thứ 122 frontend/src/components/Navbar.js
+- handleLogout: "Đăng xuất người dùng, đóng menu tài khoản trên thanh điều hướng và chuyển về trang chủ" dòng thứ 134 frontend/src/components/Navbar.js
+- normalizeViText: "Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để phục vụ tìm kiếm tỉnh thành" dòng thứ 18 frontend/src/components/NavbarLocationWidget.js
+- NavbarLocationWidget: "Component hiển thị nút và hộp chọn vị trí tỉnh thành hoặc định vị GPS trên thanh điều hướng" dòng thứ 33 frontend/src/components/NavbarLocationWidget.js
+- handleUpdate: "Làm mới thông tin vị trí hiện tại và tắt trạng thái đang định vị khi nhận sự kiện đổi vị trí" dòng thứ 49 frontend/src/components/NavbarLocationWidget.js
+- handleClickOutside: "Đóng hộp thoại chọn vị trí trên thanh điều hướng khi người dùng nhấn chuột ra ngoài" dòng thứ 67 frontend/src/components/NavbarLocationWidget.js
+- handleSelectCity: "Chọn vị trí từ dropdown" dòng thứ 79 frontend/src/components/NavbarLocationWidget.js
+- handleQuickGps: "Nút 'Lấy vị trí hiện tại (GPS)'" dòng thứ 89 frontend/src/components/NavbarLocationWidget.js
+- parseOpeningHours: "[UC-12 / UC-13] Phân tách chuỗi giờ mở cửa dạng '09:00 - 21:30 (Thứ 2 - Chủ Nhật)' thành object { fromTime, toTime, fromDay, toDay }. - Không gọi API; nếu chuỗi trống hoặc sai định dạng thì trả về khung giờ mặc định." dòng thứ 18 frontend/src/components/OpeningHoursInput.js
+- formatOpeningHours: "[UC-12 / UC-13] Ghép giờ mở/đóng và thứ bắt đầu/kết thúc thành chuỗi chuẩn 'HH:mm - HH:mm (Thứ X - Thứ Y)' để lưu DB. - Không gọi API." dòng thứ 53 frontend/src/components/OpeningHoursInput.js
+- OpeningHoursInput: "[UC-12 / UC-13] Component chọn giờ mở/đóng cửa và khoảng ngày hoạt động trong tuần cho chi nhánh. - Không gọi API; mỗi lần đổi giờ/thứ sẽ chuẩn hóa chuỗi và đẩy lên form cha qua callback onChange(formatted)." dòng thứ 62 frontend/src/components/OpeningHoursInput.js
+- handleChange: "Không gọi API: cập nhật đồng bộ 4 state giờ/thứ, format lại thành chuỗi chuẩn và gửi lên component cha qua onChange()." dòng thứ 95 frontend/src/components/OpeningHoursInput.js
+- handleFromDayChange: "Không gọi API: khi đổi 'Từ thứ' mà thứ bắt đầu lớn hơn 'Đến thứ', tự động kéo 'Đến thứ' theo để tránh khoảng ngày ngược rồi gọi handleChange()." dòng thứ 117 frontend/src/components/OpeningHoursInput.js
+- OwnerSidebar: "Component hiển thị thanh điều hướng bên cho cổng quản lý của chủ chuỗi cửa hàng" dòng thứ 21 frontend/src/components/OwnerSidebar.js
+- handleToggle: "Chuyển đổi trạng thái thu gọn hoặc mở rộng thanh bên chủ cửa hàng và lưu vào localStorage" dòng thứ 40 frontend/src/components/OwnerSidebar.js
+- handleLogout: "Đăng xuất tài khoản chủ cửa hàng hoặc xóa dữ liệu đăng nhập cục bộ rồi chuyển về trang đăng nhập" dòng thứ 78 frontend/src/components/OwnerSidebar.js
+- isActive: "Kiểm tra đường dẫn hiện tại để đánh dấu mục menu đang chọn trên thanh bên chủ cửa hàng" dòng thứ 96 frontend/src/components/OwnerSidebar.js
+- OwnerTopHeader: "Component hiển thị thanh tiêu đề trên cùng cho cổng chủ cửa hàng và quản lý chi nhánh" dòng thứ 15 frontend/src/components/OwnerTopHeader.js
+- loadBranchData: "Tải thông tin chi nhánh được phân công và danh sách chi nhánh quản lý rồi đồng bộ vào localStorage" dòng thứ 56 frontend/src/components/OwnerTopHeader.js
+- handleBranchChanged: "Cập nhật chi nhánh đang hoạt động trên header khi nhận sự kiện chuyển đổi chi nhánh" dòng thứ 111 frontend/src/components/OwnerTopHeader.js
+- handleStorageChange: "Đồng bộ lại chi nhánh đang chọn và danh sách chi nhánh từ localStorage khi dữ liệu lưu trữ thay đổi" dòng thứ 133 frontend/src/components/OwnerTopHeader.js
+- ProtectedRoute: "ProtectedRoute - Enforce authentication and role-based access control (RBAC)" dòng thứ 10 frontend/src/components/ProtectedRoute.js
+- normalizeRole: "Chuẩn hóa tên vai trò người dùng về định dạng viết hoa thống nhất để kiểm tra phân quyền" dòng thứ 50 frontend/src/components/ProtectedRoute.js
+- RegisterOtpModal: "Component hiển thị hộp thoại nhập và xác minh mã OTP sáu chữ số khi đăng ký tài khoản" dòng thứ 9 frontend/src/components/RegisterOtpModal.js
+- handleSubmit: "Kiểm tra mã OTP gồm đúng 6 chữ số và gọi callback xác minh đăng ký" dòng thứ 60 frontend/src/components/RegisterOtpModal.js
+- normalizeVietnamese: "Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để lọc danh sách tìm kiếm" dòng thứ 7 frontend/src/components/SearchableSelect.js
+- SearchableSelect: "Component hiển thị hộp chọn đơn có tìm kiếm nhanh, điều hướng bàn phím và tùy chọn xóa lựa chọn" dòng thứ 21 frontend/src/components/SearchableSelect.js
+- handleClickOutside: "Đóng danh sách thả xuống của hộp chọn tìm kiếm khi người dùng nhấp ra bên ngoài" dòng thứ 79 frontend/src/components/SearchableSelect.js
+- handleSelect: "Gọi callback onChange với mục được chọn, đóng danh sách và xóa từ khóa tìm kiếm" dòng thứ 109 frontend/src/components/SearchableSelect.js
+- handleKeyDown: "Xử lý phím mũi tên, Enter và Escape để mở, di chuyển và chọn mục trong danh sách" dòng thứ 122 frontend/src/components/SearchableSelect.js
+- handleClear: "Xóa giá trị đang chọn, đóng danh sách thả xuống và đặt lại từ khóa tìm kiếm" dòng thứ 151 frontend/src/components/SearchableSelect.js
+- ShopPagination: "Component hiển thị thanh phân trang với nút nhảy trang nhanh và chọn số mục mỗi trang" dòng thứ 6 frontend/src/components/ShopPagination.js
+- jump: "Chuyển tới trang chỉ định sau khi giới hạn trong khoảng từ trang đầu đến trang cuối" dòng thứ 15 frontend/src/components/ShopPagination.js
+- AdminAccountDrawer: "Component hiển thị ngăn kéo bên phải xem chi tiết tài khoản và thao tác sửa, khóa hoặc đặt lại mật khẩu" dòng thứ 7 frontend/src/components/admin/accounts/AdminAccountDrawer.js
+- AdminAccountFilters: "Component hiển thị thanh tìm kiếm, bộ lọc vai trò, trạng thái và thanh thao tác hàng loạt tài khoản" dòng thứ 6 frontend/src/components/admin/accounts/AdminAccountFilters.js
+- AdminAccountStats: "Component hiển thị các thẻ thống kê tổng quan tài khoản trên trang quản trị người dùng" dòng thứ 6 frontend/src/components/admin/accounts/AdminAccountStats.js
+- AdminAccountTable: "Component hiển thị bảng danh sách tài khoản có chọn dòng, menu thao tác và điều khiển phân trang" dòng thứ 7 frontend/src/components/admin/accounts/AdminAccountTable.js
+- AdminAddAccountModal: "Component hiển thị modal biểu mẫu tạo tài khoản người dùng mới và phân quyền trong trang quản trị" dòng thứ 6 frontend/src/components/admin/accounts/AdminAddAccountModal.js
+- AdminEditAccountModal: "Component hiển thị modal chỉnh sửa thông tin cá nhân, ảnh đại diện và vai trò của tài khoản" dòng thứ 7 frontend/src/components/admin/accounts/AdminEditAccountModal.js
+- AdminLockAccountModal: "Component hiển thị modal xác nhận khóa tài khoản kèm lựa chọn hoặc nhập lý do gửi email thông báo" dòng thứ 7 frontend/src/components/admin/accounts/AdminLockAccountModal.js
+- AdminResetPasswordModal: "Component hiển thị modal khởi tạo mật khẩu mới và gửi email bắt buộc người dùng đổi mật khẩu" dòng thứ 7 frontend/src/components/admin/accounts/AdminResetPasswordModal.js
+- AdminToastContainer: "Component hiển thị danh sách thông báo nổi ở góc màn hình cho trang quản trị tài khoản" dòng thứ 6 frontend/src/components/admin/accounts/AdminToastContainer.js
+- normalizeRole: "Chuẩn hóa chuỗi vai trò người dùng về các mã vai trò chuẩn dùng trong quản trị tài khoản" dòng thứ 15 frontend/src/components/admin/accounts/accountHelpers.js
+- roleColor: "Trả về mã màu hiển thị tương ứng với từng vai trò tài khoản trong giao diện quản trị" dòng thứ 29 frontend/src/components/admin/accounts/accountHelpers.js
+- isUserAdmin: "Kiểm tra tài khoản người dùng có thuộc vai trò quản trị viên hệ thống hay không" dòng thứ 42 frontend/src/components/admin/accounts/accountHelpers.js
+- isCustomer: "Kiểm tra tài khoản người dùng có thuộc vai trò khách hàng hay không" dòng thứ 51 frontend/src/components/admin/accounts/accountHelpers.js
+- isShipperUser: "Kiểm tra tài khoản người dùng có thuộc vai trò nhân viên giao hàng hay không" dòng thứ 60 frontend/src/components/admin/accounts/accountHelpers.js
+- isSelf: "Kiểm tra tài khoản mục tiêu có trùng ID hoặc email với người dùng đang đăng nhập hay không" dòng thứ 69 frontend/src/components/admin/accounts/accountHelpers.js
+- cannotLock: "Xác định tài khoản có bị cấm khóa hay không khi là quản trị viên hoặc chính mình" dòng thứ 82 frontend/src/components/admin/accounts/accountHelpers.js
+- isGoogleUser: "Kiểm tra tài khoản có đăng nhập bằng nhà cung cấp Google hay không" dòng thứ 87 frontend/src/components/admin/accounts/accountHelpers.js
+- formatDateVi: "Định dạng chuỗi thời gian ISO sang ngày tháng năm theo chuẩn tiếng Việt" dòng thứ 27 frontend/src/components/branch/analytics/BranchReportHero.js
+- BranchReportHero: "Component hiển thị phần đầu trang báo cáo chi nhánh gồm bộ lọc thời gian, nút xuất và chuyển tab" dòng thứ 48 frontend/src/components/branch/analytics/BranchReportHero.js
+- formatVnd: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫" dòng thứ 14 frontend/src/components/branch/analytics/BranchReportInventoryTab.js
+- getOptimizedImageUrl: "Chèn tham số tối ưu định dạng và kích thước cho URL ảnh trên Cloudinary" dòng thứ 22 frontend/src/components/branch/analytics/BranchReportInventoryTab.js
+- BranchReportInventoryTab: "Component hiển thị tab thống kê tình trạng tồn kho chi nhánh, sản phẩm bán chạy và tồn chậm" dòng thứ 33 frontend/src/components/branch/analytics/BranchReportInventoryTab.js
+- stockRatio: "Tính tỷ lệ phần trăm của từng nhóm tồn kho trên tổng số lượng đơn vị trong kho chi nhánh" dòng thứ 42 frontend/src/components/branch/analytics/BranchReportInventoryTab.js
+- formatVnd: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫" dòng thứ 14 frontend/src/components/branch/analytics/BranchReportKpis.js
+- BranchReportKpis: "Component hiển thị lưới thẻ KPI về tổng doanh thu, cơ cấu thuê bán và tiền cọc đang giữ" dòng thứ 22 frontend/src/components/branch/analytics/BranchReportKpis.js
+- useListPage: "Hook quản lý phân trang cục bộ cho danh sách tác vụ vận hành theo kích thước trang cố định" dòng thứ 17 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- ListPagination: "Component hiển thị thanh điều hướng phân trang cho từng bảng danh sách vận hành chi nhánh" dòng thứ 29 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- formatVnd: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫" dòng thứ 51 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- formatTimeOnly: "Trích xuất và định dạng giờ phút HH:mm từ chuỗi thời gian ISO" dòng thứ 59 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- formatDateShortVi: "Định dạng chuỗi thời gian ISO sang ngày tháng ngắn dạng dd/mm" dòng thứ 71 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- BranchReportOperationsTab: "Component hiển thị tab vận hành chi nhánh gồm số lượng tác vụ, lịch trả 48 giờ và sự cố cần xử lý" dòng thứ 83 frontend/src/components/branch/analytics/BranchReportOperationsTab.js
+- formatVnd: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫" dòng thứ 25 frontend/src/components/branch/analytics/BranchReportRevenueTab.js
+- BranchReportRevenueTab: "Component hiển thị tab doanh thu chi nhánh với biểu đồ cột dòng tiền và chi tiết nguồn thu thuê bán" dòng thứ 33 frontend/src/components/branch/analytics/BranchReportRevenueTab.js
+- ChatHeader: "Component hiển thị phần đầu khung chat với tên, ảnh đại diện và trạng thái trực tuyến của đối phương" dòng thứ 7 frontend/src/components/chat/ChatHeader.js
+- ChatWindow: "Component cửa sổ chat hoàn chỉnh quản lý tải lịch sử tin nhắn, socket thời gian thực và gửi tin" dòng thứ 13 frontend/src/components/chat/ChatWindow.js
+- loadMessages: "1. Tải lịch sử tin nhắn khi mở hội thoại" dòng thứ 39 frontend/src/components/chat/ChatWindow.js
+- handleLoadMore: "2. Tải thêm tin nhắn cũ hơn (Cursor-based)" dòng thứ 60 frontend/src/components/chat/ChatWindow.js
+- handleNewMessage: "Nhận tin nhắn mới từ Socket" dòng thứ 88 frontend/src/components/chat/ChatWindow.js
+- handleReadUpdate: "Nhận cập nhật trạng thái đã xem" dòng thứ 117 frontend/src/components/chat/ChatWindow.js
+- handleTypingUpdate: "Nhận cập nhật trạng thái đang gõ" dòng thứ 132 frontend/src/components/chat/ChatWindow.js
+- handleSendMessage: "4. Xử lý gửi tin nhắn (kèm Optimistic UI)" dòng thứ 161 frontend/src/components/chat/ChatWindow.js
+- formatTimeOrDate: "Định dạng thời gian tin nhắn cuối sang giờ phút nếu trong ngày hoặc ngày tháng nếu khác ngày" dòng thứ 6 frontend/src/components/chat/ConversationItem.js
+- ConversationItem: "Component hiển thị một dòng hội thoại với ảnh đại diện, trạng thái online, tin nhắn cuối và số chưa đọc" dòng thứ 23 frontend/src/components/chat/ConversationItem.js
+- ConversationList: "Component hiển thị danh sách hội thoại kèm ô tìm kiếm lọc theo tên cửa hàng, khách hàng hoặc nội dung" dòng thứ 8 frontend/src/components/chat/ConversationList.js
+- ImageLightbox: "Component hiển thị lớp phủ phóng to hình ảnh trong khung chat và cho phép đóng bằng nút hoặc Escape" dòng thứ 7 frontend/src/components/chat/ImageLightbox.js
+- handleKeyDown: "Đóng hộp thoại phóng to ảnh trong chat khi người dùng nhấn phím Escape" dòng thứ 12 frontend/src/components/chat/ImageLightbox.js
+- MessageInput: "Component thanh nhập tin nhắn chat hỗ trợ gửi văn bản, đính kèm tối đa 5 ảnh và trạng thái đang gõ" dòng thứ 7 frontend/src/components/chat/MessageInput.js
+- handleTextChange: "Cập nhật nội dung soạn tin nhắn và phát sự kiện đang gõ với độ trễ hai giây" dòng thứ 31 frontend/src/components/chat/MessageInput.js
+- handleFileChange: "Kiểm tra định dạng JPG, PNG, WEBP, dung lượng tối đa 5MB và số lượng tối đa 5 ảnh đính kèm" dòng thứ 47 frontend/src/components/chat/MessageInput.js
+- handleRemoveFile: "Xóa một ảnh đã chọn khỏi danh sách tệp đính kèm trước khi gửi tin nhắn" dòng thứ 78 frontend/src/components/chat/MessageInput.js
+- handleSubmit: "Xử lý gửi nội dung tin nhắn và tệp ảnh đính kèm rồi đặt lại ô nhập liệu." dòng thứ 85 frontend/src/components/chat/MessageInput.js
+- handleKeyDown: "Bắt phím Enter không giữ Shift để kích hoạt gửi tin nhắn nhanh trong khung chat." dòng thứ 113 frontend/src/components/chat/MessageInput.js
+- formatTime: "Định dạng chuỗi thời gian thành giờ và phút theo chuẩn tiếng Việt." dòng thứ 8 frontend/src/components/chat/MessageItem.js
+- MessageItem: "Component hiển thị từng tin nhắn chat gồm văn bản, ảnh đính kèm, thẻ sản phẩm và trạng thái đã xem." dòng thứ 17 frontend/src/components/chat/MessageItem.js
+- formatDateHeader: "Chuyển đổi ngày gửi tin nhắn thành nhãn Hôm nay, Hôm qua hoặc ngày tháng định dạng tiếng Việt." dòng thứ 7 frontend/src/components/chat/MessageList.js
+- MessageList: "Component hiển thị danh sách tin nhắn theo nhóm ngày, hỗ trợ tải tin cũ và tự động cuộn xuống cuối." dòng thứ 30 frontend/src/components/chat/MessageList.js
+- handleScroll: "Kiểm tra xem người dùng có đang ở gần đáy khung chat hay không" dòng thứ 46 frontend/src/components/chat/MessageList.js
+- handleLoadMoreClick: "Giữ vị trí cuộn khi tải thêm tin nhắn cũ phía trên" dòng thứ 61 frontend/src/components/chat/MessageList.js
+- formatVND: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng kèm hậu tố đ." dòng thứ 8 frontend/src/components/chat/ProductReferenceCard.js
+- ProductReferenceCard: "Component hiển thị thẻ tham chiếu sản phẩm dạng banner ghim trên khung chat hoặc trong bong bóng tin nhắn." dòng thứ 16 frontend/src/components/chat/ProductReferenceCard.js
+- normalizeVietnamese: "Chuẩn hóa chuỗi tiếng Việt bằng cách bỏ dấu, đổi chữ đ và chuyển về chữ thường." dòng thứ 11 frontend/src/components/common/GhnAddressSelector.js
+- AutocompleteField: "Autocomplete Input Component Gõ từ khóa tìm kiếm nhanh, gợi ý tức thì, hỗ trợ phím mũi tên và Enter" dòng thứ 26 frontend/src/components/common/GhnAddressSelector.js
+- handleClickOutside: "Đóng danh sách gợi ý địa chỉ khi nhấn ra ngoài và khôi phục nhãn tùy chọn đang chọn." dòng thứ 75 frontend/src/components/common/GhnAddressSelector.js
+- handleFocus: "Mở danh sách gợi ý địa chỉ khi ô nhập liệu được focus và không bị vô hiệu hóa." dòng thứ 101 frontend/src/components/common/GhnAddressSelector.js
+- handleInputChange: "Cập nhật từ khóa tìm kiếm địa chỉ, mở dropdown và xóa lựa chọn nếu ô nhập bị làm trống." dòng thứ 111 frontend/src/components/common/GhnAddressSelector.js
+- handleSelectOption: "Chọn một tùy chọn địa chỉ, cập nhật nhãn hiển thị và đóng danh sách gợi ý." dòng thứ 124 frontend/src/components/common/GhnAddressSelector.js
+- handleClear: "Xóa giá trị địa chỉ đang chọn, mở lại danh sách gợi ý và đưa con trỏ về ô nhập." dòng thứ 134 frontend/src/components/common/GhnAddressSelector.js
+- handleKeyDown: "Xử lý điều hướng phím mũi tên, Enter để chọn và Escape để đóng danh sách gợi ý địa chỉ." dòng thứ 146 frontend/src/components/common/GhnAddressSelector.js
+- GhnAddressSelector: "GhnAddressSelector — checkout dùng API GHN v3 (địa chỉ 2 cấp). Checkout chỉ phục vụ Hà Nội nên khách không thể đổi tỉnh/thành." dòng thứ 383 frontend/src/components/common/GhnAddressSelector.js
+- handleWardSelect: "Gửi dữ liệu tỉnh thành và phường xã đã chọn theo chuẩn GHN v3 ra component cha." dòng thứ 464 frontend/src/components/common/GhnAddressSelector.js
+- formatRelativeTime: "Tính toán và hiển thị thời gian tương đối của thông báo như vừa xong, phút trước hoặc ngày cụ thể." dòng thứ 19 frontend/src/components/common/NotificationBell.js
+- getIconForType: "Trả về lớp CSS và biểu tượng Lucide tương ứng với từng loại thông báo hệ thống." dòng thứ 45 frontend/src/components/common/NotificationBell.js
+- normalizeUserRole: "Chuẩn hóa chuỗi vai trò người dùng về các mã chuẩn như SHOP_OWNER hoặc WAREHOUSE_STAFF." dòng thứ 80 frontend/src/components/common/NotificationBell.js
+- warehouseLink: "Nhân viên kho nhận link của quản lý thì đổi sang trang nhân viên cùng tên, không có thì không điều hướng (tránh 403)" dòng thứ 94 frontend/src/components/common/NotificationBell.js
+- resolveNotificationLink: "Phân giải đường dẫn điều hướng phù hợp theo vai trò người dùng và loại đơn hàng của thông báo." dòng thứ 105 frontend/src/components/common/NotificationBell.js
+- NotificationBell: "Component chuông thông báo hiển thị số lượng chưa đọc, danh sách thông báo và toast cảnh báo mới." dòng thứ 154 frontend/src/components/common/NotificationBell.js
+- toggleDropdown: "Đóng mở dropdown thông báo và tải lại danh sách cùng số thông báo chưa đọc khi mở." dòng thứ 183 frontend/src/components/common/NotificationBell.js
+- handleClickOutside: "Đóng bảng danh sách thông báo khi người dùng nhấn chuột ra ngoài vùng dropdown." dòng thứ 201 frontend/src/components/common/NotificationBell.js
+- handleItemClick: "Handle clicking on an individual notification" dòng thứ 215 frontend/src/components/common/NotificationBell.js
+- handleToastClick: "Đánh dấu đã đọc thông báo toast mới, điều hướng đến liên kết đích và ẩn thông báo nổi." dòng thứ 234 frontend/src/components/common/NotificationBell.js
+- getStepIndex: "Ánh xạ trạng thái vận chuyển đơn hàng sang chỉ số bước tiến trình hiển thị trên thanh theo dõi." dòng thứ 45 frontend/src/components/customer/OrderTrackingDetailModal.js
+- formatDate: "Định dạng chuỗi ngày giờ kèm giờ phút theo chuẩn hiển thị tiếng Việt hoặc trả về dấu gạch ngang." dòng thứ 70 frontend/src/components/customer/OrderTrackingDetailModal.js
+- TrackingStepper: "Tiến trình vận chuyển 4 bước" dòng thứ 93 frontend/src/components/customer/OrderTrackingDetailModal.js
+- TrackingInfoGrid: "4. Lưới 3 khối thông tin chi tiết" dòng thứ 148 frontend/src/components/customer/OrderTrackingDetailModal.js
+- TrackingProofAndFailureAlerts: "5. Bằng chứng giao hàng & Lý do hủy/thất bại" dòng thứ 273 frontend/src/components/customer/OrderTrackingDetailModal.js
+- TrackingTimeline: "6. Lịch sử hành trình vận chuyển chi tiết" dòng thứ 390 frontend/src/components/customer/OrderTrackingDetailModal.js
+- extractItemProductId: "Trích xuất chuỗi ID sản phẩm từ nhiều cấu trúc dữ liệu khác nhau của một mục trong đơn hàng." dòng thứ 496 frontend/src/components/customer/OrderTrackingDetailModal.js
+- OrderProductsList: "7. Danh sách trang phục trong đơn" dòng thứ 511 frontend/src/components/customer/OrderTrackingDetailModal.js
+- ShipmentItemsSummary: "Danh sách sản phẩm đính kèm trực tiếp trong thẻ vận đơn (chiều đi / chiều về)" dòng thứ 740 frontend/src/components/customer/OrderTrackingDetailModal.js
+- OrderFinancialSummary: "8. Bảng kê tài chính đơn hàng" dòng thứ 792 frontend/src/components/customer/OrderTrackingDetailModal.js
+- CancelOrderForm: "9. Form hủy đơn" dòng thứ 906 frontend/src/components/customer/OrderTrackingDetailModal.js
+- DisputeOrderForm: "10. Form Khiếu Nại Đổi Trả 24h" dòng thứ 1026 frontend/src/components/customer/OrderTrackingDetailModal.js
+- EvidenceLightboxModal: "11. Lightbox phóng to ảnh bằng chứng" dòng thứ 1208 frontend/src/components/customer/OrderTrackingDetailModal.js
+- OrderTrackingDetailModal: "Component modal hiển thị chi tiết theo dõi vận chuyển, hủy đơn, khiếu nại đổi trả và đánh giá đơn hàng." dòng thứ 1297 frontend/src/components/customer/OrderTrackingDetailModal.js
+- fetchOrderReviewsList: "Gọi API tải danh sách đánh giá sản phẩm hiện có của đơn hàng và lưu vào state." dòng thứ 1332 frontend/src/components/customer/OrderTrackingDetailModal.js
+- handleOpenReview: "Lưu sản phẩm được chọn và mở modal đánh giá chất lượng sản phẩm trong đơn hàng." dòng thứ 1348 frontend/src/components/customer/OrderTrackingDetailModal.js
+- fetchTracking: "Nạp dữ liệu vận chuyển thời gian thực từ GHN." dòng thứ 1359 frontend/src/components/customer/OrderTrackingDetailModal.js
+- isWithin24hWindow: "Kiểm tra điều kiện nộp khiếu nại đổi trả 24h của đơn thuê." dòng thứ 1439 frontend/src/components/customer/OrderTrackingDetailModal.js
+- handleCancelSubmit: "Kiểm tra điều kiện, gửi yêu cầu hủy đơn thuê hoặc đơn mua lên server và hiển thị kết quả hoàn tiền." dòng thứ 1460 frontend/src/components/customer/OrderTrackingDetailModal.js
+- handleDisputeSubmit: "Xác thực mô tả lỗi và gửi phiếu khiếu nại đổi trả 24 giờ cho đơn thuê lên hệ thống." dòng thứ 1530 frontend/src/components/customer/OrderTrackingDetailModal.js
+- ProductReviewModal: "Component modal cho phép khách hàng chấm sao và viết nhận xét đánh giá từng sản phẩm trong đơn." dòng thứ 17 frontend/src/components/customer/ProductReviewModal.js
+- getProductId: "Trích xuất mã định danh sản phẩm gốc từ đối tượng sản phẩm hoặc biến thể trong đơn hàng." dòng thứ 44 frontend/src/components/customer/ProductReviewModal.js
+- getProductKey: "Tạo khóa duy nhất cho từng sản phẩm để quản lý trạng thái biểu mẫu đánh giá riêng biệt." dòng thứ 61 frontend/src/components/customer/ProductReviewModal.js
+- getProductImage: "Lấy đường dẫn ảnh đại diện ưu tiên từ thông tin sản phẩm, biến thể hoặc mục đơn hàng." dòng thứ 75 frontend/src/components/customer/ProductReviewModal.js
+- getProductName: "Lấy tên hiển thị của sản phẩm với giá trị dự phòng khi thiếu dữ liệu chi tiết." dòng thứ 95 frontend/src/components/customer/ProductReviewModal.js
+- handleRatingChange: "Cập nhật điểm đánh giá số sao vào dữ liệu form của sản phẩm đang được chọn." dòng thứ 143 frontend/src/components/customer/ProductReviewModal.js
+- handleCommentChange: "Cập nhật nội dung nhận xét vào dữ liệu form đánh giá của sản phẩm hiện tại." dòng thứ 156 frontend/src/components/customer/ProductReviewModal.js
+- handleSubmitSingle: "Submit for the currently selected product" dòng thứ 167 frontend/src/components/customer/ProductReviewModal.js
+- handleSubmitAll: "Submit all reviews at once (Batch submission)" dòng thứ 207 frontend/src/components/customer/ProductReviewModal.js
+- dateLabel: "Định dạng ngày tháng theo chuẩn Việt Nam hoặc trả về dấu gạch ngang nếu thiếu giá trị." dòng thứ 12 frontend/src/components/customer/RentalRequestCard.js
+- statusLabel: "Chuyển đổi trạng thái yêu cầu thuê và nguồn hủy đơn thành nhãn mô tả tiếng Việt thân thiện." dòng thứ 16 frontend/src/components/customer/RentalRequestCard.js
+- moneyLabel: "Hiển thị trạng thái thanh toán hoặc hoàn tiền về ví kèm số tiền đã trả của yêu cầu thuê." dòng thứ 29 frontend/src/components/customer/RentalRequestCard.js
+- RentalRequestCard: "Component thẻ hiển thị tóm tắt yêu cầu thuê trang phục và hộp thoại xem chi tiết khi nhấn vào." dòng thứ 35 frontend/src/components/customer/RentalRequestCard.js
+- openDetail: "Mở chi tiết yêu cầu thuê qua callback cha hoặc gọi API tải đầy đủ thông tin yêu cầu." dòng thứ 41 frontend/src/components/customer/RentalRequestCard.js
+- CartDrawer: "Component ngăn kéo giỏ hàng trượt ngang hiển thị danh sách sản phẩm, tổng tiền và thao tác làm trống giỏ." dòng thứ 21 frontend/src/components/customer/cart/CartDrawer.js
+- handleExploreCatalog: "Đóng ngăn kéo giỏ hàng và điều hướng người dùng đến trang danh mục sản phẩm." dòng thứ 33 frontend/src/components/customer/cart/CartDrawer.js
+- handleConfirmClear: "Xóa toàn bộ sản phẩm khỏi giỏ hàng, cập nhật thông báo lỗi nếu thất bại và đóng hộp thoại xác nhận." dòng thứ 41 frontend/src/components/customer/cart/CartDrawer.js
+- handleConfirmReset: "Khôi phục lại dữ liệu giỏ hàng bị lỗi trong bộ nhớ cục bộ và đóng modal xác nhận." dòng thứ 54 frontend/src/components/customer/cart/CartDrawer.js
+- formatDateDisplay: "Format YYYY-MM-DD sang DD/MM/YYYY" dòng thứ 19 frontend/src/components/customer/cart/CartItemCard.js
+- CartItemCard: "Component thẻ hiển thị từng sản phẩm trong giỏ hàng kèm nút chỉnh số lượng, ngày thuê và xóa món." dòng thứ 31 frontend/src/components/customer/cart/CartItemCard.js
+- applyQuantity: "Cập nhật số lượng sản phẩm vào store giỏ hàng và đồng bộ lại giá trị nháp nếu có lỗi." dòng thứ 47 frontend/src/components/customer/cart/CartItemCard.js
+- saveQuantityDraft: "Kiểm tra số lượng nhập tay, mở modal xóa nếu bằng 0 hoặc áp dụng số lượng nguyên dương hợp lệ." dòng thứ 59 frontend/src/components/customer/cart/CartItemCard.js
+- handleDecrement: "Giảm số lượng sản phẩm đi một hoặc mở modal xác nhận xóa nếu số lượng đang là một." dòng thứ 75 frontend/src/components/customer/cart/CartItemCard.js
+- handleIncrement: "Tăng số lượng của sản phẩm hiện tại trong giỏ hàng lên một đơn vị." dòng thứ 87 frontend/src/components/customer/cart/CartItemCard.js
+- handleConfirmRemove: "Xóa sản phẩm khỏi giỏ hàng qua store và đóng hộp thoại xác nhận khi thao tác thành công." dòng thứ 94 frontend/src/components/customer/cart/CartItemCard.js
+- handleSaveDates: "Cập nhật ngày bắt đầu và ngày trả thuê mới vào giỏ hàng rồi đóng modal chọn ngày." dòng thứ 107 frontend/src/components/customer/cart/CartItemCard.js
+- CartSummary: "Component tóm tắt chi phí giỏ hàng gồm phí thuê, tiền cọc, tiền mua và nút chuyển đến thanh toán." dòng thứ 22 frontend/src/components/customer/cart/CartSummary.js
+- navigateToCheckout: "Đóng giỏ hàng và chuyển sang trang thanh toán nếu hợp lệ, hoặc lưu đường dẫn chờ rồi chuyển trang đăng nhập." dòng thứ 53 frontend/src/components/customer/cart/CartSummary.js
+- handleRentalCheckout: "Điều hướng người dùng sang trang thanh toán cho đơn thuê trang phục." dòng thứ 76 frontend/src/components/customer/cart/CartSummary.js
+- handleSaleCheckout: "Điều hướng người dùng sang trang thanh toán cho đơn mua thanh lý." dòng thứ 80 frontend/src/components/customer/cart/CartSummary.js
+- isRentalItem: "Kiểm tra một mục trong giỏ hàng có thuộc loại đơn thuê trang phục hay không." dòng thứ 14 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- normalizeActiveBranch: "Lọc và chuẩn hóa thông tin chi nhánh đang hoạt động kèm khoảng cách GPS nếu có tọa độ chính xác." dòng thứ 19 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- loadRentalCheckoutBranches: "Tải danh sách các chi nhánh đang hoạt động theo sản phẩm và sắp xếp tăng dần theo khoảng cách." dòng thứ 36 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- loadRentalSelectionBranches: "Tải các chi nhánh khả dụng và kiểm tra khả năng đáp ứng đơn thuê để xếp ưu tiên chi nhánh đủ hàng." dòng thứ 52 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- loadSaleBranches: "Gọi API lấy và kiểm tra tính hợp lệ danh sách chi nhánh tiếp nhận đơn mua theo khu vực và tồn kho." dòng thứ 77 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- branchHint: "Trả về câu gợi ý chọn chi nhánh dựa trên mức độ đủ hàng cho đơn mua hoặc kỳ thuê." dòng thứ 94 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- CheckoutBranchPicker: "Branch changes always require explicit customer selection; never repair a variant silently." dòng thứ 103 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- open: "Tải danh sách chi nhánh phù hợp với giỏ mua hoặc thuê và mở khung chọn chi nhánh." dòng thứ 112 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- applySelection: "Chuẩn hóa thông tin chi nhánh được chọn, truyền về component cha và đóng danh sách chọn chi nhánh." dòng thứ 124 frontend/src/components/customer/cart/CheckoutBranchPicker.js
+- ConfirmRemoveModal: "Component modal xác nhận xóa sản phẩm khỏi giỏ hàng với bản xem trước tên, ảnh và phân loại." dòng thứ 15 frontend/src/components/customer/cart/ConfirmRemoveModal.js
+- RentalDatePickerModal: "Component modal cho phép khách chỉnh sửa ngày nhận và ngày trả thuê cùng tính toán tạm tính chi phí." dòng thứ 21 frontend/src/components/customer/cart/RentalDatePickerModal.js
+- handleStartDateChange: "Cập nhật ngày bắt đầu thuê và tự động điều chỉnh ngày trả nếu ngày trả nhỏ hơn ngày mới." dòng thứ 57 frontend/src/components/customer/cart/RentalDatePickerModal.js
+- handleDueDateChange: "Cập nhật ngày trả thuê đã chọn và xóa thông báo lỗi xác thực cũ." dòng thứ 70 frontend/src/components/customer/cart/RentalDatePickerModal.js
+- handleSave: "Kiểm tra tính hợp lệ của khoảng ngày thuê và tổng tiền trước khi lưu thay đổi ra ngoài." dòng thứ 78 frontend/src/components/customer/cart/RentalDatePickerModal.js
+- OrderHistoryItems: "Component hiển thị danh sách sản phẩm trong đơn gồm size, màu sắc, số lượng và tổng tiền thuê." dòng thứ 8 frontend/src/components/customer/order-history-items.js
+- CollectionSidebar: "Component thanh bên tủ đồ hiển thị mục tất cả yêu thích, danh sách bộ sưu tập và nút thao tác nhanh." dòng thứ 20 frontend/src/components/customer/wardrobe/CollectionSidebar.js
+- handleMenuClick: "Bật hoặc tắt menu tùy chọn nhanh của một bộ sưu tập đồng thời ngăn sự kiện nổi bọt." dòng thứ 37 frontend/src/components/customer/wardrobe/CollectionSidebar.js
+- ConfirmActionModal: "Component hộp thoại xác nhận thao tác tùy biến cho hành động thông thường hoặc xóa dữ liệu, hỗ trợ phím Escape." dòng thứ 17 frontend/src/components/customer/wardrobe/ConfirmActionModal.js
+- handleKeyDown: "Lắng nghe phím Escape để đóng modal xác nhận khi đang mở và không trong trạng thái tải." dòng thứ 33 frontend/src/components/customer/wardrobe/ConfirmActionModal.js
+- CreateCollectionModal: "Component modal cung cấp biểu mẫu tạo mới hoặc chỉnh sửa tên, mô tả, ảnh bìa và ngày sự kiện bộ sưu tập." dòng thứ 20 frontend/src/components/customer/wardrobe/CreateCollectionModal.js
+- handleSubmit: "Xác thực tên bộ sưu tập và gọi store tạo mới hoặc cập nhật thông tin bộ sưu tập lên server." dòng thứ 62 frontend/src/components/customer/wardrobe/CreateCollectionModal.js
+- FavoriteHeartButton: "Component nút trái tim hiển thị trạng thái yêu thích và đồng bộ thao tác thả tim vào tủ đồ cá nhân." dòng thứ 19 frontend/src/components/customer/wardrobe/FavoriteHeartButton.js
+- handleClick: "Kích hoạt hiệu ứng thả tim và gọi store thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích." dòng thứ 43 frontend/src/components/customer/wardrobe/FavoriteHeartButton.js
+- LookbookGrid: "Component hiển thị lưới sản phẩm lookbook với nhãn thuê hoặc bán, ghi chú phối đồ và nút thêm vào giỏ." dòng thứ 23 frontend/src/components/customer/wardrobe/LookbookGrid.js
+- formatCurrency: "Định dạng số tiền sang đơn vị tiền tệ VND theo chuẩn tiếng Việt." dòng thứ 57 frontend/src/components/customer/wardrobe/LookbookGrid.js
+- SaveToCollectionModal: "Component modal cho phép chọn bộ sưu tập, thêm ghi chú phong cách và ngày dự kiến mặc cho sản phẩm." dòng thứ 20 frontend/src/components/customer/wardrobe/SaveToCollectionModal.js
+- handleSubmit: "Kiểm tra bộ sưu tập đã chọn và gửi yêu cầu thêm sản phẩm kèm ghi chú vào bộ sưu tập." dòng thứ 64 frontend/src/components/customer/wardrobe/SaveToCollectionModal.js
+- ShareLookbookModal: "Component modal bật tắt chế độ riêng tư và sao chép liên kết chia sẻ công khai lookbook bộ sưu tập." dòng thứ 20 frontend/src/components/customer/wardrobe/ShareLookbookModal.js
+- handleTogglePrivacy: "Gọi store chuyển đổi trạng thái công khai hoặc riêng tư của bộ sưu tập và cập nhật mã chia sẻ." dòng thứ 54 frontend/src/components/customer/wardrobe/ShareLookbookModal.js
+- handleCopyLink: "Sao chép đường dẫn chia sẻ lookbook vào clipboard kèm phương án dự phòng bằng textarea ẩn." dòng thứ 75 frontend/src/components/customer/wardrobe/ShareLookbookModal.js
+- StylingNoteModal: "Component modal cho phép chỉnh sửa ghi chú phối đồ và ngày dự kiến sử dụng của món đồ trong bộ sưu tập." dòng thứ 18 frontend/src/components/customer/wardrobe/StylingNoteModal.js
+- handleSubmit: "Gửi nội dung ghi chú phối đồ và ngày dự kiến sử dụng đã cập nhật lên store rồi đóng modal." dòng thứ 50 frontend/src/components/customer/wardrobe/StylingNoteModal.js
+- ConsolidationConfirmModal: "Component modal xác nhận đơn mua hoặc hỏi khách hàng đồng ý chờ gom hàng từ kho và chi nhánh khác." dòng thứ 17 frontend/src/components/order/ConsolidationConfirmModal.js
+- statusLabel: "Phiếu gom từ chi nhánh đang chờ chi nhánh lấy xác nhận, không phải chờ kho tổng duyệt" dòng thứ 23 frontend/src/components/order/ConsolidationPanel.js
+- dispatchNoteOf: "Phía cửa hàng thấy đơn đang chờ ai: kho tổng điều phối hay chi nhánh lấy xác nhận" dòng thứ 28 frontend/src/components/order/ConsolidationPanel.js
+- sourceName: "Định dạng tên địa điểm nguồn cấp hàng kèm tiền tố Kho tổng hoặc Chi nhánh nếu chưa có." dòng thứ 39 frontend/src/components/order/ConsolidationPanel.js
+- ConsolidationPanel: "Nút xử lý thiếu hàng chỉ hiện cho quản lý chi nhánh, backend còn kiểm đúng chi nhánh giao" dòng thứ 48 frontend/src/components/order/ConsolidationPanel.js
+- variantName: "Lấy mã SKU hoặc tên hiển thị dự phòng của biến thể sản phẩm từ danh sách mặt hàng trong đơn." dòng thứ 98 frontend/src/components/order/ConsolidationPanel.js
+- settle: "Gửi quyết định xử lý đơn thiếu hàng như giao một phần hoặc hủy đơn lên API và cập nhật trạng thái." dòng thứ 109 frontend/src/components/order/ConsolidationPanel.js
+- date: "Định dạng ngày theo chuẩn tiếng Việt và múi giờ Hồ Chí Minh." dòng thứ 14 frontend/src/components/order/DecisionContext.js
+- count: "Định dạng số lượng theo chuẩn tiếng Việt hoặc trả về dấu gạch ngang nếu giá trị không hợp lệ." dòng thứ 18 frontend/src/components/order/DecisionContext.js
+- Quantity: "Component hiển thị một cặp nhãn và số lượng đã định dạng, có thể tô nổi bật khi có thiếu hụt." dòng thứ 23 frontend/src/components/order/DecisionContext.js
+- stockExplanation: "Tổng hợp thông điệp giải thích nguyên nhân chênh lệch hoặc giới hạn tồn kho tại chi nhánh trước khi duyệt đơn." dòng thứ 30 frontend/src/components/order/DecisionContext.js
+- SupplyLine: "Component hiển thị chi tiết nguồn cung, lượng giữ dự kiến, tồn kho sổ sách và tình trạng mã hiện vật từng biến thể." dòng thứ 50 frontend/src/components/order/DecisionContext.js
+- RelatedOrders: "Component bảng liệt kê các đơn hàng liên quan đang cùng cạnh tranh mặt hàng tại chi nhánh." dòng thứ 106 frontend/src/components/order/DecisionContext.js
+- DecisionContext: "Component hiển thị bức tranh khả năng đáp ứng tồn kho, đơn liên quan và lịch sử xem đánh giá trước khi duyệt." dòng thứ 136 frontend/src/components/order/DecisionContext.js
+- name: "Tra cứu tên biến thể từ bản đồ ánh xạ hoặc trả về nhãn mặc định Biến thể liên quan." dòng thứ 142 frontend/src/components/order/DecisionContext.js
+- RentalCancellationSummary: "Component hiển thị thông tin người hủy, vai trò, thời điểm theo giờ Việt Nam và lý do hủy đơn thuê." dòng thứ 11 frontend/src/components/order/rental-cancellation-summary.js
+- RentalConsolidationHistory: "Component hiển thị lịch sử các đợt yêu cầu gom hàng của đơn thuê" dòng thứ 9 frontend/src/components/order/rental-consolidation-history.js
+- RentalConsolidationRequests: "Component hiển thị và xử lý danh sách yêu cầu gom hàng cho đơn thuê" dòng thứ 8 frontend/src/components/order/rental-consolidation-requests.js
+- load: "Tải danh sách yêu cầu gom hàng từ API và cập nhật trạng thái hiển thị" dòng thứ 16 frontend/src/components/order/rental-consolidation-requests.js
+- dispatch: "Duyệt điều phối yêu cầu gom hàng, tạo phiếu chuyển và tải lại danh sách" dòng thứ 27 frontend/src/components/order/rental-consolidation-requests.js
+- RequestWaitTime: "Component hiển thị thời gian đã chờ duyệt tính theo phút kể từ khi tạo đơn" dòng thứ 12 frontend/src/components/order/rental-fulfillment-panel.js
+- tick: "Cập nhật mốc thời gian hiện tại và hẹn giờ đếm lại ở phút kế tiếp" dòng thứ 21 frontend/src/components/order/rental-fulfillment-panel.js
+- OrderFulfillmentPanel: "Component quản lý kiểm tra tồn kho và phê duyệt đáp ứng đơn thuê hoặc đơn bán" dòng thứ 37 frontend/src/components/order/rental-fulfillment-panel.js
+- act: "Thực hiện hành động duyệt, từ chối, hủy đơn hoặc gửi yêu cầu gom hàng" dòng thứ 99 frontend/src/components/order/rental-fulfillment-panel.js
+- label: "Tạo nhãn hiển thị tên sản phẩm, màu sắc, kích cỡ và SKU cho biến thể" dòng thứ 150 frontend/src/components/order/rental-fulfillment-panel.js
+- RentalPriorityAudit: "Component hiển thị báo cáo các đơn thuê được duyệt ngoài thứ tự trong 7 ngày" dòng thứ 9 frontend/src/components/order/rental-priority-audit.js
+- load: "Tải dữ liệu báo cáo các đơn thuê duyệt ngoài thứ tự từ API" dòng thứ 16 frontend/src/components/order/rental-priority-audit.js
+- known: "Kiểm tra giá trị chỉ số có phải số nguyên hợp lệ và khả dụng để hiển thị" dòng thứ 13 frontend/src/components/owner/OwnerRentalOverview.js
+- moneyNote: "Lấy ghi chú mức độ sẵn có của chỉ số tiền tệ theo trường và kênh" dòng thứ 17 frontend/src/components/owner/OwnerRentalOverview.js
+- availabilityOf: "Xác định trạng thái sẵn có dữ liệu của chỉ số theo trường và kênh" dòng thứ 21 frontend/src/components/owner/OwnerRentalOverview.js
+- RentalKpi: "Component hiển thị thẻ chỉ số KPI cho tổng quan hoạt động cho thuê" dòng thứ 27 frontend/src/components/owner/OwnerRentalOverview.js
+- RentalTrend: "Component hiển thị biểu đồ cột và bảng số liệu diễn biến đơn thuê theo kỳ" dòng thứ 38 frontend/src/components/owner/OwnerRentalOverview.js
+- OwnerRentalOverview: "Component hiển thị tổng quan đơn thuê, dòng tiền và trạng thái đơn toàn chuỗi" dòng thứ 83 frontend/src/components/owner/OwnerRentalOverview.js
+- OwnerReportBranches: "Component hiển thị bảng so sánh chỉ số kinh doanh giữa các cửa hàng của chủ sở hữu" dòng thứ 9 frontend/src/components/owner/analytics/owner-report-branches.js
+- OwnerReportCustomers: "Component hiển thị thống kê khách hàng mới, khách quay lại và tỷ lệ giữ chân" dòng thứ 9 frontend/src/components/owner/analytics/owner-report-customers.js
+- OwnerReportFilters: "Component hiển thị bộ lọc chọn kỳ báo cáo hoặc khoảng ngày tùy chọn" dòng thứ 8 frontend/src/components/owner/analytics/owner-report-filters.js
+- OwnerReportInventory: "Component hiển thị bảng snapshot tồn kho hiện tại theo cửa hàng và kho trung tâm" dòng thứ 9 frontend/src/components/owner/analytics/owner-report-inventory.js
+- ReportValue: "Component định dạng và hiển thị giá trị báo cáo kèm trạng thái thiếu hoặc một phần" dòng thứ 13 frontend/src/components/owner/analytics/owner-report-kpis.js
+- AvailabilityNote: "Component hiển thị ghi chú giải thích khi dữ liệu báo cáo thiếu hoặc chỉ có một phần" dòng thứ 26 frontend/src/components/owner/analytics/owner-report-kpis.js
+- KpiCard: "Component hiển thị thẻ chỉ số chính kèm tách kênh thuê bán và tỷ lệ tăng trưởng" dòng thứ 36 frontend/src/components/owner/analytics/owner-report-kpis.js
+- OwnerReportKpis: "Component hiển thị nhóm thẻ chỉ số kết quả kinh doanh và thu chi chính" dòng thứ 52 frontend/src/components/owner/analytics/owner-report-kpis.js
+- attentionTotal: "Tính tổng số liệu vận hành cần chú ý trên các cửa hàng và trạng thái sẵn có" dòng thứ 9 frontend/src/components/owner/analytics/owner-report-operations.js
+- OwnerReportAttention: "Component hiển thị các chỉ số vận hành cần xử lý gấp tại thời điểm hiện tại" dòng thứ 22 frontend/src/components/owner/analytics/owner-report-operations.js
+- OwnerReportOperations: "Component hiển thị bảng thống kê các đầu việc vận hành hiện tại theo từng cửa hàng" dòng thứ 40 frontend/src/components/owner/analytics/owner-report-operations.js
+- ProductRanking: "Component hiển thị bảng xếp hạng top 5 sản phẩm theo số lượng, số đơn và giá trị" dòng thứ 8 frontend/src/components/owner/analytics/owner-report-products.js
+- OwnerReportProducts: "Component hiển thị báo cáo hiệu quả sản phẩm bán chạy, thuê nhiều và chậm luân chuyển" dòng thứ 23 frontend/src/components/owner/analytics/owner-report-products.js
+- knownValue: "Lấy giá trị tổng hợp lệ tại một mốc chuỗi thời gian hoặc trả về null nếu thiếu" dòng thứ 8 frontend/src/components/owner/analytics/owner-report-series.js
+- axisLabel: "Định dạng nhãn mốc thời gian hiển thị trên trục hoành của biểu đồ diễn biến" dòng thứ 15 frontend/src/components/owner/analytics/owner-report-series.js
+- axisMaximum: "Tính giới hạn trục tung làm tròn đẹp dựa trên giá trị lớn nhất của biểu đồ" dòng thứ 27 frontend/src/components/owner/analytics/owner-report-series.js
+- SeriesChart: "Component vẽ biểu đồ cột SVG thể hiện diễn biến chỉ số theo từng mốc thời gian" dòng thứ 36 frontend/src/components/owner/analytics/owner-report-series.js
+- MetricPlot: "Component điều phối hiển thị biểu đồ diễn biến hoặc thông báo khi thiếu và bằng không" dòng thứ 57 frontend/src/components/owner/analytics/owner-report-series.js
+- SeriesTable: "Component hiển thị bảng chi tiết số liệu các chỉ số theo từng mốc thời gian" dòng thứ 74 frontend/src/components/owner/analytics/owner-report-series.js
+- OwnerReportSeries: "Component quản lý bộ chọn chỉ số, biểu đồ và bảng diễn biến theo kỳ báo cáo" dòng thứ 89 frontend/src/components/owner/analytics/owner-report-series.js
+- StylistWidgetProductCard: "Component hiển thị thẻ sản phẩm gợi ý kèm nút thử đồ AI trong widget stylist" dòng thứ 9 frontend/src/components/stylist/StylistWidgetProductCard.js
+- isJewelry: "Kiểm tra sản phẩm có thuộc nhóm trang sức dựa trên tên và danh mục" dòng thứ 6 frontend/src/components/stylist/stylistUtils.js
+- getProductGarmentRole: "Phân loại vai trò trang phục trong việc phối đồ: - 'dress': Đầm, váy liền, áo dài, jumpsuit (trang phục liền thân) - 'bottom': Quần, chân váy (thân dưới) - 'outerwear': Áo khoác, blazer, cardigan, áo vest khoác ngoài - 'top': Áo sơ mi, áo thun, polo, áo kiểu, croptop (thân trên thông thường) - 'accessory': Túi xách, clutch, khăn, mũ, kính, thắt lưng, giày (phụ kiện phối) - 'jewelry': Trang sức (không thử được trên mô hình VTON) - 'other': Khác" dòng thứ 30 frontend/src/components/stylist/stylistUtils.js
+- isWearableComboSet: "Kiểm tra xem danh sách sản phẩm có phải là 1 BỘ PHỐI HỢP LÝ CÓ THỂ MẶC CÙNG NHAU không: - KHÔNG PHẢI set phối nếu có >= 2 đầm (ví dụ: 3 mẫu đầm dạ hội khác nhau là các lựa chọn thay thế) - KHÔNG PHẢI set phối nếu có >= 2 quần/chân váy hoặc >= 2 áo sơ mi/thun - LÀ SET PHỐI nếu: + 1 Đầm + 1 Áo khoác ngoài (blazer) + 1 Áo (hoặc Áo khoác) + 1 Quần/Chân váy (Phụ kiện túi xách/kính không tham gia ghép đồ AI, chỉ hiển thị dạng ảnh nhỏ Lookbook)" dòng thứ 84 frontend/src/components/stylist/stylistUtils.js
+- buildTryOnUrl: "Helper phân loại và tạo link chuyển set trang phục sang phòng thử đồ ảo AI IDM-VTON" dòng thứ 135 frontend/src/components/stylist/stylistUtils.js
+- TryOnBottomBar: "Component hiển thị thanh tác vụ chân trang thử đồ AI gồm giá thuê, tải ảnh và lưu tủ đồ" dòng thứ 8 frontend/src/components/tryon/TryOnBottomBar.js
+- TryOnModelUploader: "Component hiển thị khu vực tải ảnh cá nhân, chọn mẫu mặc định và mở hướng dẫn chụp" dòng thứ 7 frontend/src/components/tryon/TryOnModelUploader.js
+- TryOnOutfitPairing: "Component hiển thị gợi ý phối trang phục, phụ kiện, tùy chọn cắt ảnh và nút bắt đầu ghép đồ AI" dòng thứ 7 frontend/src/components/tryon/TryOnOutfitPairing.js
+- TryOnPhotoGuideModal: "Component hiển thị modal hướng dẫn chọn ảnh người mẫu chuẩn để ghép đồ AI" dòng thứ 7 frontend/src/components/tryon/TryOnPhotoGuideModal.js
+- TryOnProductSelector: "Component hiển thị bộ lọc danh mục, danh sách sản phẩm, chọn màu sắc, phân loại AI và kích cỡ" dòng thứ 7 frontend/src/components/tryon/TryOnProductSelector.js
+- TryOnStageViewer: "Component hiển thị màn hình so sánh ảnh gốc với kết quả thử đồ AI và chế độ lookbook" dòng thứ 7 frontend/src/components/tryon/TryOnStageViewer.js
+- errorText: "Chuyển đổi lỗi thao tác thành thông báo tiếng Việt hiển thị trong modal xác nhận" dòng thứ 8 frontend/src/components/warehouse/ConfirmModal.js
+- resolveReasonMode: "Xác định chế độ hiển thị ô nhập lý do theo cấu hình modal xác nhận" dòng thứ 16 frontend/src/components/warehouse/ConfirmModal.js
+- ConfirmModal: "Modal xác nhận thao tác (duyệt, hủy, bắt đầu...), có ô lý do tùy chọn hoặc bắt buộc. Khi `onConfirm` ném lỗi, modal giữ nguyên và hiện lỗi; trang tự đóng modal khi thành công." dòng thứ 39 frontend/src/components/warehouse/ConfirmModal.js
+- submit: "Xử lý gửi biểu mẫu xác nhận thao tác kèm lý do và hiển thị lỗi nếu có" dòng thứ 71 frontend/src/components/warehouse/ConfirmModal.js
+- EmptyState: "Ô trống viền nét đứt khi danh sách không có dữ liệu." dòng thứ 13 frontend/src/components/warehouse/EmptyState.js
+- receiptKeyOf: "Lấy khóa nhóm theo dòng phiếu nhập của từng món hàng trong kho" dòng thứ 11 frontend/src/components/warehouse/InventorySerialsModal.js
+- loadDetails: "Gọi API lấy danh sách mã hàng chi tiết theo kho tổng hoặc chi nhánh" dòng thứ 22 frontend/src/components/warehouse/InventorySerialsModal.js
+- storageText: "Vị trí của món: mã kệ, chi nhánh không chia kệ thì để trống" dòng thứ 34 frontend/src/components/warehouse/InventorySerialsModal.js
+- groupByReceipt: "Gom các món hàng theo dòng phiếu nhập đã nhập chúng vào kho." dòng thứ 37 frontend/src/components/warehouse/InventorySerialsModal.js
+- ReceiptGroup: "Component hiển thị nhóm các món hàng theo từng dòng phiếu nhập kèm trạng thái và thao tác" dòng thứ 49 frontend/src/components/warehouse/InventorySerialsModal.js
+- InventorySerialsModal: "Danh sách mã hàng tại một dòng báo cáo tồn, gom theo dòng phiếu nhập. Dùng chung cho báo cáo tồn kho tổng và tồn chi nhánh (`item.branchId`). `onItemClick` (tùy chọn): mã hàng thành nút để mở chi tiết / lịch sử mã hàng. `onNeedsService` (tùy chọn, phía chi nhánh): món đang sẵn sàng có nút 'Báo cần xử lý'." dòng thứ 109 frontend/src/components/warehouse/InventorySerialsModal.js
+- toggleGroup: "Đảo trạng thái đóng mở của nhóm món hàng theo dòng phiếu nhập" dòng thứ 141 frontend/src/components/warehouse/InventorySerialsModal.js
+- ItemCodeGroup: "Một nhóm món hiển thị gọn 'Kệ A-01-03: 4 món'; bấm để mở / đóng danh sách mã hàng." dòng thứ 12 frontend/src/components/warehouse/ItemCodeGroups.js
+- ItemCodeGroups: "Danh sách món đã chọn, nhóm theo kệ." dòng thứ 29 frontend/src/components/warehouse/ItemCodeGroups.js
+- idOf: "Chuẩn hóa giá trị hoặc đối tượng món hàng thành chuỗi ID định danh" dòng thứ 10 frontend/src/components/warehouse/ItemReceiptModal.js
+- ItemReceiptModal: "Modal đánh dấu món cần xử lý / mất khi nhận hàng theo món (TASK-016: Đạt / Cần xử lý / Mất). Mặc định mọi món 'Đạt'; người dùng chỉ đổi món khác thường. Có ô lọc theo mã." dòng thứ 23 frontend/src/components/warehouse/ItemReceiptModal.js
+- formatValue: "Định dạng giá trị hiển thị trên thẻ KPI theo chuẩn số tiếng Việt hoặc dấu gạch ngang" dòng thứ 7 frontend/src/components/warehouse/KpiCards.js
+- KpiCards: "Hàng thẻ số liệu (KPI) đầu trang, theo kiểu trang tồn kho chi nhánh. tone?: 'default'|'warn'|'danger'|'success'}>} props.items danh sách thẻ; `tone` để tô màu cảnh báo" dòng thứ 20 frontend/src/components/warehouse/KpiCards.js
+- PageHeader: "Header đầu trang kho: nhãn nhỏ, tiêu đề, mô tả và các nút hành động bên phải." dòng thứ 12 frontend/src/components/warehouse/PageHeader.js
+- Pagination: "Thanh phân trang cho danh sách phân trang phía server (`{ items, total, page, limit }`)." dòng thứ 17 frontend/src/components/warehouse/Pagination.js
+- idOf: "Chuẩn hóa giá trị hoặc đối tượng biến thể và sản phẩm thành chuỗi ID" dòng thứ 15 frontend/src/components/warehouse/ProductVariantPicker.js
+- isPopulated: "Kiểm tra tham chiếu sản phẩm đã được populate đầy đủ thông tin hay chưa" dòng thứ 20 frontend/src/components/warehouse/ProductVariantPicker.js
+- attachProducts: "Gắn thông tin sản phẩm vào các biến thể có `productId` chưa populate." dòng thứ 25 frontend/src/components/warehouse/ProductVariantPicker.js
+- loadVariantsWithProducts: "Tải danh sách biến thể kèm thông tin sản phẩm với bộ nhớ đệm dùng chung" dòng thứ 41 frontend/src/components/warehouse/ProductVariantPicker.js
+- isActiveVariant: "Biến thể còn dùng được: biến thể đang bán và sản phẩm (nếu biết) chưa ngừng / chưa xóa." dòng thứ 53 frontend/src/components/warehouse/ProductVariantPicker.js
+- toOption: "Chuyển đổi đối tượng biến thể thành tùy chọn hiển thị cho ô chọn tìm kiếm" dòng thứ 66 frontend/src/components/warehouse/ProductVariantPicker.js
+- useVariantSource: "Tự tải danh sách biến thể khi trang không truyền `variants`." dòng thứ 77 frontend/src/components/warehouse/ProductVariantPicker.js
+- ProductVariantPicker: "Một ô tìm và chọn thẳng biến thể sản phẩm, tìm theo tên sản phẩm, mã sản phẩm hoặc SKU. Mỗi lựa chọn hiển thị 'Tên · SKU · size · màu'. không truyền thì component tự tải qua productVariantService (+ productService khi cần)" dòng thứ 123 frontend/src/components/warehouse/ProductVariantPicker.js
+- handleChange: "Xử lý sự kiện chọn biến thể và truyền mã cùng dữ liệu biến thể ra ngoài" dòng thứ 154 frontend/src/components/warehouse/ProductVariantPicker.js
+- idOf: "Chuẩn hóa giá trị hoặc đối tượng sản phẩm và biến thể thành chuỗi ID" dòng thứ 9 frontend/src/components/warehouse/ProductVariantsModal.js
+- skuPart: "Chuẩn hóa chuỗi không dấu in hoa phân cách bằng gạch ngang để ghép mã SKU" dòng thứ 13 frontend/src/components/warehouse/ProductVariantsModal.js
+- previewSku: "Tạo chuỗi xem trước mã SKU từ mã sản phẩm, màu sắc, kích thước và thuộc tính" dòng thứ 17 frontend/src/components/warehouse/ProductVariantsModal.js
+- ProductVariantsModal: "Component hiển thị modal quản lý danh sách, thêm, sửa và xóa biến thể sản phẩm" dòng thứ 22 frontend/src/components/warehouse/ProductVariantsModal.js
+- load: "Tải và lọc danh sách các biến thể chưa xóa thuộc sản phẩm đang xem" dòng thứ 33 frontend/src/components/warehouse/ProductVariantsModal.js
+- openEditor: "TASK-014 A4: form không còn 'Thuộc tính'; field vẫn giữ trong model, thuộc tính cũ vẫn tính vào SKU xem trước." dòng thứ 44 frontend/src/components/warehouse/ProductVariantsModal.js
+- save: "Lưu tạo mới hoặc cập nhật biến thể sản phẩm và tải lại danh sách" dòng thứ 52 frontend/src/components/warehouse/ProductVariantsModal.js
+- confirmRemove: "Xác nhận xóa biến thể sản phẩm qua API và cập nhật lại bảng biến thể" dòng thứ 68 frontend/src/components/warehouse/ProductVariantsModal.js
+- StatusBadge: "Badge trạng thái phiếu / món hàng. Dùng class `wm-status-badge status-<status>` có sẵn. (ví dụ DISCREPANCY_STATUS_CLASS)" dòng thứ 14 frontend/src/components/warehouse/StatusBadge.js
+- idOf: "Chuẩn hóa giá trị hoặc đối tượng phiếu chênh lệch và món hàng thành chuỗi ID" dòng thứ 27 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- discrepancyVariantLabel: "Định dạng tên hiển thị biến thể sản phẩm từ dòng phiếu chênh lệch tồn kho" dòng thứ 31 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- locationLabel: "Ghép mã và tên địa điểm kho hoặc chi nhánh thành chuỗi hiển thị" dòng thứ 35 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- unresolvedItems: "Các món của phiếu chênh lệch chưa được kết luận." dòng thứ 38 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- StockDiscrepancyDetailBody: "Component hiển thị chi tiết phiếu chênh lệch gồm danh sách món thiếu và lịch sử kết luận" dòng thứ 46 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- StockDiscrepancyBadge: "Nhãn chênh lệch trên dòng phiếu điều chuyển / phiếu trả. Bấm vào xem chi tiết chỉ đọc. `discrepancy` là `line.discrepancyId` (đã populate code/status/quantityMissing/quantityResolved, hoặc chỉ là id)." dòng thứ 90 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- open: "Mở modal và tải thông tin chi tiết phiếu chênh lệch từ API khi bấm nhãn" dòng thứ 102 frontend/src/components/warehouse/StockDiscrepancyDetail.js
+- TableLoadingRows: "Các dòng giữ chỗ khi bảng đang tải, để bảng không co lại rồi giãn ra." dòng thứ 7 frontend/src/components/warehouse/TableLoadingRows.js
+- VariantCell: "Ô biến thể trong bảng kho: dòng 1 tên sản phẩm (đậm), dòng 2 SKU kiểu chữ mã. SKU chưa chứa size, màu (SKU nhập tay) thì hiện thêm size, màu cạnh SKU." dòng thứ 12 frontend/src/components/warehouse/VariantCell.js
+- useVariants: "Tải biến thể (đã populate sản phẩm) khi trang không truyền `variants`; dùng chung bộ nhớ đệm với ProductVariantPicker." dòng thứ 10 frontend/src/components/warehouse/VariantQuantityPicker.js
+- useStock: "Tồn theo biến thể của sản phẩm đang chọn (một lần gọi `stockResolver` cho cả bảng)." dòng thứ 25 frontend/src/components/warehouse/VariantQuantityPicker.js
+- VariantQuantityPicker: "Chọn nhiều biến thể của một sản phẩm cùng lúc (TASK-014 B1). Chọn sản phẩm → bảng biến thể đang hoạt động (sắp theo màu rồi size) → nhập số lượng → 'Thêm vào phiếu'. Component chỉ trả các dòng được chọn; màn gọi tự cộng dồn vào dòng phiếu (`mergeQuantityLines`) nên payload không đổi. (bọc bằng useCallback ở màn gọi: đổi tham chiếu sẽ đọc lại tồn)" dòng thứ 56 frontend/src/components/warehouse/VariantQuantityPicker.js
+- maxFor: "Tính số lượng tối đa còn có thể thêm cho biến thể dựa theo tồn kho và phiếu" dòng thứ 76 frontend/src/components/warehouse/VariantQuantityPicker.js
+- chooseProduct: "Cập nhật sản phẩm đang chọn và đặt lại bảng số lượng biến thể đã nhập" dòng thứ 89 frontend/src/components/warehouse/VariantQuantityPicker.js
+- add: "Thêm các biến thể đã nhập số lượng hợp lệ vào phiếu và xóa trắng ô nhập" dòng thứ 93 frontend/src/components/warehouse/VariantQuantityPicker.js
+- WarehouseCancelledNote: "Dòng thông tin 'Đã hủy bởi … lúc … — Lý do: …' cho phiếu đã hủy." dòng thứ 7 frontend/src/components/warehouse/WarehouseCancelSlipModal.js
+- WarehouseCancelSlipModal: "Hộp thoại xác nhận hủy phiếu kho (điều chuyển, nhập kho, kiểm kê). onConfirm(reason) trả về Promise; lỗi ném ra sẽ hiện trong modal." dòng thứ 20 frontend/src/components/warehouse/WarehouseCancelSlipModal.js
+- submit: "Kiểm tra độ dài lý do hủy phiếu kho và gọi hàm xác nhận hủy" dòng thứ 33 frontend/src/components/warehouse/WarehouseCancelSlipModal.js
+- getInitialValues: "Khởi tạo giá trị ban đầu cho các trường biểu mẫu dựa trên cấu hình và bản ghi" dòng thứ 13 frontend/src/components/warehouse/WarehouseCrudModal.js
+- display: "Lấy chuỗi hiển thị đại diện từ đối tượng bản ghi hoặc giá trị nguyên thủy" dòng thứ 24 frontend/src/components/warehouse/WarehouseCrudModal.js
+- detailText: "Ô chi tiết: trường select hiện nhãn tiếng Việt" dòng thứ 26 frontend/src/components/warehouse/WarehouseCrudModal.js
+- imageFileError: "Kiểm tra định dạng JPG, PNG, WEBP và dung lượng tối đa của tệp ảnh" dòng thứ 42 frontend/src/components/warehouse/WarehouseCrudModal.js
+- withKey: "Gán khóa định danh duy nhất cho từng ảnh sản phẩm phục vụ hiển thị danh sách" dòng thứ 50 frontend/src/components/warehouse/WarehouseCrudModal.js
+- variantColors: "Màu của các biến thể chưa xóa của sản phẩm (giữ cách viết của biến thể đầu tiên)." dòng thứ 53 frontend/src/components/warehouse/WarehouseCrudModal.js
+- optionsFor: "Lựa chọn cho ô select / relation; ô loại của sản phẩm lấy mọi loại đang hoạt động" dòng thứ 65 frontend/src/components/warehouse/WarehouseCrudModal.js
+- WarehouseCrudModal: "Component hiển thị modal xem, thêm mới, chỉnh sửa dữ liệu kho và ảnh sản phẩm" dòng thứ 78 frontend/src/components/warehouse/WarehouseCrudModal.js
+- uploadNewImages: "Tải các ảnh mới chọn lên Cloudinary lúc lưu; ảnh đã tải xong được ghi lại để bấm Lưu lần nữa không tải trùng." dòng thứ 89 frontend/src/components/warehouse/WarehouseCrudModal.js
+- submit: "Tổng hợp dữ liệu biểu mẫu, tải ảnh mới lên Cloudinary và lưu bản ghi kho" dòng thứ 105 frontend/src/components/warehouse/WarehouseCrudModal.js
+- renderField: "Tạo trường nhập liệu tương ứng theo cấu hình loại trường trong biểu mẫu kho" dòng thứ 128 frontend/src/components/warehouse/WarehouseCrudModal.js
+- ImageFileButton: "Nút chọn file ảnh (ẩn ô file của trình duyệt)." dòng thứ 163 frontend/src/components/warehouse/WarehouseCrudModal.js
+- ProductImagesEditor: "Ảnh sản phẩm theo nhóm (TASK-014 A4): 'Ảnh chung' và từng màu biến thể (ảnh dùng cho mọi size của màu đó). Sắp thứ tự bằng ↑ / ↓ trong nhóm; mỗi nhóm đúng một 'Ảnh đại diện'. Không còn ô 'Loại ảnh'. Ảnh mới chọn từ máy (`file`) chỉ xem trước; form tải lên Cloudinary khi bấm lưu." dòng thứ 180 frontend/src/components/warehouse/WarehouseCrudModal.js
+- acceptFiles: "Kiểm tra tệp ảnh hợp lệ và tạo đường dẫn xem trước cho danh sách ảnh mới" dòng thứ 187 frontend/src/components/warehouse/WarehouseCrudModal.js
+- update: "Cập nhật danh sách ảnh sản phẩm sau khi đảm bảo luôn có một ảnh đại diện" dòng thứ 199 frontend/src/components/warehouse/WarehouseCrudModal.js
+- indexOf: "Tìm vị trí chỉ mục của một ảnh trong mảng ảnh sản phẩm hiện tại" dòng thứ 203 frontend/src/components/warehouse/WarehouseCrudModal.js
+- addImages: "Thêm các tệp ảnh hợp lệ mới chọn vào nhóm màu tương ứng của sản phẩm" dòng thứ 207 frontend/src/components/warehouse/WarehouseCrudModal.js
+- replaceImage: "Thay thế ảnh tại vị trí chỉ định bằng tệp ảnh mới được chọn hợp lệ" dòng thứ 213 frontend/src/components/warehouse/WarehouseCrudModal.js
+- idOf: "Chuẩn hóa đối tượng món hàng hoặc giá trị thành chuỗi ID định danh" dòng thứ 8 frontend/src/components/warehouse/WarehouseItemChecklist.js
+- WarehouseItemChecklist: "Danh sách chọn món (TASK-016: lọc theo trạng thái món thay cho tình trạng)." dòng thứ 11 frontend/src/components/warehouse/WarehouseItemChecklist.js
+- readCollapsed: "Đọc trạng thái thu gọn của thanh điều hướng kho từ localStorage" dòng thứ 104 frontend/src/components/warehouse/WarehouseSidebar.js
+- saveCollapsed: "Lưu trạng thái thu gọn của thanh điều hướng kho vào localStorage" dòng thứ 115 frontend/src/components/warehouse/WarehouseSidebar.js
+- loadOpenDiscrepancyCount: "Đếm phiếu chênh lệch đang mở. Lỗi (kể cả 404 khi backend chưa có API đếm) thì trả null để ẩn số." dòng thứ 127 frontend/src/components/warehouse/WarehouseSidebar.js
+- loadDispatchCount: "Hàng đợi của quản lý kho và admin khác nhau. Chỉ dùng lại lần tải mới nhất của cùng tài khoản và vai trò." dòng thứ 140 frontend/src/components/warehouse/WarehouseSidebar.js
+- useSidebarCount: "Số đếm trên sidebar (chỉ có ở sidebar Quản lý kho), tải lại khi nhận event tương ứng." dòng thứ 152 frontend/src/components/warehouse/WarehouseSidebar.js
+- refresh: "Gọi hàm tải số lượng thông báo thanh bên và cập nhật nếu là yêu cầu mới nhất" dòng thứ 161 frontend/src/components/warehouse/WarehouseSidebar.js
+- handleChanged: "Kích hoạt tải lại số lượng bộ đếm trên sidebar khi nhận sự kiện thay đổi" dòng thứ 169 frontend/src/components/warehouse/WarehouseSidebar.js
+- formatCount: "Định dạng số đếm hiển thị trên badge sidebar và rút gọn thành 99+ nếu vượt ngưỡng" dòng thứ 185 frontend/src/components/warehouse/WarehouseSidebar.js
+- WarehouseSidebar: "Sidebar phân hệ kho, cùng giao diện với sidebar Quản lý chi nhánh." dòng thứ 195 frontend/src/components/warehouse/WarehouseSidebar.js
+- handleToggle: "Đảo trạng thái thu gọn hoặc mở rộng sidebar kho và lưu vào localStorage" dòng thứ 219 frontend/src/components/warehouse/WarehouseSidebar.js
+- handleLogout: "Thực hiện đăng xuất tài khoản và điều hướng về trang đăng nhập" dòng thứ 230 frontend/src/components/warehouse/WarehouseSidebar.js
+- isActive: "Kiểm tra đường dẫn mục điều hướng có khớp hoặc là tiền tố của URL hiện tại" dòng thứ 241 frontend/src/components/warehouse/WarehouseSidebar.js
+- renderCount: "Hiển thị huy hiệu số lượng phiếu chờ xử lý hoặc chấm tròn khi sidebar thu gọn" dòng thứ 249 frontend/src/components/warehouse/WarehouseSidebar.js
+- renderItem: "Hiển thị từng mục liên kết điều hướng trong sidebar kho kèm quyền và số đếm" dòng thứ 263 frontend/src/components/warehouse/WarehouseSidebar.js
+- WarehouseWorkflowProgress: "Component hiển thị thanh tiến trình các bước xử lý của phiếu nghiệp vụ kho" dòng thứ 18 frontend/src/components/warehouse/WarehouseWorkflowProgress.js
+- clickableRow: "Props cho dòng bảng bấm được: bấm chuột hoặc Enter để mở phiếu" dòng thứ 2 frontend/src/components/warehouse/clickableRow.js
+- onKeyDown: "Xử lý sự kiện nhấn phím Enter trên dòng bảng để kích hoạt hàm mở chi tiết" dòng thứ 9 frontend/src/components/warehouse/clickableRow.js
+- stopRowClick: "Nút trong dòng bấm được: chặn sự kiện để không mở hai lần" dòng thứ 15 frontend/src/components/warehouse/clickableRow.js
+- idOf: "Hàm thuần cho giao diện theo món (TASK-015 D): mọi sản phẩm quản lý theo từng món có mã hàng. Người dùng không phải tích từng món: hệ thống tự điền / mặc định, người dùng chỉ sửa chỗ khác thường. Không dùng JSX / React để chạy được bằng node khi test." dòng thứ 7 frontend/src/components/warehouse/itemSelectionRules.js
+- itemCodeOf: "Mã hiển thị của một món hàng." dòng thứ 10 frontend/src/components/warehouse/itemSelectionRules.js
+- fillItemIds: "Tự điền danh sách món cho một vị trí lấy hàng: giữ các món đã chọn còn nằm trong danh sách ứng viên, thêm món ứng viên theo thứ tự (FIFO từ API) cho tới khi đủ `count`, bỏ bớt nếu đang chọn thừa." dòng thứ 21 frontend/src/components/warehouse/itemSelectionRules.js
+- groupItemsByStorage: "Nhóm món theo kệ để hiển thị gọn 'Kệ A-01-03: 4 món'." dòng thứ 36 frontend/src/components/warehouse/itemSelectionRules.js
+- defaultReceipt: "Kết quả nhận mặc định của một dòng: nếu đã ghi nhận trước đó thì giữ nguyên, chưa có thì coi mọi món đã xuất là 'nhận tốt'." dòng thứ 61 frontend/src/components/warehouse/itemSelectionRules.js
+- receiptStateOf: "Trạng thái nhận hiện tại của một món trong kết quả nhận." dòng thứ 67 frontend/src/components/warehouse/itemSelectionRules.js
+- setReceiptState: "Đổi trạng thái nhận của một món, giữ thứ tự các danh sách." dòng thứ 78 frontend/src/components/warehouse/itemSelectionRules.js
+- receiptCounts: "Đếm số món nhận tốt / hỏng / thiếu trên tổng số món đã xuất." dòng thứ 91 frontend/src/components/warehouse/itemSelectionRules.js
+- allowedReceiptStates: "Món bị khóa trạng thái (đã ghi nhận ở lần nhận trước, không được bỏ): món đã nhận thì không chọn 'thiếu'; món đã báo hỏng thì chỉ còn 'hỏng'." dòng thứ 102 frontend/src/components/warehouse/itemSelectionRules.js
+- idOf: "Hàm thuần cho VariantQuantityPicker (TASK-014 B): sắp biến thể, kiểm số lượng, cộng dồn dòng phiếu. Không dùng JSX / React để chạy được bằng node khi test." dòng thứ 6 frontend/src/components/warehouse/variantQuantityRules.js
+- sizeRank: "Tính bộ khóa xếp hạng kích cỡ quần áo theo chuẩn chữ, số hoặc ký tự" dòng thứ 12 frontend/src/components/warehouse/variantQuantityRules.js
+- compareVariants: "So sánh theo màu (chữ cái tiếng Việt) rồi size (XS < S < M < L < XL…, số tăng dần, còn lại theo chữ)." dòng thứ 22 frontend/src/components/warehouse/variantQuantityRules.js
+- variantsOfProduct: "Biến thể đang hoạt động của một sản phẩm, đã sắp theo màu rồi size." dòng thứ 31 frontend/src/components/warehouse/variantQuantityRules.js
+- productsOfVariants: "Danh sách sản phẩm (không trùng) lấy từ biến thể đã populate `productId`, sắp theo tên." dòng thứ 38 frontend/src/components/warehouse/variantQuantityRules.js
+- quantityError: "Lỗi của một ô số lượng ('' nếu hợp lệ). Ô trống = 0. `max` (khi chặn theo tồn) là số còn được thêm (khả dụng trừ số đã có trong phiếu)." dòng thứ 53 frontend/src/components/warehouse/variantQuantityRules.js
+- quantityByVariant: "Tổng số lượng đang có trong phiếu theo biến thể: lines dạng `{ variantId, quantity }`." dòng thứ 63 frontend/src/components/warehouse/variantQuantityRules.js
+- pickedLines: "Các dòng được chọn (số lượng > 0) từ bảng picker: `quantities` = { [variantId]: chuỗi nhập }. Trả `[{ variantId, variant, quantity }]` theo thứ tự `variants`." dòng thứ 77 frontend/src/components/warehouse/variantQuantityRules.js
+- mergeQuantityLines: "Cộng dồn dòng mới vào danh sách dòng phiếu hiện có (giữ format dòng của từng màn). - Dòng chưa chọn biến thể (dòng trống) bị bỏ. - Biến thể đã có → cộng vào `quantityKey` của dòng cũ, không tạo dòng trùng. - Biến thể mới → thêm dòng bằng `createLine(picked)`." dòng thứ 87 frontend/src/components/warehouse/variantQuantityRules.js
+- linesOverStock: "Dòng vượt tồn (khi `maxByStock`): trả `[{ variantId, quantity, stock }]`." dòng thứ 102 frontend/src/components/warehouse/variantQuantityRules.js
+- labelOf: "Lấy nhãn của một giá trị trong bảng nhãn." dòng thứ 19 frontend/src/constants/warehouseLabels.js
+- skuPart: "keepD = false là cách cũ bỏ luôn chữ Đ, SKU tạo trước đây có thể theo cách này" dòng thứ 26 frontend/src/constants/warehouseLabels.js
+- skuHas: "SKU có chứa phần chữ này như một đoạn riêng (giữa các dấu gạch) không" dòng thứ 36 frontend/src/constants/warehouseLabels.js
+- variantSpec: "'size · màu' của biến thể, dùng khi cần hiện riêng." dòng thứ 42 frontend/src/constants/warehouseLabels.js
+- skuCoversSpec: "SKU đã chứa cả size và màu (SKU tự sinh) thì không cần ghép thêm size, màu." dòng thứ 47 frontend/src/constants/warehouseLabels.js
+- formatVariantName: "Tên hiển thị một dòng của biến thể: 'Tên · SKU', thêm '· size · màu' nếu SKU chưa chứa. Nhận biến thể đã populate `productId` (có `name`), hoặc truyền tên sản phẩm riêng." dòng thứ 58 frontend/src/constants/warehouseLabels.js
+- persistAuthToken: "Lưu token xác thực đăng nhập vào localStorage một cách an toàn" dòng thứ 25 frontend/src/context/AuthContext.js
+- clearAuthToken: "Xóa token xác thực khỏi localStorage khi đăng xuất hoặc hết phiên" dòng thứ 38 frontend/src/context/AuthContext.js
+- syncBranchCacheSession: "Đồng bộ và xóa cache chi nhánh cũ trong localStorage khi thay đổi phiên người dùng" dòng thứ 51 frontend/src/context/AuthContext.js
+- AuthProvider: "Provider quản lý ngữ cảnh xác thực, phiên người dùng, đăng nhập và cập nhật hồ sơ" dòng thứ 72 frontend/src/context/AuthContext.js
+- setSessionUser: "Đồng bộ cache chi nhánh theo phiên và cập nhật trạng thái người dùng hiện tại" dòng thứ 80 frontend/src/context/AuthContext.js
+- refreshUser: "Khôi phục tài khoản từ cookie." dòng thứ 90 frontend/src/context/AuthContext.js
+- login: "Đăng nhập bằng email và mật khẩu." dòng thứ 117 frontend/src/context/AuthContext.js
+- loginGoogle: "Đăng nhập bằng Google." dòng thứ 129 frontend/src/context/AuthContext.js
+- updateAvatar: "Cập nhật ảnh đại diện." dòng thứ 147 frontend/src/context/AuthContext.js
+- updateProfile: "Hàm này phải nằm BÊN TRONG AuthProvider." dòng thứ 162 frontend/src/context/AuthContext.js
+- logout: "Đăng xuất." dòng thứ 173 frontend/src/context/AuthContext.js
+- useAuth: "Hook truy xuất ngữ cảnh xác thực người dùng từ AuthProvider" dòng thứ 206 frontend/src/context/AuthContext.js
+- NotificationProvider: "Provider quản lý danh sách thông báo, số chưa đọc, toast và sự kiện Socket.IO thời gian thực" dòng thứ 17 frontend/src/context/NotificationContext.js
+- refreshUnreadCount: "Load unread count" dòng thứ 29 frontend/src/context/NotificationContext.js
+- fetchNotifications: "Load notifications with pagination" dòng thứ 45 frontend/src/context/NotificationContext.js
+- markAsRead: "Mark single notification as read" dòng thứ 67 frontend/src/context/NotificationContext.js
+- markAllAsRead: "Mark all notifications as read" dòng thứ 83 frontend/src/context/NotificationContext.js
+- deleteNotification: "Delete notification" dòng thứ 98 frontend/src/context/NotificationContext.js
+- handleNewNotification: "Thêm thông báo mới từ Socket.IO vào danh sách, tăng số chưa đọc và hiển thị toast tạm thời trong 5 giây." dòng thứ 131 frontend/src/context/NotificationContext.js
+- handleReadNotification: "Đánh dấu thông báo tương ứng đã đọc và giảm số lượng chưa đọc khi nhận sự kiện qua socket." dòng thứ 151 frontend/src/context/NotificationContext.js
+- handleReadAll: "Cập nhật toàn bộ thông báo thành đã đọc và đặt lại bộ đếm chưa đọc về không khi nhận sự kiện socket." dòng thứ 162 frontend/src/context/NotificationContext.js
+- dismissToast: "Đóng thông báo nổi hiện tại bằng cách xóa dữ liệu toast khỏi trạng thái context." dòng thứ 189 frontend/src/context/NotificationContext.js
+- useNotification: "Hook truy xuất NotificationContext và báo lỗi nếu được gọi bên ngoài NotificationProvider." dòng thứ 207 frontend/src/context/NotificationContext.js
+- createCrudService: "Khởi tạo bộ phương thức CRUD chuẩn gọi API GET, POST, PATCH và DELETE theo đường dẫn tài nguyên." dòng thứ 6 frontend/src/generic/createCrudService.js
+- list: "Gọi API GET để lấy danh sách bản ghi tại đường dẫn cấu hình hoặc trả về mảng rỗng." dòng thứ 10 frontend/src/generic/createCrudService.js
+- create: "Gọi API POST gửi payload tạo mới bản ghi và trả về dữ liệu phản hồi." dòng thứ 14 frontend/src/generic/createCrudService.js
+- update: "Gọi API PATCH cập nhật bản ghi theo mã định danh với dữ liệu payload mới." dòng thứ 18 frontend/src/generic/createCrudService.js
+- remove: "Gọi API DELETE xóa bản ghi theo mã định danh và trả về kết quả từ máy chủ." dòng thứ 22 frontend/src/generic/createCrudService.js
+- useTryOnVideo: "Hook quản lý ghi video thử đồ AI bằng MediaRecorder, lưu video lên Cloudinary và tải lịch sử video theo sản phẩm." dòng thứ 9 frontend/src/hook/useTryOnVideo.js
+- resetRecording: "Dừng trình ghi hình đang chạy, tăng thế hệ phiên và đặt lại bản nháp cùng trạng thái ghi video về mặc định." dòng thứ 24 frontend/src/hook/useTryOnVideo.js
+- refreshVideos: "Tải lại danh sách video thử đồ đã lưu từ API theo productId hiện tại và cập nhật trạng thái lỗi nếu thất bại." dòng thứ 43 frontend/src/hook/useTryOnVideo.js
+- finishRecording: "Chuyển trạng thái sang đang hoàn tất và dừng MediaRecorder khi người dùng kết thúc phiên quay video." dòng thứ 95 frontend/src/hook/useTryOnVideo.js
+- startRecording: "Khởi tạo MediaRecorder chỉ ghi track hình ảnh từ luồng AI với giới hạn 20 MB và tự động dừng sau 30 giây." dòng thứ 108 frontend/src/hook/useTryOnVideo.js
+- isCurrent: "Kiểm tra hook còn gắn kết và đúng phiên ghi hiện tại trước khi cập nhật trạng thái sau bất đồng bộ." dòng thứ 118 frontend/src/hook/useTryOnVideo.js
+- recorder.ondataavailable: "Thu thập các đoạn dữ liệu video, kiểm tra ngưỡng dung lượng tối đa 20 MB và dừng ghi nếu vượt giới hạn." dòng thứ 162 frontend/src/hook/useTryOnVideo.js
+- recorder.onerror: "Đánh dấu quá trình ghi thất bại và cập nhật thông báo lỗi khi MediaRecorder phát sinh sự cố." dòng thứ 185 frontend/src/hook/useTryOnVideo.js
+- recorder.onstop: "Gom các đoạn dữ liệu đã ghi thành Blob video nháp và chuyển trạng thái sang sẵn sàng lưu khi dừng quay." dòng thứ 197 frontend/src/hook/useTryOnVideo.js
+- saveVideo: "Đóng gói FormData chứa video nháp và tải lên API Cloudinary rồi cập nhật đầu danh sách video đã lưu." dòng thứ 252 frontend/src/hook/useTryOnVideo.js
+- isCurrent: "Kiểm tra component còn tồn tại và phiên ghi chưa bị đặt lại trong lúc đang tải video lên máy chủ." dòng thứ 260 frontend/src/hook/useTryOnVideo.js
+- useOwnerPerformanceReport: "Hook tải báo cáo hiệu suất cho chủ cửa hàng theo bộ lọc thời gian, kiểm tra quyền truy cập và hỗ trợ thử lại." dòng thứ 9 frontend/src/hooks/use-owner-performance-report.js
+- updateFilters: "Cập nhật bộ lọc báo cáo hiệu suất bằng cách gộp các trường mới vào trạng thái hiện tại." dòng thứ 38 frontend/src/hooks/use-owner-performance-report.js
+- retry: "Tăng biến đếm revision để kích hoạt tải lại báo cáo hiệu suất chủ cửa hàng khi cần thử lại." dòng thứ 42 frontend/src/hooks/use-owner-performance-report.js
+- useCatalogProducts: "Hook tải danh sách sản phẩm catalog kèm phân trang, dùng cache tạm thời và tự động làm mới khi cửa sổ được focus." dòng thứ 7 frontend/src/hooks/useCatalogProducts.js
+- refresh: "Gọi tài nguyên catalogProductsResource lấy dữ liệu sản phẩm theo tham số lọc và cập nhật snapshot mới nhất." dòng thứ 16 frontend/src/hooks/useCatalogProducts.js
+- onFocus: "Kích hoạt làm mới danh sách sản phẩm catalog khi tab trình duyệt trở lại trạng thái hiển thị." dòng thứ 29 frontend/src/hooks/useCatalogProducts.js
+- retry: "Tăng biến attempt để gọi lại API tải danh sách sản phẩm catalog sau khi gặp lỗi." dòng thứ 50 frontend/src/hooks/useCatalogProducts.js
+- useHomeProducts: "Hook tải và chuyển đổi danh sách thẻ sản phẩm trang chủ từ cache hoặc API, tự làm mới khi người dùng quay lại tab." dòng thứ 7 frontend/src/hooks/useHomeProducts.js
+- refresh: "Kiểm tra tab đang hiển thị rồi gọi API lấy dữ liệu sản phẩm trang chủ và cập nhật trạng thái tải hoặc lỗi." dòng thứ 18 frontend/src/hooks/useHomeProducts.js
+- retry: "Tăng bộ đếm attempt để thử tải lại dữ liệu sản phẩm trang chủ." dòng thứ 49 frontend/src/hooks/useHomeProducts.js
+- isObjectId: "Kiểm tra giá trị truyền vào có khớp định dạng MongoDB ObjectId 24 ký tự thập lục phân hay không." dòng thứ 9 frontend/src/hooks/useSystemStock.js
+- useSystemStock: "Hook gọi API xem trước gom hàng để lấy tồn kho chi nhánh, toàn hệ thống và ngày thuê sớm nhất của biến thể." dòng thứ 14 frontend/src/hooks/useSystemStock.js
+- AdminAccountsPage: "Trang quản trị tài khoản người dùng hỗ trợ lọc, tìm kiếm, tạo mới, chỉnh sửa, khóa mở khóa, đặt lại mật khẩu và xuất CSV." dòng thứ 32 frontend/src/pages/admin/AdminAccountsPage.js
+- showToast: "Thêm thông báo toast mới vào danh sách và tự động ẩn đi sau 4 giây." dòng thứ 40 frontend/src/pages/admin/AdminAccountsPage.js
+- removeToast: "Xóa một thông báo toast khỏi danh sách hiển thị theo mã id." dòng thứ 48 frontend/src/pages/admin/AdminAccountsPage.js
+- handleOutsideClick: "Đóng menu thao tác dòng tài khoản khi người dùng nhấp chuột ra ngoài vùng popover." dòng thứ 122 frontend/src/pages/admin/AdminAccountsPage.js
+- fetchUsers: "Gọi API lấy danh sách người dùng phân trang kèm thống kê tổng quan, sau đó chuẩn hóa dữ liệu hiển thị bảng." dòng thứ 135 frontend/src/pages/admin/AdminAccountsPage.js
+- handleSelectAll: "Chọn hoặc bỏ chọn toàn bộ tài khoản đang hiển thị trên trang hiện tại." dòng thứ 256 frontend/src/pages/admin/AdminAccountsPage.js
+- handleSelectRow: "Thêm hoặc loại bỏ mã người dùng khỏi danh sách các dòng đang được chọn để thao tác hàng loạt." dòng thứ 267 frontend/src/pages/admin/AdminAccountsPage.js
+- handleToggleLock: "Mở khóa ngay tài khoản đang bị khóa hoặc mở modal nhập lý do khi thực hiện khóa tài khoản hợp lệ." dòng thứ 278 frontend/src/pages/admin/AdminAccountsPage.js
+- confirmLockWithReason: "Kiểm tra lý do khóa tối thiểu 5 ký tự và gọi API khóa tài khoản kèm cập nhật lịch sử vi phạm." dòng thứ 355 frontend/src/pages/admin/AdminAccountsPage.js
+- handleBulkLock: "Lọc bỏ tài khoản admin hoặc bản thân rồi lần lượt thực hiện khóa các tài khoản đang hoạt động được chọn." dòng thứ 436 frontend/src/pages/admin/AdminAccountsPage.js
+- handleBulkUnlock: "Duyệt qua danh sách id đã chọn và gọi xử lý mở khóa cho các tài khoản đang ở trạng thái bị khóa." dòng thứ 460 frontend/src/pages/admin/AdminAccountsPage.js
+- handleExportCSV: "Xuất danh sách tài khoản đã chọn hoặc đang lọc thành tệp CSV có UTF-8 BOM để tải xuống." dòng thứ 475 frontend/src/pages/admin/AdminAccountsPage.js
+- openEditModalForUser: "Kiểm tra quyền chỉnh sửa đối tượng tài khoản rồi nạp dữ liệu hồ sơ vào form và mở modal cập nhật." dòng thứ 507 frontend/src/pages/admin/AdminAccountsPage.js
+- handleAvatarFileChange: "Kiểm tra định dạng và dung lượng tối đa 5MB của tệp ảnh đại diện rồi đọc thành chuỗi base64." dòng thứ 543 frontend/src/pages/admin/AdminAccountsPage.js
+- reader.onload: "Lưu ảnh đại diện base64 vừa đọc vào biểu mẫu chỉnh sửa và xóa thông báo lỗi ảnh nếu có." dòng thứ 561 frontend/src/pages/admin/AdminAccountsPage.js
+- reader.onerror: "Hiển thị thông báo toast lỗi khi FileReader không thể đọc tệp ảnh đại diện." dòng thứ 569 frontend/src/pages/admin/AdminAccountsPage.js
+- handleRemoveAvatar: "Xóa ảnh đại diện khỏi biểu mẫu chỉnh sửa để quay về hiển thị chữ cái mặc định." dòng thứ 578 frontend/src/pages/admin/AdminAccountsPage.js
+- handleSaveEdit: "Kiểm tra ràng buộc vai trò duy nhất và hợp lệ dữ liệu trước khi gửi API cập nhật thông tin người dùng." dòng thứ 586 frontend/src/pages/admin/AdminAccountsPage.js
+- handleCreateUser: "Xác thực dữ liệu tạo tài khoản mới và gọi API thêm người dùng rồi làm mới danh sách." dòng thứ 669 frontend/src/pages/admin/AdminAccountsPage.js
+- openResetPasswordModal: "Kiểm tra điều kiện tài khoản được phép đặt lại mật khẩu, sinh mật khẩu mẫu và mở modal xác nhận." dòng thứ 767 frontend/src/pages/admin/AdminAccountsPage.js
+- handleConfirmResetPassword: "Kiểm tra độ dài mật khẩu mới tối thiểu 6 ký tự và gọi API đặt lại mật khẩu cho người dùng." dòng thứ 790 frontend/src/pages/admin/AdminAccountsPage.js
+- handleResetFilters: "Đặt lại từ khóa tìm kiếm, bộ lọc vai trò và bộ lọc trạng thái về giá trị mặc định." dòng thứ 830 frontend/src/pages/admin/AdminAccountsPage.js
+- handleSelectUserForDrawer: "Chọn người dùng, đặt tab thông tin mặc định và mở ngăn kéo chi tiết tài khoản." dòng thứ 839 frontend/src/pages/admin/AdminAccountsPage.js
+- ForgotPasswordPage: "Trang quên mật khẩu cho phép nhập email nhận mã OTP và xác thực OTP để chuyển sang đặt lại mật khẩu." dòng thứ 14 frontend/src/pages/auth/ForgotPasswordPage.js
+- sendOtp: "Gọi backend kiểm tra email và gửi OTP thật." dòng thứ 27 frontend/src/pages/auth/ForgotPasswordPage.js
+- handleSubmit: "Kiểm tra định dạng email hoặc mã OTP 6 chữ số rồi gửi yêu cầu cấp OTP hoặc xác thực chuyển sang trang đặt lại mật khẩu." dòng thứ 42 frontend/src/pages/auth/ForgotPasswordPage.js
+- handleResendOtp: "Gọi lại API gửi mã OTP khôi phục mật khẩu và hiển thị thông báo lỗi nếu thất bại." dòng thứ 98 frontend/src/pages/auth/ForgotPasswordPage.js
+- handleChangeEmail: "Đưa quy trình quên mật khẩu quay lại bước nhập email và xóa mã OTP, challengeId cùng thông báo cũ." dòng thứ 117 frontend/src/pages/auth/ForgotPasswordPage.js
+- getHome: "Ánh xạ vai trò người dùng sang đường dẫn trang chủ mặc định tương ứng trong hệ thống." dòng thứ 16 frontend/src/pages/auth/LoginPage.js
+- LoginPage: "Trang đăng nhập hỗ trợ xác thực bằng email, mật khẩu hoặc Google OAuth và điều hướng theo vai trò." dòng thứ 32 frontend/src/pages/auth/LoginPage.js
+- handleChange: "Cập nhật giá trị trường đăng nhập vào state và xóa lỗi của trường đó cùng lỗi máy chủ." dòng thứ 50 frontend/src/pages/auth/LoginPage.js
+- handleSubmit: "Kiểm tra email và mật khẩu, gọi API đăng nhập rồi điều hướng tới trang đích phù hợp với vai trò." dòng thứ 68 frontend/src/pages/auth/LoginPage.js
+- handleGoogleSuccess: "Xác thực credential trả về từ Google, đăng nhập tài khoản và điều hướng tới trang quản trị hoặc điều phối kho." dòng thứ 126 frontend/src/pages/auth/LoginPage.js
+- handleGoogleError: "Cập nhật thông báo lỗi máy chủ khi quá trình đăng nhập bằng Google thất bại." dòng thứ 161 frontend/src/pages/auth/LoginPage.js
+- RegisterPage: "Trang đăng ký tài khoản khách hàng kèm kiểm tra dữ liệu đầu vào và modal xác minh mã OTP qua email." dòng thứ 30 frontend/src/pages/auth/RegisterPage.js
+- handleChange: "Cập nhật dữ liệu biểu mẫu đăng ký theo từng trường hoặc checkbox và xóa lỗi xác thực liên quan." dòng thứ 57 frontend/src/pages/auth/RegisterPage.js
+- sendOtp: "Gọi API yêu cầu gửi OTP đăng ký, lưu thông tin challenge và hiển thị thông báo hiệu lực 5 phút." dòng thứ 76 frontend/src/pages/auth/RegisterPage.js
+- handleSubmit: "Kiểm tra hợp lệ họ tên, email, mật khẩu mạnh và điều khoản rồi gửi yêu cầu cấp OTP mở hộp xác minh." dòng thứ 93 frontend/src/pages/auth/RegisterPage.js
+- handleVerifyOtp: "Kiểm tra mã OTP 6 chữ số và gọi API xác nhận đăng ký để hoàn tất tạo tài khoản mới." dòng thứ 198 frontend/src/pages/auth/RegisterPage.js
+- handleResendOtp: "Gửi lại mã OTP đăng ký bằng dữ liệu biểu mẫu đang lưu tạm trong RAM và cập nhật thông báo mới." dòng thứ 241 frontend/src/pages/auth/RegisterPage.js
+- closeOtp: "Đóng modal nhập OTP, xóa dữ liệu tạm và chuyển về trang đăng nhập nếu tài khoản đã tạo thành công." dòng thứ 274 frontend/src/pages/auth/RegisterPage.js
+- renderPasswordField: "Render ô nhập mật khẩu hoặc xác nhận mật khẩu kèm nút bật tắt hiển thị ký tự và thông báo lỗi." dòng thứ 290 frontend/src/pages/auth/RegisterPage.js
+- ResetPasswordPage: "Trang đặt lại mật khẩu mới sau khi xác minh OTP thành công và kiểm tra tính hợp lệ của resetToken." dòng thứ 16 frontend/src/pages/auth/ResetPasswordPage.js
+- handleChange: "Cập nhật mật khẩu mới hoặc xác nhận mật khẩu vào state và xóa thông báo lỗi tương ứng." dòng thứ 36 frontend/src/pages/auth/ResetPasswordPage.js
+- handleSubmit: "Kiểm tra độ dài và khớp mật khẩu mới, gọi API đặt lại mật khẩu, làm mới phiên đăng nhập và chuyển về trang login." dòng thứ 54 frontend/src/pages/auth/ResetPasswordPage.js
+- formatDateVi: "Định dạng chuỗi ngày ISO sang ngày tháng năm theo chuẩn tiếng Việt hoặc trả về dấu gạch ngang nếu không hợp lệ." dòng thứ 31 frontend/src/pages/branch/BranchAnalyticsPage.js
+- formatDateTimeVi: "Định dạng thời gian ISO thành chuỗi giờ phút và ngày tháng ngắn gọn dạng HH:mm dd/MM." dòng thứ 45 frontend/src/pages/branch/BranchAnalyticsPage.js
+- getLocalDateInputValue: "Chuyển đổi đối tượng Date sang chuỗi YYYY-MM-DD theo múi giờ cục bộ cho ô nhập ngày." dòng thứ 59 frontend/src/pages/branch/BranchAnalyticsPage.js
+- escapeCsvCell: "Chuẩn hóa giá trị ô CSV, chống công thức độc hại và thoát dấu ngoặc kép an toàn." dòng thứ 69 frontend/src/pages/branch/BranchAnalyticsPage.js
+- buildCsvContent: "Tổng hợp KPI, doanh thu theo kỳ, top sản phẩm, lịch trả đồ và sự cố chi nhánh thành nội dung CSV." dòng thứ 81 frontend/src/pages/branch/BranchAnalyticsPage.js
+- pushRow: "Chuyển đổi các ô thành chuỗi CSV đã thoát ký tự và thêm một dòng mới vào mảng kết quả." dòng thứ 86 frontend/src/pages/branch/BranchAnalyticsPage.js
+- BranchAnalyticsPage: "Trang báo cáo hiệu suất và vận hành chi nhánh hỗ trợ lọc thời gian, đồng bộ chi nhánh, xuất CSV và in PDF." dòng thứ 160 frontend/src/pages/branch/BranchAnalyticsPage.js
+- showToast: "Hiển thị thông báo toast trạng thái trong trang báo cáo chi nhánh và tự động tắt sau 4,5 giây." dòng thứ 193 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handleBranchChanged: "Cập nhật mã chi nhánh đang chọn khi nhận sự kiện chuyển chi nhánh từ thanh tiêu đề." dòng thứ 215 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handleStorage: "Đồng bộ activeBranchId khi khóa vestora_active_branch_id trong localStorage thay đổi từ tab khác." dòng thứ 223 frontend/src/pages/branch/BranchAnalyticsPage.js
+- fetchReport: "Gọi API lấy báo cáo hiệu suất chi nhánh theo khoảng thời gian, hủy request cũ đang chờ nếu có thay đổi." dòng thứ 241 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handleSelectPreset: "Chọn mốc thời gian báo cáo định sẵn hoặc áp dụng khoảng ngày tùy chọn nếu hợp lệ." dòng thứ 300 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handleApplyCustomRange: "Kiểm tra tính hợp lệ của ngày bắt đầu và kết thúc tùy chọn rồi kích hoạt tải lại báo cáo." dòng thứ 314 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handleExportCsv: "Tạo tệp CSV từ dữ liệu báo cáo hiệu suất chi nhánh hiện tại và kích hoạt tải xuống trình duyệt." dòng thứ 331 frontend/src/pages/branch/BranchAnalyticsPage.js
+- handlePrintPdf: "Kiểm tra dữ liệu báo cáo chi nhánh và mở hộp thoại in hoặc lưu PDF của trình duyệt." dòng thứ 361 frontend/src/pages/branch/BranchAnalyticsPage.js
+- BranchChatPage: "Trang tư vấn khách hàng cho quản lý chi nhánh hiển thị danh sách hội thoại, trạng thái trực tuyến và khung chat thời gian thực." dòng thứ 16 frontend/src/pages/branch/BranchChatPage.js
+- fetchConversations: "1. Tải danh sách cuộc trò chuyện dành cho Quản lý cửa hàng" dòng thứ 36 frontend/src/pages/branch/BranchChatPage.js
+- handlePresence: "Cập nhật danh sách mã người dùng đang trực tuyến khi nhận sự kiện thay đổi trạng thái từ socket." dòng thứ 77 frontend/src/pages/branch/BranchChatPage.js
+- handleOnlineList: "Ghi đè danh sách id người dùng trực tuyến khi nhận danh sách tổng hợp qua Socket.IO." dòng thứ 91 frontend/src/pages/branch/BranchChatPage.js
+- handleConversationUpdated: "Đưa hội thoại vừa có tin nhắn mới lên đầu danh sách, cập nhật số chưa đọc hoặc tải chi tiết nếu là hội thoại mới." dòng thứ 100 frontend/src/pages/branch/BranchChatPage.js
+- handleUnreadUpdate: "Đặt lại số tin nhắn chưa đọc về không cho hội thoại chỉ định và phát sự kiện cập nhật huy hiệu." dòng thứ 149 frontend/src/pages/branch/BranchChatPage.js
+- handleSelectConversation: "Chọn hội thoại đang xem, xóa bộ đếm tin chưa đọc cục bộ và cập nhật đường dẫn URL." dòng thứ 178 frontend/src/pages/branch/BranchChatPage.js
+- handleBackToList: "Bỏ chọn hội thoại hiện tại trên màn hình nhỏ và điều hướng quay lại danh sách hội thoại chi nhánh." dòng thứ 191 frontend/src/pages/branch/BranchChatPage.js
+- handleConversationUpdated: "Cập nhật tin nhắn cuối cùng và đưa cuộc trò chuyện vừa gửi tin lên đầu danh sách hội thoại." dòng thứ 199 frontend/src/pages/branch/BranchChatPage.js
+- formatOpeningHours: "Định dạng giờ mở cửa chi nhánh từ chuỗi hoặc cặp open - close thành văn bản hiển thị." dòng thứ 62 frontend/src/pages/branch/BranchDashboardPage.js
+- formatCountdown: "Chuyển đổi số giờ còn lại của đơn thuê thành nhãn thời gian còn lại hoặc quá hạn theo ngày hoặc giờ." dòng thứ 71 frontend/src/pages/branch/BranchDashboardPage.js
+- BranchDashboardPage: "Trang tổng quan chi nhánh hiển thị KPI doanh thu, đơn thuê bán, cơ cấu tồn kho, hàng chờ xử lý và đơn hàng gần đây." dòng thứ 80 frontend/src/pages/branch/BranchDashboardPage.js
+- loadDashboard: "Gọi API tải dữ liệu tổng quan chi nhánh, xử lý xóa activeBranchId nếu gặp lỗi phân quyền 403 hoặc 404." dòng thứ 102 frontend/src/pages/branch/BranchDashboardPage.js
+- onBranchChanged: "Cập nhật activeBranchId khi người dùng chuyển chi nhánh từ sự kiện tùy chỉnh hoặc localStorage." dòng thứ 134 frontend/src/pages/branch/BranchDashboardPage.js
+- refresh: "Tải lại dữ liệu tổng quan chi nhánh ở chế độ làm mới nền không hiện trạng thái loading toàn trang." dòng thứ 144 frontend/src/pages/branch/BranchDashboardPage.js
+- pctOf: "Tính tỷ lệ phần trăm làm tròn của một nhóm hàng tồn kho trên tổng số lượng đơn vị." dòng thứ 171 frontend/src/pages/branch/BranchDashboardPage.js
+- openOrderModal: "Mở modal chi tiết đơn hàng bán hoặc đơn thuê tương ứng khi nhấn vào một đơn trong danh sách." dòng thứ 236 frontend/src/pages/branch/BranchDashboardPage.js
+- BranchInventoryPage: "Trang tồn kho chi nhánh hiển thị KPI, tìm kiếm phân trang sản phẩm, xem serial từng món và báo món cần xử lý." dòng thứ 19 frontend/src/pages/branch/BranchInventoryPage.js
+- load: "Tải báo cáo tồn kho chi nhánh hiện tại từ inventoryReportService và quản lý trạng thái loading cùng lỗi." dòng thứ 36 frontend/src/pages/branch/BranchInventoryPage.js
+- onBranchChanged: "Cập nhật branchId khi nhận sự kiện đổi chi nhánh để tải lại báo cáo tồn kho tương ứng." dòng thứ 49 frontend/src/pages/branch/BranchInventoryPage.js
+- confirmNeedsService: "Gọi API đánh dấu món hàng cần xử lý kèm lý do, hiển thị thông báo hướng dẫn tạo phiếu trả và tải lại tồn kho." dòng thứ 68 frontend/src/pages/branch/BranchInventoryPage.js
+- BranchRentalOrdersPage: "Trang hiển thị danh sách giám sát đơn thuê của chi nhánh" dòng thứ 7 frontend/src/pages/branch/BranchRentalOrdersPage.js
+- BranchReturnsPage: "Trang quản lý tiếp nhận trả trang phục, kiểm định tình trạng và hoàn tiền cọc tại chi nhánh" dòng thứ 9 frontend/src/pages/branch/BranchReturnsPage.js
+- handleApproveReturn: "Xác nhận hoàn tất trả hàng và cập nhật trạng thái hoàn tiền cọc cho đơn thuê" dòng thứ 43 frontend/src/pages/branch/BranchReturnsPage.js
+- BranchReviewsPage: "Trang xem đánh giá của khách hàng và gửi phản hồi cho chi nhánh" dòng thứ 9 frontend/src/pages/branch/BranchReviewsPage.js
+- handleSendReply: "Lưu nội dung phản hồi của chi nhánh vào đánh giá khách hàng và xóa ô nhập liệu" dòng thứ 37 frontend/src/pages/branch/BranchReviewsPage.js
+- BranchSaleOrdersPage: "Trang hiển thị danh sách giám sát đơn mua của chi nhánh" dòng thứ 7 frontend/src/pages/branch/BranchSaleOrdersPage.js
+- BranchSettingsPage: "[UC-12] Trang Cài Đặt Chi Nhánh Dành Cho Quản Lý Chi Nhánh (Branch Manager) - Chức năng: Giao diện xem và cập nhật hồ sơ chi nhánh được phân công (logo, banner, tên, SĐT, mô tả, trạng thái mở/đóng, giờ mở cửa, địa chỉ 2 cấp & ghim bản đồ GPS). - Kết nối dữ liệu: Toàn bộ state và lời gọi API được điều phối qua hook useBranchSettingsForm() (gọi GET /api/shops/assigned-branch, POST /api/shops/upload-image, PUT /api/shops/:id/info, GET /api/shops/reverse-geocode). - Bước tiếp theo: Truyền dữ liệu và callback xuống các component con (BranchHeroCard, BranchIdentityCard, BranchOperatingHoursCard, BranchLocationCard, BranchSettingsActionBar)." dòng thứ 27 frontend/src/pages/branch/BranchSettingsPage.js
+- BranchEmptyState: "[UC-12] Màn hình trạng thái trống khi Branch Manager chưa được phân công chi nhánh hoặc tải dữ liệu thất bại. - Không gọi API trực tiếp; nút 'Tải Lại Dữ Liệu' kích hoạt callback onRetry/onRefresh (gọi lại GET /api/shops/assigned-branch)." dòng thứ 9 frontend/src/pages/branch/settings/components/BranchEmptyState.js
+- BranchHeroCard: "[UC-12] Thẻ xem trước (Hero Preview) thông tin chi nhánh theo thời gian thực: ảnh bìa, logo, tên, trạng thái mở/đóng, địa chỉ, hotline, giờ mở cửa và trạng thái ghim GPS. - Không gọi API; click vào ảnh bìa/logo gọi onOpenLightbox() để xem phóng to qua ImageLightboxModal." dòng thứ 9 frontend/src/pages/branch/settings/components/BranchHeroCard.js
+- BranchIdentityCard: "[UC-12] Card cấu hình nhận diện cửa hàng: upload Logo/Banner, nhập Tên chi nhánh, Hotline và Mô tả. - Gọi API (qua callback): onUploadImageFile -> POST /api/shops/upload-image (rồi tự động gọi PUT /api/shops/:id/info); các ô text gọi onFieldChange() cập nhật formData để chờ bấm Lưu." dòng thứ 11 frontend/src/pages/branch/settings/components/BranchIdentityCard.js
+- BranchLocationCard: "[UC-12] Card cấu hình địa chỉ hành chính 2 cấp (Tỉnh/Thành, Phường/Xã), địa chỉ chi tiết và bản đồ ghim vị trí GPS. - Gọi API (qua callback): + onProvinceChange -> GET /api/shipping/master-data/wards-new/:provinceId + onGetDeviceLocation / onSyncAddressFromPin -> GET /api/shops/reverse-geocode - Bước tiếp theo: Đẩy tọa độ và địa chỉ mới về formData thông qua các handler của useBranchSettingsForm()." dòng thứ 22 frontend/src/pages/branch/settings/components/BranchLocationCard.js
+- BranchOperatingHoursCard: "[UC-12] Card cấu hình trạng thái vận hành (Đang mở / Tạm đóng -> ACTIVE / SUSPENDED) và khung giờ đón khách hàng tuần. - Không gọi API trực tiếp; thay đổi được đẩy qua onFieldChange('isOpen' | 'openingHours', ...) về useBranchSettingsForm()." dòng thứ 10 frontend/src/pages/branch/settings/components/BranchOperatingHoursCard.js
+- BranchSettingsActionBar: "[UC-12] Thanh thao tác cố định phía dưới form cài đặt chi nhánh. - Hiển thị trạng thái thay đổi (isDirty), nút 'Hoàn Tác' (onReset) và nút submit 'Lưu Cập Nhật Cửa Hàng' (kích hoạt handleSubmit -> PUT /api/shops/:id/info)." dòng thứ 9 frontend/src/pages/branch/settings/components/BranchSettingsActionBar.js
+- useBranchSettingsForm: "[UC-12] Custom hook quản lý toàn bộ form cài đặt chi nhánh của Branch Manager. - API sử dụng: GET /api/shops/assigned-branch, PUT /api/shops/:id/info, POST /api/shops/upload-image, GET /api/shops/reverse-geocode và danh mục hành chính GHN v3 (qua useProvincesWards). - Bước tiếp theo: Trả về state, ref và các handler để BranchSettingsPage render UI và gửi cập nhật." dòng thứ 32 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- showToast: "Không gọi API: hiển thị thông báo toast ở đầu trang và tự động ẩn sau 4 giây (reset bộ đếm nếu gọi liên tiếp)." dòng thứ 79 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- syncBranchStorage: "sau đó phát sự kiện 'vestora_branch_changed' để Header/Sidebar cập nhật tên và trạng thái chi nhánh mà không tự kích hoạt reload form." dòng thứ 92 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- fetchAssignedBranch: "Tải thông tin chi nhánh được phân công cho Branch Manager hiện tại. - Gọi API: getAssignedBranchApi(targetBranchId) -> GET /api/shops/assigned-branch - Bước tiếp theo: Nếu thành công, lưu vào state shop, đồng bộ cache chi nhánh thực tế, reset cờ location và đổ dữ liệu sang formData qua shopToFormData(); nếu chưa được phân công thì xóa cache cũ và đặt shop = null để hiển thị BranchEmptyState; nếu lỗi mạng/xác thực thì giữ loadError để hiển thị nút thử lại đúng ngữ cảnh." dòng thứ 127 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleBranchChanged: "Tải lại thông tin chi nhánh được gán khi có sự kiện chuyển đổi chi nhánh từ giao diện ngoài" dòng thứ 183 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleFieldChange: "Không gọi API: cập nhật giá trị một trường nhập liệu trên formData và xóa lỗi inline (nếu có) của trường đó." dòng thứ 226 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleProvinceChange: "Xử lý khi người dùng chọn Tỉnh/Thành phố mới trên dropdown. - Gọi API (gián tiếp): fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId - Bước tiếp theo: Lưu provinceId GHN v3, xóa trắng ward/wardCode cũ, tự điền tọa độ tâm tỉnh nếu chưa có GPS, rồi tải danh sách Phường/Xã tương ứng." dòng thứ 237 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleWardChange: "Không gọi API: cập nhật Phường/Xã, wardCode và cờ isNewAddress (qua buildWardSelectionState) khi người dùng chọn xã mới, đồng thời xóa lỗi ward nếu có." dòng thứ 275 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleMapLocationChange: "Không gọi API: nhận tọa độ GPS mới khi người dùng click hoặc kéo ghim trên LeafletMapPicker, cập nhật latitude/longitude và xóa lỗi coordinates." dòng thứ 287 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- applyGeoAddress: "Ánh xạ dữ liệu địa chỉ từ kết quả reverse-geocode (city, ward, street) sang bộ danh mục GHN v3 của form. - Gọi API (gián tiếp): fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId - Bước tiếp theo: Cập nhật Tỉnh/Thành, số nhà qua buildGeoLocationState(), khớp tiếp Phường/Xã qua findBestAdminMatch() và bật thông báo toast." dòng thứ 306 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleSyncAddressFromPin: "Nút 'Đồng Bộ Địa Chỉ Từ Ghim': dịch ngược tọa độ ghim đang chọn trên bản đồ sang Tỉnh/Phường/Số nhà. - Gọi API: reverseGeocodeApi(lat, lng) -> GET /api/shops/reverse-geocode?lat=...&lng=... - Bước tiếp theo: Nếu API trả về địa chỉ hợp lệ, gọi applyGeoAddress() để tự điền vào dropdown Tỉnh/Xã và ô địa chỉ chi tiết." dòng thứ 352 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleGetDeviceLocation: "Nút 'Lấy GPS Thiết Bị': lấy tọa độ thực tế từ trình duyệt (W3C Geolocation) cho chi nhánh. - Gọi API: navigator.geolocation.getCurrentPosition -> gọi reverseGeocodeApi(lat, lng) (GET /api/shops/reverse-geocode) - Bước tiếp theo: Cập nhật latitude/longitude lên form & bản đồ, rồi gọi applyGeoAddress() điền địa chỉ; nếu người dùng từ chối quyền hoặc timeout, fallback về tọa độ tâm Tỉnh/Thành (PROVINCE_DEFAULT_COORDS)." dòng thứ 396 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleUploadImageFile: "Xử lý tải ảnh Logo hoặc Ảnh bìa chi nhánh khi người dùng chọn file. - Gọi API: 1) uploadShopImageApi(file, imageType) -> POST /api/shops/upload-image (nén Sharp & lưu Cloudinary/local) 2) updateShopInfoApi(shop._id, { [updateField]: res.url }) -> PUT /api/shops/:id/info (tự động lưu URL ảnh vào DB ngay) - Bước tiếp theo: Cập nhật state shop, formData, syncBranchStorage() (localStorage + sự kiện đổi chi nhánh) và hiện toast." dòng thứ 464 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleBeforeUnload: "Hiển thị cảnh báo trình duyệt trước khi rời trang nếu biểu mẫu cài đặt có thay đổi chưa lưu" dòng thứ 574 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleSubmit: "Xử lý submit nút 'Lưu Cập Nhật Cửa Hàng' để lưu toàn bộ thông tin chi nhánh. - Gọi API: updateShopInfoApi(shop._id, payload) -> PUT /api/shops/:id/info - Bước tiếp theo: Kiểm tra không có ảnh đang upload -> validate form qua validateBranchSettingsForm() (cuộn tới lỗi đầu tiên nếu sai) -> chuẩn hóa SĐT & gắn mã địa chỉ GHN (buildShopGhnSubmitFields) -> gọi API lưu -> cập nhật shop, formData, reconciledBaselineRef, syncBranchStorage() và hiện toast." dòng thứ 591 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- handleReset: "Nút 'Hoàn Tác': khôi phục toàn bộ formData về trạng thái đã lưu gần nhất của shop (kèm baseline GHN đã đối soát). - Gọi API (gián tiếp): fetchWardsByProvince(resetCity) -> GET /api/shipping/master-data/wards-new/:provinceId để nạp lại danh sách Phường/Xã gốc. - Bước tiếp theo: Xóa toàn bộ lỗi validate và hiển thị toast thông báo đã hoàn tác." dòng thứ 671 frontend/src/pages/branch/settings/hooks/useBranchSettingsForm.js
+- shopToFormData: "[UC-12] Ánh xạ dữ liệu bản ghi Shop từ API thành object formData chuẩn để hiển thị và theo dõi thay đổi (isDirty). - Không gọi API. - Bước tiếp theo: Kết quả được nạp vào state formData trong useBranchSettingsForm()." dòng thứ 30 frontend/src/pages/branch/settings/utils/branchSettingsHelpers.js
+- validateBranchSettingsForm: "[UC-12] Kiểm tra tính hợp lệ của dữ liệu form cài đặt chi nhánh showroom trước khi gửi lên Backend. - Không gọi API (validate thuần ở FE: tên 3-100 ký tự, hotline 10 số VN, tỉnh bắt buộc, địa chỉ <= 255 ký tự, tọa độ [-90..90]/[-180..180], giờ đóng > giờ mở & thứ kết thúc >= thứ bắt đầu, mô tả rỗng hoặc 10-1000 ký tự). - Bước tiếp theo: Trả về object errors; nếu rỗng thì handleSubmit() tiếp tục gọi PUT /api/shops/:id/info." dòng thứ 53 frontend/src/pages/branch/settings/utils/branchSettingsHelpers.js
+- AboutPage: "Trang giới thiệu thương hiệu VESTORA và tự động cuộn tới phân mục theo hash trên URL" dòng thứ 11 frontend/src/pages/customer/AboutPage.js
+- CartPage: "Trang giỏ hàng hiển thị sản phẩm thuê hoặc mua kèm modal xác nhận xóa và khôi phục dữ liệu lỗi" dòng thứ 27 frontend/src/pages/customer/CartPage.js
+- handleConfirmClear: "Xác nhận làm trống toàn bộ giỏ hàng và đóng modal hoặc hiển thị thông báo lỗi" dòng thứ 40 frontend/src/pages/customer/CartPage.js
+- handleConfirmReset: "Xác nhận đặt lại dữ liệu giỏ hàng bị hỏng trong bộ nhớ cục bộ và đóng modal" dòng thứ 53 frontend/src/pages/customer/CartPage.js
+- CatalogPage: "Trang danh mục sản phẩm hỗ trợ tìm kiếm, lọc đa tiêu chí, sắp xếp và phân trang" dòng thứ 50 frontend/src/pages/customer/CatalogPage.js
+- toggleFavorite: "Thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích và cập nhật lỗi nếu thao tác thất bại" dòng thứ 164 frontend/src/pages/customer/CatalogPage.js
+- toggleCategory: "Bật hoặc tắt bộ lọc danh mục sản phẩm và đưa trang hiện tại về trang đầu" dòng thứ 176 frontend/src/pages/customer/CatalogPage.js
+- toggleSize: "Bật hoặc tắt bộ lọc kích thước sản phẩm và đưa trang hiện tại về trang đầu" dòng thứ 186 frontend/src/pages/customer/CatalogPage.js
+- toggleCondition: "Bật hoặc tắt bộ lọc tình trạng sản phẩm và đưa trang hiện tại về trang đầu" dòng thứ 196 frontend/src/pages/customer/CatalogPage.js
+- resetFilters: "Đặt lại toàn bộ bộ lọc tìm kiếm, khoảng giá, sắp xếp và trang hiện tại về mặc định" dòng thứ 206 frontend/src/pages/customer/CatalogPage.js
+- formatVND: "Định dạng số tiền sang chuỗi tiền tệ Việt Nam đồng kèm hậu tố đ" dòng thứ 224 frontend/src/pages/customer/CatalogPage.js
+- ChatPage: "Trang trò chuyện trực tuyến quản lý danh sách hội thoại, tin nhắn và trạng thái trực tuyến của người dùng" dòng thứ 15 frontend/src/pages/customer/ChatPage.js
+- fetchConversations: "1. Tải danh sách cuộc trò chuyện của khách hàng" dòng thứ 34 frontend/src/pages/customer/ChatPage.js
+- handlePresence: "Cập nhật danh sách ID người dùng đang trực tuyến khi nhận sự kiện thay đổi trạng thái" dòng thứ 78 frontend/src/pages/customer/ChatPage.js
+- handleOnlineList: "Đồng bộ toàn bộ danh sách ID người dùng đang trực tuyến nhận từ Socket.IO" dòng thứ 92 frontend/src/pages/customer/ChatPage.js
+- handleConversationUpdated: "Cập nhật tin nhắn cuối, số chưa đọc và đẩy hội thoại lên đầu danh sách khi có sự kiện socket" dòng thứ 101 frontend/src/pages/customer/ChatPage.js
+- handleUnreadUpdate: "Đặt lại số tin nhắn chưa đọc của hội thoại về không và phát sự kiện đồng bộ toàn cục" dòng thứ 150 frontend/src/pages/customer/ChatPage.js
+- handleSelectConversation: "Chọn hội thoại đang xem, xóa số tin chưa đọc và điều hướng tới đường dẫn chi tiết hội thoại" dòng thứ 179 frontend/src/pages/customer/ChatPage.js
+- handleBackToList: "Đóng hội thoại hiện tại và quay lại giao diện danh sách trò chuyện" dòng thứ 192 frontend/src/pages/customer/ChatPage.js
+- handleConversationUpdated: "Cập nhật tin nhắn mới nhất của hội thoại hiện tại và đưa lên đầu danh sách sau khi gửi tin" dòng thứ 200 frontend/src/pages/customer/ChatPage.js
+- formatSuccessAmount: "Định dạng số tiền hiển thị theo chuẩn phân cách hàng nghìn của Việt Nam" dòng thứ 38 frontend/src/pages/customer/CheckoutPage.js
+- CheckoutPage: "Trang thanh toán và gửi yêu cầu thuê trang phục theo chi nhánh và địa chỉ giao hàng" dòng thứ 43 frontend/src/pages/customer/CheckoutPage.js
+- toggleItem: "Chọn hoặc bỏ chọn một sản phẩm thuê trong danh sách thanh toán" dòng thứ 88 frontend/src/pages/customer/CheckoutPage.js
+- toggleAll: "Chuyển đổi trạng thái chọn tất cả hoặc bỏ chọn tất cả sản phẩm thuê" dòng thứ 103 frontend/src/pages/customer/CheckoutPage.js
+- sendRequestGroup: "Kiểm tra tài khoản hiện tại và gửi yêu cầu tạo đơn thuê lên máy chủ theo từng nhóm" dòng thứ 158 frontend/src/pages/customer/CheckoutPage.js
+- acceptRequest: "Cập nhật giảm số lượng sản phẩm đã gửi trong giỏ hàng và lưu đơn thuê vừa tạo" dòng thứ 165 frontend/src/pages/customer/CheckoutPage.js
+- retryRequest: "Thử gửi lại nhóm yêu cầu thuê đang chờ xử lý để xác định kết quả đơn hàng trước đó" dòng thứ 174 frontend/src/pages/customer/CheckoutPage.js
+- recoverRequest: "Truy vấn máy chủ theo mã định danh để khôi phục kết quả yêu cầu thuê đang chờ" dòng thứ 194 frontend/src/pages/customer/CheckoutPage.js
+- handleAddressChange: "Cập nhật giá trị trường địa chỉ giao hàng và đánh dấu trường thông tin người nhận đã chỉnh sửa" dòng thứ 227 frontend/src/pages/customer/CheckoutPage.js
+- handleDivisionsChange: "Cập nhật tỉnh thành, quận huyện và phường xã mới vào biểu mẫu địa chỉ giao hàng" dòng thứ 281 frontend/src/pages/customer/CheckoutPage.js
+- handleBranchChange: "Cập nhật chi nhánh được chọn, hủy luồng báo giá cũ và xóa thông báo lỗi hiện tại" dòng thứ 297 frontend/src/pages/customer/CheckoutPage.js
+- validateDates: "Validate dates" dòng thứ 330 frontend/src/pages/customer/CheckoutPage.js
+- validateItems: "Validate common rental branch and item variants" dòng thứ 342 frontend/src/pages/customer/CheckoutPage.js
+- handleSubmit: "Submit handler" dòng thứ 356 frontend/src/pages/customer/CheckoutPage.js
+- ContactPage: "Trang liên hệ hiển thị thông tin kết nối VESTORA và biểu mẫu gửi thắc mắc" dòng thứ 10 frontend/src/pages/customer/ContactPage.js
+- handleSubmit: "Ngăn tải lại trang khi gửi biểu mẫu liên hệ và bật trạng thái đã gửi" dòng thứ 23 frontend/src/pages/customer/ContactPage.js
+- FavoritesPage: "Trang hiển thị danh sách sản phẩm yêu thích được lưu trong bộ nhớ cục bộ của người dùng" dòng thứ 11 frontend/src/pages/customer/FavoritesPage.js
+- formatVND: "Format currency" dòng thứ 27 frontend/src/pages/customer/FavoritesPage.js
+- loadFavorites: "Tải danh sách sản phẩm từ API và lọc ra các sản phẩm khớp với danh sách yêu thích đã lưu" dòng thứ 40 frontend/src/pages/customer/FavoritesPage.js
+- handleRemoveFavorite: "Remove single item from favorites" dòng thứ 70 frontend/src/pages/customer/FavoritesPage.js
+- handleClearAll: "Clear all favorites" dòng thứ 80 frontend/src/pages/customer/FavoritesPage.js
+- handleMoveAllToCart: "Move all to cart" dòng thứ 91 frontend/src/pages/customer/FavoritesPage.js
+- HomePage: "Trang chủ hiển thị sản phẩm nổi bật, bộ lọc loại sản phẩm và băng chuyền sản phẩm" dòng thứ 33 frontend/src/pages/customer/HomePage.js
+- handleLocUpdate: "Cập nhật tọa độ vị trí người dùng khi nhận sự kiện thay đổi vị trí" dòng thứ 46 frontend/src/pages/customer/HomePage.js
+- toggleFavorite: "Thêm hoặc xóa sản phẩm khỏi danh sách yêu thích trên trang chủ và báo lỗi nếu thất bại" dòng thứ 56 frontend/src/pages/customer/HomePage.js
+- formatCurrency: "Định dạng giá tiền sang chuỗi số kiểu Việt Nam kèm ký hiệu đ" dòng thứ 69 frontend/src/pages/customer/HomePage.js
+- handleNextCarousel: "Chuyển sang trang tiếp theo của băng chuyền sản phẩm hoặc điều hướng tới trang danh mục" dòng thứ 94 frontend/src/pages/customer/HomePage.js
+- PhotoTryOnPage: "Trang thử đồ AI bằng ảnh cho phép chọn trang phục phối đồ và đặt thuê" dòng thứ 21 frontend/src/pages/customer/PhotoTryOnPage.js
+- isJewelry: "Kiểm tra sản phẩm có thuộc nhóm trang sức dựa trên tên và danh mục sản phẩm hay không" dòng thứ 48 frontend/src/pages/customer/PhotoTryOnPage.js
+- isAccessory: "Kiểm tra sản phẩm có thuộc nhóm phụ kiện hoặc trang sức dựa trên tên và danh mục hay không" dòng thứ 61 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleRemovePairedGarment: "Hàm gỡ bỏ món phối trang phục" dòng thứ 254 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleClearAllPaired: "Xóa trang phục phối kèm hiện tại và loại bỏ tham số phối đồ khỏi URL" dòng thứ 268 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleFileChange: "Handle local user photo selection" dòng thứ 280 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleResetUserPhoto: "Reset user uploaded photo back to default sample model" dòng thứ 308 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleSelectProduct: "Switch product from in-room category list" dòng thứ 320 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleGenerateTryOn: "Trigger AI IDM-VTON Try-On" dòng thứ 461 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleDownload: "UC-64: Download ảnh kết quả try-on về máy (WBS yêu cầu 'download the resulting images')" dòng thứ 595 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleSaveToWardrobe: "Lưu ảnh vừa thử kèm thông tin & link sản phẩm vào Tủ Đồ cá nhân" dòng thứ 608 frontend/src/pages/customer/PhotoTryOnPage.js
+- resolveProductWithVariants: "Tải bổ sung thông tin chi tiết và danh sách biến thể nếu dữ liệu sản phẩm chưa có biến thể" dòng thứ 667 frontend/src/pages/customer/PhotoTryOnPage.js
+- buildRentalCartItem: "Tạo đối tượng sản phẩm thuê mặc định ba ngày từ biến thể khớp kích thước và màu sắc" dòng thứ 681 frontend/src/pages/customer/PhotoTryOnPage.js
+- fmt: "Định dạng đối tượng Date thành chuỗi ngày theo mẫu YYYY-MM-DD" dòng thứ 698 frontend/src/pages/customer/PhotoTryOnPage.js
+- handleRentOutfit: "Thêm bộ trang phục đang thử vào giỏ thuê và chuyển sang giỏ hàng hoặc trang chi tiết sản phẩm" dòng thứ 735 frontend/src/pages/customer/PhotoTryOnPage.js
+- renderFormattedContent: "[UC-71] Chuyển đổi văn bản điều khoản thành JSX thông qua formatter dùng chung." dòng thứ 19 frontend/src/pages/customer/PolicyPage.js
+- PolicyPage: "Trang hiển thị các chính sách công khai của hệ thống theo tab được chọn trên URL" dòng thứ 56 frontend/src/pages/customer/PolicyPage.js
+- fetchPolicies: "Gọi API lấy danh sách chính sách công khai và cập nhật state khi component còn mount" dòng thứ 73 frontend/src/pages/customer/PolicyPage.js
+- handleTabChange: "[UC-71] Chuyển tab chính sách khi người dùng bấm chọn: cập nhật `activeTab`, đồng bộ URL `/policy/{key}` và cuộn mượt nút tab vào vùng nhìn thấy." dòng thứ 145 frontend/src/pages/customer/PolicyPage.js
+- handleTabKeyDown: "[UC-71] Hỗ trợ điều hướng qua lại giữa các tab chính sách bằng bàn phím (mũi tên trái/phải/lên/xuống, Home, End) theo chuẩn truy cập WAI-ARIA. - Bước tiếp theo: Gọi `handleTabChange` cho tab đích và chuyển focus bàn phím vào nút tab tương ứng." dòng thứ 159 frontend/src/pages/customer/PolicyPage.js
+- ProductDetailPage: "Trang chi tiết sản phẩm hiển thị biến thể, lịch thuê, tồn kho theo chi nhánh, đánh giá và giỏ hàng" dòng thứ 78 frontend/src/pages/customer/ProductDetailPage.js
+- fetchReviewsData: "Tải danh sách và thống kê đánh giá sản phẩm theo bộ lọc số sao" dòng thứ 145 frontend/src/pages/customer/ProductDetailPage.js
+- onLocChange: "Cập nhật vị trí người dùng khi nhận sự kiện thay đổi vị trí từ hệ thống" dòng thứ 180 frontend/src/pages/customer/ProductDetailPage.js
+- isFormEl: "Kiểm tra phần tử DOM có phải ô nhập liệu biểu mẫu như input, textarea hoặc select" dòng thứ 190 frontend/src/pages/customer/ProductDetailPage.js
+- handleFocusIn: "Đánh dấu bàn phím đang mở khi người dùng focus vào ô nhập liệu trên biểu mẫu" dòng thứ 199 frontend/src/pages/customer/ProductDetailPage.js
+- handleFocusOut: "Tắt trạng thái bàn phím đang mở sau độ trễ ngắn nếu phần tử đang focus không còn là ô nhập liệu" dòng thứ 208 frontend/src/pages/customer/ProductDetailPage.js
+- handleViewportResize: "Nhận diện bàn phím ảo đang mở hoặc đóng dựa trên độ chênh lệch chiều cao khung nhìn" dòng thứ 219 frontend/src/pages/customer/ProductDetailPage.js
+- showToast: "Hiển thị thông báo ngắn dạng toast và tự động ẩn sau 3 giây" dòng thứ 249 frontend/src/pages/customer/ProductDetailPage.js
+- loadProduct: "Tải thông tin chi tiết sản phẩm theo ID và chọn sẵn biến thể hợp lệ đầu tiên" dòng thứ 274 frontend/src/pages/customer/ProductDetailPage.js
+- formatVND: "Format currency" dòng thứ 334 frontend/src/pages/customer/ProductDetailPage.js
+- toggleFavorite: "Thêm hoặc xóa sản phẩm hiện tại khỏi danh sách yêu thích và hiển thị thông báo toast" dòng thứ 344 frontend/src/pages/customer/ProductDetailPage.js
+- refreshStock: "Làm mới dữ liệu tồn kho và lịch thuê của sản phẩm từ máy chủ khi trang hiển thị" dòng thứ 439 frontend/src/pages/customer/ProductDetailPage.js
+- handleStartDateChange: "Cập nhật ngày bắt đầu thuê và tự động tính lại ngày trả dựa theo số ngày thuê" dòng thứ 571 frontend/src/pages/customer/ProductDetailPage.js
+- handleDueDateChange: "Cập nhật ngày trả đồ và tính lại số ngày thuê tương ứng nếu khoảng ngày hợp lệ" dòng thứ 588 frontend/src/pages/customer/ProductDetailPage.js
+- handleSelectDuration: "Cập nhật số ngày thuê được chọn và tính lại ngày trả dự kiến từ ngày bắt đầu" dòng thứ 602 frontend/src/pages/customer/ProductDetailPage.js
+- setQuickStartDate: "Đặt nhanh ngày bắt đầu thuê bằng ngày hiện tại cộng thêm số ngày chỉ định" dòng thứ 620 frontend/src/pages/customer/ProductDetailPage.js
+- resolveCoords: "Suy luận tọa độ kinh độ và vĩ độ mặc định của chi nhánh dựa trên chuỗi địa chỉ và thành phố" dòng thứ 646 frontend/src/pages/customer/ProductDetailPage.js
+- handleSelectColor: "Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size" dòng thứ 744 frontend/src/pages/customer/ProductDetailPage.js
+- handleSelectSize: "Cập nhật kích thước sản phẩm đang chọn và đưa chỉ số ảnh xem về ảnh đầu tiên" dòng thứ 752 frontend/src/pages/customer/ProductDetailPage.js
+- handleAddToCart: "Add to cart" dòng thứ 786 frontend/src/pages/customer/ProductDetailPage.js
+- handleRentNow: "Thêm sản phẩm đang chọn vào giỏ và chuyển ngay sang trang giỏ hàng nếu thành công" dòng thứ 849 frontend/src/pages/customer/ProductDetailPage.js
+- handleChatWithShop: "Kiểm tra đăng nhập khách hàng, tạo hoặc mở hội thoại tư vấn với shop hoặc chi nhánh và điều hướng sang trang chat" dòng thứ 859 frontend/src/pages/customer/ProductDetailPage.js
+- handleCalculateAiSize: "AI Size Calculation" dòng thứ 918 frontend/src/pages/customer/ProductDetailPage.js
+- getOrderSmartStatus: "Xác định nhãn trạng thái hiển thị, màu sắc và cảnh báo cho đơn thuê hoặc đơn mua của khách" dòng thứ 58 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- extractOrderItemProductId: "Trích xuất chuỗi ID sản phẩm từ một dòng sản phẩm thuộc đơn hàng" dòng thứ 92 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- getUnreviewedOrderItems: "Lọc ra danh sách sản phẩm duy nhất trong đơn hàng chưa được khách hàng đánh giá" dòng thứ 109 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- formatDate: "Định dạng chuỗi ngày tháng sang dạng ngày/tháng/năm theo chuẩn Việt Nam" dòng thứ 128 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- RentalOrdersHistoryPage: "Trang lịch sử đơn hàng quản lý danh sách đơn thuê, đơn mua, đánh giá và khiếu nại của khách hàng" dòng thứ 145 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- fetchMyReviews: "Tải danh sách đánh giá đã gửi của người dùng và gom nhóm theo mã đơn hàng" dòng thứ 190 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- openReviewModal: "Lấy các sản phẩm chưa đánh giá trong đơn và mở modal viết đánh giá sản phẩm" dòng thứ 210 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- handleCategoryChange: "Đổi category tab" dòng thứ 221 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- fetchRentalOrders: "Nạp đơn thuê" dòng thứ 230 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- fetchSaleOrders: "Nạp đơn mua" dòng thứ 259 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- handleSubmitDispute: "UC-41: Submit khiếu nại (trong vòng 24h kể từ bàn giao)" dòng thứ 344 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- closeDisputeModal: "Đóng modal khiếu nại và đặt lại lý do, mô tả cùng kết quả xử lý về mặc định" dòng thứ 371 frontend/src/pages/customer/RentalOrdersHistoryPage.js
+- SaleCheckoutPage: "Trang thanh toán đơn mua đứt hỗ trợ chọn chi nhánh, địa chỉ giao hàng, ví và xác nhận đặt đơn" dòng thứ 43 frontend/src/pages/customer/SaleCheckoutPage.js
+- handleDivisionsChange: "Cập nhật thông tin tỉnh thành, quận huyện và phường xã vào địa chỉ nhận hàng và xóa xác nhận cũ" dòng thứ 94 frontend/src/pages/customer/SaleCheckoutPage.js
+- loadWallet: "Tải số dư khả dụng của ví người dùng để hiển thị tại trang thanh toán đơn mua" dòng thứ 132 frontend/src/pages/customer/SaleCheckoutPage.js
+- handleInputChange: "Cập nhật giá trị trường địa chỉ giao hàng và đánh dấu trường thông tin người nhận đã chỉnh sửa" dòng thứ 154 frontend/src/pages/customer/SaleCheckoutPage.js
+- validateItems: "Kiểm tra phần mua trước khi gửi." dòng thứ 190 frontend/src/pages/customer/SaleCheckoutPage.js
+- acceptOrder: "Kiểm tra tài khoản, trừ số lượng sản phẩm đã đặt khỏi giỏ hàng và lưu đơn mua vừa tạo" dòng thứ 208 frontend/src/pages/customer/SaleCheckoutPage.js
+- send: "Xác nhận chủ sở hữu tài khoản và gửi yêu cầu tạo đơn mua đứt lên máy chủ" dòng thứ 218 frontend/src/pages/customer/SaleCheckoutPage.js
+- snapshotId: "Tạo mã dấu vân tay trạng thái giỏ hàng đơn mua hiện tại để phát hiện thay đổi" dòng thứ 225 frontend/src/pages/customer/SaleCheckoutPage.js
+- handleSubmitOrder: "Kiểm tra dữ liệu giao hàng, báo giá chi nhánh, xử lý khôi phục hoặc xem trước và xác nhận đặt đơn mua" dòng thứ 229 frontend/src/pages/customer/SaleCheckoutPage.js
+- submit: "Kiểm tra tính nhất quán của giỏ hàng, tài khoản và biểu mẫu trước khi gửi nhóm đơn mua xác nhận" dòng thứ 286 frontend/src/pages/customer/SaleCheckoutPage.js
+- SharedLookbookPage: "Trang xem bộ sưu tập lookbook được chia sẻ công khai kèm chức năng sao chép và thêm vào giỏ" dòng thứ 31 frontend/src/pages/customer/SharedLookbookPage.js
+- showToast: "Hiển thị thông báo toast tạm thời và tự động ẩn sau 3,5 giây" dòng thứ 47 frontend/src/pages/customer/SharedLookbookPage.js
+- fetchLookbook: "Gọi API tải dữ liệu lookbook chia sẻ theo mã chia sẻ trên đường dẫn" dòng thứ 56 frontend/src/pages/customer/SharedLookbookPage.js
+- handleClone: "Kiểm tra đăng nhập và sao chép bộ sưu tập được chia sẻ vào tủ đồ của người dùng" dòng thứ 76 frontend/src/pages/customer/SharedLookbookPage.js
+- handleAddToCartAll: "Thêm toàn bộ sản phẩm trong lookbook chia sẻ vào giỏ hàng và mở giỏ hàng" dòng thứ 100 frontend/src/pages/customer/SharedLookbookPage.js
+- handleAddSingleToCart: "Thêm một sản phẩm từ lookbook chia sẻ vào giỏ hàng và mở giỏ hàng" dòng thứ 115 frontend/src/pages/customer/SharedLookbookPage.js
+- ShopMapPage: "[UC-43] Trang Bản đồ Radar tìm kiếm & định vị showroom gần khách hàng. - Kết nối dữ liệu qua hook useShopRadarData() (tải chi nhánh từ GET /api/shops và giải mã GPS qua GET /api/shops/reverse-geocode). - Bước tiếp theo: Phối hợp 3 thành phần con gồm RadarControlsBar (bộ lọc/tìm kiếm/GPS), RadarSidebarList (danh sách thẻ chi nhánh) và RadarMapCanvas (bản đồ Leaflet tương tác đồng bộ marker hai chiều với sidebar)." dòng thứ 18 frontend/src/pages/customer/ShopMapPage.js
+- handleSelectStoreFromSidebar: "Cập nhật state selectedStore khi người dùng bấm chọn một cửa hàng từ danh sách bên trái" dòng thứ 61 frontend/src/pages/customer/ShopMapPage.js
+- handleSelectStoreFromMarker: "Xử lý khi người dùng bấm chọn trực tiếp một marker cửa hàng trên bản đồ" dòng thứ 69 frontend/src/pages/customer/ShopMapPage.js
+- handleNavigateToProducts: "Chuyển sang trang danh mục sản phẩm của đúng chi nhánh được chọn" dòng thứ 86 frontend/src/pages/customer/ShopMapPage.js
+- handleResetFilters: "Đặt lại bộ lọc bán kính, từ khóa và lọc còn hàng về mặc định (khi danh sách trống)" dòng thứ 93 frontend/src/pages/customer/ShopMapPage.js
+- getProfile: "Trích xuất và chuẩn hóa thông tin hồ sơ, số điện thoại và địa chỉ từ đối tượng người dùng" dòng thứ 82 frontend/src/pages/customer/UserProfilePage.js
+- fetchAddress: "Gửi yêu cầu HTTP GET tới API danh mục địa chỉ hành chính có hỗ trợ hủy tín hiệu" dòng thứ 99 frontend/src/pages/customer/UserProfilePage.js
+- UserProfilePage: "Trang hồ sơ người dùng quản lý thông tin cá nhân, ảnh đại diện, địa chỉ và đăng xuất" dòng thứ 114 frontend/src/pages/customer/UserProfilePage.js
+- loadProvinces: "Tải danh sách tỉnh thành phố từ API địa chỉ hành chính khi mở chế độ chỉnh sửa hồ sơ" dòng thứ 199 frontend/src/pages/customer/UserProfilePage.js
+- loadWards: "Tải danh sách phường xã theo mã tỉnh thành đã chọn và lưu đệm kết quả trong bộ nhớ" dòng thứ 262 frontend/src/pages/customer/UserProfilePage.js
+- handleChooseAvatar: "Kiểm tra định dạng, dung lượng ảnh dưới 5 MB và tải lên ảnh đại diện mới cho người dùng" dòng thứ 304 frontend/src/pages/customer/UserProfilePage.js
+- handleChange: "Cập nhật giá trị biểu mẫu hồ sơ và xóa lựa chọn phường xã khi người dùng đổi tỉnh thành" dòng thứ 341 frontend/src/pages/customer/UserProfilePage.js
+- handleOpenEdit: "Chuyển sang tab thông tin cá nhân, nạp lại dữ liệu người dùng và bật chế độ chỉnh sửa" dòng thứ 357 frontend/src/pages/customer/UserProfilePage.js
+- handleCancelEdit: "Hủy chỉnh sửa hồ sơ và khôi phục dữ liệu biểu mẫu về thông tin người dùng hiện tại" dòng thứ 371 frontend/src/pages/customer/UserProfilePage.js
+- handleToggleEdit: "Bật hoặc tắt chế độ chỉnh sửa thông tin hồ sơ người dùng" dòng thứ 383 frontend/src/pages/customer/UserProfilePage.js
+- handleSave: "Kiểm tra hợp lệ họ tên, số điện thoại, địa chỉ chi tiết và gửi yêu cầu cập nhật hồ sơ người dùng" dòng thứ 394 frontend/src/pages/customer/UserProfilePage.js
+- handleLogout: "Thực hiện đăng xuất tài khoản hiện tại và điều hướng về trang đăng nhập" dòng thứ 491 frontend/src/pages/customer/UserProfilePage.js
+- handleOpenPassword: "Chuyển sang tab đổi mật khẩu và đặt lại thông báo cùng trạng thái chỉnh sửa hồ sơ." dòng thứ 514 frontend/src/pages/customer/UserProfilePage.js
+- handlePasswordChange: "Cập nhật dữ liệu biểu mẫu đổi mật khẩu và xóa thông báo lỗi tương ứng." dòng thứ 527 frontend/src/pages/customer/UserProfilePage.js
+- handleChangePassword: "Kiểm tra dữ liệu và gửi yêu cầu đổi mật khẩu tài khoản người dùng." dòng thứ 547 frontend/src/pages/customer/UserProfilePage.js
+- byteLength: "Tính độ dài chuỗi tính theo byte UTF-8 để kiểm tra giới hạn mật khẩu." dòng thứ 564 frontend/src/pages/customer/UserProfilePage.js
+- WalletNotificationModal: "Custom Wallet Notification Modal (thay thế react-bootstrap Modal)" dòng thứ 17 frontend/src/pages/customer/WalletPage.js
+- QRCodeSVG: "Component hiển thị QR code an toàn, không phụ thuộc thư viện ngoài chưa install" dòng thứ 74 frontend/src/pages/customer/WalletPage.js
+- money: "Định dạng số tiền sang đơn vị tiền tệ VND theo chuẩn tiếng Việt." dòng thứ 130 frontend/src/pages/customer/WalletPage.js
+- Field: "Component hiển thị nhãn trường nhập liệu cùng nội dung điều khiển bên trong." dòng thứ 140 frontend/src/pages/customer/WalletPage.js
+- walletErrorMessage: "Chuyển đổi lỗi thao tác ví thành thông báo tiếng Việt dễ hiểu cho người dùng." dòng thứ 152 frontend/src/pages/customer/WalletPage.js
+- WalletPage: "Trang quản lý ví Vestora gồm thiết lập mật khẩu ví, nạp tiền, rút tiền và lịch sử giao dịch." dòng thứ 169 frontend/src/pages/customer/WalletPage.js
+- load: "Tải thông tin ví, lịch sử giao dịch theo bộ lọc và đồng bộ trạng thái nạp tiền đang chờ." dòng thứ 241 frontend/src/pages/customer/WalletPage.js
+- run: "Thực thi thao tác ví an toàn chống bấm lặp rồi tự động làm mới dữ liệu ví." dòng thứ 396 frontend/src/pages/customer/WalletPage.js
+- closeNotification: "Đóng và xóa các thông báo lỗi hoặc kết quả thao tác trên trang ví." dòng thứ 436 frontend/src/pages/customer/WalletPage.js
+- changeWithdraw: "Cập nhật giá trị các trường thông tin trong biểu mẫu yêu cầu rút tiền." dòng thứ 444 frontend/src/pages/customer/WalletPage.js
+- submitSetup: "Gửi yêu cầu thiết lập mật khẩu ví bằng mã OTP và đặt lại biểu mẫu." dòng thứ 456 frontend/src/pages/customer/WalletPage.js
+- submitTopup: "Gửi yêu cầu tạo giao dịch nạp tiền vào ví khi chưa có phiên nạp đang hoạt động." dòng thứ 475 frontend/src/pages/customer/WalletPage.js
+- requestWithdrawal: "Gửi yêu cầu rút tiền kèm mã OTP xác thực và xóa mật khẩu ví đã nhập." dòng thứ 500 frontend/src/pages/customer/WalletPage.js
+- confirmWithdrawal: "Xác nhận hoàn tất giao dịch rút tiền bằng mã OTP và xóa trạng thái chờ xác thực." dòng thứ 523 frontend/src/pages/customer/WalletPage.js
+- WardrobePage: "Trang tủ đồ cá nhân hiển thị bộ sưu tập yêu thích và lịch sử thử đồ AI." dòng thứ 101 frontend/src/pages/customer/WardrobePage.js
+- onConfirm: "Callback xác nhận mặc định rỗng trong trạng thái khởi tạo hộp thoại xác nhận." dòng thứ 156 frontend/src/pages/customer/WardrobePage.js
+- showToast: "Hiển thị thông báo ngắn trên trang tủ đồ và tự ẩn sau 3,5 giây." dòng thứ 162 frontend/src/pages/customer/WardrobePage.js
+- loadWardrobe: "Tải danh sách tủ đồ thật từ backend (lịch sử ướm thử AI)" dòng thứ 174 frontend/src/pages/customer/WardrobePage.js
+- handleSelectCollection: "Xử lý khi chọn bộ sưu tập từ sidebar" dòng thứ 200 frontend/src/pages/customer/WardrobePage.js
+- handleRemoveWardrobeItem: "Xóa trang phục thử AI khỏi tủ đồ" dòng thứ 241 frontend/src/pages/customer/WardrobePage.js
+- onConfirm: "Xác nhận xóa trang phục khỏi tủ đồ cá nhân qua API và cập nhật lại danh sách." dòng thứ 252 frontend/src/pages/customer/WardrobePage.js
+- handleAddAllToCart: "Thêm toàn bộ bộ sưu tập hiện tại vào giỏ hàng" dòng thứ 266 frontend/src/pages/customer/WardrobePage.js
+- handleAddSingleToCart: "Thêm 1 món vào giỏ hàng" dòng thứ 279 frontend/src/pages/customer/WardrobePage.js
+- handleRemoveItem: "Xóa món khỏi bộ sưu tập wishlist" dòng thứ 289 frontend/src/pages/customer/WardrobePage.js
+- onConfirm: "Xác nhận xóa sản phẩm khỏi bộ sưu tập đang chọn và hiển thị thông báo kết quả." dòng thứ 299 frontend/src/pages/customer/WardrobePage.js
+- handleDeleteCollection: "Xóa bộ sưu tập" dòng thứ 312 frontend/src/pages/customer/WardrobePage.js
+- onConfirm: "Xác nhận xóa bộ sưu tập hiện tại rồi chuyển vùng chọn về danh sách mặc định." dòng thứ 322 frontend/src/pages/customer/WardrobePage.js
+- formatPrice: "Định dạng giá tiền sang chuẩn số Việt Nam kèm ký hiệu đồng." dòng thứ 338 frontend/src/pages/customer/WardrobePage.js
+- dispose: "Hủy phiên thử đồ webcam hiện tại, dừng bộ đếm thời gian, luồng camera và kết nối AI." dòng thứ 46 frontend/src/pages/customer/WebcamTryOnPage.js
+- resolveImageUrl: "Chuẩn hóa đường dẫn ảnh sản phẩm thành URL đầy đủ dựa trên địa chỉ API gốc." dòng thứ 65 frontend/src/pages/customer/WebcamTryOnPage.js
+- resolveProductImageUrl: "Xác định URL ảnh sản phẩm ưu tiên theo lựa chọn màu hoặc ảnh hợp lệ của sản phẩm." dòng thứ 78 frontend/src/pages/customer/WebcamTryOnPage.js
+- SavedVideoCard: "Component thẻ hiển thị video thử đồ AI đã lưu cùng thời gian tạo và xử lý lỗi phát." dòng thứ 104 frontend/src/pages/customer/WebcamTryOnPage.js
+- WebcamTryOnPage: "Trang thử đồ trực tuyến qua webcam kết nối AI thời gian thực và chế độ chụp ảnh dự phòng." dòng thứ 139 frontend/src/pages/customer/WebcamTryOnPage.js
+- clearSession: "Kết thúc ghi hình, giải phóng phiên thử đồ hiện tại và ngắt nguồn video trên thẻ hiển thị." dòng thứ 168 frontend/src/pages/customer/WebcamTryOnPage.js
+- stop: "Dừng phiên thử đồ, đặt lại trạng thái camera cùng đồng hồ đếm ngược và cập nhật thông báo." dòng thứ 286 frontend/src/pages/customer/WebcamTryOnPage.js
+- start: "Khởi tạo phiên thử đồ webcam, mở camera, lấy ảnh trang phục và kết nối dịch vụ AI." dòng thứ 305 frontend/src/pages/customer/WebcamTryOnPage.js
+- isCurrent: "Kiểm tra phiên thử đồ hiện tại còn hiệu lực và chưa bị hủy bỏ." dòng thứ 327 frontend/src/pages/customer/WebcamTryOnPage.js
+- finish: "Kết thúc phiên thử đồ hiện tại với thông báo trạng thái nếu phiên vẫn còn hiệu lực." dòng thứ 333 frontend/src/pages/customer/WebcamTryOnPage.js
+- attachStream: "Gắn luồng media vào phần tử video và chủ động kích hoạt phát trên trình duyệt." dòng thứ 340 frontend/src/pages/customer/WebcamTryOnPage.js
+- startLiveCountdown: "Bắt đầu đếm ngược thời lượng phiên thử đồ 30 giây và tự động dừng khi hết giờ." dòng thứ 359 frontend/src/pages/customer/WebcamTryOnPage.js
+- resetStartDeadline: "Đặt lại bộ đếm giới hạn thời gian kết nối để tự ngắt phiên nếu phản hồi quá lâu." dòng thứ 381 frontend/src/pages/customer/WebcamTryOnPage.js
+- connectSessionResponse: "Kết nối luồng video tới nhà cung cấp AI được cấp phát và cấu hình dự phòng tự động." dòng thứ 467 frontend/src/pages/customer/WebcamTryOnPage.js
+- handleRemoteStream: "Nhận luồng video kết quả từ AI, kích hoạt đếm ngược phiên và phát lên khung hiển thị." dòng thứ 476 frontend/src/pages/customer/WebcamTryOnPage.js
+- triggerBackup: "Chuyển đổi tự động sang dịch vụ dự phòng iKawn Mirror khi phiên Decart gặp sự cố ban đầu." dòng thứ 503 frontend/src/pages/customer/WebcamTryOnPage.js
+- onError: "Xử lý lỗi kết nối Decart bằng cách chuyển sang dịch vụ dự phòng hoặc kết thúc phiên." dòng thứ 569 frontend/src/pages/customer/WebcamTryOnPage.js
+- onSessionEnded: "Xử lý sự kiện phiên Decart kết thúc sớm để chuyển dự phòng hoặc dừng thử đồ." dòng thứ 579 frontend/src/pages/customer/WebcamTryOnPage.js
+- onDisconnected: "Xử lý khi mất kết nối Decart bằng cách chuyển sang dự phòng hoặc đóng phiên thử đồ." dòng thứ 589 frontend/src/pages/customer/WebcamTryOnPage.js
+- onStage: "Cập nhật thông báo chờ lượt xử lý khi phiên dự phòng iKawn Mirror đang trong hàng đợi." dòng thứ 635 frontend/src/pages/customer/WebcamTryOnPage.js
+- onError: "Kết thúc phiên thử đồ và hiển thị thông báo lỗi khi dịch vụ dự phòng iKawn Mirror gặp sự cố." dòng thứ 645 frontend/src/pages/customer/WebcamTryOnPage.js
+- handleSnapshotFallback: "Mở camera chế độ dự phòng hoặc chụp khung hình gửi AI ghép trang phục tĩnh." dòng thứ 710 frontend/src/pages/customer/WebcamTryOnPage.js
+- isCurrent: "Kiểm tra phiên camera chụp ảnh dự phòng hiện tại vẫn còn hiệu lực và chưa bị hủy." dòng thứ 728 frontend/src/pages/customer/WebcamTryOnPage.js
+- handleDownloadSnapshot: "Tạo thẻ liên kết tải xuống ảnh kết quả thử đồ chụp từ camera về thiết bị." dòng thứ 816 frontend/src/pages/customer/WebcamTryOnPage.js
+- RadarControlsBar: "[UC-43] Thanh công cụ điều khiển của trang Bản đồ Radar (khách hàng). - Chức năng: Hiển thị khu vực hiện tại của khách, nút định vị GPS nhanh (onQuickGps -> useShopRadarData.handleQuickGps), các nút lọc bán kính (RADIUS_OPTIONS) và ô tìm kiếm theo tên đường/quận/chi nhánh. - Bước tiếp theo: Đẩy thay đổi về useShopRadarData để lọc lại danh sách showroom và cập nhật marker trên bản đồ." dòng thứ 12 frontend/src/pages/customer/shopMap/components/RadarControlsBar.js
+- escapeHtml: "Thoát các ký tự HTML đặc biệt nhằm tránh lỗi hiển thị và chèn mã khi tạo popup bản đồ." dòng thứ 10 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- createStoreMarkerIcon: "[UC-43] Tạo biểu tượng ghim SVG thương hiệu Vestora (mặc định màu vàng, active chuyển màu cam sáng kèm vòng nhấp nháy)." dòng thứ 19 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- createCustomerMarkerIcon: "[UC-43] Tạo ghim vị trí khách hàng kèm hiệu ứng sóng radar xanh và nhãn 'Vị trí của bạn'." dòng thứ 47 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- RadarMapCanvas: "[UC-43] Thành phần bản đồ Leaflet tương tác hiển thị đồng thời vị trí khách hàng và hệ thống chi nhánh showroom. - Chức năng: Khởi tạo bản đồ với lớp ảnh Google Maps (chuyển đổi Đường phố <-> Vệ tinh), vẽ ghim khách hàng & nhóm ghim cửa hàng, đổi icon ghim tại chỗ và bay camera mượt mà khi chọn showroom, cùng 3 nút nổi (về vị trí khách, đổi lớp bản đồ, thu phóng xem tất cả). - Bước tiếp theo: Khi click marker cửa hàng -> gọi onSelectStoreFromMarker(store) để cuộn sidebar tới thẻ tương ứng." dòng thứ 76 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- handleToggleMapLayer: "Nó gỡ lớp nền cũ khỏi map, tạo L.tileLayer mới gắn vào map, cập nhật tileLayerRef.current và mapLayerType để đổi icon nút" dòng thứ 153 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- handleFitAllBounds: "rồi gọi map.fitBounds(...) để tự động thu phóng bản đồ sao cho mọi ghim đều lọt gọn trong khung nhìn" dòng thứ 346 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- handleCenterOnUser: "7. Đưa tâm bản đồ bay về vị trí khách hàng (hoặc kích hoạt định vị nhanh nếu chưa có tọa độ hợp lệ)" dòng thứ 366 frontend/src/pages/customer/shopMap/components/RadarMapCanvas.js
+- RadarShopCard: "[UC-43] Thẻ hiển thị thông tin tóm tắt của một showroom trong cột danh sách bản đồ. - Chức năng: Hiển thị ảnh đại diện, tồn kho khả dụng (nếu lọc sản phẩm), khoảng cách đường bộ & thời gian di chuyển dự kiến, địa chỉ, hotline và 2 nút thao tác: mở chỉ đường Google Maps hoặc chuyển tới danh mục sản phẩm của đúng chi nhánh đó (/catalog?shop=...). - Bước tiếp theo: Khi người dùng click hoặc nhấn Enter/Space vào thẻ, gọi onSelect(store) để bản đồ bay mượt tới marker tương ứng." dòng thứ 18 frontend/src/pages/customer/shopMap/components/RadarShopCard.js
+- RadarCardSkeleton: "[UC-43] Khung xương chờ (skeleton) hiển thị trong lúc đang tải danh sách chi nhánh từ API." dòng thứ 8 frontend/src/pages/customer/shopMap/components/RadarSidebarList.js
+- RadarSidebarList: "[UC-43] Cột danh sách các showroom ở bên trái màn hình Bản đồ Radar (đã sắp xếp ưu tiên theo khoảng cách gần nhất). - Chức năng: Hiển thị bộ đếm số lượng cơ sở, 3 thẻ RadarCardSkeleton khi loading, trạng thái trống kèm nút đặt lại bộ lọc hoặc danh sách thẻ RadarShopCard đồng bộ với marker trên RadarMapCanvas." dòng thứ 32 frontend/src/pages/customer/shopMap/components/RadarSidebarList.js
+- useShopRadarData: "[UC-43] Custom hook quản lý dữ liệu bản đồ showroom, đồng bộ vị trí khách hàng, tính khoảng cách đường bộ và lọc/sắp xếp chi nhánh gần nhất. - Gọi API: + GET /api/shops (getShopsListApi) tải danh sách cửa hàng trong hệ thống. + GET /api/shops/reverse-geocode (reverseGeocodeApi) nhận diện Tỉnh/Thành khi khách bấm định vị GPS nhanh (handleQuickGps). - Lắng nghe sự kiện toàn cục 'userLocationChanged' để tự tính lại khoảng cách khi khách đổi vị trí trên Header." dòng thứ 29 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- showToast: "Hiện thông báo nhanh rồi tự động ẩn sau 4 giây" dòng thứ 68 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- handleLocationChange: "Cập nhật lại vị trí GPS hiện tại của người dùng khi dữ liệu định vị thay đổi." dòng thứ 93 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- loadShops: "Gọi API tải danh sách chi nhánh đang hoạt động theo sản phẩm, biến thể và khoảng ngày thuê." dòng thứ 119 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- handleQuickGps: "[UC-43] Định vị nhanh vị trí GPS hiện tại của khách hàng từ trình duyệt (Geolocation API): - Gọi API: GET /api/shops/reverse-geocode (reverseGeocodeApi) để nhận diện tên Tỉnh/Thành từ tọa độ. - Bước tiếp theo: Lưu tọa độ & thành phố qua setUserLocation() (đồng thời phát sự kiện toàn cục), cập nhật userLocation trong state để useMemo tính lại khoảng cách tới từng showroom." dòng thứ 237 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- retryLoad: "Tăng biến đếm tải lại để kích hoạt gọi lại API lấy danh sách chi nhánh." dòng thứ 288 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- clearToast: "Xóa thông báo toast hiện tại trên giao diện radar tìm cửa hàng." dòng thứ 307 frontend/src/pages/customer/shopMap/hooks/useShopRadarData.js
+- BranchSelectDropdown: "Component hiển thị danh sách thả xuống hoặc huy hiệu chọn chi nhánh lọc đơn hàng." dòng thứ 20 frontend/src/pages/orders/OrderFilterBar.js
+- handleClickOutside: "Đóng menu chọn chi nhánh khi người dùng nhấn chuột ra ngoài vùng dropdown." dòng thứ 34 frontend/src/pages/orders/OrderFilterBar.js
+- handleKeyDown: "Đóng menu chọn chi nhánh khi người dùng nhấn phím Escape." dòng thứ 42 frontend/src/pages/orders/OrderFilterBar.js
+- OrderPagination: "OrderPagination Component Paginate orders with clean navigation buttons and total counts." dòng thứ 187 frontend/src/pages/orders/OrderFilterBar.js
+- OrderFilterBar: "OrderFilterBar Component 100% harmonized with unified-branches-taskbar from ShopBranches.css" dòng thứ 240 frontend/src/pages/orders/OrderFilterBar.js
+- OrderKpiCards: "Component hiển thị thẻ chỉ số tổng quan cho đơn thuê hoặc đơn bán theo phạm vi lọc." dòng thứ 19 frontend/src/pages/orders/OrderKpiCards.js
+- OrdersMonitoringView: "Trang theo dõi và quản lý danh sách đơn thuê hoặc đơn bán cho chủ chuỗi và chi nhánh." dòng thứ 42 frontend/src/pages/orders/OrdersMonitoringView.js
+- toggleSidebar: "Đóng mở ngăn kéo điều hướng trên màn hình nhỏ hoặc thu gọn thanh bên điều hướng." dòng thứ 48 frontend/src/pages/orders/OrdersMonitoringView.js
+- close: "Đóng ngăn kéo điều hướng di động khi người dùng nhấn phím Escape." dòng thứ 57 frontend/src/pages/orders/OrdersMonitoringView.js
+- RentalOrdersView: "Component bao bọc hiển thị giao diện theo dõi đơn hàng ở chế độ đơn thuê." dòng thứ 560 frontend/src/pages/orders/OrdersMonitoringView.js
+- SaleOrdersView: "Component bao bọc hiển thị giao diện theo dõi đơn hàng ở chế độ đơn bán." dòng thứ 567 frontend/src/pages/orders/OrdersMonitoringView.js
+- RentalOrderDetailModal: "Component modal hiển thị chi tiết đơn thuê, vận đơn, chứng từ giao nhận và quy trình trả đồ." dòng thứ 48 frontend/src/pages/orders/RentalOrderDetailModal.js
+- refetchOrder: "Tải lại thông tin chi tiết đơn thuê mới nhất và báo cập nhật cho danh sách đơn." dòng thứ 68 frontend/src/pages/orders/RentalOrderDetailModal.js
+- handleCancelShipment: "Gửi yêu cầu hủy vận đơn của đơn thuê theo lý do và làm mới chi tiết đơn." dòng thứ 85 frontend/src/pages/orders/RentalOrderDetailModal.js
+- printOrder: "Kiểm tra trạng thái đơn thuê hợp lệ trước khi kích hoạt thao tác in phiếu bàn giao." dòng thứ 162 frontend/src/pages/orders/RentalOrderDetailModal.js
+- SaleOrderDetailModal: "Component modal hiển thị chi tiết đơn bán, thông tin khách hàng, vận đơn và chứng từ giao hàng." dòng thứ 44 frontend/src/pages/orders/SaleOrderDetailModal.js
+- refetchOrder: "Tải lại thông tin chi tiết đơn bán mới nhất và báo cập nhật cho danh sách đơn." dòng thứ 64 frontend/src/pages/orders/SaleOrderDetailModal.js
+- handleCancelShipment: "Gửi yêu cầu hủy vận đơn của đơn bán theo lý do và làm mới chi tiết đơn." dòng thứ 81 frontend/src/pages/orders/SaleOrderDetailModal.js
+- printOrder: "Kiểm tra trạng thái đơn bán hợp lệ trước khi kích hoạt thao tác in phiếu." dòng thứ 143 frontend/src/pages/orders/SaleOrderDetailModal.js
+- idOf: "Trích xuất chuỗi định danh từ đối tượng dữ liệu hoặc giá trị ID thô." dòng thứ 15 frontend/src/pages/orders/SalesReturnModal.js
+- codeOf: "Lấy mã hiển thị của món hàng theo mã sản phẩm, số sê-ri hoặc 6 ký tự cuối ID." dòng thứ 19 frontend/src/pages/orders/SalesReturnModal.js
+- ReturnLine: "Một dòng đơn: số món trả (tự chọn món đầu danh sách), sửa món cụ thể, kết quả kiểm từng món (Đạt / Cần xử lý), ghi chú." dòng thứ 22 frontend/src/pages/orders/SalesReturnModal.js
+- ReturnHistory: "Danh sách phiếu trả đã ghi nhận của đơn." dòng thứ 71 frontend/src/pages/orders/SalesReturnModal.js
+- SalesReturnModal: "Trả hàng bán theo món (TASK-015) cho Branch Manager, chỉ đơn đã hoàn tất. Chọn món trong số món đã bán của dòng đơn, kết quả kiểm từng món; phiếu ghi nhận ngay, món về chi nhánh. Không làm hoàn tiền." dòng thứ 111 frontend/src/pages/orders/SalesReturnModal.js
+- load: "Tải song song danh sách món có thể trả và lịch sử phiếu trả của đơn bán." dòng thứ 126 frontend/src/pages/orders/SalesReturnModal.js
+- submit: "Kiểm tra dữ liệu biểu mẫu và gửi yêu cầu tạo phiếu trả hàng bán rồi tải lại lịch sử." dòng thứ 153 frontend/src/pages/orders/SalesReturnModal.js
+- date: "Định dạng mốc thời gian theo ngày tháng năm Việt Nam hoặc trả về dấu gạch ngang khi trống." dòng thứ 35 frontend/src/pages/orders/branch-order-worklist.js
+- warningText: "Tạo chuỗi mô tả cảnh báo vận hành chi tiết dựa trên loại cảnh báo và thời gian trễ của đơn." dòng thứ 40 frontend/src/pages/orders/branch-order-worklist.js
+- action: "Xác định nhãn nút thao tác phù hợp theo loại cảnh báo hoặc giai đoạn xử lý đơn hàng." dòng thứ 56 frontend/src/pages/orders/branch-order-worklist.js
+- stockText: "Tạo mô tả tình trạng giữ hàng tại chi nhánh dựa trên dữ liệu tồn kho và giai đoạn đơn." dòng thứ 65 frontend/src/pages/orders/branch-order-worklist.js
+- BranchOverview: "Component hiển thị các thẻ thống kê công việc và danh sách đơn khẩn cấp của chi nhánh." dòng thứ 79 frontend/src/pages/orders/branch-order-worklist.js
+- WorkFilters: "Component bộ lọc danh sách công việc đơn hàng theo khoảng ngày, cảnh báo và thứ tự sắp xếp." dòng thứ 118 frontend/src/pages/orders/branch-order-worklist.js
+- BranchOrderRow: "Component hàng bảng hiển thị thông tin đơn hàng chi nhánh gồm giữ hàng, thanh toán và cảnh báo." dòng thứ 139 frontend/src/pages/orders/branch-order-worklist.js
+- formatCurrency: "Format currency strictly in VND (e.g. '1.500.000 VND')" dòng thứ 44 frontend/src/pages/orders/orderUtils.js
+- formatDate: "Format date in standard friendly Vietnamese format" dòng thứ 53 frontend/src/pages/orders/orderUtils.js
+- formatDateOnly: "Format date only (DD/MM/YYYY) for rental start/due dates without misleading UTC hours" dòng thứ 69 frontend/src/pages/orders/orderUtils.js
+- formatPeriod: "Format rental period in friendly Vietnamese date range" dòng thứ 83 frontend/src/pages/orders/orderUtils.js
+- formatSingle: "Định dạng ngày bắt đầu theo ngày và tháng Việt Nam hoặc trả về dấu gạch ngang." dòng thứ 88 frontend/src/pages/orders/orderUtils.js
+- formatEnd: "Định dạng ngày kết thúc đầy đủ ngày tháng năm theo chuẩn Việt Nam." dòng thứ 96 frontend/src/pages/orders/orderUtils.js
+- truncateText: "Cắt ngắn chuỗi văn bản vượt quá độ dài tối đa và nối thêm dấu ba chấm." dòng thứ 107 frontend/src/pages/orders/orderUtils.js
+- canPrepareOrder: "Kiểm tra đơn hàng đã được duyệt, sẵn sàng bàn giao và không bị trì hoãn khóa hàng để chuẩn bị." dòng thứ 116 frontend/src/pages/orders/orderUtils.js
+- printCheckedOrder: "Xác minh lại trạng thái mới nhất của đơn từ máy chủ trước khi cho phép in phiếu." dòng thứ 125 frontend/src/pages/orders/orderUtils.js
+- customerSalePhase: "Trả về nhãn giai đoạn xử lý đơn mua hiển thị cho khách hàng theo trạng thái hoàn tất." dòng thứ 149 frontend/src/pages/orders/orderUtils.js
+- customerSalePayment: "Tạo chuỗi mô tả phương thức thanh toán kết hợp trạng thái thu tiền của đơn bán." dòng thứ 162 frontend/src/pages/orders/orderUtils.js
+- resolveOrderDisplayStatus: "Xác định nhãn và màu sắc trạng thái hiển thị thông minh đồng bộ giữa Khách hàng và Branch Manager Tự động cập nhật theo trạng thái vận đơn GHN (Chờ lấy hàng, Đang giao hàng, Đang thuê, Đã hoàn tất, Đã hủy)" dòng thứ 174 frontend/src/pages/orders/orderUtils.js
+- extractOrderCancelReason: "Trích xuất lý do hủy đơn từ field riêng, ghi chú đơn hoặc vận đơn đã hủy." dòng thứ 372 frontend/src/pages/orders/orderUtils.js
+- idOf: "Chuẩn hóa giá trị ID hoặc đối tượng có trường _id thành chuỗi định danh." dòng thứ 10 frontend/src/pages/orders/salesReturnRules.js
+- emptyReturnLine: "Một dòng trả trống: chưa chọn món, kết quả theo món (món không ghi = Đạt)." dòng thứ 13 frontend/src/pages/orders/salesReturnRules.js
+- initialReturnLines: "Khởi tạo bản đồ dữ liệu dòng trả hàng rỗng cho từng dòng chi tiết đơn có thể trả." dòng thứ 18 frontend/src/pages/orders/salesReturnRules.js
+- setReturnCount: "Nhập số món trả: tự chọn các món đầu danh sách (giữ món đã chọn), người dùng sửa được." dòng thứ 23 frontend/src/pages/orders/salesReturnRules.js
+- toggleReturnItem: "Bật / tắt một món trong dòng trả." dòng thứ 29 frontend/src/pages/orders/salesReturnRules.js
+- resultOf: "Kết quả kiểm của một món: 'ok' (mặc định) hoặc 'needs_service'." dòng thứ 35 frontend/src/pages/orders/salesReturnRules.js
+- setItemResult: "Cập nhật kết quả kiểm tra tình trạng cho một món hàng cụ thể trong dòng trả." dòng thứ 40 frontend/src/pages/orders/salesReturnRules.js
+- validateReturnForm: "Kiểm tra form; trả message lỗi hoặc ''." dòng thứ 43 frontend/src/pages/orders/salesReturnRules.js
+- buildReturnPayload: "Dữ liệu gửi `POST /sales-orders/:id/returns` (chỉ dòng có món được chọn; chỉ gửi kết quả của món đã chọn)." dòng thứ 50 frontend/src/pages/orders/salesReturnRules.js
+- useOrders: "Hook quản lý danh sách đơn hàng, chỉ số thống kê, bộ lọc, chi nhánh và modal chi tiết đơn." dòng thứ 13 frontend/src/pages/orders/useOrders.js
+- applySearch: "Áp dụng từ khóa tìm kiếm đã cắt khoảng trắng và đặt lại phân trang về trang đầu nếu thay đổi." dòng thứ 107 frontend/src/pages/orders/useOrders.js
+- fetchOrders: "2. Tải danh sách đơn hàng & metrics" dòng thứ 123 frontend/src/pages/orders/useOrders.js
+- fetchMetrics: "Tải riêng metrics khi cần" dòng thứ 186 frontend/src/pages/orders/useOrders.js
+- refresh: "Tải lại danh sách đơn hàng chế độ nền khi tab trình duyệt đang hiển thị." dòng thứ 221 frontend/src/pages/orders/useOrders.js
+- handleSyncFromHeader: "Đồng bộ chi nhánh đang chọn từ sự kiện thanh tiêu đề, đóng modal cũ và đặt lại trang." dòng thứ 252 frontend/src/pages/orders/useOrders.js
+- changeTab: "5. Tương tác bộ lọc (Đổi tab, đổi chi nhánh, đổi trang)" dòng thứ 284 frontend/src/pages/orders/useOrders.js
+- updateFilter: "Cập nhật giá trị bộ lọc đơn hàng và đặt lại tab về tất cả khi đổi tiêu chí lọc." dòng thứ 292 frontend/src/pages/orders/useOrders.js
+- resetFilters: "Đặt lại toàn bộ từ khóa tìm kiếm, tab trạng thái và bộ lọc đơn hàng về mặc định." dòng thứ 299 frontend/src/pages/orders/useOrders.js
+- changeBranch: "Thay đổi chi nhánh đang theo dõi, lưu vào bộ nhớ cục bộ và phát sự kiện đồng bộ toàn cục." dòng thứ 307 frontend/src/pages/orders/useOrders.js
+- changePage: "Cập nhật số trang phân trang hiện tại cho danh sách đơn hàng." dòng thứ 344 frontend/src/pages/orders/useOrders.js
+- openOrderDetail: "Gán ID đơn hàng được chọn và mở modal hiển thị chi tiết đơn." dòng thứ 351 frontend/src/pages/orders/useOrders.js
+- closeOrderDetail: "Đóng modal chi tiết đơn và xóa tham số orderId cùng code trên URL nếu có." dòng thứ 359 frontend/src/pages/orders/useOrders.js
+- refetch: "Gọi làm mới đồng thời cả danh sách đơn hàng và số liệu thống kê tổng quan." dòng thứ 373 frontend/src/pages/orders/useOrders.js
+- useRentalOrders: "Hook chuyên biệt quản lý danh sách và bộ lọc đơn thuê dựa trên useOrders." dòng thứ 410 frontend/src/pages/orders/useOrders.js
+- useSaleOrders: "Hook chuyên biệt quản lý danh sách và bộ lọc đơn bán dựa trên useOrders." dòng thứ 416 frontend/src/pages/orders/useOrders.js
+- OwnerAnalyticsPage: "Trang báo cáo thống kê chuyên sâu toàn chuỗi dành cho chủ cửa hàng." dòng thứ 9 frontend/src/pages/owner/OwnerAnalyticsPage.js
+- OwnerBranchesPage: "[UC-13] Trang Quản lý mạng lưới chi nhánh của Shop Owner (Tạo, Sửa, Tạm ngưng, Xóa chi nhánh và Bổ nhiệm Quản lý)." dòng thứ 27 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleOpenCreateModal: "[UC-13] Mở modal ở chế độ Tạo chi nhánh mới." dòng thứ 105 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleOpenEditModal: "[UC-13] Mở modal ở chế độ Chỉnh sửa thông tin chi nhánh." dòng thứ 113 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleConfirmDeleteBranch: "Xác nhận xóa chi nhánh theo ID, quản lý trạng thái đang xóa và đóng modal khi thành công." dòng thứ 121 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleFormSubmit: "[UC-13] Xử lý gửi biểu mẫu Tạo chi nhánh: gọi handleSubmitForm() (POST /api/shops) và đóng modal khi lưu thành công." dòng thứ 134 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleOpenAssignModal: "[UC-13] Mở modal bổ nhiệm Quản lý cho chi nhánh mới tạo chưa có Quản lý phụ trách." dòng thứ 145 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleConfirmAssignManager: "Kiểm tra lựa chọn quản lý, thực hiện bổ nhiệm cho chi nhánh và đóng modal khi hoàn tất." dòng thứ 154 frontend/src/pages/owner/OwnerBranchesPage.js
+- handleOpenMapModal: "[UC-13] Mở modal xem vị trí GPS chi nhánh trên bản đồ Leaflet." dòng thứ 173 frontend/src/pages/owner/OwnerBranchesPage.js
+- normalize: "Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để phục vụ tìm kiếm chi nhánh." dòng thứ 22 frontend/src/pages/owner/OwnerDashboardPage.js
+- stamp: "Định dạng dấu thời gian theo giờ phút và ngày tháng múi giờ Việt Nam." dòng thứ 26 frontend/src/pages/owner/OwnerDashboardPage.js
+- MetricCard: "Component thẻ hiển thị một chỉ số tổng quan kèm trạng thái sẵn sàng và liên kết điều hướng." dòng thứ 33 frontend/src/pages/owner/OwnerDashboardPage.js
+- BranchDirectory: "Component danh bạ chi nhánh có thanh tìm kiếm, lọc trạng thái và thống kê số đơn từng cơ sở." dòng thứ 45 frontend/src/pages/owner/OwnerDashboardPage.js
+- OverviewData: "Component tổng hợp hiển thị toàn bộ thẻ chỉ số, cảnh báo vận hành và danh bạ chi nhánh." dòng thứ 82 frontend/src/pages/owner/OwnerDashboardPage.js
+- OwnerDashboardPage: "Trang bảng điều khiển tổng quan của chủ cửa hàng với điều hướng thích ứng và báo cáo hiệu suất." dòng thứ 119 frontend/src/pages/owner/OwnerDashboardPage.js
+- closeMenu: "Đóng menu điều hướng di động trên trang chủ cửa hàng và trả tiêu điểm về nút mở." dòng thứ 131 frontend/src/pages/owner/OwnerDashboardPage.js
+- onKeyDown: "Xử lý phím Escape để đóng menu và giữ vòng lặp tiêu điểm bàn phím Tab trong ngăn kéo." dòng thứ 141 frontend/src/pages/owner/OwnerDashboardPage.js
+- reviewOperations: "Điều hướng chủ cửa hàng tới trang theo dõi đơn thuê để rà soát vận hành." dòng thứ 158 frontend/src/pages/owner/OwnerDashboardPage.js
+- normalizePoliciesArray: "[UC-15] Chuẩn hóa dữ liệu chính sách trả về từ Backend (hỗ trợ cả dạng mảng hoặc object key-value cũ) thành danh sách đồng nhất phục vụ trình biên tập, giữ nguyên trường slug key." dòng thứ 25 frontend/src/pages/owner/OwnerPoliciesPage.js
+- clonePolicies: "Tạo bản sao nông mảng các chính sách để phục vụ so sánh và chỉnh sửa độc lập." dòng thứ 52 frontend/src/pages/owner/OwnerPoliciesPage.js
+- OwnerPoliciesPage: "[UC-15] Trang Cấu hình Chính sách Kinh doanh toàn chuỗi dành cho Shop Owner. - Kết nối API thông qua businessPolicyService: + GET /api/shops/policies/my-policy (tải toàn bộ danh sách chính sách) + POST /api/shops/policies (tạo chính sách mới qua CreatePolicyModal) + PUT /api/shops/policies/my-policy (lưu hàng loạt thay đổi trên các tab) + DELETE /api/shops/policies/:id (xóa chính sách)" dòng thứ 62 frontend/src/pages/owner/OwnerPoliciesPage.js
+- showToast: "Hiển thị thông báo toast trạng thái trên trang chính sách và tự động ẩn theo thời gian đặt." dòng thứ 82 frontend/src/pages/owner/OwnerPoliciesPage.js
+- fetchPoliciesData: "[UC-15] Tải toàn bộ chính sách chuỗi từ máy chủ và thiết lập tab đang chọn mặc định." dòng thứ 105 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleBeforeUnload: "Cảnh báo người dùng khi rời trang lúc vẫn còn thay đổi chính sách chưa lưu." dòng thứ 149 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleOpenCreateModal: "Xóa thông báo lỗi cũ và mở modal tạo chính sách mới nếu không có thao tác đang chạy." dòng thứ 164 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleCloseCreateModal: "Đóng modal tạo chính sách mới và xóa thông báo lỗi nếu quá trình tạo đã xong." dòng thứ 173 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleRefresh: "Làm mới dữ liệu chính sách sau khi xác nhận hủy bỏ các thay đổi chưa lưu nếu có." dòng thứ 182 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleFieldChange: "[UC-15] Cập nhật một trường (title, summary, content, isActive) của chính sách theo ID trong state cục bộ." dòng thứ 196 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleReset: "[UC-15] Hoàn tác toàn bộ chỉnh sửa chưa lưu về lại trạng thái initialPolicies ban đầu." dòng thứ 205 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleSave: "[UC-15] Kiểm tra hợp lệ toàn bộ danh sách chính sách (không rỗng, không trùng tên) và gửi lưu hàng loạt lên máy chủ." dòng thứ 218 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleCreatePolicy: "[UC-15] Tạo mới chính sách kinh doanh từ dữ liệu của CreatePolicyModal. Cập nhật độc lập policies & initialPolicies để không làm mất trạng thái isDirty của tab khác." dòng thứ 270 frontend/src/pages/owner/OwnerPoliciesPage.js
+- handleDeletePolicy: "[UC-15] Xóa một chính sách khỏi hệ thống chuỗi theo ID, bảo toàn chỉnh sửa chưa lưu ở các mục còn lại." dòng thứ 304 frontend/src/pages/owner/OwnerPoliciesPage.js
+- OwnerPricingPage: "[UC-14] Trang Cấu hình Giá bán, Giá thuê theo ngày & Tiền cọc cho toàn chuỗi (dành cho Shop Owner). - Kết nối dữ liệu qua hook usePricingData(): + Tải danh sách sản phẩm và hiển thị KPI tổng quan (Tổng mẫu, Giá thuê TB, Tiền cọc TB). + Cho phép tìm kiếm, lọc theo trạng thái/loại hình/danh mục (PricingFilterBar) và phân trang (ShopPagination). + Mở modal chỉnh sửa (PricingEditModal) để tính nhanh theo % và lưu qua PATCH /api/products/:id/pricing." dòng thứ 42 frontend/src/pages/owner/OwnerPricingPage.js
+- OwnerRentalOrdersPage: "Trang quản lý đơn thuê toàn chuỗi cho chủ cửa hàng." dòng thứ 7 frontend/src/pages/owner/OwnerRentalOrdersPage.js
+- OwnerSaleOrdersPage: "Trang giám sát danh sách đơn bán hàng toàn hệ thống của chủ cửa hàng" dòng thứ 7 frontend/src/pages/owner/OwnerSaleOrdersPage.js
+- BranchCard: "[UC-13] Thẻ hiển thị chi nhánh cho Shop Owner (hỗ trợ xem bản đồ, bổ nhiệm quản lý, chỉnh sửa, tạm dừng/mở lại và xóa)." dòng thứ 21 frontend/src/pages/owner/branches/components/BranchCard.js
+- BranchFormModal: "[UC-13] Modal biểu mẫu Khởi tạo / Chỉnh sửa chi nhánh (Tên, Logo/Banner tải từ thiết bị, SĐT, Giờ mở, Quản lý phụ trách, Địa chỉ GHN v3 & GPS)." dòng thứ 23 frontend/src/pages/owner/branches/components/BranchFormModal.js
+- handleFileSelected: "[UC-13] Đọc tệp ảnh Logo/Banner từ input file và chuyển cho onUploadFile(file, imageType) xử lý kiểm tra & tải lên." dòng thứ 55 frontend/src/pages/owner/branches/components/BranchFormModal.js
+- handleDragOver: "Chặn hành vi mặc định và bật trạng thái kéo thả ảnh banner chi nhánh" dòng thứ 66 frontend/src/pages/owner/branches/components/BranchFormModal.js
+- handleDragLeave: "Tắt trạng thái đang kéo ảnh banner khi con trỏ rời khỏi vùng thả" dòng thứ 74 frontend/src/pages/owner/branches/components/BranchFormModal.js
+- handleDropBanner: "Nhận tệp ảnh từ thao tác thả vào vùng banner và gọi hàm tải ảnh lên" dòng thứ 81 frontend/src/pages/owner/branches/components/BranchFormModal.js
+- BranchMapModal: "[UC-13] Modal hiển thị nhanh vị trí GPS của một chi nhánh trên bản đồ Leaflet từ danh sách thẻ BranchCard. - Chức năng: Khởi tạo hoặc xem lại tọa độ (latitude/longitude) của chi nhánh đang chọn." dòng thứ 10 frontend/src/pages/owner/branches/components/BranchMapModal.js
+- BranchTaskbar: "[UC-13] Thanh công cụ tìm kiếm, lọc và thao tác nhanh trên trang Quản lý mạng lưới chi nhánh (Shop Owner). - Chức năng: Lọc danh sách chi nhánh theo từ khóa (tên/địa chỉ/SĐT/quản lý), theo Tỉnh/Thành (combobox SearchableSelect dùng danh mục GHN v3), theo trạng thái (ACTIVE/SUSPENDED), kèm nút làm mới (gọi lại GET /api/shops & /api/shops/managers) và nút mở modal tạo chi nhánh mới. - Bước tiếp theo: Truyền sự kiện thay đổi bộ lọc về state ở OwnerBranchesPage để useBranchesData tính toán lại danh sách hiển thị." dòng thứ 12 frontend/src/pages/owner/branches/components/BranchTaskbar.js
+- DeleteBranchModal: "[UC-13] Modal xác nhận xóa chi nhánh (chỉ dành cho Shop Owner, bảo vệ tối thiểu 1 cơ sở trên chuỗi)." dòng thứ 8 frontend/src/pages/owner/branches/components/DeleteBranchModal.js
+- useBranchForm: "[UC-13] Hook điều phối state form Khởi tạo / Chỉnh sửa chi nhánh, ảnh media, GPS và mã địa giới GHN v3 trong BranchFormModal." dòng thứ 24 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- revokeBlobUrl: "Thu hồi URL blob xem trước ảnh đang lưu theo loại để giải phóng bộ nhớ" dòng thứ 47 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- reconcilePendingBranch: "[UC-13] Đối soát ngầm địa chỉ Shop (city/ward) sang bộ mã GHN v3 khi danh mục Tỉnh/Thành tải xong. - Chức năng: Chống ghi đè khi người dùng đã chọn lại vị trí hoặc đang mở branch khác (kiểm tra pendingReconcileBranchRef), tự động nạp danh sách Phường/Xã qua fetchWardsByProvince() nếu chưa có mã wardCode hợp lệ." dòng thứ 68 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- resetForm: "[UC-13] Đặt lại toàn bộ dữ liệu form modal về trạng thái Tạo mới (null) hoặc Chỉnh sửa (branch): - Khởi tạo tọa độ mặc định (Hà Nội) nếu tạo mới, hoặc gọi resolveGhnLocationForShop()/reconcilePendingBranch() để ánh xạ Tỉnh/Phường hiện tại của chi nhánh sang mã GHN v3 nếu đang sửa." dòng thứ 97 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleFieldChange: "[UC-13] Cập nhật giá trị trường nhập liệu bất kỳ trong formData và tự động xóa thông báo lỗi của trường đó." dòng thứ 172 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleProvinceChange: "[UC-13] Xử lý khi chọn Tỉnh/Thành phố mới trong modal chi nhánh: - Trích xuất provinceId GHN v3, xóa trắng Phường/Xã cũ, đánh dấu locationTouched = true và tự động đồng bộ tọa độ trung tâm tỉnh lên bản đồ. - Bước tiếp theo: Gọi fetchWardsByProvince() -> GET /api/shipping/master-data/wards-new/:provinceId để tải danh sách Phường/Xã mới." dòng thứ 193 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleWardChange: "[UC-13] Cập nhật Phường/Xã, mã wardCode và cờ isNewAddress GHN v3 khi người dùng chọn (hoặc xóa) trong modal; tăng resetSeqRef để hủy bất kỳ tác vụ đối soát ngầm nào đang chạy trước đó." dòng thứ 233 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleMapLocationChange: "[UC-13] Cập nhật tọa độ latitude/longitude khi Owner ghim hoặc kéo điểm đánh dấu trên bản đồ Leaflet." dòng thứ 249 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- applyGeoMatch: "[UC-13] Đối soát dữ liệu địa chỉ dịch ngược (geoData) với danh mục GHN v3: - Khớp Tỉnh/Thành qua findBestAdminMatch() (dùng FALLBACK_PROVINCES nếu cần), gọi fetchWardsByProvince() tải danh sách Phường/Xã rồi khớp tiếp wardCode. - Bước tiếp theo: Trả về matchedProvince để thông báo kết quả cho Owner." dòng thứ 266 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleSyncAddressFromPin: "[UC-13] Đồng bộ Tỉnh/Thành, Phường/Xã và số nhà từ tọa độ ghim hiện tại trên bản đồ. - Gọi API: GET /api/shops/reverse-geocode?lat=...&lng=... (qua reverseGeocodeApi). - Bước tiếp theo: Đưa kết quả địa chỉ vào applyGeoMatch() để tự động điền form và ánh xạ mã GHN v3." dòng thứ 305 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleGetDeviceLocation: "[UC-13] Lấy tọa độ GPS hiện tại của thiết bị (nếu không phải HTTPS/localhost hoặc bị từ chối quyền thì dùng tâm Tỉnh/Thành; nếu lỗi không phải code 1 thì thử lại bằng định vị độ chính xác thấp qua WiFi/mạng). - Gọi API: GET /api/shops/reverse-geocode (reverseGeocodeApi) -> truyền sang applyGeoMatch() để tự điền Tỉnh/Phường/đường." dòng thứ 340 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- onPositionSuccess: "Lưu tọa độ GPS lấy từ thiết bị và giải mã địa chỉ thành tỉnh thành tương ứng" dòng thứ 368 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- onPositionError: "Thử lấy lại vị trí qua mạng khi GPS lỗi hoặc gán tọa độ mặc định theo tỉnh thành" dòng thứ 398 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleProcessUploadFile: "[UC-13] Kiểm tra định dạng/dung lượng tệp ảnh Logo hoặc Ảnh bìa (tối đa 10MB), hiển thị xem trước cục bộ (blob:) rồi tải lên Cloudinary. - Gọi API: POST /api/shops/upload-image (uploadShopImageApi). - Bước tiếp theo: Cập nhật URL ảnh thật vào formData để gửi kèm khi bấm Lưu chi nhánh." dòng thứ 446 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- handleSubmitForm: "[UC-13] Xác thực dữ liệu form chi nhánh (validateBranchForm), đóng gói payload kèm mã địa giới GHN (buildShopGhnSubmitFields) và gọi POST /api/shops." dòng thứ 501 frontend/src/pages/owner/branches/hooks/useBranchForm.js
+- useBranchesData: "[UC-13] Hook quản lý dữ liệu mạng lưới chi nhánh, lọc/thống kê và bổ nhiệm Quản lý cho chi nhánh mới tạo." dòng thứ 14 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- showToast: "[UC-13] Hiển thị thông báo Toast và tự động ẩn sau 3,5 giây (hủy timer cũ nếu có)." dòng thứ 28 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- loadData: "[UC-13] Gọi song song API lấy danh sách chi nhánh và danh sách Quản lý chi nhánh đủ điều kiện bổ nhiệm. - Gọi API: GET /api/shops (getBranchesListApi) và GET /api/shops/managers (getBranchManagersApi). - Bước tiếp theo: Lọc chặt chỉ giữ role branchmanager, sắp xếp chi nhánh và lưu vào state." dòng thứ 52 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- handleAssignManager: "[UC-13] Bổ nhiệm Quản lý cho chi nhánh chưa có người phụ trách. - Gọi API: PATCH /api/shops/:id/manager (assignBranchManagerApi)." dòng thứ 164 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- handleToggleSuspend: "[UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED). - Gọi API: PUT /api/shops/:id/toggle-suspend (toggleSuspendShopApi)." dòng thứ 185 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- handleDeleteBranch: "[UC-13] Xóa mềm chi nhánh (bảo vệ tối thiểu 1 cơ sở trên toàn chuỗi). - Gọi API: DELETE /api/shops/:id (deleteBranchApi)." dòng thứ 206 frontend/src/pages/owner/branches/hooks/useBranchesData.js
+- normalizeProvince: "[UC-12 / UC-13] Chuẩn hóa một bản ghi Tỉnh/Thành từ API GHN v3 (gán thống nhất code, _id, provinceId, name)." dòng thứ 9 frontend/src/pages/owner/branches/hooks/useProvincesWards.js
+- normalizeWard: "[UC-12 / UC-13] Chuẩn hóa một bản ghi Phường/Xã từ API GHN v3 (giữ chuỗi wardCode đồng nhất để gửi về BE)." dòng thứ 20 frontend/src/pages/owner/branches/hooks/useProvincesWards.js
+- useProvincesWards: "GET /api/shipping/master-data/provinces-new" dòng thứ 36 frontend/src/pages/owner/branches/hooks/useProvincesWards.js
+- fetchWardsByProvince: "[UC-12 / UC-13] Tải danh sách Phường/Xã theo Tỉnh/Thành đang chọn. - Kiểm tra bộ nhớ đệm wardCache trước; nếu chưa có thì gọi GET /api/shipping/master-data/wards-new/:provinceId. - Dùng latestWardReqRef đánh số thứ tự request để hủy kết quả cũ nếu người dùng đổi tỉnh liên tục (tránh race condition)." dòng thứ 89 frontend/src/pages/owner/branches/hooks/useProvincesWards.js
+- cleanName: "Chuẩn hóa tên đơn vị hành chính tiếng Việt: 1. Chuyển thành chữ thường 2. Tách dấu thanh (NFD) và xóa dấu tiếng Việt 3. Bỏ các tiền tố hành chính (thành phố, tỉnh, quận, huyện, xã, phường, thị xã...) 4. Xóa khoảng trắng thừa ở hai đầu" dòng thứ 11 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- getProvinceCoords: "Tìm kiếm tọa độ trung tâm mặc định của một tỉnh/thành phố" dòng thứ 36 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- validateBranchForm: "Kiểm tra tính hợp lệ của toàn bộ form chi nhánh: Viết theo từng bước rõ ràng, dễ hiểu. Trả về object chứa lỗi của từng trường (nếu có)." dòng thứ 67 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- buildManagerSelectOptions: "[UC-13] Chuẩn hóa danh sách Quản lý chi nhánh rảnh (hoặc quản lý hiện tại khi sửa chi nhánh) thành options cho SearchableSelect." dòng thứ 168 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- isV3ProvinceId: "[UC-12 / UC-13] Kiểm tra mã tỉnh có thuộc danh mục GHN v3 2 cấp mới hay không (ngưỡng quy ước >= 1.000.000)." dòng thứ 213 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- findBestAdminMatch: "[UC-12 / UC-13] So khớp Tỉnh/Thành hoặc Phường/Xã theo tên đã chuẩn hóa: ưu tiên khớp chính xác trước khi tìm theo chuỗi con. - Bước tiếp theo: Trả về phần tử danh mục khớp nhất (chứa provinceId / wardCode GHN v3) hoặc null nếu không tìm thấy." dòng thứ 222 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- isExact: "Kiểm tra tên chính thức hoặc tên mở rộng của đơn vị hành chính có khớp chính xác không" dòng thứ 230 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- escapeRegExp: "Thoát các ký tự đặc biệt trong chuỗi để sử dụng an toàn trong biểu thức chính quy" dòng thứ 240 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- containsWholeTerm: "Kiểm tra chuỗi đích có chứa từ khóa tìm kiếm như một từ độc lập hoàn toàn không" dòng thứ 244 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- getBoundaryMatchLength: "Trả về độ dài từ khớp nguyên cụm giữa chuỗi ứng viên và chuỗi mục tiêu" dòng thứ 251 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- extractV3ProvinceId: "[UC-12 / UC-13] Trích xuất mã tỉnh GHN v3 hợp lệ từ option người dùng chọn (trả null nếu là dữ liệu dự phòng hoặc mã cũ v2)." dòng thứ 281 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- buildGeoLocationState: "[UC-12 / UC-13] Tạo phần state cập nhật Tỉnh/Thành, provinceId GHN v3 và tên đường (khi nhận dữ liệu dịch ngược GPS), đồng thời đặt lại Phường/Xã để chờ bước khớp ward kế tiếp." dòng thứ 291 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- buildWardSelectionState: "[UC-12 / UC-13] Tạo phần state cập nhật khi người dùng chọn Phường/Xã (gắn tên phường, mã wardCode và cờ isNewAddress cho GHN v3)." dòng thứ 311 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- buildShopGhnSubmitFields: "[UC-12 / UC-13] Đóng gói bộ 3 trường địa giới GHN (provinceId, wardCode, isNewAddress) vào payload gửi BE khi lưu Shop/Chi nhánh: - Nếu đã có đủ cặp mã GHN v3 hợp lệ thì luôn gửi kèm. - Nếu người dùng chủ động chỉnh Tỉnh/Phường nhưng chưa đủ cặp mã thì gửi null để BE xóa mã GHN cũ bị lệch." dòng thứ 327 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- buildReconciledShopBaseline: "[UC-12 / UC-13] Tạo mốc vị trí đã đối soát GHN v3 của Shop hiện tại để tính toán isDirty chính xác (tránh báo 'Có thay đổi chưa lưu' giả khi form vừa tự động nâng cấp mã tỉnh/phường lên chuẩn GHN v3)." dòng thứ 341 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- resolveGhnLocationForShop: "[UC-12 / UC-13] Đối soát tên Tỉnh/Phường hiện tại của Shop sang danh mục GHN v3 và nạp sẵn danh sách Phường/Xã. - Được gọi từ: useBranchSettingsForm và useBranchForm (reconcilePendingBranch) khi tải xong danh mục Tỉnh. - Bước tiếp theo: Khớp tỉnh qua findBestAdminMatch() -> gọi fetchWardsByProvince() -> khớp phường -> trả bộ mã GHN v3." dòng thứ 379 frontend/src/pages/owner/branches/utils/branchHelpers.js
+- stamp: "Định dạng chuỗi thời gian ISO sang ngày giờ tiếng Việt hoặc trả về nhãn chưa xác minh" dòng thứ 20 frontend/src/pages/owner/owner-performance-page.js
+- useOwnerNavigation: "Hook quản lý trạng thái thu gọn thanh bên, mở menu điều hướng và đóng bằng phím Escape" dòng thứ 26 frontend/src/pages/owner/owner-performance-page.js
+- close: "Đóng ngăn điều hướng hiệu quả cửa hàng và trả tiêu điểm về nút mở menu" dòng thứ 32 frontend/src/pages/owner/owner-performance-page.js
+- onKeyDown: "Đóng menu điều hướng khi người dùng nhấn phím Escape" dòng thứ 39 frontend/src/pages/owner/owner-performance-page.js
+- toggleCollapsed: "Đảo ngược trạng thái thu gọn hoặc mở rộng thanh bên của chủ cửa hàng" dòng thứ 43 frontend/src/pages/owner/owner-performance-page.js
+- toggle: "Đảo ngược trạng thái đóng hoặc mở ngăn điều hướng đáp ứng trên màn hình nhỏ" dòng thứ 43 frontend/src/pages/owner/owner-performance-page.js
+- ReportSection: "Component bọc vùng cuộn ngang có nhãn trợ năng cho các bảng và biểu đồ báo cáo" dòng thứ 50 frontend/src/pages/owner/owner-performance-page.js
+- moveReportTab: "Điều hướng chuyển tab báo cáo hiệu quả cửa hàng bằng phím mũi tên, Home hoặc End" dòng thứ 60 frontend/src/pages/owner/owner-performance-page.js
+- ReportOverview: "Component hiển thị tổng quan KPI, cảnh báo thiếu dữ liệu và các tab chi tiết báo cáo" dòng thứ 72 frontend/src/pages/owner/owner-performance-page.js
+- showOperations: "Chuyển sang tab vận hành trong báo cáo hiệu quả và đặt tiêu điểm vào nút tab đó" dòng thứ 79 frontend/src/pages/owner/owner-performance-page.js
+- ReportContent: "Component kiểm tra phạm vi chi nhánh hợp lệ trước khi hiển thị nội dung báo cáo hoặc trạng thái trống" dòng thứ 106 frontend/src/pages/owner/owner-performance-page.js
+- ReportToolbar: "Component hiển thị thanh công cụ đầu trang với nút mở menu và nút làm mới báo cáo" dòng thứ 117 frontend/src/pages/owner/owner-performance-page.js
+- OwnerPerformancePage: "Trang báo cáo hiệu quả kinh doanh cửa hàng gồm bộ lọc, trạng thái tải và điều hướng chủ shop" dòng thứ 130 frontend/src/pages/owner/owner-performance-page.js
+- OwnerPerformanceRoute: "Route bảo vệ trang báo cáo hiệu quả chỉ cho phép tài khoản chủ cửa hàng truy cập" dòng thứ 156 frontend/src/pages/owner/owner-performance-page.js
+- CreatePolicyModal: "[UC-15] Hộp thoại Tạo Chính Sách Kinh Doanh Mới cho toàn chuỗi (Shop Owner). - Chức năng: Nhập tiêu đề (tối đa 200 ký tự), tóm tắt (tối đa 500 ký tự), nội dung điều khoản và trạng thái bật/ẩn; kiểm tra rỗng & trùng tên ngay trên client trước khi gửi. - Bước tiếp theo: Khi submit gọi onCreate() -> OwnerPoliciesPage.handleCreatePolicy() -> POST /api/shops/policies." dòng thứ 11 frontend/src/pages/owner/policies/components/CreatePolicyModal.js
+- handleEntered: "Tự động đưa con trỏ vào ô nhập Tên chính sách sau khi modal mở xong." dòng thứ 41 frontend/src/pages/owner/policies/components/CreatePolicyModal.js
+- handleSubmit: "[UC-15] Kiểm tra tên chính sách không rỗng và không trùng (không phân biệt hoa/thường) với danh sách hiện có, sau đó truyền payload sạch cho onCreate -> POST /api/shops/policies." dòng thứ 51 frontend/src/pages/owner/policies/components/CreatePolicyModal.js
+- PolicyActionBar: "[UC-15] Thanh tác vụ nổi cuối trang Chính sách kinh doanh (Shop Owner)." dòng thứ 8 frontend/src/pages/owner/policies/components/PolicyActionBar.js
+- renderFormattedPreview: "[UC-15] Hiển thị xem trước nội dung điều khoản bằng formatter dùng chung với Cổng Khách Hàng (hỗ trợ cả số Ả Rập `1.` và số La Mã `I.`, danh sách `-`/`*`, đoạn `<p>`)." dòng thứ 10 frontend/src/pages/owner/policies/components/PolicyEditorCard.js
+- PolicyEditorCard: "[UC-15] Thẻ biên tập nội dung chi tiết cho từng chính sách kinh doanh (Shop Owner). - Chức năng: Chỉnh sửa tiêu đề, tóm tắt, nội dung điều khoản, bật/tắt trạng thái áp dụng, cảnh báo rỗng/trùng tên trực tiếp, chuyển đổi giữa chế độ Soạn thảo và Xem trước (renderFormattedPreview) và xóa chính sách. - Bước tiếp theo: Các thay đổi đẩy qua onChangeField() về state của OwnerPoliciesPage để bấm Lưu (PUT /api/shops/policies/my-policy); bấm Xóa gọi onDeletePolicy() -> DELETE /api/shops/policies/:id." dòng thứ 40 frontend/src/pages/owner/policies/components/PolicyEditorCard.js
+- handleDelete: "[UC-15] Xác nhận qua hộp thoại trước khi gọi onDeletePolicy(itemId) xóa chính sách khỏi chuỗi." dòng thứ 87 frontend/src/pages/owner/policies/components/PolicyEditorCard.js
+- PolicyNavList: "[UC-15] Danh sách điều hướng các tab chính sách kinh doanh bên cột trái của trang Cấu hình Chính sách (Shop Owner). - Chức năng: Hiển thị số lượng chính sách, trạng thái BẬT/ẨN, dấu kiểm tra đã có nội dung và hỗ trợ chuyển tab bằng phím mũi tên, Home/End. - Bước tiếp theo: Khi chọn mục -> gọi onSelectId(itemId) để PolicyEditorCard hiển thị nội dung tương ứng; bấm nút thêm -> gọi onOpenCreateModal() mở CreatePolicyModal." dòng thứ 9 frontend/src/pages/owner/policies/components/PolicyNavList.js
+- handleKeyDown: "Hỗ trợ di chuyển vòng tròn giữa các tab chính sách bằng phím mũi tên Lên/Xuống/Trái/Phải và Home/End." dòng thứ 20 frontend/src/pages/owner/policies/components/PolicyNavList.js
+- PricingEditModal: "[UC-14] Hộp thoại cấu hình Giá bán / Giá thuê theo ngày & Tiền cọc cho từng mẫu trang phục (Shop Owner). - Chức năng: Nhập Giá trị định giá trang phục, chọn mốc % hoặc nhập % tùy chỉnh để hệ thống tự tính Giá thuê/ngày và Tiền cọc (bảo đảm tiền cọc không vượt quá 100% giá trị trang phục). - Bước tiếp theo: Khi bấm 'Lưu', gọi onSave -> usePricingData.handleSavePrice() -> PATCH /api/products/:id/pricing." dòng thứ 26 frontend/src/pages/owner/pricing/components/PricingEditModal.js
+- handleEntered: "Tự động đưa con trỏ vào ô nhập Giá trị trang phục ngay khi modal mở hoàn tất." dòng thứ 45 frontend/src/pages/owner/pricing/components/PricingEditModal.js
+- PricingFilterBar: "[UC-14] Thanh tìm kiếm & bộ lọc dropdown (trạng thái định giá, loại hình Đồ thuê/Đồ mua, danh mục trang phục) cho OwnerPricingPage. - Chức năng: Dùng React.memo tránh render dư thừa; nhận state & callback từ usePricingData() để lọc danh sách trực tiếp trên client. - Bước tiếp theo: Khi đổi ô tìm kiếm hoặc bộ lọc sẽ gọi onSearchChange / onSelectPricingFilter / onSelectTagFilter / onSelectCategory và reset về trang 1." dòng thứ 9 frontend/src/pages/owner/pricing/components/PricingFilterBar.js
+- PricingTable: "[UC-14] Bảng hiển thị danh sách trang phục kèm loại hình kinh doanh, giá thuê/ngày, tiền cọc và giá bán (Shop Owner). - Chức năng: Hiển thị skeleton khi đang tải, ẩn giá thuê/tiền cọc với hàng chỉ bán (tag === 'sale'), tính nhẩm tỷ lệ % giá thuê & tiền cọc so với giá trị trang phục để Owner đối chiếu nhanh. - Bước tiếp theo: Khi bấm 'Sửa giá & cọc', gọi onOpenEdit(it) để mở PricingEditModal cấu hình bảng giá." dòng thứ 33 frontend/src/pages/owner/pricing/components/PricingTable.js
+- usePricingData: "[UC-14] Custom hook quản lý toàn bộ dữ liệu bảng giá, lọc, phân trang và logic tự tính % thuê/tiền cọc cho OwnerPricingPage. - Gọi API: + Nạp danh sách sản phẩm kèm tự động gộp trang (qua productService). + PATCH /api/products/:id/pricing (productService.updatePricing) khi Owner bấm Lưu cấu hình giá & cọc. - Bước tiếp theo: Trả về danh sách đã lọc/phân trang, KPI và các hàm điều khiển modal cho OwnerPricingPage & các component con." dòng thứ 21 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- fetchProducts: "[UC-14] Tải danh sách sản phẩm từ máy chủ để hiển thị bảng cấu hình giá: - Gọi trang 1 (tối đa 200 bản ghi), nếu tổng số trang > 1 thì gọi song song các trang còn lại bằng Promise.all để gộp đủ toàn bộ sản phẩm về client phục vụ tìm kiếm/lọc/KPI tức thì. - Bước tiếp theo: Chuẩn hóa dữ liệu sang mảng items và tự chạy 1 lần khi mount thông qua useEffect." dòng thứ 57 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- setSearch: "Cập nhật từ khóa tìm kiếm bảng giá và đặt lại phân trang về trang đầu tiên" dòng thứ 144 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- setSelectedCategory: "Cập nhật danh mục sản phẩm được chọn trên bộ lọc giá và đưa về trang một" dòng thứ 152 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- setPricingFilter: "Cập nhật bộ lọc trạng thái thiết lập giá và đặt lại chỉ số trang về một" dòng thứ 160 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- setTagFilter: "Cập nhật bộ lọc loại hình thuê hoặc bán của sản phẩm và đưa về trang đầu" dòng thứ 168 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- setPageSize: "Thay đổi số lượng dòng hiển thị mỗi trang bảng giá và đặt lại về trang một" dòng thứ 176 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- resetFilters: "Khôi phục toàn bộ bộ lọc tìm kiếm, danh mục, giá và thẻ bảng giá về mặc định" dòng thứ 184 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleOpenEdit: "[UC-14] Mở hộp thoại chỉnh sửa giá cho một sản phẩm: - Suy ngược tỷ lệ % thuê và % tiền cọc từ giá hiện tại so với salePrice (mặc định 10% thuê và 50% cọc nếu chưa có); giới hạn % cọc khởi tạo tối đa 100% giá trị trang phục. - Giữ nguyên mức rentalPricePerDay/deposit đang lưu nếu > 0, ngược lại tự tính theo công thức tỷ lệ %." dòng thứ 281 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- closeEditModal: "[UC-14] Đóng hộp thoại chỉnh sửa giá và xóa thông báo lỗi/thành công (chặn đóng khi đang gửi API)." dòng thứ 340 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleSalePriceChange: "[UC-14] Xử lý khi Owner thay đổi Giá trị trang phục / Giá bán trong modal: - Đảm bảo giá trị không âm và tự động tính lại đồng thời cả Giá thuê/ngày và Tiền cọc theo % đang chọn." dòng thứ 352 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleRentalPercentChange: "[UC-14] Xử lý khi Shop Owner nhập % giá thuê mỗi ngày hoặc chọn mốc gợi ý nhanh (kẹp trong 0..100%) và tính lại rentalPricePerDay theo Giá trị trang phục hiện tại." dòng thứ 380 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleDepositPercentChange: "[UC-14] Xử lý khi Shop Owner nhập % tiền cọc bảo đảm hoặc chọn mốc gợi ý nhanh (tối đa 100%) và tính lại deposit theo Giá trị trang phục hiện tại." dòng thứ 396 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleManualRentalPriceChange: "[UC-14] Nhập tay trực tiếp Giá thuê mỗi ngày (VND) khi sản phẩm thuần thuê có salePrice = 0." dòng thứ 411 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleManualDepositChange: "[UC-14] Nhập tay trực tiếp Tiền cọc (VND) khi sản phẩm thuần thuê có salePrice = 0." dòng thứ 423 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- handleSavePrice: "[UC-14] Kiểm tra hợp lệ và gửi yêu cầu lưu Giá bán / Giá thuê/ngày / Tiền cọc lên máy chủ. - Kiểm tra không âm, trần cọc <= 100% giá bán (nếu sale > 0), và đủ giá theo tag. - Gọi API: PATCH /api/products/:id/pricing (productService.updatePricing). - Bước tiếp theo: Cập nhật đồng bộ phần tử tương ứng trong danh sách items, hiện thông báo thành công và tự động đóng modal sau 700ms." dòng thứ 443 frontend/src/pages/owner/pricing/hooks/usePricingData.js
+- calculateAmountByPercent: "[UC-14] Tính số tiền (giá thuê/ngày hoặc tiền cọc) theo tỷ lệ % trên Giá mặt hàng / Giá bán: Công thức: Math.round((Giá mặt hàng * %) / 100); trả về 0 nếu giá hoặc % <= 0. - Được gọi từ: usePricingData (handleOpenEdit, handleSalePriceChange, handleRentalPercentChange, handleDepositPercentChange)." dòng thứ 10 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- clampPercent: "[UC-14] Giới hạn tỷ lệ % nhập vào trong khoảng [0, max] (mặc định max = 100%). Trả về '' nếu rỗng hoặc không phải số hợp lệ." dòng thứ 25 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- validatePricingSubmission: "[UC-14] Kiểm tra hợp lệ dữ liệu form bảng giá trước khi gọi PATCH /api/products/:id/pricing. Khớp quy tắc Backend: số không âm, tiền cọc <= 100% giá bán khi salePrice > 0, và đủ giá theo tag." dòng thứ 38 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- fmtCurrency: "[UC-14] Định dạng số tiền sang chuẩn tiền tệ VND (ví dụ: '1.500.000 VND'; trả '0 VND' nếu rỗng/không hợp lệ)." dòng thứ 80 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- formatDate: "[UC-14] Định dạng ngày cập nhật bảng giá theo chuẩn Việt Nam (DD/MM/YYYY; trả 'Mặc định' nếu không có ngày)." dòng thứ 89 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- requiredPriceText: "TASK-008: giá bắt buộc theo hình thức sản phẩm (khớp backend productPricing.missingRequiredPrices)." dòng thứ 109 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- isRentalConfigured: "[UC-14] Kiểm tra sản phẩm đã có cả giá thuê mỗi ngày và tiền cọc (> 0) hay chưa." dòng thứ 120 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- truncateText: "[UC-14] Cắt gọn chuỗi tên/mã trang phục dài kèm dấu '...' để hiển thị vừa khung cột trong PricingTable." dòng thứ 133 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- getProductTagMeta: "[UC-14] Ánh xạ trường tag ('rental' | 'sale' | 'both') sang nhãn hiển thị và lớp CSS màu sắc tương ứng trong bảng/modal." dòng thứ 143 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- matchesProductTagFilter: "[UC-14] Kiểm tra sản phẩm có khớp bộ lọc loại hình ('ALL' | 'rental' | 'sale' | 'both' | 'unknown'). Phân tách rõ nhóm 'unknown' để tổng số đếm từng loại hình cộng lại khớp tổng số trang phục." dòng thứ 161 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- computePricingKpis: "[UC-14] Tính bộ chỉ số KPI trên OwnerPricingPage: Tổng số trang phục, số mẫu có giá thuê/cọc và mức trung bình (chỉ chia trên các mẫu có giá > 0)." dòng thứ 173 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- isRentable: "Kiểm tra sản phẩm có cho phép thuê hay không bằng cách loại trừ thẻ chỉ bán" dòng thứ 178 frontend/src/pages/owner/pricing/utils/pricingHelpers.js
+- formatTime: "Định dạng mốc thời gian sang chuỗi giờ ngày tiếng Việt hoặc ký tự gạch ngang khi trống" dòng thứ 45 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- ShipperShipmentsPage: "Trang cổng vận chuyển cho shipper tìm kiếm, lọc vận đơn và cập nhật trạng thái giao nhận" dòng thứ 62 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- resetPanel: "Đóng khung nhập minh chứng hoặc lý do giao thất bại và xóa dữ liệu đã nhập" dòng thứ 92 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- fetchShipments: "Tải danh sách vận đơn của shipper theo bộ lọc và thứ tự yêu cầu mới nhất" dòng thứ 101 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleFilterChange: "Cập nhật giá trị bộ lọc vận đơn, đưa về trang một và đóng bảng thao tác đang mở" dòng thứ 135 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleLogout: "Đăng xuất phiên làm việc của shipper và chuyển hướng về trang đăng nhập" dòng thứ 144 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleCopy: "Sao chép mã vận đơn vào khay nhớ tạm và hiển thị phản hồi đã sao chép tạm thời" dòng thứ 154 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- executeTransition: "Gửi yêu cầu chuyển trạng thái vận đơn GHN hoặc đơn trả hàng cũ rồi tải lại danh sách" dòng thứ 164 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleActionClick: "Xử lý nhấn nút chuyển trạng thái, mở khung nhập ảnh minh chứng hoặc lý do thất bại nếu cần" dòng thứ 200 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleSubmitProof: "Tải ảnh minh chứng giao hàng lên máy chủ rồi thực hiện chuyển trạng thái vận đơn" dòng thứ 222 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- handleSubmitFail: "Kiểm tra lý do giao hàng không thành công và gửi chuyển trạng thái thất bại cho vận đơn" dòng thứ 251 frontend/src/pages/shipper/ShipperShipmentsPage.js
+- computeDisabledReason: "Xác định thông báo lý do vô hiệu hóa nút thao tác chuyển trạng thái của vận đơn" dòng thứ 55 frontend/src/pages/shipper/shipperTransitionUtils.js
+- getNextShipperActions: "Rải toàn bộ nút chuyển trạng thái thành 1 hàng duy nhất; chỉ sáng active bước kế tiếp hợp lệ (không cho nhảy cóc)." dòng thứ 78 frontend/src/pages/shipper/shipperTransitionUtils.js
+- SalesInventoryFields: "Component hiển thị và cho phép gán hoặc đổi mã hiện vật thực tế của đơn hàng bán" dòng thứ 8 frontend/src/pages/shipping/SalesInventoryFields.js
+- getSelected: "Lấy danh sách mã hiện vật đang được chọn cho một dòng chi tiết đơn bán" dòng thứ 28 frontend/src/pages/shipping/SalesInventoryFields.js
+- setDetailCodes: "Chuẩn hóa và lưu danh sách mã hiện vật duy nhất theo từng dòng chi tiết đơn bán" dòng thứ 33 frontend/src/pages/shipping/SalesInventoryFields.js
+- toggleCode: "Thêm hoặc bỏ chọn một mã hiện vật khỏi danh sách đã chọn của dòng chi tiết đơn bán" dòng thứ 41 frontend/src/pages/shipping/SalesInventoryFields.js
+- getPoolForDetail: "Tổng hợp danh sách mã hiện vật đang gán và khả dụng không trùng lặp cho dòng đơn bán" dòng thứ 53 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleStartEdit: "Nạp các mã hiện vật đã gán hiện tại vào bộ chọn và bật chế độ chỉnh sửa" dòng thứ 72 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleCancelEdit: "Thoát chế độ chỉnh sửa mã hiện vật đơn bán và xóa từ khóa lọc đang nhập" dòng thứ 87 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleQuickSelect: "Tự động chọn thêm hoặc cắt bớt mã hiện vật cho khớp đúng số lượng của dòng đơn bán" dòng thứ 95 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleSelectAllAvailable: "Chọn toàn bộ mã hiện vật khả dụng trong kho cho dòng chi tiết đơn bán" dòng thứ 114 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleClearDetail: "Xóa toàn bộ mã hiện vật đang chọn của một dòng chi tiết đơn bán" dòng thứ 122 frontend/src/pages/shipping/SalesInventoryFields.js
+- handleSubmit: "Gửi danh sách mã hiện vật đã gán cho đơn bán lên API và tắt chế độ chỉnh sửa" dòng thứ 138 frontend/src/pages/shipping/SalesInventoryFields.js
+- ShipmentCreateModal: "[UC-53] Hộp thoại Tạo Vận Đơn Chiều Giao Đi qua GHN (dành cho Branch Manager ở chi tiết đơn bán/đơn thuê). - Gọi API: + GET /api/shipping/master-data/provinces-new & wards-new/:id (qua useAdministrativeDivisions) + POST /api/shipping/calculate-fee (tính trước cước phí & ngày giao dự kiến) + POST /api/shipping/create-outbound (tạo đơn GHN, sinh trackingCode và cập nhật trạng thái giao hàng) - Bước tiếp theo: Khi tạo đơn thành công gọi onSuccess(res.data) rồi đóng modal; nếu GHN quá tải/timeout thì kích hoạt khóa 5 giây." dòng thứ 40 frontend/src/pages/shipping/ShipmentCreateModal.js
+- unlockAddressOnConflict: "Tự động mở khóa và focus vào ô Số nhà/Tên đường khi GHN báo xung đột địa chỉ nhận hàng." dòng thứ 122 frontend/src/pages/shipping/ShipmentCreateModal.js
+- clearFeeResult: "Xóa kết quả cước tạm và vô hiệu hóa request tính phí đang chờ trước đó." dòng thứ 139 frontend/src/pages/shipping/ShipmentCreateModal.js
+- clearError: "Xóa thông báo lỗi biểu mẫu khi người dùng sửa lại trường nhập." dòng thứ 146 frontend/src/pages/shipping/ShipmentCreateModal.js
+- onWardSelect: "Xóa kết quả cước tạm và cập nhật mã Phường/Xã vừa chọn." dòng thứ 263 frontend/src/pages/shipping/ShipmentCreateModal.js
+- validateMeasureFields: "Kiểm tra khối lượng và kích thước 3 chiều kiện hàng nằm trong ngưỡng hợp lệ của GHN (gram <= 50.000, cm <= 200)." dòng thứ 270 frontend/src/pages/shipping/ShipmentCreateModal.js
+- getSelectedLocationMeta: "Trích xuất tên Tỉnh, tên Phường và cờ địa chỉ 2 cấp GHN v3 (>= 1.000.000) từ lựa chọn hiện tại." dòng thứ 278 frontend/src/pages/shipping/ShipmentCreateModal.js
+- handleCalculateFee: "[UC-53] Tính trước cước phí và thời gian giao dự kiến cho kiện hàng. - Gọi API: POST /api/shipping/calculate-fee (calculateShippingFeeApi). - Cơ chế phức tạp: Dùng feeReqSeqRef kiểm tra phản hồi mới nhất để tránh ghi đè nếu bấm tính phí nhiều lần. - Bước tiếp theo: Lưu { total_fee, expected_delivery_time } vào feeResult để hiển thị trên form." dòng thứ 301 frontend/src/pages/shipping/ShipmentCreateModal.js
+- handleSubmit: "[UC-53] Kiểm tra hợp lệ địa chỉ/SĐT/kích thước và gửi yêu cầu tạo vận đơn chiều giao đi sang GHN. - Gọi API: POST /api/shipping/create-outbound (createOutboundShipmentApi). - Bước tiếp theo: Nếu thành công gọi onSuccess(res.data) cập nhật UI đơn hàng và đóng modal; nếu GHN quá tải/timeout thì kích hoạt khóa chống gửi dồn 5 giây qua setCooldown(5)." dòng thứ 366 frontend/src/pages/shipping/ShipmentCreateModal.js
+- ShipmentReturnModal: "[UC-53] Modal tạo yêu cầu/vận đơn thu hồi hàng trả về cửa hàng qua GHN (dùng cho cả đơn thuê và đơn mua). API gọi tới: getGHNProvincesApi, getGHNWardsApi/getGHNWardsByProvinceApi (thông qua useAdministrativeDivisions) và createReturnShipmentApi (`POST /api/shipping/create-return`). Bước tiếp theo: chọn sản phẩm & số lượng hoàn -> xác thực địa chỉ/SĐT lấy hàng -> gửi createReturnShipmentApi -> gọi onSuccess và đóng modal." dòng thứ 70 frontend/src/pages/shipping/ShipmentReturnModal.js
+- itemIdOf: "Trích xuất định danh chuỗi của một dòng sản phẩm hoàn trả từ các trường id có sẵn" dòng thứ 85 frontend/src/pages/shipping/ShipmentReturnModal.js
+- getItemMaxQty: "[UC-53] Xác định số lượng tối đa cho phép chọn hoàn trả ở từng dòng sản phẩm (đơn mua dùng quantity, đơn thuê ưu tiên remainingQuantity)." dòng thứ 92 frontend/src/pages/shipping/ShipmentReturnModal.js
+- clearError: "Xóa thông báo lỗi đang hiển thị trong modal tạo vận đơn hoàn trả" dòng thứ 172 frontend/src/pages/shipping/ShipmentReturnModal.js
+- focusAddressOnConflict: "Tự động focus vào ô Số nhà/Tên đường khi GHN hoặc backend báo xung đột địa chỉ." dòng thứ 177 frontend/src/pages/shipping/ShipmentReturnModal.js
+- handleSubmit: "[UC-53] Xử lý gửi biểu mẫu tạo yêu cầu/vận đơn thu hồi hàng qua GHN (hỗ trợ đơn thuê và đơn mua). API gọi tới: createReturnShipmentApi -> POST /api/shipping/create-return. Bước tiếp theo: kiểm tra tỉnh/xã, chuẩn hóa SĐT (+84/84), lọc sản phẩm được chọn -> dựng payload (kèm cờ isNewFromAddress cho GHN v3) -> gọi API, nếu thành công gọi onSuccess(res.data) và đóng modal, nếu 429 qua formatShippingError thì bật cooldown 5 giây." dòng thứ 388 frontend/src/pages/shipping/ShipmentReturnModal.js
+- selectedQtyOf: "[UC-53] Tính số lượng sản phẩm đang được chọn hoàn trả của một dòng đơn hàng (giới hạn trong khoảng 1..maxQty nếu đã tick chọn, ngược lại trả 0)." dòng thứ 595 frontend/src/pages/shipping/ShipmentReturnModal.js
+- estimateRentalItemDeposit: "[UC-53] Ước tính tiền cọc hoàn lại cho từng dòng trang phục thuê theo số lượng khách chọn trả (ưu tiên đơn giá cọc từng sản phẩm, fallback phân bổ tỷ lệ theo giá trị đơn)." dòng thứ 675 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalReturnWorkflow: "Component bọc luồng xử lý hoàn trả đơn thuê hoặc đơn bán theo key đơn hàng" dòng thứ 1405 frontend/src/pages/shipping/ShipmentReturnModal.js
+- useRentalEvidence: "Hook tải dữ liệu bằng chứng trả hàng định kỳ và hỗ trợ tải video hoặc xử lý tác vụ" dòng thứ 1428 frontend/src/pages/shipping/ShipmentReturnModal.js
+- load: "Tải thông tin trả hàng mới nhất và giữ nguyên URL video đang phát tránh giật hình" dòng thứ 1446 frontend/src/pages/shipping/ShipmentReturnModal.js
+- keepVideo: "Giữ URL đang phát để polling không làm video chạy lại." dòng thứ 1457 frontend/src/pages/shipping/ShipmentReturnModal.js
+- run: "Thực thi bất đồng bộ một thao tác trả hàng kèm khóa chống trùng và tải lại dữ liệu" dòng thứ 1510 frontend/src/pages/shipping/ShipmentReturnModal.js
+- upload: "Kiểm tra định dạng MP4 hoặc WebM cùng dung lượng tối đa 50 MB trước khi tải video lên" dòng thứ 1546 frontend/src/pages/shipping/ShipmentReturnModal.js
+- EvidenceVideos: "Component hiển thị trình phát và nút tải lên các video bằng chứng giao nhận hoặc trả hàng" dòng thứ 1576 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalDeliveryVideos: "Component bọc phần quản lý video đóng gói và nhận hàng cho một đơn hàng cụ thể" dòng thứ 1688 frontend/src/pages/shipping/ShipmentReturnModal.js
+- rentalInspectionSlots: "Tạo danh sách các vị trí hiện vật nghiệm thu đơn thuê theo trạng thái hỏng, mất hoặc nguyên vẹn" dòng thứ 1721 frontend/src/pages/shipping/ShipmentReturnModal.js
+- rentalDamageLimit: "Xác định giới hạn mức bồi thường tối đa là 100 phần trăm hoặc tiền cọc từng hiện vật" dòng thứ 1795 frontend/src/pages/shipping/ShipmentReturnModal.js
+- boundBatchInputValue: "Giới hạn giá trị nhập bồi thường nằm trong khoảng hợp lệ và làm tròn số nguyên cho tiền VND" dòng thứ 1808 frontend/src/pages/shipping/ShipmentReturnModal.js
+- inspectionAmount: "Tính số tiền bồi thường cụ thể cho một vị trí hiện vật thuê theo phần trăm hoặc cố định" dòng thứ 1829 frontend/src/pages/shipping/ShipmentReturnModal.js
+- InspectionCategoryBox: "Component khung chọn mã hiện vật theo nhóm lỗi cùng ghi chú và mức khấu trừ tương ứng" dòng thứ 1873 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalBatchInspectionFields: "Component giao diện nghiệm thu hàng loạt các hiện vật đơn thuê theo hai nhóm hỏng và mất" dòng thứ 2123 frontend/src/pages/shipping/ShipmentReturnModal.js
+- money: "Định dạng số tiền sang chuỗi hiển thị kiểu Việt Nam kèm ký hiệu đồng trong khối nghiệm thu thuê" dòng thứ 2133 frontend/src/pages/shipping/ShipmentReturnModal.js
+- calcFixedLimit: "Tính mức bồi thường cố định tối đa dựa trên tiền cọc nhỏ nhất trong nhóm hiện vật đã chọn" dòng thứ 2197 frontend/src/pages/shipping/ShipmentReturnModal.js
+- toggleIn: "Bật hoặc tắt lựa chọn một mã hiện vật vào nhóm hỏng hoặc mất mà không cho phép trùng nhóm" dòng thứ 2237 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalInventoryFields: "Component hiển thị, gán và bàn giao mã hiện vật thực tế cho các dòng trang phục đơn thuê" dòng thứ 2363 frontend/src/pages/shipping/ShipmentReturnModal.js
+- itemsFor: "Lọc danh sách hiện vật vật lý thuộc về một dòng chi tiết đơn thuê cụ thể" dòng thứ 2389 frontend/src/pages/shipping/ShipmentReturnModal.js
+- getLockedCodes: "Lấy danh sách mã hiện vật đã gán cố định của dòng đơn thuê để khóa thao tác bỏ chọn" dòng thứ 2413 frontend/src/pages/shipping/ShipmentReturnModal.js
+- getSelected: "Hợp nhất các mã hiện vật đã khóa và mã mới chọn không trùng lặp cho dòng đơn thuê" dòng thứ 2421 frontend/src/pages/shipping/ShipmentReturnModal.js
+- setDetailCodes: "Cập nhật danh sách mã hiện vật mới chọn sau khi loại bỏ các mã đã khóa sẵn của dòng đơn thuê" dòng thứ 2430 frontend/src/pages/shipping/ShipmentReturnModal.js
+- toggleCode: "Thêm hoặc bỏ một mã hiện vật chưa khóa khỏi danh sách đang chọn của dòng đơn thuê" dòng thứ 2445 frontend/src/pages/shipping/ShipmentReturnModal.js
+- getPoolForDetail: "Gộp các mã hiện vật đang gán và mã khả dụng không trùng lặp cho một dòng đơn thuê" dòng thứ 2458 frontend/src/pages/shipping/ShipmentReturnModal.js
+- handleQuickSelect: "Tự động chọn đủ hoặc cắt gọn số lượng mã hiện vật cho khớp với số lượng dòng đơn thuê" dòng thứ 2476 frontend/src/pages/shipping/ShipmentReturnModal.js
+- handleSelectAllAvailable: "Chọn toàn bộ mã hiện vật khả dụng trong danh sách cho dòng chi tiết đơn thuê" dòng thứ 2500 frontend/src/pages/shipping/ShipmentReturnModal.js
+- handleClearDetail: "Bỏ chọn toàn bộ các mã hiện vật chưa bị khóa của một dòng chi tiết đơn thuê" dòng thứ 2508 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalDeliveryVideosBody: "Component tải và hiển thị phần gán hiện vật cùng video đóng gói nhận hàng của đơn hàng" dòng thứ 2779 frontend/src/pages/shipping/ShipmentReturnModal.js
+- saleInspectionSlots: "Tạo danh sách vị trí hiện vật nghiệm thu đơn bán theo trạng thái cần xử lý hoặc nguyên vẹn" dòng thứ 2867 frontend/src/pages/shipping/ShipmentReturnModal.js
+- salePreviewFee: "Tính trước tiền khấu trừ hư hỏng cho từng hiện vật trả hàng mua dựa trên tiền hàng" dòng thứ 2919 frontend/src/pages/shipping/ShipmentReturnModal.js
+- SalesInspectionFields: "Component giao diện nghiệm thu hàng loạt sản phẩm hư hỏng cho yêu cầu trả hàng đơn bán" dòng thứ 2961 frontend/src/pages/shipping/ShipmentReturnModal.js
+- money: "Định dạng số tiền sang chuỗi Việt Nam đồng trong khung nghiệm thu trả hàng đơn bán" dòng thứ 2971 frontend/src/pages/shipping/ShipmentReturnModal.js
+- calcFixedLimit: "Tính mức khấu trừ cố định tối đa theo tiền hàng nhỏ nhất của các sản phẩm hỏng đã chọn" dòng thứ 3013 frontend/src/pages/shipping/ShipmentReturnModal.js
+- RentalReturnWorkflowBody: "Modal xử lý trọn vẹn quy trình trả hàng thuê hoặc bán gồm video, nghiệm thu và hoàn tiền" dòng thứ 3085 frontend/src/pages/shipping/ShipmentReturnModal.js
+- handleDraftChange: "Cập nhật bản nháp kết quả nghiệm thu và bỏ tích xác nhận để người dùng kiểm tra lại" dòng thứ 3296 frontend/src/pages/shipping/ShipmentReturnModal.js
+- date: "Định dạng thời gian sang chuỗi ngày giờ tiếng Việt hoặc trả về dấu gạch ngang nếu trống" dòng thứ 3328 frontend/src/pages/shipping/ShipmentReturnModal.js
+- SalesReturnWorkflow: "Component bọc luồng xử lý hoàn trả và nghiệm thu riêng cho đơn hàng bán" dòng thứ 3885 frontend/src/pages/shipping/ShipmentReturnModal.js
+- SalesDeliveryVideos: "Component bọc phần quản lý video đóng gói và nhận hàng riêng cho đơn hàng bán" dòng thứ 3897 frontend/src/pages/shipping/ShipmentReturnModal.js
+- ShipmentTrackingTimeline: "Component hiển thị dòng thời gian theo dõi vận đơn GHN cùng các thao tác in phiếu, hủy và thử lại" dòng thứ 33 frontend/src/pages/shipping/ShipmentTrackingTimeline.js
+- handleCopyCode: "Sao chép mã vận đơn GHN vào khay nhớ tạm và bật thông báo đã sao chép trong 2 giây" dòng thứ 92 frontend/src/pages/shipping/ShipmentTrackingTimeline.js
+- handleCancelClick: "Đóng mở biểu mẫu nhập lý do hủy vận đơn và xóa thông báo lỗi thao tác trước đó" dòng thứ 105 frontend/src/pages/shipping/ShipmentTrackingTimeline.js
+- handleConfirmCancel: "Kiểm tra độ dài lý do từ 3 đến 500 ký tự và gọi callback hủy vận đơn" dòng thứ 113 frontend/src/pages/shipping/ShipmentTrackingTimeline.js
+- handlePrintA5: "[UC-53] Lấy token in phiếu gửi hàng A5 từ GHN và mở trang in ở tab mới. API gọi tới: getPrintTokenApi -> GET /api/shipping/print-token/:trackingCode. Bước tiếp theo: mở tab trống trước để tránh trình duyệt chặn popup; gán printUrl khi API trả về hoặc hiện nút fallback 'Mở phiếu A5' nếu bị chặn." dòng thứ 143 frontend/src/pages/shipping/ShipmentTrackingTimeline.js
+- useAdministrativeDivisions: "[UC-53] Hook quản lý danh mục địa giới hành chính GHN v3 (mô hình 2 cấp Tỉnh/Thành -> Phường/Xã) dùng trong modal tạo/trả vận đơn. - Gọi API: GET /api/shipping/master-data/provinces-new (1 lần khi enabled = true) và GET /api/shipping/master-data/wards-new/:provinceId. - Bước tiếp theo: Khi có wardHint/wardCodeHint/fullAddr thì gọi autoMatchWard() chọn sẵn Phường/Xã và trả về state + handler cho modal." dòng thứ 13 frontend/src/pages/shipping/hooks/useAdministrativeDivisions.js
+- handleProvinceChange: "2. Chọn Tỉnh/Thành -> Tải trực tiếp danh sách Phường/Xã GHN V3 theo provinceId (chặn race condition)" dòng thứ 50 frontend/src/pages/shipping/hooks/useAdministrativeDivisions.js
+- handleWardChange: "3. Chọn Phường/Xã" dòng thứ 124 frontend/src/pages/shipping/hooks/useAdministrativeDivisions.js
+- resetDivisions: "4. Reset trạng thái và vô hiệu hóa các request phường đang chờ" dòng thứ 133 frontend/src/pages/shipping/hooks/useAdministrativeDivisions.js
+- reloadDivisions: "Tải lại danh sách tỉnh thành hoặc danh sách phường xã theo lần chọn gần nhất khi lỗi mạng" dòng thứ 147 frontend/src/pages/shipping/hooks/useAdministrativeDivisions.js
+- formatCurrency: "[UC-53] Định dạng số tiền sang chuỗi tiền tệ tiếng Việt kèm hậu tố VND." dòng thứ 12 frontend/src/pages/shipping/shippingUtils.js
+- formatDate: "[UC-53 / UC-72] Định dạng ngày giờ theo chuẩn tiếng Việt (DD/MM/YYYY HH:mm; trả '—' nếu không hợp lệ)." dòng thứ 21 frontend/src/pages/shipping/shippingUtils.js
+- sanitizeTimelineText: "[UC-53 / UC-72] Làm sạch mô tả sự kiện vận chuyển: ẩn các thẻ nội bộ/Sandbox/Simulate và mã ShopID kỹ thuật trước khi hiển thị ra UI." dòng thứ 35 frontend/src/pages/shipping/shippingUtils.js
+- cleanText: "[UC-53] Chuẩn hóa chuỗi tiếng Việt (bỏ dấu, tách cụm hành chính) phục vụ so khớp địa chỉ với danh mục GHN. Bước tiếp theo: kết quả dùng trong autoMatchProvince, autoMatchWard và lọc danh mục." dòng thứ 58 frontend/src/pages/shipping/shippingUtils.js
+- filterHanoiProvinces: "[UC-53] Chuẩn hóa danh mục Tỉnh/Thành GHN và lọc theo phạm vi Hà Nội (mặc định giữ toàn bộ nếu không khớp tên). Bước tiếp theo: kết quả dùng cho dropdown chọn Tỉnh/Thành trên modal tạo/trả vận đơn GHN." dòng thứ 71 frontend/src/pages/shipping/shippingUtils.js
+- autoMatchProvince: "[UC-53] Tự động khớp Tỉnh/Thành phố từ dữ liệu địa chỉ khách hàng với danh mục GHN (hỗ trợ cả GHN v3 và v2). Bước tiếp theo: dùng ID Tỉnh/Thành tìm được để tải danh sách Phường/Xã hoặc Quận/Huyện tương ứng." dòng thứ 93 frontend/src/pages/shipping/shippingUtils.js
+- autoMatchWard: "[UC-53] Tự động khớp Phường / Xã với danh mục GHN theo 6 tầng ưu tiên (WardCode/_id -> mã GSO thuần số -> tên khớp chính xác -> tên mở rộng GHN -> chuỗi con > 2 ký tự -> tách đoạn Phường/Xã từ fullAddr)." dòng thứ 156 frontend/src/pages/shipping/shippingUtils.js
+- extractOrderAddressInfo: "[UC-53] Trích xuất và bóc tách dữ liệu địa chỉ khách hàng từ đơn hàng (thông tin người nhận, tỉnh/quận/phường, cờ GHN v3). Bước tiếp theo: kết quả được truyền vào autoMatchProvince / autoMatchWard để tự điền form tạo hoặc thu hồi vận đơn." dòng thứ 244 frontend/src/pages/shipping/shippingUtils.js
+- normalizeShipmentDisplayItems: "[UC-53] Chuẩn hóa danh sách sản phẩm hiển thị trên thẻ vận đơn bằng cách gộp dữ liệu snapshot của vận đơn với chi tiết đơn hàng gốc. Bước tiếp theo: kết quả được render ở phần danh sách hàng hóa trong timeline vận đơn." dòng thứ 324 frontend/src/pages/shipping/shippingUtils.js
+- validateVnShippingPhone: "[UC-53] Kiểm tra và chuẩn hóa số điện thoại Việt Nam dùng chung cho chiều đi và thu hồi (di động 10 số & cố định 02x 10-11 số, hỗ trợ +84/84)." dòng thứ 349 frontend/src/pages/shipping/shippingUtils.js
+- validateShippingPackageMeasures: "[UC-53] Kiểm tra khối lượng (1..50.000g) và kích thước 3 chiều (1..200cm) kiện hàng GHN." dòng thứ 377 frontend/src/pages/shipping/shippingUtils.js
+- formatShippingError: "[UC-53] Chuẩn hóa lỗi từ Backend/GHN API thành thông báo tiếng Việt thân thiện cho nhân viên hoặc khách hàng, đồng thời bật cờ needCooldown (khi 429) để UI khóa nút gửi dồn. Bước tiếp theo: trả về { msg, needCooldown, status, code } cho modal tạo/trả vận đơn hiển thị cảnh báo." dòng thứ 399 frontend/src/pages/shipping/shippingUtils.js
+- formatChange: "Số thay đổi có dấu: '+3', '-2', '0'." dòng thứ 11 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- statusLabel: "Trạng thái món ghi theo dòng điều chỉnh (TASK-016: bỏ tình trạng; phiếu cũ chỉ còn để xem)." dòng thứ 18 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- actionOf: "Loại dòng; dòng cũ không có `action`: −1 = mất, +1 = món mới." dòng thứ 21 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- placeOf: "Vị trí: dòng chuyển kệ / cần xử lý đổi kệ hiện 'kệ cũ → kệ mới'." dòng thứ 24 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- AdjustmentLinesTable: "Component hiển thị bảng các dòng mặt hàng, vị trí, biến động số lượng và trạng thái điều chỉnh" dòng thứ 33 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- AdjustmentDetailModal: "Chi tiết phiếu điều chỉnh và các nút duyệt / từ chối / áp dụng." dòng thứ 73 frontend/src/pages/warehouse/adjustments/AdjustmentDetailModal.js
+- WarehouseAdjustmentPage: "Màn phiếu điều chỉnh tồn (chủ kho): duyệt phiếu sinh ra từ kiểm kê rồi áp dụng vào tồn." dòng thứ 18 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- fetchPage: "Gọi service tải danh sách phiếu điều chỉnh tồn kho theo tham số phân trang và bộ lọc" dòng thứ 22 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- open: "Tải chi tiết một phiếu điều chỉnh tồn kho theo mã để mở modal xem và xử lý" dòng thứ 33 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- reloadAfterConflict: "Tải lại danh sách và chi tiết phiếu điều chỉnh khi phát sinh xung đột trạng thái 409" dòng thứ 45 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- runAction: "Chạy một thao tác trên phiếu đang mở; thành công hoặc 409 thì tải lại danh sách và phiếu." dòng thứ 51 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- runAndShowError: "Thực thi thao tác trên phiếu điều chỉnh và bắt lỗi để hiển thị thông báo lên giao diện" dòng thứ 72 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- approve: "Gửi yêu cầu phê duyệt phiếu điều chỉnh tồn kho đang mở trong modal" dòng thứ 79 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- confirmReject: "Gửi yêu cầu từ chối phiếu điều chỉnh kèm lý do và đóng hộp thoại xác nhận" dòng thứ 87 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- confirmApply: "Gửi yêu cầu áp dụng phiếu điều chỉnh vào tồn kho thực tế và đóng hộp thoại xác nhận" dòng thứ 95 frontend/src/pages/warehouse/adjustments/WarehouseAdjustmentPage.js
+- ReturnLine: "Một biến thể của phiếu: danh sách món tại chi nhánh để tick; số lượng = số món đã tick." dòng thứ 15 frontend/src/pages/warehouse/branchReturns/BranchReturnCreateForm.js
+- BranchReturnCreateForm: "Modal chi nhánh tạo yêu cầu trả hàng về kho tổng (TASK-019): chọn biến thể rồi tick đích danh món, gồm cả món 'Cần xử lý'. Món được giữ ngay khi gửi yêu cầu. Chi nhánh gửi lấy theo chi nhánh đang chọn trên thanh điều hướng." dòng thứ 50 frontend/src/pages/warehouse/branchReturns/BranchReturnCreateForm.js
+- updateLine: "Cập nhật dữ liệu một dòng biến thể trong danh sách tạo phiếu trả hàng chi nhánh" dòng thứ 55 frontend/src/pages/warehouse/branchReturns/BranchReturnCreateForm.js
+- loadItems: "Tải danh sách hiện vật đủ điều kiện trả của biến thể tại chi nhánh và giữ các món đã chọn" dòng thứ 62 frontend/src/pages/warehouse/branchReturns/BranchReturnCreateForm.js
+- addVariant: "Thêm một dòng biến thể mới chưa trùng vào phiếu trả hàng chi nhánh và tải hiện vật của nó" dòng thứ 79 frontend/src/pages/warehouse/branchReturns/BranchReturnCreateForm.js
+- StaffAssign: "Component hiển thị danh sách chọn nhân viên kho phụ trách nhận hàng trả từ chi nhánh" dòng thứ 14 frontend/src/pages/warehouse/branchReturns/BranchReturnDetailModal.js
+- LineName: "Tên biến thể và mã món; món chi nhánh đánh dấu cần xử lý tách thành nhóm riêng." dòng thứ 27 frontend/src/pages/warehouse/branchReturns/BranchReturnDetailModal.js
+- ReturnLinesTable: "Component hiển thị bảng chi tiết từng dòng sản phẩm trả hàng kèm ô kiểm nhận và xếp kệ" dòng thứ 41 frontend/src/pages/warehouse/branchReturns/BranchReturnDetailModal.js
+- DetailActions: "Component hiển thị các nút thao tác duyệt, gửi, hủy, nhận hàng và xếp kệ theo vai trò và trạng thái" dòng thứ 95 frontend/src/pages/warehouse/branchReturns/BranchReturnDetailModal.js
+- BranchReturnDetailModal: "Chi tiết phiếu trả hàng và thao tác theo vai trò: chủ kho duyệt hoặc từ chối cả phiếu / duyệt kết quả nhận; chi nhánh gửi hàng hoặc hủy; nhân viên kho nhận và xếp kệ." dòng thứ 135 frontend/src/pages/warehouse/branchReturns/BranchReturnDetailModal.js
+- ItemReceiptSummary: "Nhân viên kho nhận hàng theo món: mặc định Đạt (món chi nhánh báo thì sẵn 'Cần xử lý'), mở modal để đổi từng món." dòng thứ 10 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- ReceiptCell: "Ô 'Thực nhận / hỏng / thiếu': nhân viên nhập khi phiếu đang chuyển, các trường hợp khác chỉ hiển thị." dòng thứ 31 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- PutawayCell: "Ô 'Kệ nhập': nhân viên chia món tốt của dòng ra một hoặc nhiều kệ; món được chia lần lượt theo số lượng." dòng thứ 44 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- updateRow: "Cập nhật thông tin kệ hoặc số lượng cho một dòng phân bổ xếp kệ theo chỉ số" dòng thứ 54 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- removeRow: "Xóa một dòng phân bổ kệ nhập hàng khỏi danh sách phân bổ của dòng sản phẩm" dòng thứ 58 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- addRow: "Thêm một dòng phân bổ kệ nhập hàng mới với số lượng mặc định là 1" dòng thứ 62 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- shelfLabel: "Trả về nhãn tên kệ theo mã vị trí lưu trữ hoặc thông báo chưa chọn kệ" dòng thứ 67 frontend/src/pages/warehouse/branchReturns/ReturnLineCells.js
+- PageFrame: "Chi nhánh dùng layout + sidebar chi nhánh; kho tổng dùng layout kho." dòng thứ 34 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- ReturnListTable: "Component hiển thị bảng danh sách các phiếu trả hàng từ chi nhánh về kho tổng" dòng thứ 53 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- WarehouseBranchReturnsPage: "Màn trả hàng chi nhánh → kho tổng, dùng chung cho 3 vai trò: `branch` (quản lý chi nhánh tạo / gửi / hủy phiếu), `warehouse` (chủ kho duyệt), `staff` (nhân viên kho nhận hàng và xếp kệ)." dòng thứ 93 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- onBranchChanged: "Đóng form tạo và chi tiết phiếu đang mở rồi tải lại danh sách khi chi nhánh thay đổi" dòng thứ 110 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- create: "Kiểm tra dữ liệu các dòng trả hàng và gửi yêu cầu tạo phiếu trả hàng chi nhánh về kho tổng" dòng thứ 123 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- decideRequest: "Kiểm tra nhân viên được phân công và gửi quyết định duyệt hoặc từ chối phiếu trả hàng" dòng thứ 139 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- decideReceipt: "Gửi quyết định duyệt hoặc yêu cầu kiểm nhận lại kết quả nhận hàng trả từ chi nhánh" dòng thứ 154 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- approveRequest: "Kích hoạt thao tác duyệt phiếu yêu cầu trả hàng từ chi nhánh về kho tổng" dòng thứ 163 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- rejectRequest: "Mở hộp thoại xác nhận từ chối phiếu yêu cầu trả hàng của chi nhánh" dòng thứ 167 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- dispatch: "Gửi xác nhận chi nhánh đã xuất gửi hàng trả về kho tổng cho phiếu đang chọn" dòng thứ 171 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- cancel: "Mở hộp thoại xác nhận hủy phiếu trả hàng chi nhánh" dòng thứ 175 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- submitReceipt: "Gửi kết quả kiểm nhận số lượng hàng thực nhận, hư hỏng hoặc mất lên quản lý kho duyệt" dòng thứ 179 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- rejectReceipt: "Gửi quyết định từ chối kết quả kiểm nhận và yêu cầu kiểm nhận lại phiếu trả hàng" dòng thứ 186 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- approveReceipt: "Gửi quyết định phê duyệt kết quả kiểm nhận hàng trả về tại kho tổng" dòng thứ 190 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- submitPutaway: "Gửi yêu cầu xếp các món hàng trả đã duyệt vào các kệ tại kho tổng" dòng thứ 194 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- runConfirmed: "Thực thi thao tác đã xác nhận và đóng hộp thoại xác nhận hiện tại" dòng thứ 203 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- openCreate: "Xóa thông báo lỗi, bỏ chọn phiếu hiện tại và mở modal tạo phiếu trả hàng" dòng thứ 211 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- closeCreate: "Xóa thông báo lỗi và đóng modal tạo phiếu trả hàng về kho tổng" dòng thứ 219 frontend/src/pages/warehouse/branchReturns/WarehouseBranchReturnsPage.js
+- emptyReturnLine: "Dòng mới của phiếu trả (TASK-019): biến thể + món tại chi nhánh; `itemIds` là món đã tick." dòng thứ 10 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- toggleReturnItem: "Thêm hoặc bỏ mã món khỏi danh sách itemIds của một dòng phiếu trả hàng" dòng thứ 17 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- acceptedQuantity: "Số lượng hàng tốt cần xếp kệ của một dòng (thực nhận - hỏng)." dòng thứ 22 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- sumQuantity: "Tính tổng số lượng từ mảng các dòng phân bổ hoặc dòng hàng" dòng thứ 27 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- validateCreateLines: "Kiểm tra phiếu trả trước khi gửi; trả message lỗi hoặc ''." dòng thứ 30 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- buildCreatePayload: "Tạo payload gửi API tạo phiếu trả hàng gồm mã chi nhánh và danh sách món" dòng thứ 40 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- splitNeedsService: "Tách món của dòng: món sẵn sàng và món cần xử lý (theo lúc chi nhánh tạo phiếu)." dòng thứ 46 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- initialReceipt: "Kết quả nhận mặc định: giữ kết quả đã ghi; chưa có thì mọi món đã gửi là 'Đạt', riêng món cần xử lý được tick sẵn 'Cần xử lý' (nhân viên đổi lại được)." dòng thứ 56 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- initialAllocations: "Phân bổ kệ đã lưu, nếu chưa có thì một dòng trống chứa toàn bộ hàng tốt." dòng thứ 66 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- buildReceiptItems: "Kết quả nhận: số nhận / hỏng = số món đã đánh dấu." dòng thứ 79 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- acceptedItems: "Món tốt (đã nhận, không hỏng) của một dòng, theo thứ tự nhận." dòng thứ 93 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- splitAcceptedItems: "Chia lần lượt các món tốt vào từng kệ theo số lượng nhập." dòng thứ 102 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- buildPutawayItems: "Xếp kệ: mỗi kệ nhận các món tốt theo thứ tự (itemIds bắt buộc)." dòng thứ 114 frontend/src/pages/warehouse/branchReturns/branchReturnHelpers.js
+- useReturnList: "Chi nhánh: giữ hành vi cũ — tải toàn bộ phiếu trả rồi chỉ giữ phiếu của chi nhánh đang chọn. Kho tổng (chủ kho / nhân viên): danh sách phân trang phía server." dòng thứ 13 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- fetchPage: "Tải danh sách phiếu trả hàng phân trang cho kho tổng hoặc lọc theo chi nhánh đang chọn" dòng thứ 19 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- useReturnContext: "Nhân viên kho (cho chủ kho giao việc) hoặc kệ đang hoạt động (cho nhân viên xếp kệ)." dòng thứ 33 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- load: "Tải danh sách nhân viên kho cho quản lý hoặc các kệ đang hoạt động cho nhân viên" dòng thứ 40 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- useSelectedReturn: "Phiếu đang mở cùng các ô nhập theo bước (nhân viên nhận, kết quả nhận, phân bổ kệ)." dòng thứ 63 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- open: "Tải chi tiết phiếu trả hàng theo mã và khởi tạo dữ liệu form nhận, xếp kệ" dòng thứ 72 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- setReceiptFor: "Cập nhật dữ liệu kết quả kiểm nhận cho một dòng hàng theo lineId" dòng thứ 88 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- setAllocationsFor: "Cập nhật danh sách phân bổ kệ cho một dòng hàng trả theo lineId" dòng thứ 92 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- useBranchReturns: "Trạng thái và thao tác của màn trả hàng chi nhánh → kho tổng, dùng cho cả 3 vai trò. `act(callback, message)` chạy một thao tác rồi tải lại danh sách và phiếu đang mở; lỗi 409 (phiếu vừa đổi ở nơi khác) cũng tải lại. Trả true nếu thành công." dòng thứ 103 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- act: "Thực thi thao tác API trên phiếu trả hàng, tải lại dữ liệu và xử lý xung đột 409" dòng thứ 117 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- openDetail: "Xóa lỗi cũ và mở xem chi tiết phiếu trả hàng theo mã" dòng thứ 144 frontend/src/pages/warehouse/branchReturns/useBranchReturns.js
+- toForm: "Chuyển đổi dữ liệu thông tin kho tổng thành đối tượng giá trị cho form chỉnh sửa" dòng thứ 10 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- validate: "Kho tổng không có sức chứa riêng, sức chứa đặt ở từng kệ" dòng thứ 17 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- CentralWarehouseSettingsPage: "'Thiết lập kho tổng' (TASK-014 A1): Quản lý kho chỉ sửa thông tin kho tổng duy nhất. Mã kho và loại kho chỉ đọc; không tạo / xóa kho, không quản lý kho chi nhánh ở đây." dòng thứ 25 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- load: "Tải thông tin kho tổng từ API và điền vào trạng thái trang và form" dòng thứ 36 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- set: "Tạo handler cập nhật giá trị một trường nhập liệu trong form thông tin kho tổng" dòng thứ 55 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- submit: "Kiểm tra hợp lệ và gửi cập nhật tên, địa chỉ, ghi chú của kho tổng" dòng thứ 60 frontend/src/pages/warehouse/centralWarehouse/CentralWarehouseSettingsPage.js
+- roleOf: "Trích xuất chuỗi tên vai trò chuẩn hóa từ đối tượng người dùng hiện tại" dòng thứ 9 frontend/src/pages/warehouse/centralWarehouse/InventoryLocationManagementPage.js
+- InventoryLocationManagementPage: "Vai trò khác không có màn ở đây nên quay về trang chủ" dòng thứ 13 frontend/src/pages/warehouse/centralWarehouse/InventoryLocationManagementPage.js
+- reloadQueue: "Tạo bản sao mới của state truy vấn để kích hoạt tải lại hàng chờ điều phối" dòng thứ 31 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- messageOf: "Trích xuất thông báo lỗi từ phản hồi API hoặc dùng thông báo mặc định" dòng thứ 36 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- waitedText: "'đã chờ X giờ' tính từ lúc vào hàng chờ" dòng thứ 39 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- ConsolidationDispatchPage: "Quản lý kho xem đơn khách và yêu cầu bổ sung chờ điều phối, chọn nơi lấy cho từng dòng." dòng thứ 45 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- open: "Tải ma trận điều phối cho đơn hoặc đợt gom và kiểm tra tính nhất quán dữ liệu" dòng thứ 87 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- changeTab: "Chuyển tab loại đơn chờ điều phối, reset trang về đầu và xóa thông báo cũ" dòng thứ 129 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- openInboundForm: "Sang màn nhập kho với form tạo phiếu nhập đã điền sẵn cho yêu cầu, hoặc cho phần NCC của đơn khách" dòng thứ 139 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- continueReceipt: "Tải chi tiết phiếu chuyển và điều hướng sang form tạo phiếu nhập kho điền sẵn" dòng thứ 148 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- run: "Chạy một thao tác trên dòng đang mở, xong thì đóng modal và tải lại danh sách" dòng thứ 161 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- confirm: "Gửi xác nhận phân bổ điều phối và mở form nhập kho nếu có phần nhà cung cấp" dòng thứ 185 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- noSource: "Đánh dấu đơn hàng không còn nguồn cung ứng trên hệ thống" dòng thứ 211 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- reject: "Gửi quyết định từ chối yêu cầu bổ sung hàng kèm ghi chú lý do" dòng thứ 218 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- drop: "Bỏ qua phần hàng còn thiếu của yêu cầu bổ sung kèm lý do" dòng thứ 225 frontend/src/pages/warehouse/consolidation/ConsolidationDispatchPage.js
+- keyOf: "Tạo khóa chuỗi duy nhất ghép từ mã biến thể và mã vị trí kho" dòng thứ 9 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- isRentalRequest: "Kiểm tra đơn có phải là yêu cầu gom hàng cho đơn thuê hay không" dòng thứ 13 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- isDeclined: "Kiểm tra ô nguồn tại kho có bị từ chối trong đợt điều phối lại đơn thuê không" dòng thứ 18 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- capacity: "Trả về số lượng khả dụng tại ô nguồn hoặc 0 nếu ô đã bị từ chối" dòng thứ 22 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- suggestedValues: "Ô nhập điền sẵn theo gợi ý, yêu cầu bổ sung có thêm cột NCC" dòng thứ 25 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- toAllocations: "Đổi các ô thành danh sách gửi lên server, bỏ ô 0" dòng thứ 32 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- checkValues: "Cột NCC không giới hạn số còn" dòng thứ 46 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- variantLabel: "Ghép tên sản phẩm, SKU, kích cỡ và màu sắc thành nhãn mô tả biến thể" dòng thứ 73 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- dispatchLabel: "Trả về nhãn phân loại đơn điều phối như bổ sung chi nhánh, đơn mua hoặc đợt thuê" dòng thứ 77 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- rentalPeriod: "Định dạng khoảng thời gian bắt đầu và trả hàng của đơn thuê theo giờ Việt Nam" dòng thứ 87 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- RentalSupplierWarning: "Đơn thuê có phần NCC: nhắc ngày nhận, không chặn xác nhận" dòng thứ 96 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- ConfirmStep: "Hỏi lại trước thao tác đóng phần thiếu, needReason thì bắt nhập lý do" dòng thứ 112 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- DispatchMatrixModal: "Mỗi hàng là một mẫu còn thiếu, mỗi cột là một nơi lấy. Yêu cầu bổ sung và đơn khách được nhập từ NCC (trừ đơn thuê theo đợt gom)." dòng thứ 127 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- inputCell: "Render ô nhập số lượng lấy hàng cho cặp biến thể và vị trí trong ma trận điều phối" dòng thứ 147 frontend/src/pages/warehouse/consolidation/DispatchMatrixModal.js
+- DiscrepancyDetailModal: "Chi tiết phiếu chênh lệch (chỉ đọc) kèm nút mở form kết luận khi phiếu chưa xử lý xong." dòng thứ 12 frontend/src/pages/warehouse/discrepancies/DiscrepancyDetailModal.js
+- DiscrepancyListPanel: "Danh sách phiếu chênh lệch, phân trang và lọc phía server." dòng thứ 15 frontend/src/pages/warehouse/discrepancies/DiscrepancyListPanel.js
+- AmountField: "Số món kết luận: nhập số, hệ thống tự chọn các món còn đang điều tra theo thứ tự; muốn chọn đúng món cụ thể thì mở 'Đổi món'." dòng thứ 17 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- setCount: "Cập nhật danh sách mã món được chọn theo số lượng nhập vào trong form kết luận" dòng thứ 23 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- toggle: "Thêm hoặc bỏ chọn một mã món cụ thể trong danh sách món kết luận chênh lệch" dòng thứ 27 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- FoundFields: "Component hiển thị trường chọn nơi nhập lại và kệ kho tổng khi tìm thấy hàng" dòng thứ 58 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- LostFields: "Component hiển thị trường chọn bên chịu trách nhiệm khi kết luận mất hàng" dòng thứ 90 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- initialForm: "Khởi tạo giá trị mặc định cho form kết luận chênh lệch dựa theo kho nhận" dòng thứ 110 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- ResolveDiscrepancyModal: "Form kết luận một phần (hoặc toàn bộ) phiếu chênh lệch: tìm thấy → nhập lại kho; mất → ghi bên chịu trách nhiệm. `onResolved(updated)` khi lưu thành công; `onConflict()` khi gặp 409 để trang tải lại dữ liệu." dòng thứ 119 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- submit: "Kiểm tra hợp lệ, gửi kết luận chênh lệch và tải lại dữ liệu khi gặp lỗi 409" dòng thứ 129 frontend/src/pages/warehouse/discrepancies/ResolveDiscrepancyModal.js
+- useCentralShelves: "Kho tổng duy nhất đang hoạt động và các kệ của nó (nơi nhập lại hàng tìm thấy)." dòng thứ 15 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- WarehouseDiscrepanciesPage: "Màn hàng thiếu khi điều chuyển (chủ kho). Hàng đang điều tra không được bán / cho thuê; chủ kho kết luận tìm thấy (nhập lại kho) hoặc mất (ghi bên chịu trách nhiệm)." dòng thứ 41 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- fetchPage: "Gọi API lấy danh sách phiếu chênh lệch tồn kho theo tham số phân trang và bộ lọc" dòng thứ 45 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- openDetail: "Tải chi tiết một phiếu chênh lệch theo mã để hiển thị trên giao diện" dòng thứ 56 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- submitResolve: "Gửi kết luận xử lý phiếu chênh lệch, đóng modal và tải lại danh sách" dòng thứ 68 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- reloadAfterConflict: "Tải lại danh sách và chi tiết phiếu chênh lệch sau khi xảy ra xung đột cập nhật" dòng thứ 79 frontend/src/pages/warehouse/discrepancies/WarehouseDiscrepanciesPage.js
+- emptyResolveForm: "Trả về đối tượng giá trị khởi tạo rỗng cho form kết luận phiếu chênh lệch" dòng thứ 7 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- permissionMessage: "Hiển thị thông điệp lỗi dễ hiểu (403 → không có quyền)." dòng thứ 27 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- remainingQuantity: "Số lượng còn đang điều tra (chưa kết luận)." dòng thứ 33 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- targetOptions: "Nơi nhập lại hàng tìm thấy: nơi nhận ban đầu (nếu không phải kho tổng) hoặc kho tổng." dòng thứ 39 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- resolveQuantity: "Số lượng đang kết luận = số món đã chọn (mọi sản phẩm quản lý theo món)." dòng thứ 51 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- quantityError: "Kiểm tra số lượng món kết luận có nằm trong khoảng từ 1 đến số còn điều tra" dòng thứ 56 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- outcomeError: "Kiểm tra tính hợp lệ của trường đích nhập lại hoặc bên chịu trách nhiệm theo kết luận" dòng thứ 66 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- validateResolveForm: "Kiểm tra form kết luận; trả message cần sửa hoặc ''." dòng thứ 79 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- buildResolvePayload: "Dữ liệu gửi API kết luận (giữ đúng định dạng backend đang nhận)." dòng thứ 89 frontend/src/pages/warehouse/discrepancies/discrepancyHelpers.js
+- money: "Định dạng số tiền sang chuỗi tiền tệ tiếng Việt kèm đơn vị đ" dòng thứ 13 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- isPositiveInt: "Kiểm tra giá trị có phải số nguyên dương lớn hơn 0 hay không" dòng thứ 17 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- isPrice: "Kiểm tra giá trị đơn giá nhập có hợp lệ và không âm hay không" dòng thứ 21 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- lineFromPick: "Dòng mới từ picker; `variant` chỉ để hiển thị, buildCreatePayload chỉ lấy variantId / số lượng / giá." dòng thứ 24 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- lineFromPrefill: "Dòng điền sẵn từ phần nhập NCC của yêu cầu bổ sung: được tăng số, không giảm dưới số đã điều phối" dòng thứ 27 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- InboundLine: "Một dòng hàng nhập: tên mẫu, nút xóa; số lượng − / +, giá nhập, thành tiền." dòng thứ 36 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- InboundCreateForm: "Form tạo phiếu nhập từ nhà cung cấp (chủ kho), cùng kiểu modal với 'Tạo yêu cầu bổ sung hàng': trái chọn sản phẩm, phải là các dòng nhập. Kho nhận luôn là kho tổng duy nhất. prefill { forTransferId, transferCode, orderCode, locationName, lines } là phiếu nhập cho yêu cầu bổ sung, hoặc cho phần NCC của đơn khách khi có orderCode." dòng thứ 77 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- centralStock: "Lấy tồn kho hiện tại ở kho tổng cho danh sách biến thể và cache kết quả" dòng thứ 90 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- updateLine: "Cập nhật thông tin số lượng hoặc giá nhập của một dòng biến thể trong phiếu nhập" dòng thứ 106 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- removeLine: "Xóa một dòng mặt hàng khỏi danh sách tạo phiếu nhập kho" dòng thứ 111 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- addPicked: "Gộp các biến thể vừa chọn từ bộ chọn vào danh sách dòng phiếu nhập" dòng thứ 115 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- submit: "Kiểm tra hợp lệ các dòng hàng và gửi yêu cầu tạo phiếu nhập từ nhà cung cấp" dòng thứ 125 frontend/src/pages/warehouse/inboundReceipts/InboundCreateForm.js
+- ReceiptInfo: "Component hiển thị lưới thông tin chung của phiếu nhập kho và ghi chú liên quan" dòng thứ 12 frontend/src/pages/warehouse/inboundReceipts/InboundDetailView.js
+- ReceiptLines: "Component hiển thị bảng chi tiết từng mặt hàng, giá nhập, số nhận và vị trí xếp" dòng thứ 42 frontend/src/pages/warehouse/inboundReceipts/InboundDetailView.js
+- InboundDetailView: "Xem phiếu nhập và các nút theo vai trò: chủ kho hủy / duyệt / yêu cầu kiểm nhận lại; nhân viên ghi nhận thực nhận và xếp hàng lên kệ." dòng thứ 79 frontend/src/pages/warehouse/inboundReceipts/InboundDetailView.js
+- remainingFor: "Chỗ trống hiện trên ô chọn kệ: số còn lại của kho trừ phần các dòng khác trong form đã xếp vào kệ đó" dòng thứ 11 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- AllocationRow: "Component hiển thị một dòng chọn kệ và số lượng món cần xếp lên kệ" dòng thứ 26 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- AllocatedBadge: "Nhãn số đã xếp: đủ xanh, thiếu cam, vượt đỏ" dòng thứ 58 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- AllocationList: "Danh sách kệ của một phần hàng (tốt hoặc hỏng) trong một dòng phiếu." dòng thứ 70 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- update: "Cập nhật mã kệ hoặc số lượng tại một dòng phân bổ xếp hàng" dòng thứ 76 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- add: "Thêm một dòng phân bổ kệ mới với số lượng mặc định bằng phần còn thiếu" dòng thứ 81 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- remove: "Xóa một dòng phân bổ kệ khỏi danh sách phân bổ của dòng hàng" dòng thứ 85 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- InboundPutawayForm: "Nhân viên kho xếp hàng của phiếu nhập lên kệ. Mỗi đơn vị thực nhận thành một món có mã: phần tốt sẵn sàng bán / thuê; phần hỏng vẫn xếp lên kệ (không khả dụng) để xử lý tiếp. Một dòng hàng có thể chia ra nhiều kệ; backend kiểm sức chứa còn lại của kệ, dãy, khu và kho." dòng thứ 115 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- setLineField: "Cập nhật mảng phân bổ hàng tốt hoặc hàng hỏng cho một dòng phiếu nhập" dòng thứ 133 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- submit: "Kiểm tra phân bổ kệ hợp lệ và gửi yêu cầu xếp hàng lên kệ cho phiếu nhập" dòng thứ 139 frontend/src/pages/warehouse/inboundReceipts/InboundPutawayForm.js
+- modalTitle: "Trả về tiêu đề modal quy trình nhập kho theo chế độ hiển thị và mã phiếu" dòng thứ 13 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptModal.js
+- InboundReceiptModal: "Hộp thoại quy trình nhập kho. Một modal, bốn chế độ: `create` (chủ kho tạo phiếu), `view` (xem + nút theo vai trò), `receive` và `putaway` (nhân viên kho). `receipt` phải là phiếu đầy đủ chi tiết (GET /:id), không phải dòng trong danh sách." dòng thứ 24 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptModal.js
+- backToView: "Chuyển chế độ hiển thị của modal phiếu nhập về màn hình xem chi tiết" dòng thứ 33 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptModal.js
+- ReceiptRow: "Component hiển thị một hàng tóm tắt phiếu nhập kho trong bảng danh sách" dòng thứ 23 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- InboundReceiptsPage: "Màn nhập kho từ nhà cung cấp. Chủ kho: tạo phiếu, duyệt / yêu cầu kiểm nhận lại kết quả tiếp nhận, hủy phiếu. Nhân viên kho: ghi nhận thực nhận, xếp hàng lên kệ (chỉ thấy phiếu được giao)." dòng thứ 48 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- fetchPage: "Gọi API lấy danh sách phiếu nhập kho phân trang theo tham số lọc" dòng thứ 55 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- closeModal: "Đóng modal phiếu nhập, xóa trạng thái chọn và dọn dữ liệu prefill trên URL nếu có" dòng thứ 69 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- openReceipt: "Danh sách không có chi tiết dòng hàng, nên mở phiếu luôn tải lại đầy đủ qua GET /:id." dòng thứ 80 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- refreshSelected: "Tải lại danh sách phiếu nhập và làm mới chi tiết đầy đủ của phiếu đang chọn" dòng thứ 93 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- runOnSelected: "Gọi API cho phiếu đang mở; 409 = phiếu vừa đổi ở nơi khác → tải lại rồi báo lỗi trong form." dòng thứ 100 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- saveCreate: "Gọi API tạo phiếu nhập kho mới và tải lại danh sách phiếu" dòng thứ 114 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- saveReceive: "Gửi kết quả ghi nhận thực nhận hàng cho phiếu nhập đang chọn" dòng thứ 121 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- savePutaway: "Gửi dữ liệu xếp hàng lên kệ cho phiếu nhập đang chọn" dòng thứ 125 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- approve: "Phê duyệt kết quả tiếp nhận của phiếu nhập đang mở và đóng modal" dòng thứ 130 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- confirmRecount: "Yêu cầu nhân viên kiểm nhận lại: phiếu về 'chờ tiếp nhận', tồn không đổi. Lý do bắt buộc." dòng thứ 140 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- confirmCancel: "Hủy phiếu nhập kèm lý do, làm mới chi tiết phiếu và xử lý xung đột 409" dòng thứ 148 frontend/src/pages/warehouse/inboundReceipts/InboundReceiptsPage.js
+- InboundReceiveForm: "Nhân viên kho ghi số lượng thực nhận, số hỏng và ghi chú cho từng dòng phiếu nhập." dòng thứ 8 frontend/src/pages/warehouse/inboundReceipts/InboundReceiveForm.js
+- update: "Cập nhật số lượng thực nhận, số hỏng hoặc ghi chú tại một dòng phiếu nhập" dòng thứ 16 frontend/src/pages/warehouse/inboundReceipts/InboundReceiveForm.js
+- submit: "Kiểm tra số liệu thực nhận hợp lệ và gửi xác nhận tiếp nhận cho phiếu nhập" dòng thứ 23 frontend/src/pages/warehouse/inboundReceipts/InboundReceiveForm.js
+- recountLabel: "Nhãn ngắn 'Kiểm nhận lại (lần n)' cho phiếu đang chờ nhân viên đếm lại; null nếu không phải." dòng thứ 6 frontend/src/pages/warehouse/inboundReceipts/RecountNotice.js
+- RecountNotice: "Khung báo phiếu bị quản lý kho yêu cầu kiểm nhận lại: số lần, lý do, người yêu cầu." dòng thứ 13 frontend/src/pages/warehouse/inboundReceipts/RecountNotice.js
+- emptyLine: "Trả về đối tượng dòng mặt hàng rỗng mặc định cho form tạo phiếu nhập" dòng thứ 11 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- lineName: "Tên mặt hàng của một dòng phiếu: 'Tên · SKU · size · màu'." dòng thứ 17 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- acceptedQuantity: "Số lượng hàng đạt chất lượng của một dòng (nhận - hỏng), không âm." dòng thứ 20 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- sumAllocated: "Tính tổng số lượng món đã được phân bổ qua các vị trí kệ" dòng thứ 25 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- isPositiveInteger: "Kiểm tra giá trị có phải là số nguyên dương lớn hơn hoặc bằng 1" dòng thứ 31 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- isNonNegativeInteger: "Kiểm tra giá trị có phải là số nguyên không âm lớn hơn hoặc bằng 0" dòng thứ 35 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- isNonNegativeNumber: "Kiểm tra giá trị có phải là số hữu hạn không âm hay không" dòng thứ 39 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- validateCreate: "Kiểm tra form tạo phiếu; trả message lỗi hoặc ''." dòng thứ 42 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- buildCreatePayload: "Chuyển dữ liệu form tạo phiếu nhập thành payload chuẩn để gửi lên API" dòng thứ 57 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- initialReceiveLines: "Dòng ghi nhận ban đầu. Phiếu bị yêu cầu kiểm nhận lại (recountCount > 0) điền sẵn số đã nhận / hỏng lần trước để nhân viên sửa; phiếu mới mặc định nhận đủ số dự kiến, không hỏng (TASK-015: chỉ sửa chỗ khác thường)." dòng thứ 76 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- validateReceive: "Số nhận và số hỏng phải là số nguyên không âm; số hỏng không lớn hơn số nhận." dòng thứ 87 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- buildReceivePayload: "Chuẩn hóa mảng dòng hàng thành payload ghi nhận thực nhận với số liệu dạng số" dòng thứ 100 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- savedAllocations: "Phân bổ kệ đã lưu trước đó (nếu có), nếu không thì một dòng trống chứa toàn bộ số cần xếp." dòng thứ 109 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- initialPutawayLines: "Mỗi đơn vị thực nhận thành một món trên kệ (TASK-015): phần tốt xếp theo `allocations`, phần hỏng xếp theo `damagedAllocations` (món hỏng vẫn chiếm chỗ trên kệ)." dòng thứ 122 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- allocationsInvalid: "Kiểm tra phân bổ kệ có thiếu kệ, số lượng không dương hoặc lệch tổng cần xếp" dòng thứ 137 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- validatePutaway: "Tổng phân bổ phần tốt / phần hỏng phải khớp số tương ứng; mọi dòng phân bổ phải có kệ, số lượng > 0." dòng thứ 141 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- toPayloadAllocations: "Chuyển danh sách phân bổ kệ thành mảng chỉ gồm storageId và quantity dạng số" dòng thứ 154 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- buildPutawayPayload: "Tạo payload xếp hàng lên kệ gồm phân bổ hàng tốt và hàng hỏng nếu có" dòng thứ 160 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- positionsText: "Định dạng danh sách phân bổ kệ thành chuỗi mã kệ kèm số lượng" dòng thứ 171 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- storedPositions: "Vị trí đã xếp của một dòng, ví dụ 'K-01 (5), K-02 (3) · hỏng: K-03 (1)'." dòng thứ 176 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- money: "Định dạng giá trị số thành chuỗi tiền tệ tiếng Việt kèm ký hiệu ₫" dòng thứ 185 frontend/src/pages/warehouse/inboundReceipts/inboundHelpers.js
+- useInboundMasterData: "Kho tổng, kệ đang hoạt động; chủ kho cần thêm nhà cung cấp và nhân viên để tạo phiếu." dòng thứ 8 frontend/src/pages/warehouse/inboundReceipts/useInboundMasterData.js
+- number: "Định dạng giá trị số theo chuẩn phân cách hàng nghìn tiếng Việt" dòng thứ 10 frontend/src/pages/warehouse/inventory/CentralCapacityPanel.js
+- UsageBar: "Component hiển thị thanh tiến trình sức chứa và tỷ lệ phần trăm sử dụng của vị trí" dòng thứ 17 frontend/src/pages/warehouse/inventory/CentralCapacityPanel.js
+- CapacityNode: "Component đệ quy hiển thị một nút vị trí lưu trữ và cây con trong bảng sức chứa" dòng thứ 32 frontend/src/pages/warehouse/inventory/CentralCapacityPanel.js
+- CentralCapacityPanel: "Sức chứa kho tổng: số đang chứa của cả kho và cây Khu → Dãy → Kệ theo sức chứa từng vị trí. Số 'đang chứa' là tổng tồn trên kệ (không tính hàng đang cho thuê / đang vận chuyển), cùng cách hệ thống kiểm sức chứa khi nhập hàng." dòng thứ 64 frontend/src/pages/warehouse/inventory/CentralCapacityPanel.js
+- load: "Tải dữ liệu sức chứa kho tổng và cây vị trí lưu trữ từ API" dòng thứ 71 frontend/src/pages/warehouse/inventory/CentralCapacityPanel.js
+- pathKey: "Giá trị lọc vị trí: 'mã kho|đường dẫn', ví dụ 'id|A / A-01'" dòng thứ 24 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- inStorage: "Kiểm tra một dòng tồn kho có thuộc vị trí khu, dãy hoặc kệ đang lọc hay không" dòng thứ 28 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- InventoryReportPage: "Báo cáo tồn kho: mỗi dòng là một sản phẩm tại một kho / vị trí, lọc theo kho rồi Khu, Dãy, Kệ. Bấm dòng để mở biến thể, 'Xem món' để thấy các mã hàng trên vị trí đó." dòng thứ 39 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- load: "Tải dữ liệu báo cáo tồn kho chi tiết theo kệ và biến thể từ API" dòng thứ 56 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- changeLocation: "Cập nhật kho được chọn và đặt lại bộ lọc khu, dãy, kệ về mặc định" dòng thứ 122 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- changeLevel: "Đổi một cấp thì xóa các cấp bên dưới" dòng thứ 127 frontend/src/pages/warehouse/inventory/InventoryReportPage.js
+- number: "Định dạng giá trị số lượng tồn kho theo chuẩn tiếng Việt" dòng thứ 8 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- emptyQuantities: "Khởi tạo đối tượng chứa các trường số lượng tồn kho với giá trị ban đầu bằng 0" dòng thứ 14 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- addQuantities: "Cộng dồn các trường số lượng tồn kho từ dòng nguồn vào đối tượng đích" dòng thứ 18 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- summaryCards: "Thẻ số liệu đầu trang. Tồn chỉ tính hàng đang ở kho, hàng cho thuê đếm riêng." dòng thứ 25 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- totalsOf: "Cộng số lượng các dòng đang xem, dùng cho dòng tổng theo bộ lọc." dòng thứ 36 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- variantLabel: "Tạo nhãn hiển thị kích cỡ và màu sắc của biến thể hoặc dùng SKU thay thế" dòng thứ 45 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- shelfCode: "Mã vị trí cuối của đường dẫn, ví dụ 'A / A-01 / A-01-03' thành 'A-01-03'" dòng thứ 49 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- rowMatches: "Dòng báo cáo khớp từ khóa: tên, mã, loại, SKU / size / màu, kho, vị trí." dòng thứ 52 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- groupByProduct: "Gom các dòng báo cáo (biến thể theo kho / kệ) thành danh sách sản phẩm. Mỗi biến thể tính theo từng kho / cửa hàng, cộng dồn mọi kệ; places giữ số tồn trên từng kệ." dòng thứ 63 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- productMatches: "Sản phẩm khớp từ khóa: tên, mã, loại, SKU / size / màu của biến thể, kho." dòng thứ 123 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- storageText: "Hiển thị vị trí của một dòng: kho tổng chưa xếp kệ thì ghi rõ, cửa hàng không chia kệ." dòng thứ 133 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- groupByProductAtStorage: "Gom các dòng báo cáo thành dòng 'sản phẩm tại một vị trí' (kho + kệ). Mỗi dòng giữ danh sách biến thể của sản phẩm trên đúng vị trí đó." dòng thứ 142 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- StockLegend: "Ghi chú cách đọc số tồn, hiện ngay trên bảng." dòng thứ 175 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- TotalRow: "Dòng tổng theo bộ lọc, nằm ngay dưới tiêu đề cột" dòng thứ 183 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- TableHead: "Component hiển thị phần đầu bảng báo cáo tồn kho cùng dòng tổng số lượng" dòng thứ 195 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- QuantityCells: "Component hiển thị các ô cột tồn trong kho, khả dụng, đang giữ, hỏng và đang thuê" dòng thứ 213 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- indent: "Thụt lề theo cấp của dòng trong cây" dòng thứ 224 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- Toggle: "Component hiển thị biểu tượng mũi tên mở rộng hoặc thu gọn dòng trong bảng cây" dòng thứ 229 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- useExpanded: "Hook quản lý tập hợp các khóa dòng đang được mở rộng trong bảng báo cáo tồn kho" dòng thứ 238 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- toggle: "Đảo trạng thái mở rộng hoặc thu gọn cho một khóa dòng trong cây tồn kho" dòng thứ 243 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- ProductRows: "Các dòng của một sản phẩm: dòng sản phẩm bấm được, mở ra các dòng biến thể kèm nút 'Xem món'. showLocation: hiện kho / cửa hàng dưới tên biến thể; showPlaces: hiện số tồn trên từng kệ." dòng thứ 256 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- InventoryReportTable: "Bảng tồn theo sản phẩm: bấm dòng sản phẩm để mở các biến thể ngay bên dưới. onShowItems(variant) mở danh sách mã hàng của biến thể tại một kho." dòng thứ 300 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- StorageProductTable: "Bảng tồn kho tổng: mỗi dòng là một sản phẩm tại một kho / vị trí. Bấm dòng để mở các biến thể trên đúng vị trí đó; 'Xem món' chỉ lấy món ở vị trí này." dòng thứ 326 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- itemsOfVariant: "Dữ liệu mở danh sách món của một biến thể tại một kho (mọi vị trí)." dòng thứ 396 frontend/src/pages/warehouse/inventory/InventoryReportTable.js
+- placeText: "Định dạng thông tin địa điểm và mã kệ của vị trí di chuyển thành chuỗi hiển thị" dòng thứ 18 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- useHistoryTab: "Tải một trang của một tab; đổi trang / tab thì gọi lại API." dòng thứ 26 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- MovementTable: "Component hiển thị bảng lịch sử di chuyển của một mã hàng theo thời gian" dòng thứ 46 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- maintenanceRow: "Chuẩn hóa dữ liệu một bản ghi bảo trì hoặc thanh lý để hiển thị trong bảng" dòng thứ 75 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- MaintenanceTable: "Component hiển thị bảng lịch sử giặt, sửa và thanh lý của một mã hàng" dòng thứ 96 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- TabBody: "Component bọc nội dung tab lịch sử kèm xử lý trạng thái tải, lỗi, rỗng và phân trang" dòng thứ 125 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- ItemHistoryOffcanvas: "Ngăn bên phải: chi tiết một mã hàng (một món) + các tab lịch sử (di chuyển, giặt / sửa / thanh lý, thuê). Lịch sử di chuyển chỉ có từ khi hệ thống ghi sổ theo mã hàng; dữ liệu cũ không suy ngược. Tab lịch sử thuê chỉ hiện với quản lý kho (có số tiền) và món của sản phẩm cho thuê." dòng thứ 148 frontend/src/pages/warehouse/inventory/ItemHistoryOffcanvas.js
+- useRentalTab: "Tải tab khi được mở; đổi kỳ hoặc trang thì gọi lại API" dòng thứ 12 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- choosePeriod: "Cập nhật kỳ thống kê lịch sử thuê mới và đưa số trang về 1" dòng thứ 30 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- PeriodBar: "Dòng kỳ tính, bấm 'Chọn kỳ' thì hiện 2 ô ngày" dòng thứ 38 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- setDay: "Tạo handler cập nhật ngày bắt đầu hoặc ngày kết thúc trong bộ lọc kỳ thuê" dòng thứ 47 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- apply: "Áp dụng khoảng ngày đã chọn cho bộ lọc kỳ thống kê và đóng khung chọn ngày" dòng thứ 51 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- MetricGrid: "Khối số tổng 2 cột cho hợp với ngăn hẹp" dòng thứ 74 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- RentalTable: "Component hiển thị bảng lịch sử các đơn thuê, tiền thuê, phí hư hỏng và kết quả kiểm" dòng thứ 103 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- RentalHistoryTab: "Tab 'Lịch sử thuê' trong chi tiết mã hàng: món được thuê từ ngày nào đến ngày nào và hiệu quả cho thuê. Chỉ quản lý kho thấy vì có số tiền." dòng thứ 137 frontend/src/pages/warehouse/inventory/RentalHistoryTab.js
+- money: "Làm tròn và định dạng số tiền thuê thành chuỗi tiếng Việt kèm đơn vị đ" dòng thứ 27 frontend/src/pages/warehouse/inventory/rentalHistoryFormat.js
+- days: "Định dạng số ngày thuê hoặc ngày nằm xưởng tối đa một chữ số thập phân" dòng thứ 31 frontend/src/pages/warehouse/inventory/rentalHistoryFormat.js
+- percent: "Chuyển đổi tỷ lệ thập phân thành chuỗi phần trăm theo định dạng tiếng Việt" dòng thứ 35 frontend/src/pages/warehouse/inventory/rentalHistoryFormat.js
+- dateText: "Định dạng giá trị ngày sang chuỗi ngày tiếng Việt hoặc gạch ngang nếu trống" dòng thứ 41 frontend/src/pages/warehouse/inventory/rentalHistoryFormat.js
+- idOf: "Trích xuất chuỗi ID từ đối tượng bản ghi hoặc giá trị ID trực tiếp" dòng thứ 22 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- label: "Tra cứu nhãn tiếng Việt từ bảng ánh xạ theo khóa hoặc trả về Không xác định" dòng thứ 26 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- money: "Định dạng số tiền sang chuỗi tiếng Việt kèm đơn vị đ cho trang bảo trì" dòng thứ 30 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- dateTime: "Định dạng thời gian đầy đủ ngày giờ theo chuẩn tiếng Việt" dòng thứ 34 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- errorText: "Chuyển đối tượng lỗi API thành thông báo lỗi phù hợp, ưu tiên thông báo quyền 403" dòng thứ 38 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- ItemCell: "Component hiển thị tên sản phẩm, mã món, serial, SKU và biến thể của món hàng" dòng thứ 46 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- ModalError: "Component hiển thị hộp cảnh báo lỗi màu đỏ bên trong các modal bảo trì" dòng thứ 63 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- CreateMaintenanceModal: "Component hiển thị modal tạo phiếu giặt hoặc sửa chữa cho một món hàng" dòng thứ 71 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- submit: "Gửi yêu cầu tạo phiếu giặt hoặc sửa mới cho món hàng và xử lý lỗi 409" dòng thứ 79 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- CreateDisposalModal: "Component hiển thị modal lập đề xuất thanh lý cho một món hàng trong kho" dòng thứ 126 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- submit: "Gửi yêu cầu tạo đề xuất thanh lý món hàng lên API và xử lý lỗi 409" dòng thứ 134 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- CompleteMaintenanceModal: "Component hiển thị modal ghi nhận kết quả hoàn tất giặt, sửa và xếp lại kệ" dòng thứ 178 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- set: "Tạo handler cập nhật giá trị trường biểu mẫu hoàn tất phiếu giặt hoặc sửa" dòng thứ 190 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- submit: "Gửi kết quả hoàn tất giặt sửa, kệ xếp lại, chi phí và phương án thanh lý nếu có" dòng thứ 194 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- ConfirmModal: "Component hiển thị modal xác nhận thao tác bắt đầu hoặc hủy phiếu kèm ô nhập lý do" dòng thứ 264 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- submit: "Thực thi callback xác nhận kèm lý do đã nhập và xử lý lỗi trả về" dòng thứ 271 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- DecisionModal: "Component hiển thị modal duyệt hoặc từ chối đề xuất thanh lý món hàng" dòng thứ 301 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- submit: "Gửi quyết định duyệt hoặc từ chối đề xuất thanh lý lên máy chủ" dòng thứ 310 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- DetailModal: "Component hiển thị modal chi tiết phiếu giặt sửa và thông tin thanh lý" dòng thứ 359 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- WarehouseMaintenancePage: "Trang quản lý danh sách món cần xử lý, phiếu giặt sửa và đề xuất thanh lý" dòng thứ 391 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- load: "Tải danh sách phiếu giặt sửa, món cần xử lý, đề xuất thanh lý và kệ kho" dòng thứ 409 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- done: "Đóng modal và tải lại. Khi lỗi 409 (keepOpen) giữ modal để người dùng đọc message, vẫn tải lại dữ liệu." dòng thứ 438 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- startRecord: "Bắt đầu thực hiện phiếu giặt sửa và tải lại dữ liệu trang" dòng thứ 458 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- cancelRecord: "Hủy phiếu giặt sửa kèm lý do để hoàn trả món hàng về trạng thái cũ" dòng thứ 465 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- loadingRow: "Trả về các dòng hiệu ứng đang tải cho bảng dữ liệu bảo trì" dòng thứ 473 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- emptyRow: "Trả về dòng thông báo trạng thái trống khi bảng bảo trì không có dữ liệu" dòng thứ 477 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- close: "Đóng hộp thoại thao tác bảo trì hoặc thanh lý đang mở" dòng thứ 551 frontend/src/pages/warehouse/maintenance/WarehouseMaintenancePage.js
+- CategoryManagementPage: "Trang quản lý danh mục loại sản phẩm với chức năng tìm kiếm và thêm sửa xóa" dòng thứ 17 frontend/src/pages/warehouse/masterdata/CategoryManagementPage.js
+- load: "Tải danh sách loại từ server" dòng thứ 25 frontend/src/pages/warehouse/masterdata/CategoryManagementPage.js
+- save: "Tạo mới hoặc cập nhật thông tin loại sản phẩm rồi tải lại danh sách" dòng thứ 45 frontend/src/pages/warehouse/masterdata/CategoryManagementPage.js
+- remove: "Lỗi ném ra để ConfirmModal giữ mở và hiện lỗi" dòng thứ 53 frontend/src/pages/warehouse/masterdata/CategoryManagementPage.js
+- ProductManagementPage: "Trang quản lý danh mục sản phẩm sử dụng bố cục danh mục kho dùng chung" dòng thứ 7 frontend/src/pages/warehouse/masterdata/ProductManagementPage.js
+- SupplierManagementPage: "Trang quản lý danh mục nhà cung cấp sử dụng bố cục danh mục kho dùng chung" dòng thứ 7 frontend/src/pages/warehouse/masterdata/SupplierManagementPage.js
+- PricingStatusBadge: "TASK-008: giá do Shop Owner đặt; Quản lý kho chỉ xem trạng thái." dòng thứ 38 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- display: "Chuyển đổi giá trị trường dữ liệu hoặc đối tượng liên kết thành chuỗi hiển thị" dòng thứ 45 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- optionItems: "Tách mảng chuỗi tùy chọn dạng giá trị nhãn thành danh sách đối tượng lựa chọn" dòng thứ 49 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- selectLabels: "Trường kiểu select thì hiện nhãn tiếng Việt, không có nhãn thì hiện giá trị gốc" dòng thứ 52 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- cellText: "Định dạng nội dung văn bản hiển thị cho ô dữ liệu theo cấu hình trường" dòng thứ 59 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- renderCell: "Hiển thị ô bảng kèm huy hiệu trạng thái định giá hoặc trạng thái hoạt động" dòng thứ 69 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- WarehouseResourcePage: "Component điều hướng hiển thị trang quản lý danh mục kho theo loại tài nguyên" dòng thứ 80 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- WarehouseResourceList: "Component hiển thị bảng danh mục dùng chung với tìm kiếm, lọc và thao tác CRUD" dòng thứ 91 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- load: "Tải danh sách bản ghi chính và dữ liệu danh mục liên quan từ máy chủ" dòng thứ 116 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- matchesQuery: "Kiểm tra bản ghi danh mục có khớp từ khóa tìm kiếm và bộ lọc hiện tại" dòng thứ 135 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- save: "Lưu tạo mới hoặc cập nhật bản ghi danh mục rồi tải lại danh sách" dòng thứ 166 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- labelOfRow: "Lấy tên hoặc mã định danh đại diện của bản ghi để hiển thị xác nhận xóa" dòng thứ 175 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- remove: "Lỗi ném ra để ConfirmModal giữ mở và hiện lỗi" dòng thứ 177 frontend/src/pages/warehouse/masterdata/WarehouseResourcePage.js
+- InventoryPickerModal: "Chọn các dòng tồn (biến thể tại một kệ, còn hàng khả dụng) để đưa vào phiếu tách / gộp. Dữ liệu là báo cáo tồn đã tải sẵn, nên tìm và phân trang ngay trên trình duyệt." dòng thứ 10 frontend/src/pages/warehouse/relocations/InventoryPickerModal.js
+- toggleRow: "Bật hoặc tắt trạng thái chọn của một dòng tồn kho trong modal" dòng thứ 22 frontend/src/pages/warehouse/relocations/InventoryPickerModal.js
+- toggleVisible: "Chọn hoặc bỏ chọn toàn bộ các dòng tồn kho đang hiển thị trên trang hiện tại" dòng thứ 26 frontend/src/pages/warehouse/relocations/InventoryPickerModal.js
+- add: "Lọc các dòng tồn kho đã chọn để gửi về biểu mẫu khi xác nhận thêm" dòng thứ 34 frontend/src/pages/warehouse/relocations/InventoryPickerModal.js
+- RelocationCreateModal: "Form tạo phiếu di chuyển hàng giữa các kệ (chủ kho): chọn nhân viên thực hiện, thêm hàng từ kệ nguồn, chọn kệ đích và số lượng cho từng dòng. Modal được ẩn (không gỡ) khi mở bảng chọn hàng để giữ dữ liệu. Hàng quản lý theo mã: hệ thống tự giữ các món cũ nhất ở kệ nguồn khi tạo phiếu (như trước)." dòng thứ 10 frontend/src/pages/warehouse/relocations/RelocationCreateModal.js
+- ConfirmCell: "Ô xác nhận của nhân viên khi phiếu đang thực hiện: điền sẵn các món đã giữ, không phải tích từng món." dòng thứ 11 frontend/src/pages/warehouse/relocations/RelocationDetailModal.js
+- confirmedText: "Trả về số lượng đã xác nhận của dòng di chuyển hoặc dấu gạch ngang nếu chưa có" dòng thứ 23 frontend/src/pages/warehouse/relocations/RelocationDetailModal.js
+- RelocationDetailModal: "Chi tiết phiếu di chuyển hàng. Nhân viên được giao: 'Bắt đầu' (đã giao → đang thực hiện), nhập số thực tế rồi 'Hoàn tất'. Chủ kho: xem, hủy khi phiếu chưa hoàn tất (nhả hàng đang giữ ở kệ nguồn)." dòng thứ 32 frontend/src/pages/warehouse/relocations/RelocationDetailModal.js
+- RelocationLinesEditor: "Bảng dòng di chuyển: Biến thể · Từ kệ · Đến kệ · Số lượng. '+ Kệ đích khác' thêm dòng cùng nguồn (tách); 'Dùng kệ đích này cho mọi kệ nguồn' điền cùng đích cho các dòng cùng biến thể (gộp). Cả hai chỉ là cách điền dòng." dòng thứ 11 frontend/src/pages/warehouse/relocations/RelocationLinesEditor.js
+- update: "Cập nhật thông tin thay đổi cho một dòng di chuyển hàng theo chỉ số" dòng thứ 15 frontend/src/pages/warehouse/relocations/RelocationLinesEditor.js
+- remove: "Xóa một dòng di chuyển hàng khỏi danh sách theo vị trí chỉ số" dòng thứ 19 frontend/src/pages/warehouse/relocations/RelocationLinesEditor.js
+- sameVariantCount: "Đếm số dòng di chuyển có cùng biến thể sản phẩm trong phiếu hiện tại" dòng thứ 23 frontend/src/pages/warehouse/relocations/RelocationLinesEditor.js
+- useRelocationMasterData: "Dữ liệu cho form tạo phiếu (chỉ chủ kho): kệ đang hoạt động của kho tổng, nhân viên kho và tồn theo biến thể ở cấp kệ của kho tổng." dòng thứ 28 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- load: "Tải danh sách kệ hoạt động, nhân viên kho và tồn kho theo kệ của kho tổng" dòng thứ 37 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- reload: "Tải lại tồn sau khi tạo / hủy phiếu (khả dụng ở kệ nguồn đã đổi)." dòng thứ 66 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- RelocationTable: "Component hiển thị bảng danh sách phiếu di chuyển hàng giữa các kệ trong kho" dòng thứ 73 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- useCreateForm: "Form tạo phiếu của chủ kho: dòng di chuyển, nhân viên, lỗi form." dòng thứ 110 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- open: "Xóa thông báo lỗi cũ và mở modal tạo phiếu di chuyển hàng mới" dòng thứ 121 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- addGoods: "Thêm các dòng tồn kho đã chọn vào phiếu di chuyển và đóng modal chọn hàng" dòng thứ 128 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- submit: "Kiểm tra hợp lệ các dòng di chuyển và gửi yêu cầu tạo phiếu lên máy chủ" dòng thứ 135 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- close: "Đóng modal tạo phiếu di chuyển hàng giữa các kệ" dòng thứ 161 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- WarehouseRelocationsPage: "Màn 'Di chuyển hàng giữa các kệ' của kho tổng (thay hai màn tách / gộp cũ). Chủ kho tạo phiếu và giao nhân viên, hủy khi chưa hoàn tất; nhân viên được giao bắt đầu và hoàn tất. Phiếu tách / gộp cũ vẫn hiện trong danh sách với nhãn 'Tách (cũ)' / 'Gộp (cũ)'." dòng thứ 171 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- fetchPage: "Gọi API lấy danh sách phiếu di chuyển hàng có phân trang theo bộ lọc" dòng thứ 178 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- openDetail: "Tải chi tiết phiếu di chuyển theo mã định danh và mở modal xem xử lý" dòng thứ 195 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- runAction: "Chạy một thao tác trên phiếu đang mở; luôn tải lại phiếu và danh sách (kể cả khi 409)." dòng thứ 206 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- start: "Gọi thao tác bắt đầu thực hiện phiếu di chuyển hàng đang mở" dòng thứ 229 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- complete: "Gửi danh sách xác nhận thực tế để hoàn tất phiếu di chuyển hàng" dòng thứ 233 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- confirmCancel: "Xác nhận hủy phiếu di chuyển để nhả hàng đang giữ và làm mới danh sách" dòng thứ 240 frontend/src/pages/warehouse/relocations/WarehouseRelocationsPage.js
+- nextKey: "Tạo khóa định danh tạm thời tăng dần cho từng dòng di chuyển hàng mới" dòng thứ 14 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- inventoryRowName: "Tên dòng tồn: 'Tên · SKU · size · màu'." dòng thứ 20 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- filterAvailable: "Dòng tồn còn hàng khả dụng ở một kệ, khớp từ khóa tìm (tên, mã, SKU, size, màu, vị trí)." dòng thứ 23 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- addInventoryRows: "Mỗi dòng tồn chọn từ bảng (biến thể tại một kệ) thành một dòng di chuyển chưa có kệ đích." dòng thứ 35 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- addTargetLine: "Tách: thêm một dòng cùng biến thể, cùng kệ nguồn để chọn thêm một kệ đích." dòng thứ 56 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- applyTargetToVariant: "Gộp: dùng kệ đích của dòng này cho mọi dòng cùng biến thể (các kệ nguồn khác)." dòng thứ 64 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- isPositiveInteger: "Kiểm tra giá trị đầu vào có phải là số nguyên dương lớn hơn không" dòng thứ 76 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- validateMoveLines: "Kiểm tra form trước khi tạo phiếu; trả message lỗi đầu tiên hoặc ''." dòng thứ 79 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- buildRelocationItems: "Dòng phiếu gửi API (giữ đúng định dạng backend: biến thể, kệ nguồn, kệ đích, số lượng)." dòng thứ 101 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- initialConfirmations: "Giá trị xác nhận ban đầu: các món đã giữ cho dòng (backend yêu cầu khớp đúng các món này)." dòng thứ 112 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- confirmationError: "Lỗi xác nhận của một dòng (trả '' nếu hợp lệ). Server vẫn kiểm lại." dòng thứ 118 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- buildCompletePayload: "Payload hoàn tất: [{ detailId, quantityMoved, itemIds }] — số chuyển = số món." dòng thứ 127 frontend/src/pages/warehouse/relocations/relocationHelpers.js
+- SlipCreateModal: "Khung modal tạo phiếu của chi nhánh (yêu cầu bổ sung hàng, trả hàng về kho tổng). Không đóng khi bấm ra ngoài hoặc nhấn Esc, tránh mất các dòng đang chọn." dòng thứ 14 frontend/src/pages/warehouse/shared/SlipCreateModal.js
+- SlipCreateEmpty: "Khối trống bên trong modal (chưa chọn mặt hàng nào)." dòng thứ 49 frontend/src/pages/warehouse/shared/SlipCreateModal.js
+- VariantTitle: "Tên sản phẩm và dòng phụ 'Màu · Size · SKU' của một biến thể." dòng thứ 60 frontend/src/pages/warehouse/shared/SlipCreateModal.js
+- SlipListToolbar: "Thanh tìm kiếm + lọc trạng thái phía trên danh sách phiếu." dòng thứ 14 frontend/src/pages/warehouse/shared/SlipListToolbar.js
+- statusOptionsFrom: "Tạo danh sách lựa chọn trạng thái từ bảng nhãn, có 'Tất cả' ở đầu." dòng thứ 47 frontend/src/pages/warehouse/shared/SlipListToolbar.js
+- WarehousePageLayout: "Khung chung của mọi trang kho: sidebar kho bên trái, nội dung bên phải. Dùng cùng class layout với trang chi nhánh (`shop-dashboard-layout` / `shop-main-content`) để hai phân hệ trông giống nhau." dòng thứ 18 frontend/src/pages/warehouse/shared/WarehousePageLayout.js
+- idOf: "Lấy id dạng chuỗi từ object đã populate hoặc id thô." dòng thứ 4 frontend/src/pages/warehouse/shared/slipHelpers.js
+- formatDateTime: "Ngày giờ theo định dạng Việt Nam; rỗng → '—'." dòng thứ 7 frontend/src/pages/warehouse/shared/slipHelpers.js
+- codeAndName: "'Mã · tên' của kho / chi nhánh / kệ." dòng thứ 13 frontend/src/pages/warehouse/shared/slipHelpers.js
+- isConflict: "Lỗi 409 = phiếu vừa đổi trạng thái ở nơi khác (hoặc tồn vừa thay đổi) → trang cần tải lại." dòng thứ 16 frontend/src/pages/warehouse/shared/slipHelpers.js
+- normalizeResult: "API phân trang trả `{ items, total }`; nếu backend cũ trả mảng thì coi cả mảng là một trang." dòng thứ 6 frontend/src/pages/warehouse/shared/usePagedList.js
+- usePagedList: "Danh sách phiếu phân trang phía server. Đổi trang, số dòng, trạng thái hoặc từ khóa (chờ người dùng ngừng gõ) đều gọi lại API; không lọc hay cắt trang ở phía trình duyệt. hàm gọi API, phải ổn định (bọc useCallback) để không gọi lặp" dòng thứ 22 frontend/src/pages/warehouse/shared/usePagedList.js
+- reload: "Tải lại danh sách phân trang từ API và bỏ qua kết quả của yêu cầu cũ" dòng thứ 33 frontend/src/pages/warehouse/shared/usePagedList.js
+- setPage: "Cập nhật số trang hiện tại trong truy vấn danh sách phân trang" dòng thứ 75 frontend/src/pages/warehouse/shared/usePagedList.js
+- setLimit: "Thay đổi số dòng mỗi trang và đặt lại trang hiện tại về trang đầu" dòng thứ 79 frontend/src/pages/warehouse/shared/usePagedList.js
+- setStatus: "Thay đổi bộ lọc trạng thái và đặt lại trang hiện tại về trang đầu" dòng thứ 83 frontend/src/pages/warehouse/shared/usePagedList.js
+- leftOf: "Sức chứa còn lại của một nút, null là không đặt sức chứa tối đa (không giới hạn)" dòng thứ 5 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- minLeft: "Tính sức chứa còn lại nhỏ nhất giữa vị trí cha và vị trí con" dòng thứ 9 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- collect: "Duyệt cây Khu → Dãy → Kệ: chỗ trống của kệ bị giới hạn bởi cả dãy và khu chứa nó" dòng thứ 12 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- useShelfRemaining: "Sức chứa của từng vị trí kho tổng, tính như backend kiểm khi xếp hàng (kệ, dãy, khu đều phải còn chỗ). Trả { left, used }: left là Map id vị trí → số món còn xếp được (null là không giới hạn), used là Map id vị trí → số món đang có. Lỗi tải thì trả null để màn hình quay về hiện sức chứa tối đa." dòng thứ 27 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- shelfIsFull: "Kệ đã đầy theo số liệu sức chứa (không có số liệu thì coi như chưa đầy)." dòng thứ 40 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- shelfOptionText: "Chữ trong ô chọn kệ, không kèm tên kệ: 'A-01-03 · đang có 8 · còn trống 12', kệ không giới hạn 'A-01-03 · đang có 8', kệ đầy 'A-01-03 · đang có 20 · đã đầy'. Không có số liệu thì hiện sức chứa tối đa." dòng thứ 50 frontend/src/pages/warehouse/shared/useShelfRemaining.js
+- useWarehouseScope: "Gắn class wh-body lên body khi đang ở trang kho, để modal (render ra ngoài trang) cũng dùng kiểu nút của kho" dòng thứ 4 frontend/src/pages/warehouse/shared/useWarehouseScope.js
+- LineName: "Component hiển thị ô thông tin mã hàng, serial và biến thể trong bảng kiểm kê" dòng thứ 13 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- ResultCell: "Ô kết quả: dòng thường 3 lựa chọn; món lạ: dùng được / cần xử lý / bỏ ghi nhận." dòng thứ 25 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- ShelfCell: "Ô kệ thực tế: mặc định kệ hệ thống; chọn kệ khác khi món có mặt nhưng nằm sai kệ." dòng thứ 40 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- groupSummary: "Tóm tắt một kệ: 'Kệ A-01-03: 12 món · không thấy 1 · khác thường 2'." dòng thứ 62 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- OutcomeCell: "Kết quả duyệt (đúng / cần xử lý / mất / tìm thấy / chuyển kệ / bị bỏ qua + lý do); dòng lệch đi vào phiếu điều chỉnh." dòng thứ 72 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- StocktakeCountTable: "Bảng kiểm kê theo món, nhóm theo kệ (TASK-016 B2). Khi phiếu đang kiểm (`editable`), mọi món mặc định 'Có mặt – dùng được'; người kiểm chỉ sửa món khác thường. Có ô lọc theo mã." dòng thứ 86 frontend/src/pages/warehouse/stocktakes/StocktakeCountTable.js
+- StocktakeCreateForm: "Form tạo phiếu kiểm kê nháp (chủ kho): chọn phạm vi vị trí / sản phẩm và nhân viên kiểm. Kho kiểm kê luôn là kho tổng duy nhất đang hoạt động. 'Lấy danh sách hàng hóa' hiện các dòng sẽ kiểm; bỏ chọn dòng nào thì phiếu không gồm dòng đó. Không lấy danh sách → phiếu gồm mọi dòng trong phạm vi." dòng thứ 12 frontend/src/pages/warehouse/stocktakes/StocktakeCreateForm.js
+- update: "Cập nhật từng phần dữ liệu cho biểu mẫu tạo phiếu kiểm kê" dòng thứ 19 frontend/src/pages/warehouse/stocktakes/StocktakeCreateForm.js
+- countingCards: "Thẻ số liệu khi đang kiểm: tổng món, cần xử lý, không thấy, khác kệ, món lạ." dòng thứ 16 frontend/src/pages/warehouse/stocktakes/StocktakeDetailModal.js
+- approvedCards: "Thẻ tổng kết sau khi duyệt: đúng / cần xử lý / mất / tìm thấy / chuyển kệ / bị bỏ qua. Các dòng lệch nằm trong phiếu điều chỉnh, chỉ đổi tồn khi phiếu điều chỉnh được duyệt và áp dụng." dòng thứ 30 frontend/src/pages/warehouse/stocktakes/StocktakeDetailModal.js
+- DetailActions: "Component hiển thị các nút thao tác kiểm kê phù hợp theo trạng thái và vai trò" dòng thứ 44 frontend/src/pages/warehouse/stocktakes/StocktakeDetailModal.js
+- StocktakeDetailModal: "Chi tiết một phiếu kiểm kê: tiến trình, số liệu tổng, bảng số đếm, hàng mới phát hiện và các nút theo trạng thái / vai trò." dòng thứ 74 frontend/src/pages/warehouse/stocktakes/StocktakeDetailModal.js
+- StocktakeListPanel: "Danh sách phiếu kiểm kê, phân trang và lọc phía server (xem usePagedList)." dòng thứ 14 frontend/src/pages/warehouse/stocktakes/StocktakeListPanel.js
+- StocktakeNewItems: "Món lạ: món gặp trên kệ mà không có trong danh sách (TASK-016 B2). - Nhập mã: mã có trong hệ thống → thêm dòng cho món đó ở kệ đang kiểm (đang mất → tìm thấy; ở kệ khác → chuyển kệ). - Mã chưa tồn tại (hoặc để trống) → chọn biến thể để tạo món mới lúc duyệt (mã trống = tự sinh)." dòng thứ 14 frontend/src/pages/warehouse/stocktakes/StocktakeNewItems.js
+- updateRow: "Cập nhật dữ liệu của một dòng món lạ phát hiện trên kệ theo chỉ số" dòng thứ 18 frontend/src/pages/warehouse/stocktakes/StocktakeNewItems.js
+- removeRow: "Xóa một dòng món lạ khỏi danh sách nhập kiểm kê theo chỉ số" dòng thứ 22 frontend/src/pages/warehouse/stocktakes/StocktakeNewItems.js
+- variantLabel: "Ghép chuỗi thông tin SKU, kích cỡ và màu sắc của biến thể để hiển thị" dòng thứ 9 frontend/src/pages/warehouse/stocktakes/StocktakePreviewTable.js
+- systemLabel: "Định dạng chuỗi hiển thị số lượng tồn sổ hiện có của dòng hàng" dòng thứ 13 frontend/src/pages/warehouse/stocktakes/StocktakePreviewTable.js
+- storageLabel: "Lấy mã hoặc tên vị trí kệ hiển thị cho dòng hàng trong bảng xem trước" dòng thứ 17 frontend/src/pages/warehouse/stocktakes/StocktakePreviewTable.js
+- StocktakePreviewTable: "Bảng 'Lấy danh sách hàng hóa': các cặp (biến thể, vị trí) sẽ có trong phiếu theo phạm vi đã chọn. WM bỏ chọn dòng nào thì phiếu không gồm dòng đó. Phân trang phía client (API trả toàn bộ danh sách)." dòng thứ 26 frontend/src/pages/warehouse/stocktakes/StocktakePreviewTable.js
+- idOf: "Trích xuất chuỗi định danh từ giá trị đối tượng hoặc chuỗi đầu vào" dòng thứ 6 frontend/src/pages/warehouse/stocktakes/StocktakeScopeSelector.js
+- StocktakeScopeSelector: "Component bộ lọc phạm vi kiểm kê theo khu, dãy, kệ và sản phẩm, biến thể" dòng thứ 11 frontend/src/pages/warehouse/stocktakes/StocktakeScopeSelector.js
+- setLocation: "Cập nhật danh sách định danh vị trí lưu trữ được chọn trong phạm vi kiểm kê" dòng thứ 26 frontend/src/pages/warehouse/stocktakes/StocktakeScopeSelector.js
+- selectProduct: "Chọn sản phẩm cho phạm vi kiểm kê và xóa lựa chọn biến thể cũ" dòng thứ 30 frontend/src/pages/warehouse/stocktakes/StocktakeScopeSelector.js
+- selectVariant: "Chọn biến thể cụ thể cho phạm vi kiểm kê hoặc khôi phục lựa chọn theo sản phẩm" dòng thứ 37 frontend/src/pages/warehouse/stocktakes/StocktakeScopeSelector.js
+- useCounting: "Kết quả đang nhập của phiếu đang mở (TASK-016 B2): `results` chỉ giữ dòng đã sửa (dòng chưa sửa lấy kết quả đã lưu, mặc định 'Có mặt – dùng được'), và món lạ chưa lưu." dòng thứ 22 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- reset: "Đặt lại trạng thái kết quả kiểm đếm đã sửa và danh sách món lạ về rỗng" dòng thứ 28 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- setResult: "Lưu tạm kết quả kiểm đếm đã thay đổi cho một dòng kiểm kê" dòng thứ 32 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- WarehouseStocktakePage: "Màn kiểm kê kho tổng. Chủ kho tạo phiếu, bắt đầu, duyệt (= áp dụng ngay vào tồn) và hủy; nhân viên được giao ghi kết quả theo món và gửi." dòng thứ 40 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- fetchPage: "Gọi API lấy danh sách phiếu kiểm kê có phân trang theo tham số lọc" dòng thứ 48 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- openStocktake: "Tải chi tiết phiếu kiểm kê theo mã định danh và đặt lại bộ đếm nhập liệu" dòng thứ 71 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- runAction: "Chạy một thao tác; luôn tải lại danh sách và phiếu đang mở. Trả kết quả hoặc null nếu lỗi." dòng thứ 78 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- toggleCreate: "Bật tắt biểu mẫu tạo phiếu kiểm kê mới và khởi tạo lại dữ liệu mặc định" dòng thứ 105 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- createStocktake: "Kiểm tra phạm vi kiểm kê, gửi tạo phiếu nháp và mở chi tiết phiếu mới" dòng thứ 114 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- saveCounts: "Kiểm tra món lạ và lưu kết quả kiểm đếm của phiếu kiểm kê lên máy chủ" dòng thứ 137 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- submitCounts: "Lưu kết quả kiểm đếm hiện tại rồi gửi phiếu kiểm kê sang trạng thái đã kiểm" dòng thứ 151 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- approve: "Duyệt kết quả phiếu kiểm kê và thông báo mã phiếu điều chỉnh nếu phát sinh chênh lệch" dòng thứ 160 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- confirmCancel: "Xác nhận hủy phiếu kiểm kê kèm lý do và tải lại chi tiết khi thành công hoặc xung đột" dòng thứ 173 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- onCancel: "Mở hộp thoại xác nhận hủy phiếu kiểm kê đang xem" dòng thứ 196 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- onStart: "Bắt đầu thực hiện phiếu kiểm kê để chụp trạng thái tồn kho từng món" dòng thứ 200 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- openFromList: "Đóng biểu mẫu tạo mới, xóa lỗi cũ và mở chi tiết phiếu kiểm kê từ bảng" dòng thứ 209 frontend/src/pages/warehouse/stocktakes/WarehouseStocktakePage.js
+- emptyCreateForm: "Khởi tạo đối tượng dữ liệu mặc định rỗng cho biểu mẫu tạo phiếu kiểm kê" dòng thứ 11 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- previewScopePayload: "Phần phạm vi của form tạo phiếu (body của API xem trước)." dòng thứ 21 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- selectedPreviewLines: "Các cặp (biến thể, vị trí) còn được chọn trong bảng xem trước → `lines` khi tạo phiếu." dòng thứ 30 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- emptyNewItem: "Món lạ: mã gặp trên kệ (có trong hệ thống → dùng món đó; chưa có → chọn biến thể để tạo món mới)." dòng thứ 35 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- isWholeWarehouse: "Kiểm tra phiếu kiểm kê có áp dụng phạm vi toàn bộ kho tổng hay không" dòng thứ 40 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- scopeLabel: "Mô tả ngắn phạm vi kiểm kê của phiếu." dòng thứ 48 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- lineResult: "Kết quả đang chọn của một dòng: { countedResult, foundStorageId }; mặc định 'ok', kệ như hệ thống." dòng thứ 60 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- isMovedLine: "Kệ thực tế khác kệ hệ thống của dòng (chỉ dòng thường)." dòng thứ 67 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- isUnusualLine: "Dòng khác thường: cần xử lý, không thấy, khác kệ, hoặc món lạ." dòng thứ 71 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- countSummary: "Số liệu tổng của phiếu đang kiểm cho hàng thẻ KPI." dòng thứ 78 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- storageCodeOf: "Mã kệ dùng để nhóm / sắp xếp dòng kiểm kê." dòng thứ 91 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- codeOfLine: "Lấy mã món hàng từ thông tin sản phẩm gốc hoặc mã kiểm đếm trên dòng" dòng thứ 95 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- groupLinesByStorage: "Nhóm dòng kiểm kê theo kệ (sắp theo mã kệ), lọc theo mã hàng / SKU và tùy chọn chỉ dòng khác thường." dòng thứ 101 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- variantsInScope: "Biến thể được phép ghi nhận là món mới: thuộc phạm vi sản phẩm của phiếu (nếu có)." dòng thứ 118 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- validateCounts: "Kiểm tra món lạ trước khi lưu; trả message lỗi hoặc ''." dòng thứ 127 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- buildCountPayload: "Dữ liệu gửi API lưu kết quả: mọi dòng gửi `countedResult` (mặc định ok) + kệ thực tế nếu khác; món lạ gửi mã / biến thể / kệ đang kiểm. Dòng món lạ đã lưu chọn 'not_found' = bỏ ghi nhận." dòng thứ 137 frontend/src/pages/warehouse/stocktakes/stocktakeHelpers.js
+- isActive: "Kiểm tra bản ghi danh mục có đang ở trạng thái hoạt động và chưa bị xóa" dòng thứ 11 frontend/src/pages/warehouse/stocktakes/useStocktakeMasterData.js
+- isActiveVariant: "Kiểm tra cả biến thể và sản phẩm cha đều đang hoạt động và chưa bị xóa" dòng thứ 15 frontend/src/pages/warehouse/stocktakes/useStocktakeMasterData.js
+- useStocktakeMasterData: "Dữ liệu danh mục cho màn kiểm kê: kho tổng, vị trí, sản phẩm / biến thể đang hoạt động và (với chủ kho) danh sách nhân viên để giao phiếu." dòng thứ 23 frontend/src/pages/warehouse/stocktakes/useStocktakeMasterData.js
+- load: "Tải đồng thời dữ liệu kho tổng, vị trí kệ, sản phẩm, biến thể và nhân viên kiểm kê" dòng thứ 32 frontend/src/pages/warehouse/stocktakes/useStocktakeMasterData.js
+- useStocktakePreview: "Trạng thái bảng 'Lấy danh sách hàng hóa' của form tạo phiếu kiểm kê. Đổi phạm vi → bỏ danh sách cũ (tránh tạo phiếu theo danh sách của phạm vi khác)." dòng thứ 9 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- load: "Gọi API xem trước danh sách hàng hóa theo phạm vi kiểm kê đã chọn" dòng thứ 23 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- toggle: "Bật hoặc tắt trạng thái loại trừ một dòng hàng trong bảng xem trước kiểm kê" dòng thứ 39 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- toggleAll: "Chọn hoặc bỏ chọn toàn bộ các dòng hàng trong danh sách xem trước kiểm kê" dòng thứ 49 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- clear: "Xóa danh sách xem trước và đặt lại tập các dòng đã loại trừ" dòng thứ 54 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- lines: "`lines` gửi khi tạo phiếu: null nếu chưa lấy danh sách (hành vi cũ)." dòng thứ 68 frontend/src/pages/warehouse/stocktakes/useStocktakePreview.js
+- idOf: "Lấy chuỗi mã định danh từ đối tượng vị trí hoặc chuỗi đầu vào" dòng thứ 9 frontend/src/pages/warehouse/storageLocations/StorageLocationCrudModal.js
+- capacityOf: "Chuyển giá trị sức chứa đầu vào thành số nguyên hợp lệ hoặc trả về không" dòng thứ 13 frontend/src/pages/warehouse/storageLocations/StorageLocationCrudModal.js
+- StorageLocationCrudModal: "Form tạo / sửa vị trí lưu trữ. Vị trí chỉ thuộc kho tổng (TASK-014 A2): không có ô chọn kho, backend luôn gán kho tổng." dòng thứ 20 frontend/src/pages/warehouse/storageLocations/StorageLocationCrudModal.js
+- submit: "Kiểm tra mã vị trí, tổng hợp dữ liệu biểu mẫu và lưu vị trí lưu trữ" dòng thứ 49 frontend/src/pages/warehouse/storageLocations/StorageLocationCrudModal.js
+- useStorageTree: "Lọc cây vị trí theo từ khóa (mã / tên) và trạng thái; vị trí gốc là khu hoặc khu tạm." dòng thứ 13 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- childrenOf: "Lọc danh sách vị trí con trực tiếp theo mã vị trí cha và loại vị trí" dòng thứ 20 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- matches: "Kiểm tra một vị trí lưu trữ có khớp từ khóa tìm kiếm và bộ lọc trạng thái" dòng thứ 26 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- visibleRowsForZone: "Lấy danh sách dãy và kệ hiển thị thuộc một khu theo điều kiện lọc hiện tại" dòng thứ 35 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- toggle: "Đảo trạng thái đóng mở hiển thị của một khu hoặc dãy trên cây vị trí" dòng thứ 56 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- locationName: "Trả về tên kho tổng hiện tại để hiển thị trên nút gốc của cây vị trí" dòng thứ 60 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- Toolbar: "Component thanh công cụ tìm kiếm theo mã tên và lọc trạng thái vị trí lưu trữ" dòng thứ 68 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- set: "Tạo hàm xử lý cập nhật một trường bộ lọc vị trí khi người dùng nhập liệu" dòng thứ 72 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- StorageLocationPage: "Danh mục vị trí lưu trữ: phân cấp Khu → Dãy → Kệ (và khu tạm); sức chứa tính theo cái. Danh sách là danh mục nhỏ tải một lần, nên lọc / phân trang theo khu ngay trên trình duyệt. Chỉ hiện vị trí của kho tổng (TASK-014 A2): không chọn / lọc theo kho." dòng thứ 96 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- load: "Tải thông tin kho tổng và danh sách vị trí lưu trữ trực thuộc kho tổng" dòng thứ 111 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- save: "Gọi API tạo mới hoặc cập nhật vị trí lưu trữ rồi tải lại cây dữ liệu" dòng thứ 137 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- confirmRemove: "Gọi API xóa vị trí lưu trữ đang chọn, đóng modal xác nhận và tải lại dữ liệu" dòng thứ 146 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- onCreateChild: "Mở modal tạo mới vị trí con trực thuộc nút vị trí cha đã chọn" dòng thứ 156 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- onView: "Mở modal xem chi tiết thông tin vị trí lưu trữ ở chế độ chỉ đọc" dòng thứ 160 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- onEdit: "Mở modal chỉnh sửa thông tin vị trí lưu trữ đã chọn" dòng thứ 164 frontend/src/pages/warehouse/storageLocations/StorageLocationPage.js
+- NodeActions: "Component hiển thị các nút thêm con, xem, sửa và xóa cho một nút vị trí" dòng thứ 11 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- NodeTitle: "Component hiển thị nhãn loại, mã, tên và thông tin phụ của một nút vị trí" dòng thứ 32 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- Toggle: "Component nút mũi tên đóng mở nhánh cây cho khu hoặc dãy trong kho" dòng thứ 46 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- StorageTree: "Cây vị trí lưu trữ của một khu (hoặc một khu tạm): Khu → Dãy → Kệ, có nút thêm cấp con / xem / sửa / xóa. `tree` cung cấp dữ liệu và trạng thái mở rộng; `actions` là các hàm mở modal / xóa." dòng thứ 58 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- renderShelf: "Hiển thị một nút kệ lưu trữ kèm thông tin sức chứa tối đa và thao tác" dòng thứ 75 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- renderRow: "Hiển thị một nút dãy, tổng sức chứa và danh sách các kệ con đang mở" dòng thứ 85 frontend/src/pages/warehouse/storageLocations/StorageTree.js
+- idOf: "id của object đã populate hoặc id thô ('' nếu không có)." dòng thứ 4 frontend/src/pages/warehouse/storageLocations/storageHelpers.js
+- capacityOf: "Sức chứa hợp lệ (số nguyên) hoặc 0." dòng thứ 7 frontend/src/pages/warehouse/storageLocations/storageHelpers.js
+- childCapacity: "Tổng sức chứa các vị trí con trực tiếp của `parentId` (bỏ qua `excludeId`)." dòng thứ 13 frontend/src/pages/warehouse/storageLocations/storageHelpers.js
+- isValidQuantity: "Kiểm tra số lượng yêu cầu bổ sung có phải số nguyên dương hợp lệ hay không" dòng thứ 12 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- RequestLine: "Một dòng trong yêu cầu: sản phẩm, ô tăng / giảm số lượng, nút xóa." dòng thứ 15 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- CreateRequestForm: "Modal chi nhánh gửi yêu cầu bổ sung hàng lên kho tổng: bên trái chọn sản phẩm và số lượng từng biến thể, bên phải là yêu cầu đang soạn. Cột 'Tồn chi nhánh' chỉ để tham khảo, không chặn. Payload gửi lên giữ nguyên: `{ branchId, items: [{ variantId, quantityRequested }] }`. Đóng modal vẫn giữ các dòng đang soạn; gửi thành công hoặc đổi chi nhánh thì xóa." dòng thứ 38 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- updateLine: "Cập nhật số lượng hoặc thuộc tính của một dòng hàng trong yêu cầu bổ sung" dòng thứ 46 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- removeLine: "Xóa một dòng mặt hàng khỏi yêu cầu bổ sung theo khóa định danh" dòng thứ 50 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- addPicked: "Gộp các biến thể và số lượng vừa chọn vào danh sách dòng yêu cầu bổ sung" dòng thứ 54 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- createLine: "Tạo đối tượng dòng yêu cầu bổ sung mới kèm khóa tạm từ lựa chọn của người dùng" dòng thứ 59 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- branchStock: "Truy vấn tồn kho khả dụng tại chi nhánh cho các biến thể đang chọn" dòng thứ 65 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- submit: "Gửi yêu cầu bổ sung hàng lên kho tổng rồi xóa danh sách và đóng modal" dòng thứ 75 frontend/src/pages/warehouse/transfers/CreateRequestForm.js
+- keyOfStorage: "Trả về khóa định danh của kệ hoặc khóa mặc định khi lấy hàng tại cửa hàng" dòng thứ 12 frontend/src/pages/warehouse/transfers/PickPanel.js
+- initialSelection: "selected[lineId][itemId] = { storageKey, code }" dòng thứ 16 frontend/src/pages/warehouse/transfers/PickPanel.js
+- conflictCodesOf: "Mã món trong câu báo 409 của backend: '...trạng thái: IT-001, IT-002.'" dòng thứ 29 frontend/src/pages/warehouse/transfers/PickPanel.js
+- allocationsOf: "Gom lựa chọn của một dòng theo kệ thành pickAllocations gửi lên" dòng thứ 36 frontend/src/pages/warehouse/transfers/PickPanel.js
+- PickPanel: "Màn soạn hàng: bảng sản phẩm, bấm 'Lấy hàng' để xem các kệ có món của mẫu đó, mở kệ để tích món. Món giữ sẵn cho phiếu được tích sẵn, bỏ tích thì khi xác nhận món về sẵn sàng. Đủ số mọi dòng thì 'Xác nhận đã lấy đủ' gửi một lần. fromStore: phiếu chi nhánh sang chi nhánh, không chia kệ, chỉ có một nhóm 'Tại cửa hàng'. Phiếu gom của đơn được xuất phần đang có kèm lý do." dòng thứ 56 frontend/src/pages/warehouse/transfers/PickPanel.js
+- countOf: "Đếm số món hàng đã được tích chọn cho một dòng trong phiếu soạn hàng" dòng thứ 70 frontend/src/pages/warehouse/transfers/PickPanel.js
+- loadShelves: "Gọi API lấy danh sách các kệ có hàng khả dụng cho một dòng điều chuyển" dòng thứ 78 frontend/src/pages/warehouse/transfers/PickPanel.js
+- toggleLine: "Mở rộng hoặc thu gọn danh sách kệ lấy hàng của một dòng và tự tải nếu chưa có" dòng thứ 95 frontend/src/pages/warehouse/transfers/PickPanel.js
+- toggleItem: "Tích hoặc bỏ tích chọn từng mã món hàng cụ thể theo giới hạn số lượng duyệt" dòng thứ 108 frontend/src/pages/warehouse/transfers/PickPanel.js
+- handleConflict: "409: món vừa bị nơi khác giữ, bỏ tích các món đó và tải lại kệ đang mở, giữ các lựa chọn khác" dòng thứ 123 frontend/src/pages/warehouse/transfers/PickPanel.js
+- confirm: "Gửi danh sách món đã soạn hoặc xuất thiếu kèm lý do và xử lý xung đột 409" dòng thứ 138 frontend/src/pages/warehouse/transfers/PickPanel.js
+- renderShelves: "Hiển thị danh sách kệ hoặc nhóm cửa hàng cùng các mã món để nhân viên tích chọn" dòng thứ 162 frontend/src/pages/warehouse/transfers/PickPanel.js
+- previousOf: "Món đã ghi nhận ở lần nhận trước (không được bỏ)." dòng thứ 9 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- initialReceipt: "Mặc định: giữ kết quả lần nhận trước, chưa nhận thì mọi món đã xuất là 'nhận tốt'." dòng thứ 15 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- toReceiptLine: "Dữ liệu gửi API nhận hàng cho một dòng phiếu: số lượng = số món." dòng thứ 21 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- ReceivePanel: "Chi nhánh nhận hàng theo món (có thể nhận nhiều đợt): mặc định nhận tốt, chỉ đánh dấu món hỏng / thiếu." dòng thứ 34 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- setEntry: "Cập nhật kết quả kiểm nhận từng món cho một dòng phiếu điều chuyển" dòng thứ 40 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- confirm: "Gửi kết quả nhận hàng một phần hoặc hoàn tất và phát sự kiện cập nhật chênh lệch" dòng thứ 45 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- renderReceived: "Hiển thị tóm tắt số món đạt, cần xử lý, mất và nút mở modal đánh dấu món" dòng thứ 56 frontend/src/pages/warehouse/transfers/ReceivePanel.js
+- initialQuantities: "Khởi tạo số lượng giao được ban đầu bằng đúng số lượng yêu cầu của từng dòng" dòng thứ 10 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- SourceDecisionPanel: "Chi nhánh lấy hàng xác nhận số giao được từng dòng, hoặc từ chối cả phiếu gom. Giảm hay từ chối phải có lý do." dòng thứ 15 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- valueOf: "Chuyển số lượng giao được đang nhập của một dòng phiếu sang kiểu số" dòng thứ 22 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- outOfRange: "Kiểm tra số lượng giao được có nằm ngoài khoảng số nguyên từ không đến số yêu cầu" dòng thứ 26 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- confirm: "Kiểm tra số lượng giao và lý do giảm số rồi gửi xác nhận phiếu gom hàng" dòng thứ 34 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- reject: "Kiểm tra lý do bắt buộc và gửi yêu cầu từ chối toàn bộ phiếu gom hàng" dòng thứ 47 frontend/src/pages/warehouse/transfers/SourceDecisionPanel.js
+- panelFor: "repick: phiếu đã xác nhận lấy (preparing), bấm 'Chọn lại' để mở lại màn soạn" dòng thứ 27 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- waitingDispatch: "Yêu cầu bổ sung đang chờ quản lý kho điều phối (lần đầu hoặc điều phối lại)" dòng thứ 37 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- guidanceFor: "Trả về chuỗi hướng dẫn thao tác tiếp theo theo vai trò và trạng thái phiếu điều chuyển" dòng thứ 43 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- canCancel: "Kiểm tra người dùng hiện tại có được phép hủy phiếu điều chuyển hay không" dòng thứ 60 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- childSourceOf: "Nơi gửi của phiếu con: kho tổng, chi nhánh khác hoặc chuyển tiếp hàng nhập NCC" dòng thứ 69 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- childQuantityOf: "Lấy số lượng yêu cầu hoặc số lượng được duyệt tương ứng với trạng thái phiếu con" dòng thứ 78 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- ChildTransfers: "Nhận xong thì tải lại phiếu cha, modal vẫn mở" dòng thứ 82 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- toggle: "Mở rộng hoặc thu gọn chi tiết hay khung nhận hàng của một phiếu con" dòng thứ 93 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- receiveAction: "ReceivePanel tải lại theo id phiếu trả về, nên trả id phiếu cha để modal giữ phiếu cha" dòng thứ 105 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- LinkedDocuments: "Phiếu nhập và phần đã bỏ của một yêu cầu bổ sung" dòng thứ 144 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- ReceiptReminder: "Nhắc quản lý kho tạo phiếu nhập cho phần NCC đã điều phối mà chưa có phiếu" dòng thứ 165 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- openForm: "Điều hướng sang trang tạo phiếu nhập kho kèm dữ liệu hàng hóa điền sẵn từ phiếu" dòng thứ 173 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- AssignStaffControl: "Quản lý kho giao nhân viên cho phiếu lấy hàng xuất từ kho tổng" dòng thứ 187 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- assign: "Gọi API phân công nhân viên kho soạn hàng cho phiếu điều chuyển" dòng thứ 192 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- headerFacts: "Dòng phụ dưới tiêu đề: người tạo, nhân viên soạn, phiếu liên quan" dòng thứ 206 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- warningsOf: "Các cảnh báo gộp vào một khung vàng ở đầu thân cửa sổ" dòng thứ 223 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- TransferDetailModal: "Chi tiết một phiếu điều chuyển kèm panel thao tác theo vai trò." dòng thứ 237 frontend/src/pages/warehouse/transfers/TransferDetailModal.js
+- TransferLinesTable: "Bảng các dòng hàng của một phiếu điều chuyển. Mỗi panel thay cột cần nhập liệu qua render prop." dòng thứ 17 frontend/src/pages/warehouse/transfers/TransferLinesTable.js
+- counterpartOf: "Cột nơi bên kia: kho tổng xem chi nhánh nhận, tab hàng về xem nơi gửi, tab gửi đi xem nơi nhận" dòng thứ 24 frontend/src/pages/warehouse/transfers/TransferListTable.js
+- location: "Lấy thông tin chi nhánh nhận yêu cầu từ phiếu khi ở góc nhìn kho tổng" dòng thứ 25 frontend/src/pages/warehouse/transfers/TransferListTable.js
+- location: "Lấy thông tin kho hoặc chi nhánh nhận từ phiếu ở danh sách hàng gửi đi" dòng thứ 26 frontend/src/pages/warehouse/transfers/TransferListTable.js
+- location: "Lấy thông tin kho hoặc chi nhánh gửi từ phiếu ở danh sách hàng về" dòng thứ 27 frontend/src/pages/warehouse/transfers/TransferListTable.js
+- TransferListTable: "Component hiển thị bảng danh sách phiếu điều chuyển kèm thanh tìm kiếm, lọc và phân trang" dòng thứ 33 frontend/src/pages/warehouse/transfers/TransferListTable.js
+- WarehouseTransfersPage: "Điều chuyển kho tổng → chi nhánh, dùng chung cho 3 vai trò: - `branch`: chi nhánh tạo yêu cầu bổ sung hàng, nhận hàng (nhiều đợt). - `warehouse`: chủ kho mở yêu cầu để điều phối, giao nhân viên cho phiếu con kho tổng. - `staff`: nhân viên kho chọn vị trí lấy hàng, soạn và xuất hàng." dòng thứ 35 frontend/src/pages/warehouse/transfers/WarehouseTransfersPage.js
+- openCreate: "Xóa thông báo cũ, đóng chi tiết phiếu hiện tại và mở modal tạo yêu cầu bổ sung" dòng thứ 47 frontend/src/pages/warehouse/transfers/WarehouseTransfersPage.js
+- closeCreate: "Đóng modal tạo yêu cầu bổ sung hàng và xóa thông báo lỗi hiện tại" dòng thứ 51 frontend/src/pages/warehouse/transfers/WarehouseTransfersPage.js
+- openRow: "Đóng modal tạo mới, xóa thông báo cũ và mở chi tiết phiếu điều chuyển được chọn" dòng thứ 55 frontend/src/pages/warehouse/transfers/WarehouseTransfersPage.js
+- confirmCancel: "Thực hiện hủy phiếu điều chuyển kèm lý do và đóng modal xác nhận" dòng thứ 63 frontend/src/pages/warehouse/transfers/WarehouseTransfersPage.js
+- idOf: "Lấy id dạng chuỗi từ object đã populate hoặc id thô." dòng thứ 4 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- locationName: "'Mã · Tên' của kho / chi nhánh." dòng thứ 7 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- lineName: "'Tên sản phẩm · SKU · size · màu' của một dòng phiếu." dòng thứ 10 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- itemCodeOf: "Mã hiển thị của một món hàng." dòng thứ 13 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- isReplenishmentRequest: "Yêu cầu bổ sung của chi nhánh (phiếu cha): kho tổng về chi nhánh, không phải phiếu con hay phiếu gom của đơn." dòng thứ 16 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- isDispatchedSource: "Phiếu lấy hàng do kho tổng điều phối: phiếu gom của đơn hoặc phiếu con của yêu cầu bổ sung." dòng thứ 20 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- isOrderSupplierParent: "Phiếu cha giao phần thiếu của đơn khách cho NCC: trỏ về đơn và có thông tin điều phối." dòng thứ 27 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- isParentRequest: "Phiếu cha: yêu cầu bổ sung của chi nhánh hoặc phiếu cha NCC của đơn khách." dòng thứ 31 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- progressText: "Dòng tiến độ của phiếu cha từ khối progress backend trả về." dòng thứ 34 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- transferStatusLabel: "Trả về nhãn trạng thái tiếng Việt của phiếu điều chuyển theo hướng chuyển và ngữ cảnh điều phối" dòng thứ 43 frontend/src/pages/warehouse/transfers/transferHelpers.js
+- scopeFromTab: "Tab của chi nhánh đọc từ ?tab=, mặc định là hàng về" dòng thứ 9 frontend/src/pages/warehouse/transfers/useTransfers.js
+- useTransfers: "Trạng thái và thao tác của trang điều chuyển kho tổng → chi nhánh. - Danh sách phân trang phía server: đổi trang / trạng thái / từ khóa đều gọi lại API. - `runAction(callback, message)`: chạy một thao tác trên phiếu, rồi tải lại danh sách và phiếu đang mở. Lỗi 409 (phiếu vừa đổi trạng thái ở nơi khác) cũng tải lại để hiện trạng thái mới." dòng thứ 18 frontend/src/pages/warehouse/transfers/useTransfers.js
+- load: "Tải danh sách phiếu điều chuyển phân trang từ máy chủ và tự lùi trang nếu trang hiện tại trống" dòng thứ 36 frontend/src/pages/warehouse/transfers/useTransfers.js
+- loadContext: "Tải dữ liệu ngữ cảnh theo vai trò gồm danh sách nhân viên kho tổng hoặc chi nhánh đang chọn" dòng thứ 56 frontend/src/pages/warehouse/transfers/useTransfers.js
+- setPage: "Cập nhật số trang hiện tại trong bộ lọc truy vấn danh sách phiếu điều chuyển" dòng thứ 83 frontend/src/pages/warehouse/transfers/useTransfers.js
+- setLimit: "Cập nhật số lượng phiếu mỗi trang và đặt lại trang truy vấn về trang đầu tiên" dòng thứ 87 frontend/src/pages/warehouse/transfers/useTransfers.js
+- setStatus: "Cập nhật bộ lọc trạng thái phiếu điều chuyển và đưa trang hiện tại về trang đầu tiên" dòng thứ 91 frontend/src/pages/warehouse/transfers/useTransfers.js
+- setState: "Cập nhật bộ lọc trạng thái xử lý con và đưa trang hiện tại về trang đầu tiên" dòng thứ 95 frontend/src/pages/warehouse/transfers/useTransfers.js
+- openTransfer: "Tải chi tiết phiếu điều chuyển theo mã định danh và đặt làm phiếu đang mở" dòng thứ 100 frontend/src/pages/warehouse/transfers/useTransfers.js
+- closeTransfer: "Đóng chi tiết phiếu điều chuyển đang mở bằng cách đặt giá trị được chọn về null" dòng thứ 107 frontend/src/pages/warehouse/transfers/useTransfers.js
+- clearMessages: "Xóa cả thông báo lỗi và thông báo thành công đang hiển thị trên trang điều chuyển" dòng thứ 111 frontend/src/pages/warehouse/transfers/useTransfers.js
+- reloadAll: "Tải lại danh sách phiếu điều chuyển và làm mới dữ liệu của phiếu đang xem chi tiết" dòng thứ 116 frontend/src/pages/warehouse/transfers/useTransfers.js
+- runAction: "Chạy một thao tác; trả về true nếu thành công." dòng thứ 122 frontend/src/pages/warehouse/transfers/useTransfers.js
+- cancelTransfer: "Dùng cho WarehouseCancelSlipModal: lỗi ném ra để modal hiện, 409 thì tải lại trước." dòng thứ 137 frontend/src/pages/warehouse/transfers/useTransfers.js
+- buildUrl: "Chuẩn hóa đường dẫn endpoint với tiền tố /api và gắn các tham số truy vấn hợp lệ lên URL" dòng thứ 12 frontend/src/services/api.js
+- getAuthHeaders: "Tạo đối tượng header JSON kèm Bearer token lấy từ localStorage nếu trình duyệt cho phép" dòng thứ 39 frontend/src/services/api.js
+- nativeFetchRequest: "Thực hiện gọi API bằng fetch gốc với timeout 60 giây, hỗ trợ FormData và chuẩn hóa lỗi HTTP" dòng thứ 56 frontend/src/services/api.js
+- get: "Gửi yêu cầu HTTP GET tới endpoint chỉ định thông qua hàm fetch dùng chung" dòng thứ 127 frontend/src/services/api.js
+- post: "Gửi yêu cầu HTTP POST kèm dữ liệu thân yêu cầu tới endpoint chỉ định" dòng thứ 131 frontend/src/services/api.js
+- put: "Gửi yêu cầu HTTP PUT kèm dữ liệu cập nhật tới endpoint chỉ định" dòng thứ 135 frontend/src/services/api.js
+- patch: "Gửi yêu cầu HTTP PATCH kèm dữ liệu cập nhật một phần tới endpoint chỉ định" dòng thứ 139 frontend/src/services/api.js
+- delete: "Gửi yêu cầu HTTP DELETE tới endpoint chỉ định thông qua hàm fetch dùng chung" dòng thứ 143 frontend/src/services/api.js
+- use: "Đăng ký interceptor yêu cầu rỗng để giữ tương thích giao diện với client cũ" dòng thứ 145 frontend/src/services/api.js
+- use: "Đăng ký interceptor phản hồi rỗng để giữ tương thích giao diện với client cũ" dòng thứ 146 frontend/src/services/api.js
+- getAuthHeaders: "Tạo header yêu cầu xác thực kèm Bearer token đọc an toàn từ localStorage" dòng thứ 9 frontend/src/services/authApi.js
+- request: "Gửi yêu cầu fetch tới API xác thực với cookie phiên và chuẩn hóa lỗi kết nối hoặc HTTP" dòng thứ 25 frontend/src/services/authApi.js
+- post: "Gửi yêu cầu POST kèm dữ liệu JSON tới đường dẫn API xác thực" dòng thứ 71 frontend/src/services/authApi.js
+- requestRegisterOtp: "Giữ chức năng đăng ký." dòng thứ 79 frontend/src/services/authApi.js
+- verifyRegisterOtp: "Gửi mã OTP xác thực đăng ký tài khoản và kiểm tra dữ liệu người dùng trả về từ máy chủ" dòng thứ 94 frontend/src/services/authApi.js
+- loginApi: "Đăng nhập không OTP." dòng thứ 107 frontend/src/services/authApi.js
+- getMeApi: "Gọi API lấy thông tin tài khoản đang đăng nhập kèm cookie phiên và token xác thực" dòng thứ 125 frontend/src/services/authApi.js
+- logoutApi: "Gửi yêu cầu đăng xuất tài khoản khỏi phiên làm việc hiện tại" dòng thứ 150 frontend/src/services/authApi.js
+- loginGoogleApi: "Gửi credential đăng nhập Google lên máy chủ để xác thực và tổng hợp thông báo lỗi nếu thất bại" dòng thứ 157 frontend/src/services/authApi.js
+- passwordRecoveryRequest: "Gửi yêu cầu POST phục vụ quy trình khôi phục mật khẩu và tổng hợp chi tiết lỗi xác thực" dòng thứ 192 frontend/src/services/authApi.js
+- forgotPasswordApi: "Gửi email yêu cầu cấp mã OTP khôi phục mật khẩu quên" dòng thứ 223 frontend/src/services/authApi.js
+- verifyForgotPasswordOtpApi: "Gửi email, mã phiên thử thách và mã OTP để xác minh yêu cầu đặt lại mật khẩu" dòng thứ 232 frontend/src/services/authApi.js
+- resetPasswordApi: "Gửi email, token đặt lại và mật khẩu mới để hoàn tất đặt lại mật khẩu" dòng thứ 250 frontend/src/services/authApi.js
+- changePasswordApi: "Gửi mật khẩu hiện tại và mật khẩu mới để đổi mật khẩu cho tài khoản đang đăng nhập" dòng thứ 267 frontend/src/services/authApi.js
+- updateAvatarApi: "Tải tệp ảnh đại diện mới lên máy chủ qua FormData bằng yêu cầu PATCH" dòng thứ 306 frontend/src/services/authApi.js
+- updateProfileApi: "Gửi dữ liệu cập nhật thông tin hồ sơ cá nhân qua yêu cầu PATCH" dòng thứ 334 frontend/src/services/authApi.js
+- getMyPolicies: "[UC-15] Lấy toàn bộ danh sách chính sách kinh doanh của chuỗi VESTORA (kể cả bản ghi đang ẩn) cho Shop Owner. - Gọi API: GET /api/shops/policies/my-policy" dòng thứ 7 frontend/src/services/businessPolicyService.js
+- createPolicy: "[UC-15] Tạo mới một chính sách kinh doanh cho chuỗi (BE tự sinh slug key duy nhất từ tiêu đề). - Gọi API: POST /api/shops/policies" dòng thứ 16 frontend/src/services/businessPolicyService.js
+- updateMyPolicies: "[UC-15] Lưu hàng loạt toàn bộ danh sách chính sách kinh doanh sau khi chỉnh sửa trên giao diện Shop Owner. - Gọi API: PUT /api/shops/policies/my-policy" dòng thứ 25 frontend/src/services/businessPolicyService.js
+- updatePolicyByKey: "[UC-15] Cập nhật riêng một chính sách cụ thể theo ObjectId hoặc mã định danh slug key. - Gọi API: PUT /api/shops/policies/:id" dòng thứ 34 frontend/src/services/businessPolicyService.js
+- deletePolicy: "[UC-15] Xóa vĩnh viễn một chính sách theo ObjectId hoặc key khỏi danh mục chính sách chuỗi. - Gọi API: DELETE /api/shops/policies/:id" dòng thứ 43 frontend/src/services/businessPolicyService.js
+- getPublicPolicies: "[UC-71] Lấy danh sách chính sách kinh doanh công khai đang kích hoạt để hiển thị cho khách hàng. - Gọi API: GET /api/shops/policies/public" dòng thứ 52 frontend/src/services/businessPolicyService.js
+- parseDateOnly: "Truncate date to YYYY-MM-DD string or parse to timestamp at 00:00:00" dòng thứ 19 frontend/src/services/cart/cartCalculations.js
+- formatLocalDate: "Định dạng đối tượng Date thành chuỗi ngày địa phương theo chuẩn YYYY-MM-DD" dòng thứ 35 frontend/src/services/cart/cartCalculations.js
+- calculateRentalDays: "Tính số ngày thuê giữa ngày nhận và ngày trả" dòng thứ 46 frontend/src/services/cart/cartCalculations.js
+- validateRentalDates: "Xác thực khoảng ngày thuê hợp lệ" dòng thứ 64 frontend/src/services/cart/cartCalculations.js
+- isSafeNonNegativeInteger: "Kiểm tra giá trị có phải số nguyên an toàn không âm hay không" dòng thứ 119 frontend/src/services/cart/cartCalculations.js
+- calculationSuccess: "Đóng gói kết quả tính toán hợp lệ kèm cờ thành công và không có mã lỗi" dòng thứ 123 frontend/src/services/cart/cartCalculations.js
+- calculationFailure: "Trả về đối tượng lỗi tính toán với các trường tiền bị đặt về null và mã lỗi tương ứng" dòng thứ 127 frontend/src/services/cart/cartCalculations.js
+- invalidQuantity: "Tạo kết quả lỗi số lượng sản phẩm không hợp lệ cho danh sách trường tính toán" dòng thứ 138 frontend/src/services/cart/cartCalculations.js
+- invalidAmount: "Tạo kết quả lỗi giá hoặc số tiền không hợp lệ cho danh sách trường tính toán" dòng thứ 142 frontend/src/services/cart/cartCalculations.js
+- unsafeTotal: "Tạo kết quả lỗi khi tổng tiền vượt quá giới hạn số nguyên an toàn" dòng thứ 146 frontend/src/services/cart/cartCalculations.js
+- calculateRentalLineTotals: "Tính tổng tiền thuê và tiền cọc cho một dòng sản phẩm thuê kèm kiểm tra tính hợp lệ" dòng thứ 152 frontend/src/services/cart/cartCalculations.js
+- calculateSaleLineTotals: "Tính tổng thành tiền cho một dòng sản phẩm mua kèm kiểm tra số lượng và giá an toàn" dòng thứ 170 frontend/src/services/cart/cartCalculations.js
+- calculateCartSubtotals: "Tính tổng tiền thuê, tiền cọc, tiền mua, tổng cộng và tổng số lượng sản phẩm trong giỏ hàng" dòng thứ 182 frontend/src/services/cart/cartCalculations.js
+- formatCurrencyVND: "Định dạng số nguyên không âm thành chuỗi tiền tệ Việt Nam đồng kèm hậu tố đ" dòng thứ 210 frontend/src/services/cart/cartCalculations.js
+- saleUnitCount: "Tính tổng số lượng đơn vị sản phẩm thuộc loại mua trong danh sách giỏ hàng" dòng thứ 25 frontend/src/services/cart/cartTypes.js
+- rentalUnitCount: "Tính tổng số lượng đơn vị sản phẩm thuộc loại thuê trong danh sách giỏ hàng" dòng thứ 30 frontend/src/services/cart/cartTypes.js
+- isValidHexObjectId: "Kiểm tra chuỗi có đúng định dạng ObjectId 24 ký tự thập lục phân hay không" dòng thứ 58 frontend/src/services/cart/cartTypes.js
+- isSafePosInt: "Kiểm tra giá trị có phải số nguyên dương an toàn lớn hơn hoặc bằng 1" dòng thứ 62 frontend/src/services/cart/cartTypes.js
+- getCartMergeKey: "Tạo khóa gộp dòng giỏ hàng theo biến thể và ngày thuê hoặc theo biến thể đơn mua" dòng thứ 68 frontend/src/services/cart/cartTypes.js
+- matchesCartItemId: "Kiểm tra dòng giỏ hàng có khớp cartItemId trực tiếp hoặc nằm trong danh sách ID đã gộp của dòng mua" dòng thứ 79 frontend/src/services/cart/cartTypes.js
+- stripCartBranch: "Loại bỏ thông tin chi nhánh và tồn kho tạm thời khỏi một mục giỏ hàng" dòng thứ 85 frontend/src/services/cart/cartTypes.js
+- stripLegacyRentalBranch: "Xóa thông tin chi nhánh gắn cũ khỏi mục giỏ hàng nếu mục đó thuộc loại thuê" dòng thứ 94 frontend/src/services/cart/cartTypes.js
+- normalizeCartItems: "Chuẩn hóa, xác thực và gộp trùng danh sách sản phẩm giỏ hàng đọc từ bộ nhớ trình duyệt" dòng thứ 103 frontend/src/services/cart/cartTypes.js
+- validateCart: "Quote / pre-checkout validation via Native Fetch (Zero-Axios)." dòng thứ 9 frontend/src/services/cart/cartValidationApi.js
+- isSafeNonNegativeInt: "Kiểm tra giá trị số có phải số nguyên không âm an toàn hay không" dòng thứ 17 frontend/src/services/cart/checkoutAdapter.js
+- exceedsSaleLimit: "Kiểm tra tổng số lượng sản phẩm mua có vượt quá giới hạn tối đa cho một đơn hay không" dòng thứ 22 frontend/src/services/cart/checkoutAdapter.js
+- checkoutTotals: "Kiểm tra giới hạn số lượng mua và tính các tổng tiền tạm tính cho danh sách sản phẩm thanh toán" dòng thứ 26 frontend/src/services/cart/checkoutAdapter.js
+- createCheckoutPayload: "Tạo CheckoutPayload chuẩn hóa từ trạng thái giỏ hàng" dòng thứ 35 frontend/src/services/cart/checkoutAdapter.js
+- validateCheckoutPayload: "Kiểm tra tính hợp lệ của CheckoutPayload trước khi gửi hoặc chuyển tiếp" dòng thứ 106 frontend/src/services/cart/checkoutAdapter.js
+- createSaleCheckoutPayload: "Tạo Payload chuẩn hóa cho đơn mua hàng (SalesOrder) — giữ nguyên behavior mua" dòng thứ 151 frontend/src/services/cart/checkoutAdapter.js
+- buildRentalRequestPayload: "Đóng gói payload gửi POST /api/rental-requests theo contract 4.0.0." dòng thứ 199 frontend/src/services/cart/checkoutAdapter.js
+- isObjectId: "Kiểm tra chuỗi đầu vào có khớp định dạng MongoDB ObjectId 24 ký tự hex hay không" dòng thứ 19 frontend/src/services/cart/checkoutFlow.js
+- isSafeNonNegativeInt: "Kiểm tra giá trị có phải số nguyên an toàn không âm trong luồng thanh toán" dòng thứ 23 frontend/src/services/cart/checkoutFlow.js
+- createRequestKey: "Sinh mã khóa yêu cầu duy nhất bằng crypto.randomUUID hoặc chuỗi dự phòng theo thời gian" dòng thứ 27 frontend/src/services/cart/checkoutFlow.js
+- cloneValue: "Sao chép sâu dữ liệu đối tượng bằng cách tuần tự hóa và giải mã JSON" dòng thứ 31 frontend/src/services/cart/checkoutFlow.js
+- freezeValue: "Đóng băng đệ quy toàn bộ thuộc tính của đối tượng để ngăn chỉnh sửa ngoài ý muốn" dòng thứ 35 frontend/src/services/cart/checkoutFlow.js
+- readAttempts: "Đọc danh sách phiên gửi thanh toán đang chờ từ localStorage và trả về cờ unknown nếu lỗi phân tích" dòng thứ 43 frontend/src/services/cart/checkoutFlow.js
+- writeAttempts: "Lưu danh sách phiên gửi thanh toán vào localStorage hoặc xóa khóa khi danh sách rỗng" dòng thứ 50 frontend/src/services/cart/checkoutFlow.js
+- extractErrorCode: "Trích xuất mã lỗi chuẩn hóa từ đối tượng lỗi trả về sau khi gọi API" dòng thứ 57 frontend/src/services/cart/checkoutFlow.js
+- isPriceChangedError: "Kiểm tra lỗi phản hồi có phải xung đột 409 do giá sản phẩm đã thay đổi hay không" dòng thứ 61 frontend/src/services/cart/checkoutFlow.js
+- isRentalGroup: "Xác định nhóm đơn hàng thanh toán có thuộc loại đơn thuê hay không" dòng thứ 65 frontend/src/services/cart/checkoutFlow.js
+- isRentalRequestGroup: "Kiểm tra nhóm đơn thuê có mang trường tổng tiền dự kiến để gửi yêu cầu thuê hay không" dòng thứ 69 frontend/src/services/cart/checkoutFlow.js
+- isDefiniteNoWriteError: "Xác định lỗi API có chắc chắn chưa ghi dữ liệu xuống máy chủ để cho phép xóa phiên chờ hay không" dòng thứ 73 frontend/src/services/cart/checkoutFlow.js
+- buildRequestPayload: "Đóng gói payload tạo yêu cầu thuê gồm khóa định danh, tổng tiền dự kiến, chi nhánh và danh sách món thuê" dòng thứ 86 frontend/src/services/cart/checkoutFlow.js
+- buildSalePayload: "Đóng gói payload tạo đơn mua gồm khóa yêu cầu, chi nhánh, phương thức thanh toán và sản phẩm" dòng thứ 101 frontend/src/services/cart/checkoutFlow.js
+- retryPayloadForAttempt: "Tạo lại payload chuẩn theo loại đơn mua hoặc đơn thuê để đối chiếu khi thử lại" dòng thứ 109 frontend/src/services/cart/checkoutFlow.js
+- groupCheckoutItems: "Group rental periods under their common branch; route all purchases together after quoting." dòng thứ 113 frontend/src/services/cart/checkoutFlow.js
+- rentalAssessmentGroups: "Chuyển đổi các nhóm đơn thuê thành cấu trúc ngày và biến thể phục vụ đánh giá khả dụng" dòng thứ 141 frontend/src/services/cart/checkoutFlow.js
+- quoteCheckout: "Gọi API xác thực giỏ hàng để lấy báo giá mới, kiểm tra khả dụng và phát hiện thay đổi giá" dòng thứ 150 frontend/src/services/cart/checkoutFlow.js
+- formatDay: "Chuyển chuỗi ngày dạng YYYY-MM-DD sang định dạng hiển thị DD/MM/YYYY" dòng thứ 191 frontend/src/services/cart/checkoutFlow.js
+- previewCheckoutGroups: "Trả needsConsolidation và các lỗi chặn đặt: thiếu trên toàn hệ thống, ngày thuê quá sớm" dòng thứ 198 frontend/src/services/cart/checkoutFlow.js
+- checkoutFingerprint: "Tạo chuỗi dấu vân tay JSON của giỏ hàng và xác nhận để phát hiện thay đổi trước khi đặt đơn" dòng thứ 225 frontend/src/services/cart/checkoutFlow.js
+- pendingCheckout: "Tìm phiên thanh toán đang chờ xử lý trong bộ nhớ tạm khớp với danh sách sản phẩm hiện tại" dòng thứ 229 frontend/src/services/cart/checkoutFlow.js
+- acknowledgeCheckoutHistory: "Xóa lịch sử phiên thanh toán đang chờ khỏi localStorage và dọn bộ nhớ tạm cho các sản phẩm đã chọn" dòng thứ 237 frontend/src/services/cart/checkoutFlow.js
+- confirmUpdatedRentalTotal: "Xác thực tổng tiền thuê mới sau báo giá và tạo bản sao nhóm đơn với requestKey mới" dòng thứ 246 frontend/src/services/cart/checkoutFlow.js
+- createPriceChangedError: "Tạo đối tượng lỗi 409 kèm thông tin chênh lệch giá để buộc người dùng lấy báo giá và xác nhận lại" dòng thứ 253 frontend/src/services/cart/checkoutFlow.js
+- submitCheckoutGroups: "Gửi từng nhóm đơn thanh toán với cơ chế khóa payload, lưu phiên khôi phục và xử lý lỗi chưa rõ kết quả" dòng thứ 263 frontend/src/services/cart/checkoutFlow.js
+- clearAttempt: "Xóa bản ghi phiên thanh toán hiện tại khỏi localStorage và bộ nhớ tạm sau khi xử lý xong" dòng thứ 286 frontend/src/services/cart/checkoutFlow.js
+- recoverPendingCheckout: "Resolve a committed attempt after reload without persisting contact details." dòng thứ 316 frontend/src/services/cart/checkoutFlow.js
+- retryPendingGroup: "Thử gửi lại nhóm đơn thanh toán đang treo bằng payload đóng băng và kiểm tra đúng tài khoản sở hữu" dòng thứ 339 frontend/src/services/cart/checkoutFlow.js
+- clearForTests: "Xóa sạch tập khóa vô hiệu, phiên bộ nhớ tạm và phiên đang gửi phục vụ kiểm thử đơn vị" dòng thứ 348 frontend/src/services/cart/checkoutFlow.js
+- norm: "Chuẩn hóa chuỗi đầu vào bằng cách cắt khoảng trắng hai đầu và chuyển về chữ thường" dòng thứ 4 frontend/src/services/cart/productSelection.js
+- byPrimaryThenOrder: "So sánh sắp xếp bản ghi ảnh ưu tiên ảnh chính trước rồi đến thứ tự hiển thị tăng dần" dòng thứ 8 frontend/src/services/cart/productSelection.js
+- selectionImages: "Ảnh theo màu (TASK-007): ảnh của màu đang chọn → ảnh chung (color null) → product.images/product.image. `size` giữ lại để không phải sửa nơi gọi; ảnh dùng chung cho mọi size của một màu." dòng thứ 14 frontend/src/services/cart/productSelection.js
+- activeVariants: "Lọc danh sách biến thể sản phẩm còn hoạt động và chưa bị đánh dấu xóa mềm" dòng thứ 25 frontend/src/services/cart/productSelection.js
+- matchVariant: "Tìm biến thể đang hoạt động khớp chính xác kích thước và màu sắc sau khi chuẩn hóa chữ" dòng thứ 30 frontend/src/services/cart/productSelection.js
+- variantStock: "Lấy số lượng tồn kho của một biến thể tại chi nhánh hoặc trả về null nếu không hợp lệ" dòng thứ 34 frontend/src/services/cart/productSelection.js
+- variantAvailableQty: "TASK-011: khả dụng của biến thể từ `product.variantAvailability` (API đọc InventoryBalance, chỉ chi nhánh). Có `locationId` → số của chi nhánh đó; không có → tổng mọi chi nhánh. API cũ chưa có field → null (chưa xác định)." dòng thứ 42 frontend/src/services/cart/productSelection.js
+- variantSelectable: "Nút size/màu bấm được khi biến thể tồn tại và còn khả dụng (null = API chưa trả số → không chặn)." dòng thứ 51 frontend/src/services/cart/productSelection.js
+- variantPricing: "Trích xuất giá bán, giá thuê theo ngày và tiền cọc của biến thể kèm giá trị dự phòng từ sản phẩm" dòng thứ 59 frontend/src/services/cart/productSelection.js
+- catalogQueryKey: "Include every parameter, including dates, sort and page. Only key order is normalized." dòng thứ 4 frontend/src/services/catalogProducts.js
+- createCatalogResource: "Tạo bộ quản lý cache LRU và gộp yêu cầu trùng cho dữ liệu danh mục sản phẩm theo TTL" dòng thứ 11 frontend/src/services/catalogProducts.js
+- peek: "Kiểm tra và trả về dữ liệu cache còn hạn cho truy vấn danh mục đồng thời cập nhật thứ tự LRU" dòng thứ 17 frontend/src/services/catalogProducts.js
+- get: "Lấy dữ liệu danh mục từ cache, gộp request đang chạy hoặc gọi API tải mới và lưu cache theo TTL" dòng thứ 31 frontend/src/services/catalogProducts.js
+- load: "Gọi API lấy danh sách sản phẩm ở chế độ hiển thị danh mục theo tham số truy vấn" dòng thứ 54 frontend/src/services/catalogProducts.js
+- load: "Gọi API lấy siêu dữ liệu bộ lọc danh mục sản phẩm" dòng thứ 60 frontend/src/services/catalogProducts.js
+- valid: "Xác nhận phản hồi siêu dữ liệu bộ lọc danh mục có chứa mảng danh mục hợp lệ" dòng thứ 64 frontend/src/services/catalogProducts.js
+- getOrCreateConversation: "Tạo hoặc lấy cuộc trò chuyện với Shop" dòng thứ 7 frontend/src/services/chatApi.js
+- getConversations: "Lấy danh sách cuộc trò chuyện theo vai trò" dòng thứ 14 frontend/src/services/chatApi.js
+- getUnreadCount: "Lấy tổng số tin nhắn chưa đọc của người dùng" dòng thứ 23 frontend/src/services/chatApi.js
+- getConversationDetail: "Lấy chi tiết một cuộc trò chuyện" dòng thứ 30 frontend/src/services/chatApi.js
+- getMessages: "Lấy lịch sử tin nhắn kèm cursor" dòng thứ 37 frontend/src/services/chatApi.js
+- sendMessage: "Gửi tin nhắn qua HTTP" dòng thứ 46 frontend/src/services/chatApi.js
+- markAsRead: "Đánh dấu các tin nhắn trong hội thoại là đã đọc" dòng thứ 58 frontend/src/services/chatApi.js
+- uploadImages: "Tải ảnh lên Cloudinary" dòng thứ 65 frontend/src/services/chatApi.js
+- updateConversationStatus: "Cập nhật trạng thái cuộc trò chuyện" dòng thứ 80 frontend/src/services/chatApi.js
+- getApiBase: "Helper lấy API base URL chuẩn (truy cập trực tiếp process.env.REACT_APP_API_URL để Webpack DefinePlugin thay thế khi build)" dòng thứ 18 frontend/src/services/customer/wishlistService.js
+- getAuthHeaders: "Helper gắn Auth Header từ LocalStorage" dòng thứ 24 frontend/src/services/customer/wishlistService.js
+- apiFetch: "Hàm gọi API nguyên bản (Native Fetch)" dòng thứ 40 frontend/src/services/customer/wishlistService.js
+- getGuestWishlist: "Đọc danh sách sản phẩm yêu thích của khách vãng lai từ localStorage một cách an toàn" dòng thứ 80 frontend/src/services/customer/wishlistService.js
+- setGuestWishlist: "Lưu danh sách sản phẩm yêu thích của khách vãng lai vào localStorage dưới dạng JSON" dòng thứ 95 frontend/src/services/customer/wishlistService.js
+- clearGuestWishlist: "Xóa toàn bộ dữ liệu danh sách yêu thích của khách vãng lai khỏi localStorage" dòng thứ 106 frontend/src/services/customer/wishlistService.js
+- isGuestWishlisted: "Kiểm tra một mã sản phẩm có đang nằm trong danh sách yêu thích của khách vãng lai hay không" dòng thứ 117 frontend/src/services/customer/wishlistService.js
+- toggleGuestWishlistItem: "Thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích khách vãng lai trong localStorage và trả về trạng thái mới" dòng thứ 126 frontend/src/services/customer/wishlistService.js
+- toggleWishlistItem: "Thả tim / Bỏ tim 1-click POST /api/v1/wishlist/toggle" dòng thứ 164 frontend/src/services/customer/wishlistService.js
+- getDefaultWishlist: "Lấy danh sách yêu thích mặc định GET /api/v1/wishlist" dòng thứ 176 frontend/src/services/customer/wishlistService.js
+- checkWishlistStatus: "Kiểm tra trạng thái yêu thích của danh sách sản phẩm POST /api/v1/wishlist/check-status" dòng thứ 192 frontend/src/services/customer/wishlistService.js
+- syncWishlistOnLogin: "Đồng bộ danh sách yêu thích khi đăng nhập POST /api/v1/wishlist/sync" dòng thứ 204 frontend/src/services/customer/wishlistService.js
+- getUserCollections: "Lấy danh sách tất cả bộ sưu tập cá nhân GET /api/v1/collections" dòng thứ 220 frontend/src/services/customer/wishlistService.js
+- createCollection: "Tạo mới bộ sưu tập cá nhân POST /api/v1/collections" dòng thứ 231 frontend/src/services/customer/wishlistService.js
+- getCollectionDetail: "Lấy chi tiết bộ sưu tập và sản phẩm GET /api/v1/collections/:id" dòng thứ 243 frontend/src/services/customer/wishlistService.js
+- updateCollection: "Cập nhật thông tin bộ sưu tập PUT /api/v1/collections/:id" dòng thứ 259 frontend/src/services/customer/wishlistService.js
+- deleteCollection: "Xóa bộ sưu tập tùy chỉnh DELETE /api/v1/collections/:id" dòng thứ 271 frontend/src/services/customer/wishlistService.js
+- addItemToCollection: "Thêm sản phẩm vào bộ sưu tập POST /api/v1/collections/:id/items" dòng thứ 282 frontend/src/services/customer/wishlistService.js
+- removeItemFromCollection: "Xóa sản phẩm khỏi bộ sưu tập DELETE /api/v1/collections/:id/items/:itemId" dòng thứ 294 frontend/src/services/customer/wishlistService.js
+- updateItemNotes: "Cập nhật ghi chú phong cách và ngày sử dụng PATCH /api/v1/collections/:id/items/:itemId" dòng thứ 305 frontend/src/services/customer/wishlistService.js
+- toggleShareCollection: "Bật/Tắt chia sẻ công khai Lookbook PATCH /api/v1/collections/:id/share" dòng thứ 317 frontend/src/services/customer/wishlistService.js
+- getSharedLookbook: "Xem Lookbook công khai theo shareCode (Public) GET /api/v1/collections/shared/:shareCode" dòng thứ 329 frontend/src/services/customer/wishlistService.js
+- cloneSharedLookbook: "Sao chép Lookbook công khai vào tủ đồ cá nhân POST /api/v1/collections/shared/:shareCode/clone" dòng thứ 340 frontend/src/services/customer/wishlistService.js
+- createHomeProductsResource: "Tạo tài nguyên cache dữ liệu sản phẩm trang chủ có hỗ trợ dữ liệu cũ tạm thời và gộp request trùng" dòng thứ 8 frontend/src/services/homeProducts.js
+- peek: "Keep stale data briefly for navigation while a fresh request runs." dòng thứ 17 frontend/src/services/homeProducts.js
+- get: "Trả về dữ liệu sản phẩm trang chủ từ cache còn hạn hoặc tải mới từ máy chủ với TTL giới hạn" dòng thứ 21 frontend/src/services/homeProducts.js
+- toHomeProductCards: "Chuyển đổi danh sách sản phẩm thô từ API thành dữ liệu thẻ hiển thị trên trang chủ" dòng thứ 42 frontend/src/services/homeProducts.js
+- uploadImage: "Tải một file ảnh lên Cloudinary qua backend, trả về URL để lưu cùng sản phẩm." dòng thứ 9 frontend/src/services/masterdata/productService.js
+- fetchJson: "Gửi yêu cầu fetch kèm JWT Bearer token và cookie phiên tới API thông báo rồi phân tích JSON phản hồi" dòng thứ 12 frontend/src/services/notificationApi.js
+- fetchNotificationsApi: "Lấy danh sách thông báo của người dùng" dòng thứ 49 frontend/src/services/notificationApi.js
+- fetchUnreadCountApi: "Lấy số lượng thông báo chưa đọc" dòng thứ 60 frontend/src/services/notificationApi.js
+- markNotificationReadApi: "Đánh dấu 1 thông báo là đã đọc" dòng thứ 67 frontend/src/services/notificationApi.js
+- markAllNotificationsReadApi: "Đánh dấu tất cả thông báo là đã đọc" dòng thứ 76 frontend/src/services/notificationApi.js
+- deleteNotificationApi: "Xóa 1 thông báo" dòng thứ 85 frontend/src/services/notificationApi.js
+- getRentalOrdersApi: "Gọi API lấy danh sách đơn thuê theo tham số truy vấn và cấu hình tùy chọn" dòng thứ 6 frontend/src/services/orderApi.js
+- getRentalOrderDetailApi: "Gọi API lấy thông tin chi tiết của một đơn thuê theo mã định danh" dòng thứ 13 frontend/src/services/orderApi.js
+- getSaleOrdersApi: "Gọi API lấy danh sách đơn mua theo tham số truy vấn và cấu hình tùy chọn" dòng thứ 20 frontend/src/services/orderApi.js
+- getSaleOrderDetailApi: "Gọi API lấy thông tin chi tiết của một đơn mua theo mã định danh" dòng thứ 27 frontend/src/services/orderApi.js
+- getOrderMetricsApi: "Gọi API lấy các chỉ số thống kê tổng hợp về đơn hàng theo bộ lọc" dòng thứ 34 frontend/src/services/orderApi.js
+- getMyRentalOrdersApi: "Gọi API lấy danh sách đơn thuê của khách hàng đang đăng nhập" dòng thứ 41 frontend/src/services/orderApi.js
+- getMySaleOrdersApi: "Gọi API lấy danh sách đơn mua của khách hàng đang đăng nhập" dòng thứ 48 frontend/src/services/orderApi.js
+- checkoutCartApi: "Gửi yêu cầu thanh toán giỏ hàng lên máy chủ để tạo đơn hàng" dòng thứ 55 frontend/src/services/orderApi.js
+- previewConsolidationApi: "Xem trước đơn có cần gom hàng từ nơi khác không" dòng thứ 60 frontend/src/services/orderApi.js
+- getOrderConsolidationApi: "Phiếu gom hàng và phần thiếu của một đơn, orderType là sale hoặc rental" dòng thứ 65 frontend/src/services/orderApi.js
+- settleConsolidationApi: "Quản lý chi nhánh giao chọn giao phần đang có (partial) hoặc hủy đơn (cancel)" dòng thứ 70 frontend/src/services/orderApi.js
+- getDispatchQueueApi: "Quản lý kho: danh sách đơn chờ điều phối gom hàng" dòng thứ 78 frontend/src/services/orderApi.js
+- getDispatchMatrixApi: "Ma trận nơi lấy của một đơn chờ điều phối" dòng thứ 83 frontend/src/services/orderApi.js
+- confirmDispatchApi: "Xác nhận nơi lấy, allocations là [{ variantId, fromLocationId, quantity }]" dòng thứ 88 frontend/src/services/orderApi.js
+- markNoSourceApi: "Báo không còn nguồn cho phần còn thiếu" dòng thứ 93 frontend/src/services/orderApi.js
+- dropShortageApi: "Bỏ phần còn thiếu của yêu cầu bổ sung đang chờ điều phối lại, bắt buộc lý do" dòng thứ 98 frontend/src/services/orderApi.js
+- ownerPerformanceQuery: "Xác thực khoảng thời gian báo cáo và tạo chuỗi query string truy vấn hiệu suất chủ cửa hàng" dòng thứ 9 frontend/src/services/owner-performance-api.js
+- fetchOwnerPerformanceReport: "Gọi API lấy báo cáo hiệu suất chủ cửa hàng với kiểm tra phản hồi và ánh xạ thông báo lỗi theo mã HTTP" dòng thứ 26 frontend/src/services/owner-performance-api.js
+- getProducts: "Gọi API lấy danh sách sản phẩm theo tham số lọc và phân trang" dòng thứ 7 frontend/src/services/productService.js
+- getFilterMeta: "Gọi API lấy siêu dữ liệu phục vụ bộ lọc sản phẩm như danh mục và thuộc tính" dòng thứ 20 frontend/src/services/productService.js
+- getProductById: "Gọi API lấy chi tiết sản phẩm theo mã định danh kèm tham số truy vấn nếu có" dòng thứ 33 frontend/src/services/productService.js
+- getOwnerPricingProducts: "params: { pricingStatus: 'unset' | 'set' | 'all', search, page, limit }" dòng thứ 46 frontend/src/services/productService.js
+- updatePricing: "[UC-14] Cập nhật giá bán/giá trị trang phục, giá thuê theo ngày và tiền cọc cho một sản phẩm (Shop Owner). - Gọi API: PATCH /api/products/:id/pricing (truyền { salePrice, rentalPricePerDay, deposit }). - Bước tiếp theo: Trả về response chứa sản phẩm sau khi cập nhật cho handleSavePrice() trong usePricingData()." dòng thứ 61 frontend/src/services/productService.js
+- getFulfillmentApi: "Gọi API lấy thông tin điều phối và kiểm tra tồn kho của một yêu cầu thuê" dòng thứ 7 frontend/src/services/rental-fulfillment-api.js
+- approveFulfillmentApi: "Gửi yêu cầu phê duyệt điều phối đơn thuê với phương án phân bổ đã chọn" dòng thứ 11 frontend/src/services/rental-fulfillment-api.js
+- rejectFulfillmentApi: "Gửi yêu cầu từ chối điều phối đơn thuê kèm lý do và dấu vân tay đánh giá" dòng thứ 15 frontend/src/services/rental-fulfillment-api.js
+- listConsolidationRequestsApi: "Gọi API lấy danh sách các yêu cầu gom hàng đang chờ điều phối cho đơn thuê" dòng thứ 19 frontend/src/services/rental-fulfillment-api.js
+- dispatchConsolidationRequestApi: "Gửi phân bổ nguồn hàng từ kho tổng để thực hiện gom hàng cho yêu cầu thuê" dòng thứ 23 frontend/src/services/rental-fulfillment-api.js
+- sendConsolidationRequestApi: "Gửi yêu cầu gom hàng lên kho tổng cho đơn thuê kèm mã khóa chống trùng lặp" dòng thứ 27 frontend/src/services/rental-fulfillment-api.js
+- getPriorityAuditApi: "Gọi API lấy nhật ký kiểm tra ưu tiên điều phối đơn thuê theo bộ lọc" dòng thứ 31 frontend/src/services/rental-fulfillment-api.js
+- getApiBaseUrl: "Rental Order API Service (100% Native Fetch - Zero Axios) Quản lý các cuộc gọi API đơn thuê trang phục Vestora" dòng thứ 8 frontend/src/services/rentalOrderApi.js
+- getAuthHeaders: "Tạo header JSON kèm Bearer token từ localStorage cho các cuộc gọi API đơn thuê" dòng thứ 16 frontend/src/services/rentalOrderApi.js
+- rentalRequest: "Universal Native Fetch Wrapper for Rental Order API" dòng thứ 32 frontend/src/services/rentalOrderApi.js
+- createRentalOrder: "Tạo đơn thuê trang phục mới" dòng thứ 86 frontend/src/services/rentalOrderApi.js
+- getRentalOrders: "Lấy danh sách đơn thuê (theo phân trang & bộ lọc trạng thái)" dòng thứ 97 frontend/src/services/rentalOrderApi.js
+- getRentalOrderById: "Lấy chi tiết đơn thuê theo ID" dòng thứ 112 frontend/src/services/rentalOrderApi.js
+- assignPhysicalItems: "Gán mã vạch hiện vật kho cho các món đồ trong đơn thuê" dòng thứ 120 frontend/src/services/rentalOrderApi.js
+- handoverRentalOrder: "Bàn giao trang phục cho khách hàng" dòng thứ 131 frontend/src/services/rentalOrderApi.js
+- cancelRentalOrder: "Hủy đơn thuê trang phục" dòng thứ 142 frontend/src/services/rentalOrderApi.js
+- submitRentalDispute: "UC-41: Khách hàng gửi khiếu nại / báo cáo vấn đề đơn thuê (trong vòng 24h kể từ bàn giao)" dòng thứ 153 frontend/src/services/rentalOrderApi.js
+- apiBase: "Chuẩn hóa URL gốc của API kết thúc bằng hậu tố /api từ biến môi trường" dòng thứ 4 frontend/src/services/rentalRequestApi.js
+- authHeaders: "Tạo header yêu cầu JSON kèm Bearer token từ localStorage cho API yêu cầu thuê" dòng thứ 12 frontend/src/services/rentalRequestApi.js
+- request: "Thực hiện fetch tới endpoint /rental-requests với timeout 30 giây và chuẩn hóa lỗi mạng hoặc HTTP" dòng thứ 21 frontend/src/services/rentalRequestApi.js
+- createRentalRequestApi: "Gửi yêu cầu POST tạo mới một yêu cầu thuê sản phẩm" dòng thứ 47 frontend/src/services/rentalRequestApi.js
+- checkRentalRequestApi: "Gửi yêu cầu POST kiểm tra khả dụng và báo giá trước khi tạo yêu cầu thuê" dòng thứ 51 frontend/src/services/rentalRequestApi.js
+- getRentalRequestByKeyApi: "Tra cứu yêu cầu thuê theo mã khóa requestKey để khôi phục trạng thái đặt đơn" dòng thứ 55 frontend/src/services/rentalRequestApi.js
+- getMyRentalRequestsApi: "Lấy danh sách yêu cầu thuê của người dùng hiện tại có hỗ trợ phân trang" dòng thứ 59 frontend/src/services/rentalRequestApi.js
+- getRentalRequestByIdApi: "Lấy thông tin chi tiết một yêu cầu thuê theo mã định danh" dòng thứ 63 frontend/src/services/rentalRequestApi.js
+- getApiBaseUrl: "Chuẩn hóa địa chỉ URL gốc của backend kết thúc bằng /api từ biến môi trường" dòng thứ 12 frontend/src/services/rentalReturnApi.js
+- getAuthHeaders: "Tạo header JSON kèm Bearer token từ localStorage cho API trả đồ và khiếu nại thuê" dòng thứ 20 frontend/src/services/rentalReturnApi.js
+- returnDisputeRequest: "Universal Native Fetch for Rental Returns & Disputes" dòng thứ 36 frontend/src/services/rentalReturnApi.js
+- getRentalReturnById: "Lấy chi tiết biên bản trả đồ theo ID" dòng thứ 93 frontend/src/services/rentalReturnApi.js
+- createRentalClaim: "Khách hàng nộp đơn khiếu nại đổi trả trong vòng 24h" dòng thứ 105 frontend/src/services/rentalReturnApi.js
+- respondRentalClaim: "CSKH phản hồi tiếp nhận/từ chối khiếu nại (SLA 72h)" dòng thứ 116 frontend/src/services/rentalReturnApi.js
+- confirmReturnReceived: "Kho showroom xác nhận đã nhận hàng hoàn về (Hạn chót 10 ngày)" dòng thứ 127 frontend/src/services/rentalReturnApi.js
+- completeDisputeKCS: "KCS kiểm duyệt chất lượng & hoàn tiền 100% hoặc tích điểm" dòng thứ 138 frontend/src/services/rentalReturnApi.js
+- getDisputeById: "Lấy chi tiết phiếu khiếu nại đổi trả" dòng thứ 148 frontend/src/services/rentalReturnApi.js
+- getRentalReturnFlow: "Gọi API lấy thông tin quy trình và trạng thái trả đồ của một đơn thuê" dòng thứ 155 frontend/src/services/rentalReturnApi.js
+- requestRentalReturn: "Gửi yêu cầu khách hàng khởi tạo quy trình trả đồ cho đơn thuê" dòng thứ 161 frontend/src/services/rentalReturnApi.js
+- completeRentalReturn: "Gửi xác nhận hoàn tất nghiệm thu trả đồ đơn thuê kèm dữ liệu quyết toán" dòng thứ 167 frontend/src/services/rentalReturnApi.js
+- uploadRentalEvidence: "Tải tệp video bằng chứng giao nhận hoặc kiểm tra trả đồ đơn thuê qua FormData" dòng thứ 182 frontend/src/services/rentalReturnApi.js
+- linkRentalInventory: "Gửi danh sách gán mã sản phẩm vật lý thực tế cho đơn thuê trước khi bàn giao" dòng thứ 195 frontend/src/services/rentalReturnApi.js
+- submitReview: "Gửi một đánh giá sản phẩm mới lên máy chủ" dòng thứ 6 frontend/src/services/reviewApi.js
+- submitBatchReviews: "Gửi hàng loạt nhiều đánh giá sản phẩm trong cùng một yêu cầu" dòng thứ 13 frontend/src/services/reviewApi.js
+- getProductReviews: "Lấy danh sách đánh giá của một sản phẩm theo mã sản phẩm và tham số phân trang" dòng thứ 20 frontend/src/services/reviewApi.js
+- getOrderReviews: "Lấy danh sách đánh giá gắn với một đơn hàng cụ thể" dòng thứ 27 frontend/src/services/reviewApi.js
+- getMyOrderReviews: "Lấy danh sách đánh giá từ các đơn hàng của người dùng đang đăng nhập" dòng thứ 34 frontend/src/services/reviewApi.js
+- checkReviewEligibility: "Kiểm tra điều kiện được phép đánh giá của người dùng đối với một sản phẩm" dòng thứ 41 frontend/src/services/reviewApi.js
+- replyToReview: "Gửi nội dung phản hồi của cửa hàng cho một đánh giá sản phẩm" dòng thứ 48 frontend/src/services/reviewApi.js
+- getApiBaseUrl: "Sales Order API Service (100% Native Fetch - Zero Axios) Quản lý các cuộc gọi API đơn mua trang phục Vestora" dòng thứ 7 frontend/src/services/salesOrderApi.js
+- getAuthHeaders: "Tạo header JSON kèm Bearer token từ localStorage cho các cuộc gọi API đơn mua" dòng thứ 15 frontend/src/services/salesOrderApi.js
+- salesRequest: "Universal Native Fetch Wrapper for Sales Order API" dòng thứ 31 frontend/src/services/salesOrderApi.js
+- getSalesFulfillment: "Gọi API lấy thông tin điều phối tồn kho và phương án xuất hàng của đơn mua" dòng thứ 85 frontend/src/services/salesOrderApi.js
+- approveSalesOrder: "Gửi yêu cầu phê duyệt đơn mua kèm phương án phân bổ hoặc xác nhận xuất hàng" dòng thứ 89 frontend/src/services/salesOrderApi.js
+- rejectSalesOrder: "Gửi yêu cầu từ chối xử lý đơn mua kèm lý do từ chối" dòng thứ 93 frontend/src/services/salesOrderApi.js
+- cancelApprovedSalesOrder: "Gửi yêu cầu hủy đơn mua đã được phê duyệt trước đó" dòng thứ 97 frontend/src/services/salesOrderApi.js
+- createSalesOrder: "Tạo đơn mua sản phẩm mới" dòng thứ 102 frontend/src/services/salesOrderApi.js
+- getSalesOrderByRequestKey: "Tra cứu lần gửi trước khi thử lại" dòng thứ 112 frontend/src/services/salesOrderApi.js
+- getSaleCheckoutBranches: "Gọi API lấy danh sách chi nhánh khả dụng để thanh toán đơn mua" dòng thứ 119 frontend/src/services/salesOrderApi.js
+- previewSaleCheckout: "Gọi API xem trước thông tin và tổng tiền thanh toán đơn mua" dòng thứ 123 frontend/src/services/salesOrderApi.js
+- getMySalesOrders: "Lấy danh sách đơn mua của người dùng hiện tại kèm bộ lọc truy vấn" dòng thứ 128 frontend/src/services/salesOrderApi.js
+- getSalesOrderById: "Xem chi tiết đơn mua theo ID" dòng thứ 144 frontend/src/services/salesOrderApi.js
+- cancelSalesOrder: "Gửi yêu cầu hủy đơn mua hàng kèm lý do hủy" dòng thứ 153 frontend/src/services/salesOrderApi.js
+- getBranchSalesOrders: "Lấy danh sách đơn mua tại một chi nhánh cho quản lý / nhân viên" dòng thứ 160 frontend/src/services/salesOrderApi.js
+- updateSalesOrderStatus: "Cập nhật trạng thái đơn mua hàng" dòng thứ 177 frontend/src/services/salesOrderApi.js
+- getSalesReturnableItems: "Món còn trả được của đơn, theo dòng đơn (BM chi nhánh của đơn / admin)." dòng thứ 187 frontend/src/services/salesOrderApi.js
+- getSalesReturns: "Danh sách phiếu trả hàng của đơn." dòng thứ 192 frontend/src/services/salesOrderApi.js
+- createSalesReturn: "Tạo phiếu trả hàng theo món: `{ returnReason, items: [{ salesOrderDetailId, itemIds, inspectionResults: [{ itemId, result }], note }] }`." dòng thứ 197 frontend/src/services/salesOrderApi.js
+- getSalesReturnFlow: "Lấy thông tin tiến trình trả hàng của đơn mua theo mã đơn" dòng thứ 206 frontend/src/services/salesOrderApi.js
+- requestSalesReturn: "Gửi yêu cầu trả hàng cho đơn mua kèm lý do" dòng thứ 212 frontend/src/services/salesOrderApi.js
+- linkSalesInventory: "Gán danh sách sản phẩm tồn kho thực tế cho đơn mua hàng" dòng thứ 220 frontend/src/services/salesOrderApi.js
+- completeSalesReturn: "Xác nhận hoàn tất quy trình trả hàng của đơn mua" dòng thứ 226 frontend/src/services/salesOrderApi.js
+- uploadSalesEvidence: "Tải lên video bằng chứng cho đơn mua hàng theo loại quy trình" dòng thứ 238 frontend/src/services/salesOrderApi.js
+- getShipperShipmentsApi: "Lấy danh sách vận đơn toàn hệ thống dành riêng cho Shipper (hỗ trợ lọc `direction`, `status`, `orderType`, `search`, `page`, `limit`)." dòng thứ 9 frontend/src/services/shipperApi.js
+- simulateGhnApi: "Gửi chuyển trạng thái vận đơn GHN (`delivering`, `delivered`, `delivery_fail`, `cancel`)." dòng thứ 13 frontend/src/services/shipperApi.js
+- uploadShipmentProofApi: "Tải ảnh minh chứng giao/nhận hàng lên Cloudinary trước khi xác nhận hoàn tất giao hàng." dòng thứ 17 frontend/src/services/shipperApi.js
+- advanceRentalReturnApi: "Chuyển trạng thái vận đơn thu hồi đồ thuê nội bộ (`preparing -> shipped -> delivered`)." dòng thứ 24 frontend/src/services/shipperApi.js
+- advanceSalesReturnApi: "Chuyển trạng thái vận đơn hoàn hàng mua nội bộ (`preparing -> shipped -> delivered`)." dòng thứ 28 frontend/src/services/shipperApi.js
+- calculateShippingFeeApi: "[UC-53] Tính trước cước phí vận chuyển dự kiến qua GHN cho đơn hàng hoặc địa chỉ nhập tay. - Gọi API: POST /api/shipping/calculate-fee - Bước tiếp theo: Trả về { total_fee, expected_delivery_time } cho ShipmentCreateModal / ShipmentReturnModal." dòng thứ 8 frontend/src/services/shippingApi.js
+- createOutboundShipmentApi: "[UC-53] Tạo vận đơn chiều giao hàng đi qua GHN (Branch Manager thao tác trên đơn bán / đơn thuê). - Gọi API: POST /api/shipping/create-outbound - Bước tiếp theo: BE tạo đơn GHN, lưu OrderShipment & cập nhật trạng thái đơn hàng rồi trả về shipment mới." dòng thứ 17 frontend/src/services/shippingApi.js
+- createReturnShipmentApi: "[UC-53] Tạo vận đơn thu hồi / hoàn trả hàng về showroom qua GHN (Khách hàng hoặc Branch Manager). - Gọi API: POST /api/shipping/create-return - Bước tiếp theo: Trả về vận đơn thu hồi vừa tạo cho ShipmentReturnModal." dòng thứ 26 frontend/src/services/shippingApi.js
+- cancelShipmentApi: "[UC-53] Hủy vận đơn đang ở trạng thái chờ lấy hàng (nếu có mã GHN thật sẽ gọi hủy sang GHN trước). - Gọi API: PUT /api/shipping/:id/cancel - Bước tiếp theo: Cập nhật trạng thái vận đơn thành cancelled và trả kết quả về màn hình theo dõi." dòng thứ 35 frontend/src/services/shippingApi.js
+- getShipmentsByOrderApi: "[UC-53] Lấy danh sách vận đơn (chiều đi & chiều thu hồi) gắn với một đơn bán hoặc đơn thuê. - Gọi API: GET /api/shipping/order/:orderType/:orderId" dòng thứ 43 frontend/src/services/shippingApi.js
+- getPrintTokenApi: "[UC-53] Lấy mã token in phiếu gửi hàng khổ A5 chính thức từ GHN theo mã vận đơn. - Gọi API: GET /api/shipping/print-token/:trackingCode - Bước tiếp theo: Trả về printUrl / token để FE mở trang in A5 của GHN ở tab mới." dòng thứ 52 frontend/src/services/shippingApi.js
+- getGHNProvincesApi: "[UC-53] Lấy danh sách Tỉnh/Thành chuẩn GHN v2 (3 cấp). - Gọi API: GET /api/shipping/master-data/provinces" dòng thứ 60 frontend/src/services/shippingApi.js
+- getGHNNewProvincesApi: "GHN v3 master data (mô hình địa chỉ 2 cấp sau 01/07/2025)." dòng thứ 65 frontend/src/services/shippingApi.js
+- getGHNNewWardsApi: "Lấy danh sách phường/xã mới của GHN theo mã tỉnh/thành" dòng thứ 72 frontend/src/services/shippingApi.js
+- getGHNDistrictsApi: "[UC-53] Lấy danh sách Quận/Huyện GHN v2 theo mã Tỉnh/Thành (dùng ở Backend/tính cước v2). - Gọi API: GET /api/shipping/master-data/districts/:provinceId" dòng thứ 80 frontend/src/services/shippingApi.js
+- getGHNWardsApi: "[UC-53] Lấy danh sách Phường/Xã GHN v2 theo mã Quận/Huyện. - Gọi API: GET /api/shipping/master-data/wards/:districtId" dòng thứ 88 frontend/src/services/shippingApi.js
+- getGHNWardsByProvinceApi: "[UC-53] Lấy danh sách Phường/Xã GHN v2 theo mã Tỉnh/Thành (tra cứu gộp cấp Tỉnh). - Gọi API: GET /api/shipping/master-data/wards-by-province/:provinceId" dòng thứ 96 frontend/src/services/shippingApi.js
+- trackShipmentApi: "Tra cứu hành trình vận đơn theo mã vận chuyển và tùy chọn làm mới" dòng thứ 103 frontend/src/services/shippingApi.js
+- fetchJson: "Hàm dùng chung gửi HTTP request JSON tới backend Vestora (tự gắn Bearer JWT từ localStorage và cookie credentials). - Bước tiếp theo: Parse JSON trả về; nếu response không OK thì ném Error kèm status và data để UI bắt lỗi." dòng thứ 10 frontend/src/services/shopApi.js
+- getMyShopApi: "[UC-13] Lấy thông tin gian hàng mặc định gắn với tài khoản Shop Owner (hoặc chi nhánh đầu tiên). - Gọi API: GET /api/shops/my-shop?ownerId=... - Bước tiếp theo: Trả về { success, data } thông tin gian hàng mặc định gắn với tài khoản." dòng thứ 53 frontend/src/services/shopApi.js
+- getAssignedBranchApi: "[UC-12] Lấy thông tin chi nhánh được phân công cho Branch Manager hiện tại (ưu tiên branchId truyền vào hoặc từ localStorage). - Gọi API: GET /api/shops/assigned-branch?branchId=... - Bước tiếp theo: Trả về { data, assignedBranches } cho useBranchSettingsForm() nạp vào form." dòng thứ 63 frontend/src/services/shopApi.js
+- getBranchPerformanceReportApi: "Lấy báo cáo hiệu suất hoạt động của chi nhánh theo khoảng thời gian" dòng thứ 72 frontend/src/services/shopApi.js
+- updateShopAddressApi: "[UC-12] Cập nhật riêng địa chỉ hành chính, tọa độ GPS và mã địa giới GHN của một chi nhánh. - Gọi API: PUT /api/shops/:shopId/address" dòng thứ 93 frontend/src/services/shopApi.js
+- reverseGeocodeApi: "- Gọi API: GET /api/shops/reverse-geocode?lat=...&lng=..." dòng thứ 102 frontend/src/services/shopApi.js
+- getShopsListApi: "[UC-13 / UC-43] Lấy danh sách cửa hàng / chi nhánh theo bộ lọc (status, city, ownerId, search, page, limit...). - Gọi API: GET /api/shops?{queryString} - Bước tiếp theo: Trả về { data, total, page, totalPages } cho useBranchesData() hoặc ShopMapPage." dòng thứ 112 frontend/src/services/shopApi.js
+- getShopByIdApi: "[UC-13] Lấy thông tin chi tiết một chi nhánh theo ID. - Gọi API: GET /api/shops/:shopId" dòng thứ 127 frontend/src/services/shopApi.js
+- assignBranchManagerApi: "[UC-13] Bổ nhiệm Quản lý cho chi nhánh (chỉ Shop Owner sở hữu). - Gọi API: PATCH /api/shops/:shopId/manager" dòng thứ 135 frontend/src/services/shopApi.js
+- toggleSuspendShopApi: "[UC-13] Tạm ngưng hoặc kích hoạt lại hoạt động của chi nhánh (ACTIVE <-> SUSPENDED). - Gọi API: PUT /api/shops/:shopId/toggle-suspend" dòng thứ 146 frontend/src/services/shopApi.js
+- deleteBranchApi: "[UC-13] Xóa mềm chi nhánh khỏi hệ thống (bảo vệ tối thiểu 1 cơ sở). - Gọi API: DELETE /api/shops/:shopId" dòng thứ 156 frontend/src/services/shopApi.js
+- updateShopInfoApi: "[UC-12 / UC-13] Cập nhật hồ sơ thông tin chi nhánh (tên, SĐT, mô tả, giờ mở cửa, trạng thái, địa chỉ, ảnh, mã GHN...). - Gọi API: PUT /api/shops/:shopId/info - Bước tiếp theo: Trả về bản ghi Shop sau khi lưu để cập nhật state & localStorage ở FE." dòng thứ 167 frontend/src/services/shopApi.js
+- createBranchApi: "[UC-13] Khởi tạo một chi nhánh mới trong mạng lưới cửa hàng (kèm bổ nhiệm Branch Manager và mã GHN nếu có). - Gọi API: POST /api/shops - Bước tiếp theo: Trả về { success, data: newBranch, message } để useBranchForm báo toast và tải lại danh sách." dòng thứ 179 frontend/src/services/shopApi.js
+- getBranchManagersApi: "[UC-13] Lấy danh sách tài khoản Quản lý chi nhánh (Branch Manager) đang khả dụng (chưa phụ trách chi nhánh nào). - Gọi API: GET /api/shops/managers (gắn timestamp _t chống cache trình duyệt). - Bước tiếp theo: Trả về mảng manager cho BranchFormModal hiển thị trong dropdown phân công quản lý." dòng thứ 191 frontend/src/services/shopApi.js
+- uploadShopImageApi: "[UC-12 / UC-13] Tải file ảnh Logo ('avatar') hoặc Ảnh bìa ('banner') chi nhánh lên máy chủ dạng multipart/form-data. - Gọi API: POST /api/shops/upload-image (kèm header Authorization Bearer token nếu có). - Bước tiếp theo: Trả về { success, url } để hook gọi tiếp PUT /api/shops/:id/info lưu URL vào MongoDB." dòng thứ 204 frontend/src/services/shopApi.js
+- getSocket: "Khởi tạo hoặc lấy kết nối Socket.IO" dòng thứ 12 frontend/src/services/socket.js
+- disconnectSocket: "Ngắt kết nối socket (dùng khi đăng xuất)" dòng thứ 61 frontend/src/services/socket.js
+- joinConversationRoom: "Helper: Tham gia phòng hội thoại" dòng thứ 72 frontend/src/services/socket.js
+- leaveConversationRoom: "Helper: Rời phòng hội thoại" dòng thứ 81 frontend/src/services/socket.js
+- emitSendMessage: "Helper: Gửi tin nhắn qua Socket" dòng thứ 92 frontend/src/services/socket.js
+- emitMarkRead: "Helper: Đánh dấu đã đọc" dòng thứ 100 frontend/src/services/socket.js
+- emitTyping: "Helper: Báo đang gõ" dòng thứ 108 frontend/src/services/socket.js
+- getSampleModels: "Lấy danh sách người mẫu chuẩn có sẵn" dòng thứ 7 frontend/src/services/tryOnApi.js
+- generate: "Gọi AI IDM-VTON ghép trang phục" dòng thứ 16 frontend/src/services/tryOnApi.js
+- getWalletHeaders: "Tạo tiêu đề HTTP kèm mã xác thực Bearer cho yêu cầu API ví" dòng thứ 9 frontend/src/services/walletApi.js
+- walletRequest: "Thực hiện yêu cầu HTTP tới API ví với giới hạn thời gian và chuẩn hóa lỗi" dòng thứ 25 frontend/src/services/walletApi.js
+- walletPost: "Gửi yêu cầu POST kèm dữ liệu tới API ví qua walletRequest" dòng thứ 78 frontend/src/services/walletApi.js
+- getOrCreateGuestId: "Lấy hoặc tạo mới mã định danh khách vãng lai trong localStorage cho tủ đồ" dòng thứ 6 frontend/src/services/wardrobeApi.js
+- getWardrobe: "Lấy danh sách tủ đồ cá nhân từ backend" dòng thứ 19 frontend/src/services/wardrobeApi.js
+- addToWardrobe: "Thêm trang phục vào tủ đồ (lưu ảnh vừa thử + link sản phẩm)" dòng thứ 31 frontend/src/services/wardrobeApi.js
+- removeFromWardrobe: "Xoá trang phục khỏi tủ đồ" dòng thứ 45 frontend/src/services/wardrobeApi.js
+- list: "Lấy danh sách phiếu trả hàng từ chi nhánh về kho tổng" dòng thứ 7 frontend/src/services/warehouse/branchReturnService.js
+- listPage: "Danh sách phân trang: params gồm page, limit, status, search → { items, total, page, limit }." dòng thứ 9 frontend/src/services/warehouse/branchReturnService.js
+- listStaff: "Lấy danh sách nhân viên kho xử lý phiếu trả hàng chi nhánh" dòng thứ 13 frontend/src/services/warehouse/branchReturnService.js
+- get: "Lấy chi tiết phiếu trả hàng chi nhánh theo mã phiếu" dòng thứ 17 frontend/src/services/warehouse/branchReturnService.js
+- create: "Tạo mới phiếu trả hàng từ chi nhánh về kho tổng" dòng thứ 21 frontend/src/services/warehouse/branchReturnService.js
+- markNeedsService: "TASK-019: chi nhánh báo một món đang sẵn sàng là cần xử lý (bắt buộc lý do)." dòng thứ 23 frontend/src/services/warehouse/branchReturnService.js
+- decide: "Gửi quyết định duyệt hoặc từ chối phiếu trả hàng chi nhánh" dòng thứ 27 frontend/src/services/warehouse/branchReturnService.js
+- dispatch: "Xác nhận xuất hàng trả từ chi nhánh chuyển về kho tổng" dòng thứ 31 frontend/src/services/warehouse/branchReturnService.js
+- cancel: "TASK-016 D2: bắt buộc lý do; chỉ hủy được khi requested / approved." dòng thứ 33 frontend/src/services/warehouse/branchReturnService.js
+- receive: "Ghi nhận kết quả kiểm đếm và nhận hàng trả tại kho tổng" dòng thứ 37 frontend/src/services/warehouse/branchReturnService.js
+- decideReceipt: "Gửi quyết định xử lý biên bản nhận hàng trả về kho tổng" dòng thứ 41 frontend/src/services/warehouse/branchReturnService.js
+- putaway: "Xác nhận cất hàng trả về từ chi nhánh vào kệ kho tổng" dòng thứ 45 frontend/src/services/warehouse/branchReturnService.js
+- list: "Lấy danh sách toàn bộ phiếu nhập kho tổng" dòng thứ 7 frontend/src/services/warehouse/inboundReceiptService.js
+- listPage: "Danh sách phân trang: params gồm page, limit, status, search → { items, total, page, limit }." dòng thứ 9 frontend/src/services/warehouse/inboundReceiptService.js
+- listStaff: "Lấy danh sách nhân viên phụ trách xử lý phiếu nhập kho" dòng thứ 13 frontend/src/services/warehouse/inboundReceiptService.js
+- get: "Lấy thông tin chi tiết của một phiếu nhập kho theo mã phiếu" dòng thứ 17 frontend/src/services/warehouse/inboundReceiptService.js
+- create: "Tạo mới phiếu nhập kho từ dữ liệu đầu vào" dòng thứ 21 frontend/src/services/warehouse/inboundReceiptService.js
+- receive: "Ghi nhận số lượng hàng thực nhận cho phiếu nhập kho" dòng thứ 25 frontend/src/services/warehouse/inboundReceiptService.js
+- approve: "Phê duyệt hoặc từ chối phiếu nhập kho kèm ghi chú" dòng thứ 29 frontend/src/services/warehouse/inboundReceiptService.js
+- putaway: "Xác nhận xếp hàng từ phiếu nhập kho vào vị trí kệ lưu trữ" dòng thứ 33 frontend/src/services/warehouse/inboundReceiptService.js
+- cancel: "Hủy phiếu nhập kho kèm lý do hủy" dòng thứ 37 frontend/src/services/warehouse/inboundReceiptService.js
+- getItemHistory: "tab: 'movements' | 'maintenance' → { item, entries, total, page, limit, earliestAt?, incomplete? }" dòng thứ 6 frontend/src/services/warehouse/inventoryInsightService.js
+- getCapacity: "→ { summary: { locationId, code, name, used }, tree: [{ code, used, maxCapacity, percent, tone, children }] }" dòng thứ 10 frontend/src/services/warehouse/inventoryInsightService.js
+- getItemPerformanceDetail: "Tab lịch sử thuê (chỉ quản lý kho): from, to (YYYY-MM-DD, bỏ trống là cả đời món), page, limit → { item, range, metrics, label, rentals: { entries, total, page, limit }, hasEstimatedDates }" dòng thứ 13 frontend/src/services/warehouse/inventoryInsightService.js
+- central: "Kho tổng đang hoạt động kèm `currentQuantity` (số đang chứa) — màn 'Thiết lập kho tổng'." dòng thứ 9 frontend/src/services/warehouse/inventoryLocationService.js
+- get: "Lấy báo cáo tồn kho tổng hợp theo bộ lọc" dòng thứ 7 frontend/src/services/warehouse/inventoryReportService.js
+- getItemDetails: "TASK-016 C4: mặc định ẩn món sold / disposed / lost; `statuses` (vd 'sold') để xem riêng." dòng thứ 9 frontend/src/services/warehouse/inventoryReportService.js
+- getBranchInventory: "Lấy báo cáo tồn kho của chi nhánh theo mã chi nhánh" dòng thứ 13 frontend/src/services/warehouse/inventoryReportService.js
+- getBranchItemDetails: "Lấy danh sách chi tiết từng món hàng tồn kho tại chi nhánh" dòng thứ 17 frontend/src/services/warehouse/inventoryReportService.js
+- getBranchAvailability: "Khả dụng tại chi nhánh của nhiều biến thể → Map<variantId, number> (một lần gọi)." dòng thứ 19 frontend/src/services/warehouse/inventoryReportService.js
+- unwrap: "Trích xuất trường data từ phản hồi API bảo trì kho" dòng thứ 6 frontend/src/services/warehouse/maintenanceService.js
+- candidates: "Lấy danh sách sản phẩm đủ điều kiện đưa đi bảo trì" dòng thứ 12 frontend/src/services/warehouse/maintenanceService.js
+- list: "Lấy danh sách phiếu bảo trì kho theo tham số lọc" dòng thứ 16 frontend/src/services/warehouse/maintenanceService.js
+- get: "Lấy chi tiết phiếu bảo trì kho theo mã phiếu" dòng thứ 20 frontend/src/services/warehouse/maintenanceService.js
+- staff: "Lấy danh sách nhân viên phụ trách thực hiện bảo trì" dòng thứ 24 frontend/src/services/warehouse/maintenanceService.js
+- create: "Tạo mới phiếu bảo trì sản phẩm trong kho" dòng thứ 28 frontend/src/services/warehouse/maintenanceService.js
+- start: "Bắt đầu thực hiện quy trình xử lý của phiếu bảo trì" dòng thứ 32 frontend/src/services/warehouse/maintenanceService.js
+- complete: "Hoàn tất phiếu bảo trì và cập nhật kết quả xử lý" dòng thứ 36 frontend/src/services/warehouse/maintenanceService.js
+- cancel: "Hủy phiếu bảo trì kho theo mã phiếu" dòng thứ 40 frontend/src/services/warehouse/maintenanceService.js
+- listDisposals: "Lấy danh sách phiếu thanh lý hoặc tiêu hủy sản phẩm" dòng thứ 44 frontend/src/services/warehouse/maintenanceService.js
+- createDisposal: "Tạo mới phiếu đề xuất thanh lý hoặc tiêu hủy hàng kho" dòng thứ 48 frontend/src/services/warehouse/maintenanceService.js
+- decideDisposal: "Gửi quyết định phê duyệt hoặc từ chối phiếu thanh lý hàng kho" dòng thứ 52 frontend/src/services/warehouse/maintenanceService.js
+- list: "Lấy danh sách các chi nhánh cửa hàng đang hoạt động" dòng thứ 7 frontend/src/services/warehouse/shopBranchService.js
+- unwrap: "Trích xuất dữ liệu phản hồi từ yêu cầu API điều chỉnh tồn kho" dòng thứ 5 frontend/src/services/warehouse/stockAdjustmentService.js
+- list: "Lấy danh sách phiếu điều chỉnh tồn kho theo bộ lọc" dòng thứ 10 frontend/src/services/warehouse/stockAdjustmentService.js
+- get: "Lấy thông tin chi tiết phiếu điều chỉnh tồn kho theo mã phiếu" dòng thứ 14 frontend/src/services/warehouse/stockAdjustmentService.js
+- decide: "Phê duyệt hoặc từ chối phiếu điều chỉnh tồn kho kèm ghi chú" dòng thứ 18 frontend/src/services/warehouse/stockAdjustmentService.js
+- apply: "Áp dụng kết quả phiếu điều chỉnh vào số liệu tồn kho" dòng thứ 22 frontend/src/services/warehouse/stockAdjustmentService.js
+- unwrap: "Trích xuất trường data từ phản hồi API xử lý chênh lệch kho" dòng thứ 9 frontend/src/services/warehouse/stockDiscrepancyService.js
+- notifyDiscrepancyChanged: "Phát sự kiện tùy chỉnh thông báo số phiếu chênh lệch kho đã thay đổi" dòng thứ 14 frontend/src/services/warehouse/stockDiscrepancyService.js
+- readCount: "Backend có thể trả `{ success, data: { count } }` hoặc `{ count }`; trả về số hoặc null nếu không đọc được." dòng thứ 20 frontend/src/services/warehouse/stockDiscrepancyService.js
+- list: "Lấy danh sách phiếu chênh lệch tồn kho theo bộ lọc" dòng thứ 31 frontend/src/services/warehouse/stockDiscrepancyService.js
+- get: "Lấy thông tin chi tiết phiếu chênh lệch tồn kho theo mã phiếu" dòng thứ 35 frontend/src/services/warehouse/stockDiscrepancyService.js
+- count: "Đếm phiếu chênh lệch theo trạng thái (mặc định `open`), dùng cho viên đếm ở sidebar." dòng thứ 37 frontend/src/services/warehouse/stockDiscrepancyService.js
+- resolve: "Xử lý giải quyết phiếu chênh lệch kho và phát sự kiện cập nhật" dòng thứ 41 frontend/src/services/warehouse/stockDiscrepancyService.js
+- unwrap: "Trích xuất dữ liệu phản hồi từ yêu cầu API di dời vị trí kho" dòng thứ 5 frontend/src/services/warehouse/stockRelocationService.js
+- list: "Lấy danh sách phiếu di dời kệ kho theo loại nghiệp vụ" dòng thứ 10 frontend/src/services/warehouse/stockRelocationService.js
+- listPage: "Danh sách phân trang: params gồm page, limit, status, search, operationType → { items, total, page, limit }." dòng thứ 12 frontend/src/services/warehouse/stockRelocationService.js
+- get: "Lấy thông tin chi tiết phiếu di dời vị trí kho theo mã phiếu" dòng thứ 16 frontend/src/services/warehouse/stockRelocationService.js
+- listStaff: "Lấy danh sách nhân viên phụ trách thực hiện phiếu di dời kho" dòng thứ 20 frontend/src/services/warehouse/stockRelocationService.js
+- create: "Tạo mới phiếu di dời vị trí lưu trữ trong kho" dòng thứ 24 frontend/src/services/warehouse/stockRelocationService.js
+- start: "Bắt đầu thực hiện phiếu di dời vị trí hàng trong kho" dòng thứ 28 frontend/src/services/warehouse/stockRelocationService.js
+- complete: "Xác nhận hoàn tất phiếu di dời vị trí hàng trong kho" dòng thứ 32 frontend/src/services/warehouse/stockRelocationService.js
+- cancel: "Hủy phiếu di dời vị trí hàng trong kho theo mã phiếu" dòng thứ 36 frontend/src/services/warehouse/stockRelocationService.js
+- getBranchContext: "Lấy ngữ cảnh chi nhánh hiện tại phục vụ điều chuyển kho" dòng thứ 7 frontend/src/services/warehouse/stockTransferService.js
+- list: "Lấy danh sách phiếu điều chuyển kho theo tham số lọc" dòng thứ 14 frontend/src/services/warehouse/stockTransferService.js
+- listPage: "scope là tab của chi nhánh (incoming / outgoing), state là bộ lọc riêng của tab hàng về, chỉ gửi khi có" dòng thứ 20 frontend/src/services/warehouse/stockTransferService.js
+- listStaff: "Lấy danh sách nhân viên kho xử lý phiếu điều chuyển" dòng thứ 29 frontend/src/services/warehouse/stockTransferService.js
+- get: "Lấy thông tin chi tiết phiếu điều chuyển kho theo mã phiếu" dòng thứ 33 frontend/src/services/warehouse/stockTransferService.js
+- createRequest: "Tạo mới yêu cầu điều chuyển hàng giữa các kho và chi nhánh" dòng thứ 37 frontend/src/services/warehouse/stockTransferService.js
+- decide: "Gửi quyết định phê duyệt hoặc từ chối phiếu điều chuyển kho" dòng thứ 41 frontend/src/services/warehouse/stockTransferService.js
+- pickShelves: "Kệ và món của một dòng cho màn soạn: { quantityApproved, shelves: [{ storageId, code, items: [{ _id, itemCode, held }] }] }" dòng thứ 43 frontend/src/services/warehouse/stockTransferService.js
+- savePick: "Lưu danh sách hàng đã soạn từ kệ cho phiếu điều chuyển" dòng thứ 47 frontend/src/services/warehouse/stockTransferService.js
+- assignStaff: "Quản lý kho giao nhân viên cho phiếu lấy hàng từ kho tổng do điều phối tạo" dòng thứ 49 frontend/src/services/warehouse/stockTransferService.js
+- sourceDecision: "Chi nhánh lấy hàng xác nhận số giao được hoặc từ chối phiếu gom" dòng thứ 51 frontend/src/services/warehouse/stockTransferService.js
+- ship: "Xác nhận xuất kho giao hàng cho phiếu điều chuyển" dòng thứ 55 frontend/src/services/warehouse/stockTransferService.js
+- receive: "Xác nhận nhận hàng và đối soát số lượng cho phiếu điều chuyển" dòng thứ 59 frontend/src/services/warehouse/stockTransferService.js
+- cancel: "Hủy phiếu điều chuyển kho kèm lý do hủy" dòng thứ 63 frontend/src/services/warehouse/stockTransferService.js
+- unwrap: "Trích xuất dữ liệu phản hồi từ yêu cầu API kiểm kê kho" dòng thứ 5 frontend/src/services/warehouse/stocktakeService.js
+- list: "Lấy danh sách phiếu kiểm kê kho theo bộ lọc" dòng thứ 10 frontend/src/services/warehouse/stocktakeService.js
+- get: "Lấy thông tin chi tiết phiếu kiểm kê kho theo mã phiếu" dòng thứ 14 frontend/src/services/warehouse/stocktakeService.js
+- listStaff: "Lấy danh sách nhân viên được phân công thực hiện kiểm kê kho" dòng thứ 18 frontend/src/services/warehouse/stocktakeService.js
+- create: "Tạo mới phiếu kiểm kê tồn kho theo phạm vi đã chọn" dòng thứ 22 frontend/src/services/warehouse/stocktakeService.js
+- preview: "Chỉ đọc: các cặp (biến thể, vị trí) sẽ có trong phiếu theo phạm vi." dòng thứ 24 frontend/src/services/warehouse/stocktakeService.js
+- start: "Bắt đầu tiến hành kiểm đếm thực tế cho phiếu kiểm kê" dòng thứ 28 frontend/src/services/warehouse/stocktakeService.js
+- saveCounts: "Lưu kết quả số lượng kiểm đếm thực tế của phiếu kiểm kê" dòng thứ 32 frontend/src/services/warehouse/stocktakeService.js
+- submit: "Gửi phiếu kiểm kê đã hoàn tất kiểm đếm để chờ phê duyệt" dòng thứ 36 frontend/src/services/warehouse/stocktakeService.js
+- approve: "Phê duyệt kết quả kiểm kê tồn kho theo mã phiếu" dòng thứ 40 frontend/src/services/warehouse/stocktakeService.js
+- cancel: "Hủy phiếu kiểm kê kho kèm lý do hủy" dòng thứ 44 frontend/src/services/warehouse/stocktakeService.js
+- list: "Lấy danh sách quản lý kho đang hoạt động trong hệ thống" dòng thứ 7 frontend/src/services/warehouse/warehouseManagerService.js
+- loadIkawnMirrorSdk: "Tải động Browser SDK của iKawn Mirror từ CDN chính thức. Dùng webpackIgnore để Webpack 5 (react-scripts) không cố bundle URL ngoài." dòng thứ 24 frontend/src/services/webcamTryOnProviders.js
+- requestWebcamTryOnSession: "Yêu cầu backend khởi tạo phiên webcam try-on (tự động chuyển provider khi có lỗi)." dòng thứ 53 frontend/src/services/webcamTryOnProviders.js
+- endIkawnSessionBestEffort: "Đóng phiên iKawn trên backend (best-effort để tránh phát sinh thời gian chờ)." dòng thứ 80 frontend/src/services/webcamTryOnProviders.js
+- connectDecartWebcam: "Kết nối luồng webcam tới Decart AI (lucy-vton-3.6)." dòng thứ 94 frontend/src/services/webcamTryOnProviders.js
+- disconnect: "Ngắt kết nối phiên thử đồ trực tiếp qua webcam của nhà cung cấp Decart" dòng thứ 143 frontend/src/services/webcamTryOnProviders.js
+- connectIkawnWebcam: "Kết nối luồng webcam tới iKawn Mirror (dịch vụ backup WebRTC giống Decart AI)." dòng thứ 156 frontend/src/services/webcamTryOnProviders.js
+- sessionProvider: "Cung cấp phiên kết nối iKawn Mirror từ cache hoặc khởi tạo phiên mới từ backend" dòng thứ 176 frontend/src/services/webcamTryOnProviders.js
+- onError: "Chuyển tiếp sự kiện lỗi từ iKawn Mirror SDK về callback xử lý lỗi" dòng thứ 200 frontend/src/services/webcamTryOnProviders.js
+- onStage: "Chuyển tiếp thông tin giai đoạn kết nối iKawn Mirror về callback theo dõi" dòng thứ 206 frontend/src/services/webcamTryOnProviders.js
+- updateGarment: "Cập nhật ảnh trang phục tham chiếu trong phiên thử đồ iKawn đang hoạt động" dòng thứ 225 frontend/src/services/webcamTryOnProviders.js
+- disconnect: "Ngắt kết nối luồng iKawn Mirror và gửi yêu cầu đóng phiên về backend" dòng thứ 229 frontend/src/services/webcamTryOnProviders.js
+- captureVideoFrameAsFile: "Chụp một khung hình từ phần tử video webcam để dùng làm ảnh đầu vào cho Photo Try-On dự phòng." dòng thứ 246 frontend/src/services/webcamTryOnProviders.js
+- isValidObjectId: "Check whether a string is a valid 24-character hexadecimal MongoDB ObjectId" dòng thứ 51 frontend/src/stores/useCartStore.js
+- refreshItemTotals: "Recalculate line totals for a single cart item" dòng thứ 59 frontend/src/stores/useCartStore.js
+- calculationFailure: "Tạo đối tượng kết quả thất bại từ mã lỗi và thông báo tính toán giỏ hàng" dòng thứ 85 frontend/src/stores/useCartStore.js
+- invalidQuantityResult: "Trả về kết quả lỗi số lượng sản phẩm không hợp lệ trong giỏ hàng" dòng thứ 93 frontend/src/stores/useCartStore.js
+- safeItemTotals: "Chuẩn hóa sản phẩm và tính lại thành tiền, tổng giỏ hàng một cách an toàn" dòng thứ 101 frontend/src/stores/useCartStore.js
+- decrementSnapshotItems: "Trừ số lượng sản phẩm đã đặt từ snapshot khỏi giỏ hàng và tính lại tổng tiền" dòng thứ 116 frontend/src/stores/useCartStore.js
+- countPreservedItems: "Tính tổng số lượng sản phẩm hợp lệ còn lưu trong giỏ hàng" dòng thứ 145 frontend/src/stores/useCartStore.js
+- parseStorageEvent: "Phân tích dữ liệu JSON giỏ hàng từ sự kiện storage và phát hiện dữ liệu hỏng" dòng thứ 154 frontend/src/stores/useCartStore.js
+- syncCartFromStorageEvent: "Đồng bộ trạng thái giỏ hàng giữa các tab khi localStorage thay đổi" dòng thứ 169 frontend/src/stores/useCartStore.js
+- itemQuantityIsValid: "Kiểm tra số lượng sản phẩm có phải số nguyên an toàn lớn hơn hoặc bằng 1" dòng thứ 231 frontend/src/stores/useCartStore.js
+- generateCartItemId: "Generate a deterministic or random client unique ID for cart line items" dòng thứ 236 frontend/src/stores/useCartStore.js
+- saleLimitFailure: "Trả về kết quả lỗi khi số lượng sản phẩm mua vượt quá giới hạn tối đa" dòng thứ 246 frontend/src/stores/useCartStore.js
+- rentalLimitFailure: "Trả về kết quả lỗi khi số lượng sản phẩm thuê vượt quá giới hạn tối đa" dòng thứ 250 frontend/src/stores/useCartStore.js
+- corruptStorageFailure: "Kiểm tra tình trạng dữ liệu giỏ hàng bị hỏng và trả về đối tượng lỗi tương ứng" dòng thứ 264 frontend/src/stores/useCartStore.js
+- reportStorageFailure: "Báo lỗi ghi bộ nhớ trình duyệt thông qua callback khi lưu giỏ hàng thất bại" dòng thứ 276 frontend/src/stores/useCartStore.js
+- getItem: "Đọc dữ liệu giỏ hàng từ localStorage và giữ lại payload nếu JSON bị hỏng" dòng thứ 289 frontend/src/stores/useCartStore.js
+- setItem: "Lưu dữ liệu giỏ hàng vào localStorage khi không bị khóa ghi hoặc lỗi dữ liệu" dòng thứ 313 frontend/src/stores/useCartStore.js
+- removeItem: "Xóa khóa dữ liệu giỏ hàng khỏi localStorage kèm xử lý lỗi truy cập" dòng thứ 324 frontend/src/stores/useCartStore.js
+- onStorageFailure: "Cập nhật thông báo lỗi lưu trữ vào trạng thái store khi ghi localStorage thất bại" dòng thứ 339 frontend/src/stores/useCartStore.js
+- clearCartError: "Xóa các thông báo lỗi giỏ hàng và lỗi bộ nhớ trong store" dòng thứ 359 frontend/src/stores/useCartStore.js
+- confirmResetCorruptStorage: "Xóa dữ liệu giỏ hàng bị hỏng trong localStorage và đặt lại giỏ hàng rỗng" dòng thứ 364 frontend/src/stores/useCartStore.js
+- openCart: "Mở Cart Drawer" dòng thứ 387 frontend/src/stores/useCartStore.js
+- closeCart: "Đóng Cart Drawer" dòng thứ 392 frontend/src/stores/useCartStore.js
+- toggleCart: "Chuyển đổi trạng thái đóng/mở Cart Drawer" dòng thứ 397 frontend/src/stores/useCartStore.js
+- addItem: "Thêm món đồ vào giỏ (Thuê hoặc Mua)" dòng thứ 406 frontend/src/stores/useCartStore.js
+- updateQuantity: "Cập nhật số lượng của một dòng sản phẩm" dòng thứ 515 frontend/src/stores/useCartStore.js
+- updateRentalDates: "Cập nhật ngày thuê của một món đồ trong giỏ" dòng thứ 552 frontend/src/stores/useCartStore.js
+- updateItemBranch: "Legacy callers cannot change the variant or attach a branch to one row." dòng thứ 601 frontend/src/stores/useCartStore.js
+- refreshSaleSnapshot: "A storage event may still be queued when another tab finishes checkout." dòng thứ 618 frontend/src/stores/useCartStore.js
+- applyQuote: "Only apply authoritative quote fields; never change variant/branch identity." dòng thứ 627 frontend/src/stores/useCartStore.js
+- removeItems: "Xóa nhiều sản phẩm khỏi giỏ hàng theo danh sách mã và tính lại tổng tiền" dòng thứ 652 frontend/src/stores/useCartStore.js
+- decrementSubmittedItems: "Giảm trừ số lượng sản phẩm đã đặt hàng thành công kèm kiểm tra chống trùng lặp" dòng thứ 667 frontend/src/stores/useCartStore.js
+- verifySavedRequest: "Kiểm tra mã yêu cầu thanh toán đã được lưu vào localStorage thành công hay chưa" dòng thứ 671 frontend/src/stores/useCartStore.js
+- removeItem: "Xóa một món đồ khỏi giỏ hàng" dòng thứ 705 frontend/src/stores/useCartStore.js
+- clearCart: "Xóa toàn bộ giỏ hàng" dòng thứ 720 frontend/src/stores/useCartStore.js
+- getCheckoutPayload: "Đóng gói payload gửi sang trang Checkout" dòng thứ 740 frontend/src/stores/useCartStore.js
+- partialize: "Chỉ lưu trữ items vào LocalStorage; isOpen là UI state tạm thời" dòng thứ 797 frontend/src/stores/useCartStore.js
+- onRehydrateStorage: "Xử lý khôi phục dữ liệu giỏ hàng sau khi nạp từ storage và kiểm tra tính hợp lệ" dòng thứ 801 frontend/src/stores/useCartStore.js
+- useWishlistStore: "Store Zustand quản lý danh sách yêu thích, bộ sưu tập và đồng bộ phiên người dùng" dòng thứ 26 frontend/src/stores/useWishlistStore.js
+- setSession: "Cập nhật phiên người dùng cho wishlist và tải lại hoặc đồng bộ dữ liệu yêu thích" dòng thứ 32 frontend/src/stores/useWishlistStore.js
+- isWishlisted: "Helper kiểm tra một sản phẩm có đang được thả tim không" dòng thứ 58 frontend/src/stores/useWishlistStore.js
+- fetchWishlist: "Tải danh sách yêu thích mặc định" dòng thứ 68 frontend/src/stores/useWishlistStore.js
+- toggleWishlist: "Thả tim hoặc Bỏ tim sản phẩm với Optimistic Update tức thì" dòng thứ 117 frontend/src/stores/useWishlistStore.js
+- syncOnLogin: "Đồng bộ danh sách yêu thích khi đăng nhập" dòng thứ 189 frontend/src/stores/useWishlistStore.js
+- fetchCollections: "Lấy danh sách tất cả bộ sưu tập của người dùng" dòng thứ 215 frontend/src/stores/useWishlistStore.js
+- selectCollection: "Chọn một bộ sưu tập để xem chi tiết" dòng thứ 237 frontend/src/stores/useWishlistStore.js
+- createCollection: "Tạo mới một bộ sưu tập" dòng thứ 258 frontend/src/stores/useWishlistStore.js
+- updateCollection: "Cập nhật thông tin bộ sưu tập" dòng thứ 270 frontend/src/stores/useWishlistStore.js
+- deleteCollection: "Xóa bộ sưu tập tùy chỉnh" dòng thứ 287 frontend/src/stores/useWishlistStore.js
+- addItemToCollection: "Thêm món vào bộ sưu tập kèm ghi chú phong cách" dòng thứ 301 frontend/src/stores/useWishlistStore.js
+- removeItemFromCollection: "Xóa món khỏi bộ sưu tập" dòng thứ 337 frontend/src/stores/useWishlistStore.js
+- updateItemNotes: "Cập nhật ghi chú phong cách hoặc ngày dự kiến sử dụng" dòng thứ 371 frontend/src/stores/useWishlistStore.js
+- toggleShare: "Bật/Tắt chia sẻ công khai Lookbook" dòng thứ 394 frontend/src/stores/useWishlistStore.js
+- addCollectionToCart: "Chuyển một hoặc toàn bộ món trong bộ sưu tập vào giỏ hàng" dòng thứ 432 frontend/src/stores/useWishlistStore.js
+- categoryIdOf: "Id dạng chuỗi của loại, nhận cả object đã populate lẫn id thô" dòng thứ 4 frontend/src/utils/categoryOptions.js
+- isActive: "Kiểm tra danh mục sản phẩm có đang hoạt động và chưa bị xóa mềm" dòng thứ 9 frontend/src/utils/categoryOptions.js
+- categoryOptions: "Loại đang gắn sẵn nhưng đã ngừng hoạt động vẫn hiện để không mất lựa chọn cũ" dòng thứ 13 frontend/src/utils/categoryOptions.js
+- isValidCoordinate: "[UC-43] Kiểm tra vĩ độ (-90..90) và kinh độ (-180..180) có phải số hữu hạn hợp lệ hay không." dòng thứ 8 frontend/src/utils/geoUtils.js
+- calculateHaversineDistanceKm: "[UC-43] Tính khoảng cách đường chim bay theo công thức Haversine (đơn vị km, làm tròn 1 chữ số thập phân; trả null nếu tọa độ không hợp lệ). a = sin²(dLat/2) + cos(lat1)·cos(lat2)·sin²(dLon/2) c = 2·atan2(√a, √(1-a))" dòng thứ 22 frontend/src/utils/geoUtils.js
+- estimateRoadDistanceKm: "[UC-43] Ước lượng quãng đường đi thực tế trên đường bộ (km) bằng cách lấy khoảng cách đường chim bay (haversineKm) nhân hệ số đường vòng đô thị 1.25 (tăng 25%), rồi làm tròn 1 chữ số thập phân." dòng thứ 57 frontend/src/utils/geoUtils.js
+- estimateTravelTimeMinutes: "[UC-43] Ước tính thời gian di chuyển theo phút dựa trên quãng đường bộ và vận tốc đô thị trung bình (mặc định 25 km/h, tối thiểu 2 phút)." dòng thứ 65 frontend/src/utils/geoUtils.js
+- formatDistanceLabel: "[UC-43] Định dạng khoảng cách hiển thị cho UI: Dưới 1 km hiển thị theo mét ('850 m'), từ 1 km trở lên hiển thị theo km với 1 số lẻ ('3.2 km'), giá trị lỗi/rỗng trả về 'Chưa xác định'" dòng thứ 77 frontend/src/utils/geoUtils.js
+- formatTravelTimeLabel: "[UC-43] Chuyển số phút (minutes) thành chuỗi ước lượng thời gian di chuyển cho UI: không hợp lệ thì trả '', từ 60 phút trở lên tách sang giờ + phút (~1h 15p, ~2h), dưới 60 phút giữ nguyên dạng ~15 phút." dòng thứ 91 frontend/src/utils/geoUtils.js
+- buildGoogleMapsUrl: "[UC-43] Tạo URL Google Maps chỉ đường khi cả khách và cửa hàng có tọa độ hợp lệ, ngược lại tìm theo tên và địa chỉ." dòng thứ 104 frontend/src/utils/geoUtils.js
+- parsePolicyContentBlocks: "[UC-15 / UC-71] Phân tích văn bản chính sách dạng thuần thành danh sách khối có cấu trúc dùng chung cho cả trình xem trước của Shop Owner và Cổng Khách Hàng." dòng thứ 5 frontend/src/utils/policyFormatter.js
+- flushList: "Đẩy nhóm mục danh sách hiện tại thành một khối list vào mảng kết quả chính sách" dòng thứ 15 frontend/src/utils/policyFormatter.js
+- colorKey: "Chuẩn hóa tên màu sắc sản phẩm về chữ thường không khoảng trắng thừa để làm khóa" dòng thứ 10 frontend/src/utils/productImageGroups.js
+- imageScope: "Xác định khóa nhóm của ảnh sản phẩm theo màu sắc hoặc nhóm ảnh chung" dòng thứ 14 frontend/src/utils/productImageGroups.js
+- imageGroups: "Danh sách nhóm theo thứ tự: Ảnh chung, các màu biến thể, rồi màu cũ không còn biến thể." dòng thứ 17 frontend/src/utils/productImageGroups.js
+- moveImageInGroup: "Đổi chỗ ảnh `index` với ảnh liền trước (`-1`) / liền sau (`+1`) CÙNG nhóm." dòng thứ 36 frontend/src/utils/productImageGroups.js
+- ensureOnePrimary: "Mỗi nhóm đúng một ảnh đại diện: giữ ảnh đã chọn đầu tiên, nhóm chưa có thì lấy ảnh đầu tiên của nhóm." dòng thứ 48 frontend/src/utils/productImageGroups.js
+- setPrimary: "Chọn ảnh `index` làm ảnh đại diện của nhóm nó." dòng thứ 62 frontend/src/utils/productImageGroups.js
+- changeImageColor: "Chuyển ảnh sang nhóm màu khác: đưa xuống cuối nhóm mới, bỏ cờ đại diện nếu nhóm mới đã có." dòng thứ 68 frontend/src/utils/productImageGroups.js
+- toImagePayload: "Payload lưu ảnh (API cũ, không đổi): sắp theo nhóm, `displayOrder` tính lại theo vị trí, đúng một ảnh đại diện mỗi nhóm; ảnh mới mặc định `GALLERY`, ảnh cũ giữ `imageType` đã lưu." dòng thứ 79 frontend/src/utils/productImageGroups.js
+- sortByDisplayOrder: "Sắp ảnh tải về theo displayOrder để làm thứ tự ban đầu trong nhóm." dòng thứ 92 frontend/src/utils/productImageGroups.js
+- productThumbnail: "Transform only unsigned Cloudinary image uploads; other providers and signed assets stay intact." dòng thứ 2 frontend/src/utils/productThumbnail.js
+- toFiniteCoord: "Chuyển đổi và kiểm tra giá trị tọa độ địa lý nằm trong khoảng hợp lệ" dòng thứ 16 frontend/src/utils/userLocation.js
+- getUserLocation: "Đọc thông tin vị trí người dùng đã lưu từ localStorage" dòng thứ 28 frontend/src/utils/userLocation.js
+- setUserLocation: "Lưu thông tin vị trí mới và phát sự kiện đồng bộ toàn ứng dụng" dòng thứ 71 frontend/src/utils/userLocation.js
+- detectBrowserLocation: "[UC-47] Lấy tọa độ GPS trình duyệt và giải mã tên Tỉnh/Thành (không tự ghi vào localStorage để tránh race condition)." dòng thứ 110 frontend/src/utils/userLocation.js
+- validateStaffRole: "Kiểm tra tính hợp lệ của vai trò nhân viên và chặn gán quyền admin hoặc khách hàng" dòng thứ 34 frontend/src/utils/userValidation.js
+- validateFullName: "Kiểm tra Họ và tên" dòng thứ 59 frontend/src/utils/userValidation.js
+- validateEmail: "Kiểm tra Email" dòng thứ 81 frontend/src/utils/userValidation.js
+- validatePhone: "Kiểm tra Số điện thoại (Việt Nam)" dòng thứ 100 frontend/src/utils/userValidation.js
+- validateDateOfBirth: "Kiểm tra Ngày sinh" dòng thứ 116 frontend/src/utils/userValidation.js
+- validateGender: "Kiểm tra Giới tính" dòng thứ 154 frontend/src/utils/userValidation.js
+- validateAddress: "Kiểm tra Địa chỉ" dòng thứ 171 frontend/src/utils/userValidation.js
+- validateAvatar: "Kiểm tra Avatar" dòng thứ 186 frontend/src/utils/userValidation.js
+- formatDateForDisplay: "Chuyển ngày sang định dạng hiển thị DD/MM/YYYY" dòng thứ 202 frontend/src/utils/userValidation.js
+- formatDateForInput: "Chuyển ngày sang định dạng input type='date' YYYY-MM-DD" dòng thứ 216 frontend/src/utils/userValidation.js
+- validateEditForm: "Kiểm tra toàn bộ form chỉnh sửa tài khoản" dòng thứ 233 frontend/src/utils/userValidation.js

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, X, Check, ChevronDown } from 'lucide-react';
 
+/**
+ * Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để lọc danh sách tìm kiếm
+ */
 export function normalizeVietnamese(str) {
   if (!str) return '';
   return String(str)
@@ -12,6 +15,9 @@ export function normalizeVietnamese(str) {
     .trim();
 }
 
+/**
+ * Component hiển thị hộp chọn đơn có tìm kiếm nhanh, điều hướng bàn phím và tùy chọn xóa lựa chọn
+ */
 export default function SearchableSelect({
   options = [],
   value = '',
@@ -67,6 +73,9 @@ export default function SearchableSelect({
   }, [normalizedOptions, searchTerm]);
 
   useEffect(() => {
+    /**
+     * Đóng danh sách thả xuống của hộp chọn tìm kiếm khi người dùng nhấp ra bên ngoài
+     */
     const handleClickOutside = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setIsOpen(false);
@@ -93,6 +102,9 @@ export default function SearchableSelect({
     return undefined;
   }, [isOpen, filteredOptions.length]);
 
+  /**
+   * Gọi callback onChange với mục được chọn, đóng danh sách và xóa từ khóa tìm kiếm
+   */
   const handleSelect = useCallback(
     (opt) => {
       if (onChange) {
@@ -104,6 +116,9 @@ export default function SearchableSelect({
     [onChange]
   );
 
+  /**
+   * Xử lý phím mũi tên, Enter và Escape để mở, di chuyển và chọn mục trong danh sách
+   */
   const handleKeyDown = (e) => {
     if (disabled) return;
     if (e.key === 'Escape') {
@@ -130,6 +145,9 @@ export default function SearchableSelect({
     }
   };
 
+  /**
+   * Xóa giá trị đang chọn, đóng danh sách thả xuống và đặt lại từ khóa tìm kiếm
+   */
   const handleClear = useCallback(() => {
     if (onChange) {
       onChange('', null);

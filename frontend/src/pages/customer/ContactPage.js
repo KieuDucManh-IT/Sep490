@@ -4,6 +4,9 @@ import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import "../../styles/ContactPage.css";
 
+/**
+ * Trang liên hệ hiển thị thông tin kết nối VESTORA và biểu mẫu gửi thắc mắc
+ */
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     name: "",
@@ -14,6 +17,9 @@ export default function ContactPage() {
   });
   const [submitted, setSubmitted] = useState(false);
 
+  /**
+   * Ngăn tải lại trang khi gửi biểu mẫu liên hệ và bật trạng thái đã gửi
+   */
   const handleSubmit = (e) => {
     e.preventDefault();
     setSubmitted(true);

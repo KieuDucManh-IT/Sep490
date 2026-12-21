@@ -1,5 +1,8 @@
 import apiClient from './api';
 
+/**
+ * Lấy hoặc tạo mới mã định danh khách vãng lai trong localStorage cho tủ đồ
+ */
 function getOrCreateGuestId() {
   let guestId = localStorage.getItem('vestora_guest_id');
   if (!guestId) {

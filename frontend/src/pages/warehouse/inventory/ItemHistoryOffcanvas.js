@@ -12,6 +12,9 @@ import RentalHistoryTab from './RentalHistoryTab';
 const PAGE_LIMIT = 10;
 const RENTAL_TAGS = ['rental', 'both'];
 
+/**
+ * Định dạng thông tin địa điểm và mã kệ của vị trí di chuyển thành chuỗi hiển thị
+ */
 const placeText = (place) => {
   if (!place) return '—';
   const location = place.location?.code || place.location?.name || '';
@@ -37,6 +40,9 @@ function useHistoryTab(itemId, tab, active) {
   return { ...state, page, setPage };
 }
 
+/**
+ * Component hiển thị bảng lịch sử di chuyển của một mã hàng theo thời gian
+ */
 function MovementTable({ entries }) {
   return (
     <div className="wm-table-wrap">
@@ -63,6 +69,9 @@ function MovementTable({ entries }) {
   );
 }
 
+/**
+ * Chuẩn hóa dữ liệu một bản ghi bảo trì hoặc thanh lý để hiển thị trong bảng
+ */
 function maintenanceRow(row) {
   if (row.kind === 'disposal') {
     return {
@@ -81,6 +90,9 @@ function maintenanceRow(row) {
   };
 }
 
+/**
+ * Component hiển thị bảng lịch sử giặt, sửa và thanh lý của một mã hàng
+ */
 function MaintenanceTable({ entries }) {
   return (
     <div className="wm-table-wrap">
@@ -107,6 +119,9 @@ function MaintenanceTable({ entries }) {
   );
 }
 
+/**
+ * Component bọc nội dung tab lịch sử kèm xử lý trạng thái tải, lỗi, rỗng và phân trang
+ */
 function TabBody({ tabState, emptyTitle, children, footnote }) {
   if (tabState.error) return <div className="wm-error">{tabState.error}</div>;
   if (tabState.loading && !tabState.data) return <div className="wm-tree-empty">Đang tải lịch sử...</div>;

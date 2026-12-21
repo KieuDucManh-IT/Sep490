@@ -30,6 +30,9 @@ export default function useTransfers(mode) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải danh sách phiếu điều chuyển phân trang từ máy chủ và tự lùi trang nếu trang hiện tại trống
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -47,6 +50,9 @@ export default function useTransfers(mode) {
   // Dữ liệu phụ theo vai trò: nhân viên kho (chủ kho giao việc), chi nhánh đang thao tác (BM).
   useEffect(() => {
     let active = true;
+    /**
+     * Tải dữ liệu ngữ cảnh theo vai trò gồm danh sách nhân viên kho tổng hoặc chi nhánh đang chọn
+     */
     const loadContext = async () => {
       if (isStaff) return {};
       if (isWarehouse) return { staff: await stockTransferService.listStaff() };
@@ -71,18 +77,42 @@ export default function useTransfers(mode) {
     setQuery((old) => (old.scope === scope ? old : { ...old, scope, status: '', state: '', page: 1 }));
   }, [scope]);
 
+  /**
+   * Cập nhật số trang hiện tại trong bộ lọc truy vấn danh sách phiếu điều chuyển
+   */
   const setPage = (page) => setQuery((old) => ({ ...old, page }));
+  /**
+   * Cập nhật số lượng phiếu mỗi trang và đặt lại trang truy vấn về trang đầu tiên
+   */
   const setLimit = (limit) => setQuery((old) => ({ ...old, limit, page: 1 }));
+  /**
+   * Cập nhật bộ lọc trạng thái phiếu điều chuyển và đưa trang hiện tại về trang đầu tiên
+   */
   const setStatus = (status) => setQuery((old) => ({ ...old, status, page: 1 }));
+  /**
+   * Cập nhật bộ lọc trạng thái xử lý con và đưa trang hiện tại về trang đầu tiên
+   */
   const setState = (state) => setQuery((old) => ({ ...old, state, page: 1 }));
 
+  /**
+   * Tải chi tiết phiếu điều chuyển theo mã định danh và đặt làm phiếu đang mở
+   */
   const openTransfer = async (id) => {
     if (!id) return;
     setSelected(await stockTransferService.get(id));
   };
+  /**
+   * Đóng chi tiết phiếu điều chuyển đang mở bằng cách đặt giá trị được chọn về null
+   */
   const closeTransfer = () => setSelected(null);
+  /**
+   * Xóa cả thông báo lỗi và thông báo thành công đang hiển thị trên trang điều chuyển
+   */
   const clearMessages = () => { setError(''); setNotice(''); };
 
+  /**
+   * Tải lại danh sách phiếu điều chuyển và làm mới dữ liệu của phiếu đang xem chi tiết
+   */
   const reloadAll = async (id) => {
     await load();
     await openTransfer(id).catch((refreshError) => setError(refreshError.message));

@@ -4,7 +4,13 @@
  */
 
 export const PRODUCT_SCOPE = '__product__';
+/**
+ * Chuẩn hóa tên màu sắc sản phẩm về chữ thường không khoảng trắng thừa để làm khóa
+ */
 export const colorKey = (value) => String(value || '').trim().toLowerCase();
+/**
+ * Xác định khóa nhóm của ảnh sản phẩm theo màu sắc hoặc nhóm ảnh chung
+ */
 export const imageScope = (image) => colorKey(image?.color) || PRODUCT_SCOPE;
 
 /** Danh sách nhóm theo thứ tự: Ảnh chung, các màu biến thể, rồi màu cũ không còn biến thể. */

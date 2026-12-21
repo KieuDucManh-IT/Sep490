@@ -1,6 +1,9 @@
 import React from 'react';
 import '../../styles/WarehouseShared.css';
 
+/**
+ * Định dạng giá trị hiển thị trên thẻ KPI theo chuẩn số tiếng Việt hoặc dấu gạch ngang
+ */
 function formatValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'number') return value.toLocaleString('vi-VN');

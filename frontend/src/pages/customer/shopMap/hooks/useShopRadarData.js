@@ -87,6 +87,9 @@ export function useShopRadarData(initialQuery = {}) {
   //  và cập nhật userLocation cho hook này để tính lại khoảng cách & sắp xếp lại các cửa hàng gần nhất.
   // Khi rời trang (unmount), removeEventListener gỡ lắng nghe để tránh rò rỉ bộ nhớ.
   useEffect(() => {
+    /**
+     * Cập nhật lại vị trí GPS hiện tại của người dùng khi dữ liệu định vị thay đổi.
+     */
     const handleLocationChange = () => {
       gpsSeqRef.current += 1;
       setLocating(false);
@@ -110,6 +113,9 @@ export function useShopRadarData(initialQuery = {}) {
       return;
     }
     const controller = new AbortController();
+    /**
+     * Gọi API tải danh sách chi nhánh đang hoạt động theo sản phẩm, biến thể và khoảng ngày thuê.
+     */
     async function loadShops() {
       try {
         setLoading(true);
@@ -276,6 +282,9 @@ export function useShopRadarData(initialQuery = {}) {
     loading,
     loadError,
     dateError,
+    /**
+     * Tăng biến đếm tải lại để kích hoạt gọi lại API lấy danh sách chi nhánh.
+     */
     retryLoad: () => setReloadTick((v) => v + 1),
     processedShops,
     selectedRadius,
@@ -292,6 +301,9 @@ export function useShopRadarData(initialQuery = {}) {
     setOnlyAvailable,
     hasProductFilter: Boolean(productId || variantId),
     toastMessage,
+    /**
+     * Xóa thông báo toast hiện tại trên giao diện radar tìm cửa hàng.
+     */
     clearToast: () => setToastMessage(null),
   };
 }

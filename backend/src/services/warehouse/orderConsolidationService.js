@@ -51,15 +51,24 @@ const supplierPendingOfOrder = async (orderId, session = null) => {
 };
 const ORDER_HOLD = { orderType: 'transfer', status: 'active' };
 const WAREHOUSE_MANAGER_ROLE_PATTERN = /^warehouse[\s_-]?manager$/i;
+/**
+ * Chuyển đổi đối tượng bản ghi hoặc giá trị ID thành chuỗi định danh an toàn
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
 // Cộng dồn số lượng vào Map theo id
 export const addTo = (map, id, quantity) => map.set(idOf(id), (map.get(idOf(id)) || 0) + quantity);
+/**
+ * Nhận diện lỗi xung đột ghi hoặc lỗi giao dịch tạm thời từ MongoDB để xử lý thử lại
+ */
 const isWriteConflict = (error) => error?.code === 112 || error?.codeName === 'WriteConflict'
   || (typeof error?.hasErrorLabel === 'function' && error.hasErrorLabel('TransientTransactionError'));
 
 // Ngày sớm nhất được bắt đầu thuê khi đơn cần gom hàng, dạng yyyy-mm-dd theo giờ máy chủ
 export const earliestConsolidationStart = (now = new Date()) => {
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + CONSOLIDATION_RENTAL_LEAD_DAYS);
+  /**
+   * Đệm số 0 vào trước giá trị ngày tháng để đạt đủ hai chữ số
+   */
   const pad = (number) => String(number).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
@@ -98,6 +107,9 @@ const centralAvailable = async (locationId, variantId, session) => {
 // Khả dụng của từng nơi cho các biến thể của đơn
 // Chi nhánh lấy chỉ cho đi phần balance còn trống, phần này đã trừ lịch thuê sắp tới và hàng đang giữ
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+/**
+ * Tổng hợp số lượng tồn khả dụng theo từng biến thể tại các kho và chi nhánh đang hoạt động
+ */
 export const loadSystemStock = async ({
   variantIds,
   deliveryLocationId,
@@ -357,6 +369,9 @@ export const isDispatchedSource = (transfer) => Boolean(transfer?.sourceOrderId)
 
 // Hủy các phiếu gom của đơn và nhả hàng đã giữ (cả phần giữ theo id đơn), đã có phiếu xuất thì không cho hủy
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-014 */
+/**
+ * Hủy các yêu cầu, phiếu điều chuyển gom hàng chưa xuất và giải phóng hàng đang giữ cho đơn
+ */
 export const cancelOrderConsolidation = async (order, session) => {
   for (const request of order.fulfillment?.consolidationRequests || []) {
     if (request.requestStatus === 'requested') request.requestStatus = 'cancelled';
@@ -397,6 +412,9 @@ export const cancelOrderConsolidation = async (order, session) => {
 // Số mỗi mẫu còn phải điều phối: số cần lấy từ nơi khác, trừ phần các phiếu còn hiệu lực đã nhận
 // và phần đã báo không còn nguồn. Phiếu chờ chi nhánh xác nhận tính theo số yêu cầu
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-038 */
+/**
+ * Tính số lượng còn thiếu cần điều phối theo từng biến thể của đơn hàng
+ */
 export const missingOfOrder = async (order, session = null) => {
   if (order.approvalDecision === 'accepted' && order.orderStatus) {
     const { lines } = await readCoverage(order, session);
@@ -414,6 +432,9 @@ export const missingOfOrder = async (order, session = null) => {
     .lean();
   if (session) detailQuery.session(session);
   const missing = new Map();
+  /**
+   * Cộng dồn số lượng cần điều phối hoặc đã phân bổ vào bản đồ thiếu hụt theo biến thể
+   */
   const add = (variantId, quantity) => addTo(missing, variantId, quantity);
   for (const row of order.consolidation?.needed || []) add(row.variantId, row.quantity || 0);
   for (const detail of await detailQuery) {
@@ -429,6 +450,9 @@ export const missingOfOrder = async (order, session = null) => {
 
 // Giữ hàng của đơn ở chi nhánh giao cho số món đạt vừa nhận qua phiếu gom
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-044 */
+/**
+ * Tạo giữ hàng cho đơn thuê hoặc đơn bán đối với số lượng hàng đạt vừa nhập về chi nhánh
+ */
 const holdArrivedStock = async ({ order, orderType, detail, quantity, sourceTransferId }, session) => {
   const rental = orderType === 'RentalOrder';
   await InventoryReservation.create([{
@@ -463,6 +487,9 @@ const holdArrivedStock = async ({ order, orderType, detail, quantity, sourceTran
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-044
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-023 */
+/**
+ * Đối soát và điều chỉnh lại phần hàng đang giữ của đơn khi nhận phiếu điều chuyển gom hàng
+ */
 export const reconcileReceiptHolds = async (transfer, details, receipt, session) => {
   const Model = ORDER_MODELS[transfer.sourceOrderType];
   if (!Model) return;
@@ -520,6 +547,9 @@ export const reconcileReceiptHolds = async (transfer, details, receipt, session)
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-044
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-023 */
+/**
+ * Cập nhật giữ hàng và đánh giá lại tiến độ sẵn sàng của đơn khi phiếu gom hàng hoàn tất
+ */
 export const onOrderTransferCompleted = async ({ transfer, details, session }) => {
   const Model = ORDER_MODELS[transfer.sourceOrderType];
   if (!Model || !['shipped', 'completed'].includes(transfer.status)) return null;
@@ -603,6 +633,9 @@ const immediateRentalShortage = async (order, session) => {
 // Đơn cũ không có dispatchStatus coi như đã điều phối
 // Nhận thiếu hoặc có phần không còn nguồn thì bật shortage, đủ thì đơn về confirmed
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-021 */
+/**
+ * Đánh giá tiến độ gom hàng của đơn để chuyển sang trạng thái sẵn sàng, đang chờ hoặc thiếu hàng
+ */
 export const evaluateOrderProgress = async (order, orderType, session) => {
   if (order.approvalDecision === 'accepted') {
     if (!activeApproval(order)) return 'waiting';
@@ -760,6 +793,9 @@ export const shortageOfOrder = async (order, session) => {
     .session(session)
     .lean();
   const short = new Map();
+  /**
+   * Cộng dồn số lượng hàng còn thiếu vào bản đồ thiếu hụt theo từng biến thể của đơn
+   */
   const add = (variantId, quantity) => addTo(short, variantId, quantity);
   for (const detail of details) {
     const missing = (detail.quantityApproved || 0)

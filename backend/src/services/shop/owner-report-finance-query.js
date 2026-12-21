@@ -5,15 +5,36 @@ import { RentalDispute } from '../../models/sale&rental/RentalDispute.js';
 import { buildOwnerReportBuckets } from './owner-report-time-window.js';
 import { createReportMetric, sumIntegerVnd } from './owner-report-presenter.js';
 
+/**
+ * Kiểm tra giá trị là số nguyên an toàn không âm
+ */
 const safe = (value) => Number.isSafeInteger(value) && value >= 0;
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo tài chính không khả dụng
+ */
 const failure = () => Object.assign(new Error('Nguồn báo cáo tiền không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
+/**
+ * Khởi tạo bộ đếm BigInt rỗng lưu tổng tiền hợp lệ, số dòng đúng và dòng lỗi
+ */
 const cell = () => ({ value: 0n, known: 0n, bad: 0n });
+/**
+ * Khởi tạo cấu trúc tổng hợp tài chính gồm các ô thu tiền thuê, bán hàng và hoàn tiền
+ */
 const summary = () => ({ rental: cell(), sales: cell(), refund: cell() });
+/**
+ * Chuyển đổi danh sách mã vị trí kho cửa hàng trong phạm vi thành mảng ObjectId MongoDB
+ */
 const idsFor = (scope) => scope.locationIds.map((id) => new RentalOrder.base.Types.ObjectId(id));
+/**
+ * Tạo biểu thức MongoDB kiểm tra trường số tiền là số nguyên nằm trong ngưỡng hợp lệ
+ */
 const validAmount = (field, minimum = 0) => ({ $cond: [{ $in: [{ $type: field }, ['double', 'int', 'long', 'decimal']] },
   { $and: [{ $gte: [field, minimum] }, { $lte: [field, Number.MAX_SAFE_INTEGER] }, { $eq: [{ $mod: [field, 1] }, 0] }] }, false] });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Tạo bước lookup liên kết giao dịch với chứng từ gốc thuộc danh sách vị trí được phép
+ */
 function parentLookup(from, ref, ids, as) {
   return { $lookup: { from, let: { ref }, pipeline: [
     { $match: { locationId: { $in: ids }, $expr: { $eq: ['$_id', '$$ref'] } } }, { $project: { locationId: 1 } },
@@ -21,6 +42,9 @@ function parentLookup(from, ref, ids, as) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-009 */
+/**
+ * Tạo bước lookup qua khiếu nại đơn thuê để xác định mã vị trí của giao dịch ví
+ */
 function disputeLookup(ids) {
   return { $lookup: { from: RentalDispute.collection.name, let: { ref: '$referenceId' }, pipeline: [
     { $match: { $expr: { $eq: ['$_id', '$$ref'] } } }, { $project: { rentalOrderId: 1 } },
@@ -30,6 +54,9 @@ function disputeLookup(ids) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-008 */
+/**
+ * Xây dựng pipeline tổng hợp giao dịch thu tiền và hoàn tiền ví theo chi nhánh và kỳ báo cáo
+ */
 export function ownerFinancePipeline(scope, window) {
   const ids = idsFor(scope), buckets = buildOwnerReportBuckets(window);
   const cases = [...buckets, ...buildOwnerReportBuckets(window, { comparison: true })].map((bucket, index) => ({
@@ -53,6 +80,9 @@ export function ownerFinancePipeline(scope, window) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-011 */
+/**
+ * Xây dựng pipeline thống kê tổng tiền cọc đang giữ và phát hiện trạng thái cọc bất thường
+ */
 export function ownerDepositPipeline(scope) {
   return [{ $match: { locationId: { $in: idsFor(scope) } } }, { $facet: {
     rows: [{ $match: { depositStatus: 'held' } }, { $group: { _id: '$locationId', count: { $sum: 1 },
@@ -62,6 +92,9 @@ export function ownerDepositPipeline(scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Cộng dồn số tiền, số lượng hợp lệ và số bản ghi lỗi từ kết quả truy vấn vào ô tổng hợp
+ */
 function add(target, row) {
   if (!safe(row.count) || !safe(row.bad) || row.bad > row.count) throw failure();
   if (!safe(row.value)) { target.bad += BigInt(row.count); return; }
@@ -69,12 +102,18 @@ function add(target, row) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Chuyển ô số liệu tài chính thành chỉ số báo cáo kèm trạng thái khả dụng và mã lý do
+ */
 function financialMetric(target) {
   // Writer coverage is incomplete for COD/legacy wallet/refund paths even when no gap row is found in this period.
   return createReportMetric(target.value, { availability: target.known ? 'PARTIAL' : 'UNAVAILABLE', reasonCode: target.bad ? 'INVALID_AMOUNT' : 'SOURCE_COVERAGE_INCOMPLETE' });
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tổng hợp chỉ số thu tiền thành công, chi hoàn tiền và trạng thái khả dụng cho một kỳ
+ */
 function moneySummary(target) {
   const rental = financialMetric(target.rental), sales = financialMetric(target.sales), refund = financialMetric(target.refund);
   const known = [rental.value, sales.value].filter((value) => value !== null);
@@ -85,6 +124,9 @@ function moneySummary(target) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-009 */
+/**
+ * Tổng hợp kết quả giao dịch ví và tiền cọc theo kỳ, chi nhánh và chuỗi thời gian
+ */
 export function reduceOwnerFinance(rows, deposits, scope, window) {
   if (!Array.isArray(rows) || !deposits || !Array.isArray(deposits.rows) || !Array.isArray(deposits.gaps)) throw failure();
   const periods = { current: summary(), comparison: summary() }, byShop = new Map(scope.shops.map((shop) => [shop.shopId, { current: summary(), comparison: summary(), deposit: cell() }]));
@@ -107,6 +149,9 @@ export function reduceOwnerFinance(rows, deposits, scope, window) {
     if (!location || !byShop.has(location.shopId)) continue;
     if (!safe(row.count)) throw failure(); deposit.bad += BigInt(row.count); byShop.get(location.shopId).deposit.bad += BigInt(row.count);
   }
+  /**
+   * Đóng gói tổng tiền cọc đang giữ thành chỉ số báo cáo kèm trạng thái đầy đủ dữ liệu
+   */
   const depositMetric = (target) => createReportMetric(target.value, { availability: target.bad ? target.known ? 'PARTIAL' : 'UNAVAILABLE' : 'AVAILABLE', reasonCode: 'SOURCE_COVERAGE_INCOMPLETE' });
   return { current: moneySummary(periods.current), comparison: moneySummary(periods.comparison), heldDepositsSnapshot: depositMetric(deposit),
     branches: [...byShop].map(([shopId, target]) => ({ shopId, current: moneySummary(target.current), comparison: moneySummary(target.comparison), heldDepositsSnapshot: depositMetric(target.deposit) })),

@@ -107,6 +107,9 @@ const lockRecordSchema = new mongoose.Schema(
   { _id: true },
 );
 
+/**
+ * Xóa trường PasswordHash khỏi kết quả đối tượng người dùng trước khi trả ra
+ */
 function hidePassword(doc, result) {
   delete result.PasswordHash;
   return result;
@@ -128,6 +131,9 @@ const userSchema = new mongoose.Schema(
       type: String,
       select: false,
 
+      /**
+       * Bắt buộc phải có PasswordHash khi người dùng đăng ký bằng phương thức local
+       */
       required: function () {
         return this.AuthProvider === "local";
       },
@@ -178,6 +184,9 @@ const userSchema = new mongoose.Schema(
       required: [true, "Họ tên không được để trống"],
       trim: true,
       validate: {
+        /**
+         * Kiểm tra họ tên người dùng là chuỗi có độ dài tối đa 25 ký tự
+         */
         validator: function (value) {
           return typeof value === "string" && [...value].length <= 25;
         },
@@ -208,6 +217,9 @@ const userSchema = new mongoose.Schema(
     GoogleId: {
       type: String,
       trim: true,
+      /**
+       * Bắt buộc phải có GoogleId khi người dùng xác thực qua tài khoản Google
+       */
       required: function () {
         return this.AuthProvider === "google";
       },
@@ -280,6 +292,9 @@ const userSchema = new mongoose.Schema(
 
     // Không trả PasswordHash khi chuyển document thành JSON
     toJSON: {
+      /**
+       * Loại bỏ PasswordHash khỏi dữ liệu người dùng khi chuyển đổi sang JSON
+       */
       transform(doc, result) {
         delete result.PasswordHash;
         return result;
@@ -287,6 +302,9 @@ const userSchema = new mongoose.Schema(
     },
 
     toObject: {
+      /**
+       * Loại bỏ PasswordHash khỏi dữ liệu người dùng khi chuyển đổi sang plain object
+       */
       transform(doc, result) {
         delete result.PasswordHash;
         return result;
@@ -306,6 +324,9 @@ userSchema.index(
   },
 );
 
+/**
+ * Kiểm tra độ dài, độ phức tạp của mật khẩu mới rồi băm bằng bcrypt và lưu vào PasswordHash
+ */
 userSchema.methods.setPassword = async function (password) {
   if (
     typeof password !== "string" ||
@@ -334,6 +355,9 @@ userSchema.methods.setPassword = async function (password) {
   this.PasswordHash = await bcrypt.hash(password, 12);
 };
 
+/**
+ * So sánh mật khẩu đầu vào với chuỗi PasswordHash đã băm bằng bcrypt
+ */
 userSchema.methods.comparePassword = async function (password) {
   if (typeof password !== "string" || !this.PasswordHash) {
     return false;
@@ -342,6 +366,9 @@ userSchema.methods.comparePassword = async function (password) {
   return bcrypt.compare(password, this.PasswordHash);
 };
 
+/**
+ * Tăng số lần cảnh cáo thêm một và cập nhật thời điểm cảnh cáo gần nhất cho người dùng
+ */
 userSchema.statics.addWarning = function (userId) {
   return this.findByIdAndUpdate(
     userId,

@@ -5,6 +5,9 @@ import NotificationBell from './common/NotificationBell';
 import '../styles/AdminDashboard.css';
 import '../styles/AdminShops.css';
 
+/**
+ * Component hiển thị thanh tiêu đề trên cùng với breadcrumb, chuông thông báo và menu tài khoản quản trị
+ */
 export default function AdminTopHeader({ onToggleSidebar, breadcrumb }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -15,6 +18,9 @@ export default function AdminTopHeader({ onToggleSidebar, breadcrumb }) {
   const isOps = /operation_staff|ops/i.test(accountRole);
   const roleLabel = accountRole.toUpperCase() === 'ADMIN' ? 'Quản trị viên' : accountRole;
   const avatarInitial = [...accountName][0]?.toLocaleUpperCase('vi-VN') || 'A';
+  /**
+   * Hiển thị ảnh đại diện người dùng hoặc chữ cái đầu tên tài khoản quản trị
+   */
   const renderAvatar = (className, size) => user?.avatar ? (
     <img src={user.avatar} alt={`Ảnh đại diện ${accountName}`} className={className} />
   ) : (
@@ -25,6 +31,9 @@ export default function AdminTopHeader({ onToggleSidebar, breadcrumb }) {
   const profileRef = useRef(null);
 
   useEffect(() => {
+    /**
+     * Đóng menu thả xuống hồ sơ quản trị viên khi người dùng nhấn chuột ra bên ngoài
+     */
     const handleClickOutside = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setShowProfile(false);
@@ -38,11 +47,17 @@ export default function AdminTopHeader({ onToggleSidebar, breadcrumb }) {
     setShowProfile(false);
   }, [location.pathname]);
 
+  /**
+   * Điều hướng tới đường dẫn chỉ định và đóng menu hồ sơ trên thanh tiêu đề quản trị
+   */
   const handleNav = (path) => {
     navigate(path);
     setShowProfile(false);
   };
 
+  /**
+   * Xử lý đăng xuất từ thanh tiêu đề quản trị và điều hướng về trang đăng nhập
+   */
   const handleLogout = async () => {
     try {
       await logout();

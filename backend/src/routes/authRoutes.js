@@ -76,6 +76,9 @@ const avatarUpload = multer({
     parts: 1,
   },
 
+  /**
+   * Lọc file ảnh đại diện tải lên, chỉ chấp nhận định dạng JPG, PNG hoặc WEBP
+   */
   fileFilter(req, file, callback) {
     const allowedTypes = [
       "image/jpeg",
@@ -96,6 +99,9 @@ const avatarUpload = multer({
   },
 });
 
+/**
+ * Kiểm tra nguồn Origin được phép và định dạng multipart/form-data khi tải lên ảnh đại diện
+ */
 function avatarRequestMiddleware(req, res, next) {
   const origin = req.get("Origin");
   if (!isOriginAllowed(origin)) {

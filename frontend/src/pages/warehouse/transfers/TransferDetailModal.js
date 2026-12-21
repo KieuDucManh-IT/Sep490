@@ -37,6 +37,9 @@ function panelFor(mode, status, outgoing, repick) {
 const waitingDispatch = (transfer) => isReplenishmentRequest(transfer)
   && (transfer.status === 'requested' || (transfer.status === 'dispatched' && transfer.dispatch?.status === 'pending'));
 
+/**
+ * Trả về chuỗi hướng dẫn thao tác tiếp theo theo vai trò và trạng thái phiếu điều chuyển
+ */
 function guidanceFor(mode, transfer, outgoing) {
   const { status } = transfer;
   if (outgoing && status === 'requested') return 'Kiểm hàng tại cửa hàng, nhập số giao được từng dòng rồi xác nhận. Giao ít hơn hoặc từ chối thì ghi lý do để kho tổng điều phối lại.';
@@ -51,6 +54,9 @@ function guidanceFor(mode, transfer, outgoing) {
   return '';
 }
 
+/**
+ * Kiểm tra người dùng hiện tại có được phép hủy phiếu điều chuyển hay không
+ */
 function canCancel(mode, status, transfer) {
   // Phiếu gom của đơn chỉ hủy theo đơn, phiếu con của yêu cầu chỉ hủy theo yêu cầu
   if (transfer.sourceOrderId || transfer.childKind) return false;
@@ -66,6 +72,9 @@ const childSourceOf = (row) => {
   return `Kho tổng ${locationName(row.fromLocationId)}`;
 };
 
+/**
+ * Lấy số lượng yêu cầu hoặc số lượng được duyệt tương ứng với trạng thái phiếu con
+ */
 const childQuantityOf = (row) => (row.status === 'requested' ? row.quantityRequested : row.quantityApproved) || 0;
 
 // Phiếu con của phiếu cha: bấm để xem dòng hàng, phiếu đang về thì chi nhánh nhận ngay tại đây
@@ -78,6 +87,9 @@ function ChildTransfers({ transfer, canReceive, busy, onAction, onError }) {
   const good = children.reduce((sum, row) => sum + (row.quantityGood || 0), 0);
   const requested = (transfer.items || []).reduce((sum, line) => sum + (line.quantityRequested || 0), 0);
 
+  /**
+   * Mở rộng hoặc thu gọn chi tiết hay khung nhận hàng của một phiếu con
+   */
   const toggle = async (row, view) => {
     if (open?.id === row._id && open.view === view) { setOpen(null); return; }
     setOpen({ id: row._id, view, data: null });
@@ -155,6 +167,9 @@ function ReceiptReminder({ transfer }) {
   const lines = transfer.supplierLines || [];
   if (!lines.length) return null;
   const total = lines.reduce((sum, line) => sum + line.quantityExpected, 0);
+  /**
+   * Điều hướng sang trang tạo phiếu nhập kho kèm dữ liệu hàng hóa điền sẵn từ phiếu
+   */
   const openForm = () => navigate(INBOUND_PREFILL_PATH, {
     state: { inboundPrefill: {
       forTransferId: transfer._id, transferCode: transfer.transferCode,
@@ -171,6 +186,9 @@ function ReceiptReminder({ transfer }) {
 // Quản lý kho giao nhân viên cho phiếu lấy hàng xuất từ kho tổng
 function AssignStaffControl({ transfer, staff, busy, onAction }) {
   const [staffId, setStaffId] = useState('');
+  /**
+   * Gọi API phân công nhân viên kho soạn hàng cho phiếu điều chuyển
+   */
   const assign = () => onAction(
     () => stockTransferService.assignStaff(transfer._id, staffId),
     'Đã giao nhân viên soạn phiếu.',

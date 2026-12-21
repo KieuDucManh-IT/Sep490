@@ -4,6 +4,9 @@
  */
 import * as salesReturnService from '../../services/sale&rental/salesReturnService.js';
 
+/**
+ * Trả về phản hồi JSON lỗi theo mã trạng thái nghiệp vụ hoặc chuyển cho middleware lỗi
+ */
 const sendError = (res, next, error) => {
   const status = error.status || error.statusCode;
   if (status) return res.status(status).json({ success: false, message: error.message });

@@ -16,6 +16,9 @@ import { formatCurrencyVND } from '../../../services/cart/cartCalculations';
 import { AuthContext } from '../../../context/AuthContext';
 import './CartDrawer.css';
 
+/**
+ * Component tóm tắt chi phí giỏ hàng gồm phí thuê, tiền cọc, tiền mua và nút chuyển đến thanh toán.
+ */
 export default function CartSummary({ showViewCartLink = true, onAfterCheckoutClick }) {
   const navigate = useNavigate();
   const {
@@ -44,6 +47,9 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
   const hasSaleItems = saleItems.length > 0;
   const saleOverLimit = saleUnitCount(saleItems) > MAX_SALE_UNITS && !pendingCheckout(saleItems);
 
+  /**
+   * Đóng giỏ hàng và chuyển sang trang thanh toán nếu hợp lệ, hoặc lưu đường dẫn chờ rồi chuyển trang đăng nhập.
+   */
   const navigateToCheckout = (targetUrl) => {
     if (checkoutBlocked) return;
 
@@ -64,7 +70,13 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
     }
   };
 
+  /**
+   * Điều hướng người dùng sang trang thanh toán cho đơn thuê trang phục.
+   */
   const handleRentalCheckout = () => navigateToCheckout('/checkout');
+  /**
+   * Điều hướng người dùng sang trang thanh toán cho đơn mua thanh lý.
+   */
   const handleSaleCheckout = () => navigateToCheckout('/checkout/sale');
 
   return (

@@ -10,7 +10,13 @@ import { hasRequiredPrices } from './productPricing.js';
 import { buildVariantSku } from './skuRules.js';
 import { hasStockForVariants } from '../warehouse/shared/stockPresence.js';
 
+/**
+ * Tạo đối tượng lỗi chuẩn kèm mã trạng thái 400 cho thao tác dữ liệu và ảnh sản phẩm
+ */
 const imageError = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Nạp thông tin danh mục sản phẩm và trả về dữ liệu thuần JavaScript từ truy vấn Mongoose
+ */
 const populateProduct = (query) => query.populate('categoryId').lean();
 // Loại gắn cho sản phẩm phải còn và đang hoạt động
 const assertActiveCategories = async (categoryIds) => {
@@ -20,6 +26,9 @@ const assertActiveCategories = async (categoryIds) => {
   }
 };
 
+/**
+ * Kiểm tra tính hợp lệ, chuẩn hóa danh sách ảnh sản phẩm và đảm bảo mỗi nhóm chỉ có một ảnh chính
+ */
 const normalizeImages =(images, productId) => {
   if (!Array.isArray(images)) throw imageError('Danh sách ảnh sản phẩm phải là một mảng.');
   const seenPrimary = new Set();
@@ -55,6 +64,9 @@ const normalizeImages =(images, productId) => {
   });
 };
 
+/**
+ * Đối chiếu màu sắc biến thể hợp lệ, đồng bộ xóa ảnh cũ và cập nhật danh sách ảnh sản phẩm
+ */
 const saveImages = async (productId, inputImages) => {
   if (inputImages === undefined) return;
   const images = normalizeImages(inputImages, productId);
@@ -93,6 +105,9 @@ const saveImages = async (productId, inputImages) => {
   }
 };
 
+/**
+ * Gắn danh sách ảnh từ bảng ProductImage hoặc chuyển đổi trường ảnh cũ vào đối tượng sản phẩm
+ */
 const withImages = async (product) => {
   if (!product) return product;
   let images = await ProductImage.find({ productId: product._id }).sort({ displayOrder: 1, createdAt: 1 }).lean();
@@ -118,6 +133,9 @@ const regenerateVariantSkus = async (productId, productCode) => {
 };
 
 export const productService = {
+  /**
+   * Lấy danh sách sản phẩm chưa xóa kèm ảnh, biến thể và thông tin tồn kho tổng hợp
+   */
   list: async () => {
     const products = await populateProduct(Product.find({ isDeleted: { $ne: true } }).select('-productType').populate('shopId').sort({ createdAt: -1 }));
     const ids = products.map((product) => product._id);
@@ -138,6 +156,9 @@ export const productService = {
     });
     return enrichProductsWithInventory(mapped, variants);
   },
+  /**
+   * Xác thực dữ liệu, kiểm tra danh mục hoạt động, tạo sản phẩm mới và lưu ảnh kèm hoàn tác nếu lỗi
+   */
   create: async (payload) => {
     // Biến thể quản lý riêng ở màn Biến thể, gửi kèm variants thì validate báo trường không hỗ trợ
     const { images, ...productPayload } = payload || {};
@@ -156,6 +177,9 @@ export const productService = {
     }
     return withImages(await populateProduct(Product.findById(product._id)));
   },
+  /**
+   * Cập nhật thông tin sản phẩm, ảnh, ẩn sản phẩm nếu thiếu giá bắt buộc và sinh lại SKU khi đổi mã
+   */
   update: async (id, payload) => {
     const product = await Product.findById(id);
     if (!product) return null;
@@ -174,6 +198,9 @@ export const productService = {
     if (current.productCode !== product.productCode) await regenerateVariantSkus(product._id, product.productCode);
     return withImages(await populateProduct(Product.findById(product._id)));
   },
+  /**
+   * Xóa mềm sản phẩm cùng biến thể và xóa ảnh liên kết sau khi kiểm tra không còn hàng tồn kho
+   */
   remove: async (id) => {
     const variantIds = await ProductVariant.find({ productId: id, isDeleted: { $ne: true } }).distinct('_id');
     if (await hasStockForVariants(variantIds)) throw imageError('Không thể xóa sản phẩm vì vẫn còn hàng tồn kho.');

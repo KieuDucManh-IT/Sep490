@@ -12,6 +12,9 @@ const flows = {
   adjustment: { labels: ['Chờ duyệt', 'Đã duyệt', 'Cập nhật tồn'], states: ['requested', 'approved', 'applied'] },
 };
 
+/**
+ * Component hiển thị thanh tiến trình các bước xử lý của phiếu nghiệp vụ kho
+ */
 export default function WarehouseWorkflowProgress({ flow, status }) {
   const definition = flows[flow];
   if (!definition) return null;

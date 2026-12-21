@@ -21,8 +21,17 @@ export const discrepancyStatusClass = DISCREPANCY_STATUS_CLASS;
 export const directionLabels = TRANSFER_DIRECTION_LABELS;
 export const responsibleLabels = RESPONSIBLE_PARTY_LABELS;
 
+/**
+ * Chuẩn hóa giá trị hoặc đối tượng phiếu chênh lệch và món hàng thành chuỗi ID
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Định dạng tên hiển thị biến thể sản phẩm từ dòng phiếu chênh lệch tồn kho
+ */
 export const discrepancyVariantLabel = (row) => formatVariantName(row?.variantId);
+/**
+ * Ghép mã và tên địa điểm kho hoặc chi nhánh thành chuỗi hiển thị
+ */
 const locationLabel = (location) => [location?.code, location?.name].filter(Boolean).join(' · ') || '—';
 
 /** Các món của phiếu chênh lệch chưa được kết luận. */
@@ -31,6 +40,9 @@ export const unresolvedItems = (discrepancy) => {
   return (discrepancy?.itemIds || []).filter((item) => !resolved.has(idOf(item)));
 };
 
+/**
+ * Component hiển thị chi tiết phiếu chênh lệch gồm danh sách món thiếu và lịch sử kết luận
+ */
 export function StockDiscrepancyDetailBody({ discrepancy }) {
   if (!discrepancy) return null;
   const resolvedItemIds = new Set((discrepancy.resolutions || []).flatMap((row) => (row.itemIds || []).map(idOf)));
@@ -84,6 +96,9 @@ export function StockDiscrepancyBadge({ discrepancy, quantityMissing }) {
   const status = discrepancy.status || 'open';
   const missing = discrepancy.quantityMissing ?? quantityMissing ?? 0;
   const label = status === 'resolved' ? 'Đã xử lý' : `Thiếu ${missing} — ${status === 'partially_resolved' ? 'đã xử lý một phần' : 'đang điều tra'}`;
+  /**
+   * Mở modal và tải thông tin chi tiết phiếu chênh lệch từ API khi bấm nhãn
+   */
   const open = async () => {
     setShow(true); setLoading(true); setError('');
     try { setDetail(await stockDiscrepancyService.get(idOf(discrepancy))); }

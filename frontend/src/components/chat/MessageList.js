@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import MessageItem from './MessageItem';
 
+/**
+ * Chuyển đổi ngày gửi tin nhắn thành nhãn Hôm nay, Hôm qua hoặc ngày tháng định dạng tiếng Việt.
+ */
 const formatDateHeader = (dateStr) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -21,6 +24,9 @@ const formatDateHeader = (dateStr) => {
   });
 };
 
+/**
+ * Component hiển thị danh sách tin nhắn theo nhóm ngày, hỗ trợ tải tin cũ và tự động cuộn xuống cuối.
+ */
 export default function MessageList({
   messages,
   currentUserId,

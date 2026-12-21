@@ -3,10 +3,22 @@ import productVariantService from '../../services/masterdata/productVariantServi
 import TableLoadingRows from './TableLoadingRows';
 import '../../styles/WarehouseManager.css';
 
+/**
+ * Chuẩn hóa giá trị hoặc đối tượng sản phẩm và biến thể thành chuỗi ID
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Chuẩn hóa chuỗi không dấu in hoa phân cách bằng gạch ngang để ghép mã SKU
+ */
 const skuPart = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+/**
+ * Tạo chuỗi xem trước mã SKU từ mã sản phẩm, màu sắc, kích thước và thuộc tính
+ */
 const previewSku = (product, form) => [product.productCode, form.color, form.size, ...Object.entries(form.attributes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}-${value}`)].map(skuPart).filter(Boolean).join('-');
 
+/**
+ * Component hiển thị modal quản lý danh sách, thêm, sửa và xóa biến thể sản phẩm
+ */
 export default function ProductVariantsModal({ product, readOnly = false, onClose, onChanged }) {
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -15,6 +27,9 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
+  /**
+   * Tải và lọc danh sách các biến thể chưa xóa thuộc sản phẩm đang xem
+   */
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
@@ -31,6 +46,9 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
   } });
   const sku = useMemo(() => previewSku(product, { ...editor?.form, attributes: editor?.variant?.attributes || {} }), [editor, product]);
 
+  /**
+   * Lưu tạo mới hoặc cập nhật biến thể sản phẩm và tải lại danh sách
+   */
   const save = async (event) => {
     event.preventDefault();
     setSaving(true); setError('');
@@ -44,6 +62,9 @@ export default function ProductVariantsModal({ product, readOnly = false, onClos
     } catch (saveError) { setError(saveError.message); }
     finally { setSaving(false); }
   };
+  /**
+   * Xác nhận xóa biến thể sản phẩm qua API và cập nhật lại bảng biến thể
+   */
   const confirmRemove = async () => {
     if (!confirmDelete) return;
     try {

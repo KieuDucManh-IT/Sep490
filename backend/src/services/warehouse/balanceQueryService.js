@@ -3,7 +3,13 @@
 import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBalance.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
 
+/**
+ * Chuyển giá trị thành số hữu hạn không âm và mặc định về 0 nếu sai
+ */
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+/**
+ * Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id || value || '');
 
 // Hàm thuần

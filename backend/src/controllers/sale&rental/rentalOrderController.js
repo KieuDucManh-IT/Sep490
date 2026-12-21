@@ -6,11 +6,17 @@
 
 import * as rentalOrderService from '../../services/sale&rental/rentalOrderService.js';
 
+/**
+ * Chuẩn hóa chuỗi vai trò người dùng về chữ thường và loại bỏ khoảng trắng hoặc dấu nối
+ */
 const normalizedRole = (user) => String(user?.role || user?.Role || '')
   .trim()
   .toLowerCase()
   .replace(/[\s_-]/g, '');
 
+/**
+ * Kiểm tra người dùng đã đăng nhập với vai trò khách hàng trước khi truy cập đơn thuê
+ */
 const ensureCustomer = (req, res) => {
   if (!req.user) {
     res.status(401).json({
@@ -31,6 +37,9 @@ const ensureCustomer = (req, res) => {
   return true;
 };
 
+/**
+ * Tạo đơn thuê trang phục trực tiếp cho luồng nội bộ và chặn khách hàng tự gọi endpoint
+ */
 export const createOrder = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {
@@ -96,6 +105,9 @@ export const createOrder = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy chi tiết một đơn thuê của khách hàng và kiểm tra đúng chủ sở hữu đơn
+ */
 export const getOrderById = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {
@@ -131,6 +143,9 @@ export const getOrderById = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy danh sách đơn thuê có phân trang và lọc trạng thái cho khách hàng hiện tại
+ */
 export const listOrders = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {
@@ -163,6 +178,9 @@ export const listOrders = async (req, res, next) => {
   }
 };
 
+/**
+ * Gán mã định danh hiện vật vật lý trong kho cho từng mục của đơn thuê
+ */
 export const assignItems = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {
@@ -191,6 +209,9 @@ export const assignItems = async (req, res, next) => {
   }
 };
 
+/**
+ * Xác nhận bàn giao trang phục của đơn thuê cho khách hàng kèm ghi chú nhân viên
+ */
 export const handoverOrder = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {
@@ -219,6 +240,9 @@ export const handoverOrder = async (req, res, next) => {
   }
 };
 
+/**
+ * Hủy đơn thuê theo mã đơn và lý do hủy cho người dùng đã đăng nhập
+ */
 export const cancelOrder = async (req, res, next) => {
   const service = req?.deps?.rentalOrderService || rentalOrderService;
   try {

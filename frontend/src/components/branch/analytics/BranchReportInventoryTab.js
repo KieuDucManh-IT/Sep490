@@ -8,11 +8,17 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫
+ */
 function formatVnd(amount) {
   const num = Number(amount || 0);
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(num))} ₫`;
 }
 
+/**
+ * Chèn tham số tối ưu định dạng và kích thước cho URL ảnh trên Cloudinary
+ */
 function getOptimizedImageUrl(url) {
   if (!url || typeof url !== 'string') return '';
   if (url.includes('res.cloudinary.com') && url.includes('/upload/') && !url.includes('f_auto')) {
@@ -21,12 +27,18 @@ function getOptimizedImageUrl(url) {
   return url;
 }
 
+/**
+ * Component hiển thị tab thống kê tình trạng tồn kho chi nhánh, sản phẩm bán chạy và tồn chậm
+ */
 export default function BranchReportInventoryTab({
   stock = {},
   topProducts = [],
   slowMovingProducts = [],
 }) {
   const stockTotal = Number(stock.totalUnits || 0);
+  /**
+   * Tính tỷ lệ phần trăm của từng nhóm tồn kho trên tổng số lượng đơn vị trong kho chi nhánh
+   */
   const stockRatio = (val) => (stockTotal > 0 ? `${(Number(val || 0) / stockTotal) * 100}%` : '0%');
 
   return (

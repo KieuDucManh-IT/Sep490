@@ -13,11 +13,20 @@ import { destinationCoverage, readyPhase } from '../sale&rental/order-readiness.
 import { workingMinutesBetween } from '../sale&rental/rental-fulfillment-rules.js';
 import { appError } from '../warehouse/shared/errors.js';
 
+/**
+ * Quy đổi mốc thời gian sang chỉ số ngày theo múi giờ Việt Nam để so sánh lịch giao trả
+ */
 const day = date => date ? Math.floor((new Date(date).getTime() + 7 * 3600000) / 86400000) : NaN;
+/**
+ * Trích xuất chuỗi định danh từ một đối tượng tài liệu hoặc giá trị ID trực tiếp
+ */
 const id = value => String(value?._id ?? value);
 const priority = ['missed', 'lateDelivery', 'overdue', 'expired', 'deadline', 'reminder', 'shortToday',
   'deliveryToday', 'receipt', 'review', 'noSource', 'send', 'reconcile', 'returnToday', 'tomorrow', 'prepare'];
 const open = ['draft', 'requested', 'awaiting_stock', 'confirmed', 'processing'];
+/**
+ * Nhóm danh sách bản ghi thành Map theo chuỗi định danh của một khóa chỉ định
+ */
 const group = (rows, key) => {
   const result = new Map();
   for (const row of rows) {
@@ -28,6 +37,9 @@ const group = (rows, key) => {
   return result;
 };
 
+/**
+ * Xác định giai đoạn điều phối và gom hàng hiện tại của đơn dựa trên đơn và phiếu chuyển kho
+ */
 function collectionStage(order, transfers) {
   const sent = transfers.filter(t => t.status === 'shipped');
   if (sent.some(t => t.received > 0)) return 'partialReceipt';
@@ -42,6 +54,9 @@ function collectionStage(order, transfers) {
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-047
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-048 */
+/**
+ * Phân tích trạng thái vận hành, cảnh báo ưu tiên, tồn kho giữ chỗ và chỉ số doanh thu cho từng đơn hàng
+ */
 export function describeWork(order, { stock, transfers = [], outbound, assigned = false, activeHold = false } = {}, now = new Date()) {
   const rental = Boolean(order.rentalStatus);
   const status = order.rentalStatus || order.orderStatus;
@@ -109,9 +124,21 @@ export function describeWork(order, { stock, transfers = [], outbound, assigned 
     awaitingReceipt, stock: beforeDelivery ? stock : null, metrics };
 }
 
+/**
+ * Trả về thứ hạng độ ưu tiên của cảnh báo chính trên dòng công việc để phục vụ sắp xếp
+ */
 const rank = row => row.alert ? priority.indexOf(row.alert) : priority.length;
+/**
+ * So sánh hai dòng công việc theo thời gian tạo tăng dần và mã đơn để phá thế hòa
+ */
 const oldest = (a, b) => a.createdAt - b.createdAt || id(a).localeCompare(id(b));
+/**
+ * Sắp xếp dòng công việc theo mức độ cảnh báo ưu tiên, số ngày trễ giảm dần và thời gian tạo
+ */
 const byPriority = (a, b) => rank(a) - rank(b) || b.daysLate - a.daysLate || oldest(a, b);
+/**
+ * Kiểm tra dòng công việc của đơn hàng có khớp với thẻ lọc trạng thái đang chọn hay không
+ */
 const matches = (row, key) => {
   switch (key) {
     case 'all': return true;
@@ -125,6 +152,9 @@ const matches = (row, key) => {
 };
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-046 */
+/**
+ * Lọc, thống kê số lượng theo trạng thái, tổng hợp doanh thu cọc, trích xuất đơn khẩn và phân trang công việc
+ */
 export function summarizeWork(rows, { page = 1, limit = 10, status = 'all', warning = 'all', period = 'all', sort = 'priority' }, rental) {
   if (!['all', 'today', 'tomorrow', 'week'].includes(period) || !['priority', 'newest', 'oldest'].includes(sort) ||
       !['all', ...priority].includes(warning)) throw appError('Bộ lọc công việc không hợp lệ.', 400);
@@ -134,6 +164,9 @@ export function summarizeWork(rows, { page = 1, limit = 10, status = 'all', warn
     ...(rental ? ['deliveryToday', 'returnToday', 'overdue', 'renting', 'returned', 'partially_returned'] : ['processing', 'shipped', 'completed'])];
   if (!keys.includes(status)) throw appError('Trạng thái công việc không hợp lệ.', 400);
   const counts = Object.fromEntries(keys.map(key => [key, base.filter(row => matches(row, key)).length]));
+  /**
+   * Tính tổng giá trị của một chỉ số tài chính trên tập hợp các dòng công việc đã lọc
+   */
   const sum = key => base.reduce((n, row) => n + row.metrics[key], 0);
   const totals = rental ? { fee: sum('fee'), deposit: sum('deposit') } : { revenue: sum('revenue') };
   const urgent = base.filter(row => row.alert).sort(byPriority).slice(0, 5);
@@ -153,6 +186,9 @@ async function describeBatch(orders, rental, now) {
   const holds = await InventoryReservation.find({ orderId: { $in: orders.map(o => o._id) }, orderType: type,
     status: 'active' }).select('orderId orderType status locationId variantId quantity holdMode').lean();
   const holdsByOrder = group(holds, 'orderId');
+  /**
+   * Lọc các bản ghi giữ chỗ tồn kho đang hoạt động thuộc đúng chi nhánh của đơn hàng
+   */
   const localHolds = order => (holdsByOrder.get(id(order)) || []).filter(h => id(h.locationId) === id(order.locationId));
   if (!ids.length) return orders.map(order => describeWork(order, { activeHold: localHolds(order).length > 0 }, now));
   const [details, transfers, shipments] = await Promise.all([
@@ -196,6 +232,9 @@ async function describeBatch(orders, rental, now) {
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-046 */
+/**
+ * Truy vấn theo lô các đơn thuê hoặc đơn mua của chi nhánh và dựng bảng công việc kèm thống kê
+ */
 export async function branchWorklist({ rental, filter, query, page, limit }) {
   const Model = rental ? RentalOrder : SalesOrder;
   const fields = 'orderCode locationId createdAt approvalDecision fulfillmentPhase consolidation.required consolidation.shortage consolidation.dispatchStatus ' +

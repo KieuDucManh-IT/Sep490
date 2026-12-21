@@ -34,11 +34,17 @@ const walletSchema = new mongoose.Schema(
 
     passwordLockedUntil: {
       type: Date,
+      /**
+       * Trả về mốc thời gian epoch mặc định cho thời hạn khóa mật khẩu ví
+       */
       default: () => new Date(0),
     },
 
     nextPasswordAt: {
       type: Date,
+      /**
+       * Trả về mốc thời gian epoch mặc định cho thời điểm được phép thử mật khẩu ví tiếp theo
+       */
       default: () => new Date(0),
     },
 
@@ -57,6 +63,9 @@ const walletSchema = new mongoose.Schema(
 
     nextOtpAt: {
       type: Date,
+      /**
+       * Trả về mốc thời gian epoch mặc định cho thời điểm được phép gửi lại OTP ví
+       */
       default: () => new Date(0),
     },
 

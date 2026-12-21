@@ -3,6 +3,9 @@ import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 const FIELDS = [['overdue', 'Quá hạn'], ['upcomingReturns', 'Đến hạn trong 48 giờ'], ['inspection', 'Chờ kiểm tra'], ['openDisputes', 'Tranh chấp đang mở'], ['pendingHandover', 'Chờ bàn giao'], ['incomingTransfers', 'Chuyển kho đang đến'], ['failedShipments', 'Giao hàng thất bại']];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Tính tổng số liệu vận hành cần chú ý trên các cửa hàng và trạng thái sẵn có
+ */
 function attentionTotal(report, field) {
   const owned = report.scope?.branches || [], rows = new Map((report.operationsByBranch || []).map((row) => [row.shopId, row]));
   const values = owned.map((branch) => rows.get(branch.shopId));
@@ -13,6 +16,9 @@ function attentionTotal(report, field) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Component hiển thị các chỉ số vận hành cần xử lý gấp tại thời điểm hiện tại
+ */
 export function OwnerReportAttention({ report, onReview }) {
   return <section className="owner-report-attention" aria-label="Cần chú ý hiện tại">
     <div className="owner-report-section-heading"><div><h2>Cần chú ý hiện tại</h2><p>Trạng thái lúc cập nhật, không đổi theo kỳ báo cáo.</p></div>
@@ -28,6 +34,9 @@ export function OwnerReportAttention({ report, onReview }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-015 */
+/**
+ * Component hiển thị bảng thống kê các đầu việc vận hành hiện tại theo từng cửa hàng
+ */
 export default function OwnerReportOperations({ report }) {
   const names = new Map((report.scope?.branches || []).map((row) => [row.shopId, row.name]));
   return <section aria-label="Snapshot vận hành" className="owner-report-section"><h2>Vận hành hiện tại</h2>

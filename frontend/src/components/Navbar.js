@@ -25,6 +25,9 @@ import socketService from "../services/socket";
 import NotificationBell from "./common/NotificationBell";
 import "../styles/Navbar.css";
 
+/**
+ * Component hiển thị thanh điều hướng chính với tìm vị trí, yêu thích, giỏ hàng, chat và menu tài khoản
+ */
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -40,6 +43,9 @@ export default function Navbar() {
     useWishlistStore.getState().fetchWishlist();
   }, []);
 
+  /**
+   * Xác định trạng thái đang hoạt động cho liên kết điều hướng dựa trên đường dẫn hiện tại
+   */
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/' ? 'active' : '';
     return location.pathname.startsWith(path) ? 'active' : '';
@@ -82,6 +88,9 @@ export default function Navbar() {
 
     const socket = socketService.getSocket();
 
+    /**
+     * Cập nhật lại số lượng tin nhắn chat chưa đọc khi nhận sự kiện socket hoặc thay đổi cục bộ
+     */
     const handleUpdate = () => {
       fetchUnreadChatCount();
     };
@@ -107,6 +116,9 @@ export default function Navbar() {
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
+    /**
+     * Đóng menu thả xuống tài khoản trên thanh điều hướng khi người dùng nhấp ra ngoài
+     */
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
@@ -116,6 +128,9 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  /**
+   * Đăng xuất người dùng, đóng menu tài khoản trên thanh điều hướng và chuyển về trang chủ
+   */
   const handleLogout = async () => {
     try {
       await logout();

@@ -1,6 +1,9 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 
+/**
+ * Component hiển thị bộ lọc danh mục, danh sách sản phẩm, chọn màu sắc, phân loại AI và kích cỡ
+ */
 export default function TryOnProductSelector({
   product,
   displayedCatalogProducts,

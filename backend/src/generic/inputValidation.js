@@ -1,5 +1,11 @@
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP 400 cho dữ liệu đầu vào không hợp lệ
+ */
 export const inputError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
+/**
+ * Kiểm tra trường cho phép và chuẩn hóa dữ liệu đầu vào theo bộ quy tắc định nghĩa
+ */
 export const validateInput = (payload, current, fields, rules) => {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw inputError('Dữ liệu gửi lên phải là một đối tượng.');
   const allowed = new Set(fields);

@@ -21,6 +21,9 @@ const PRESET_OPTIONS = [
   { key: 'CUSTOM', label: 'Tùy chỉnh' },
 ];
 
+/**
+ * Định dạng chuỗi thời gian ISO sang ngày tháng năm theo chuẩn tiếng Việt
+ */
 function formatDateVi(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -39,6 +42,9 @@ export const TABS_CONFIG = [
   { key: 'ALL', label: 'Toàn cảnh báo cáo', icon: Layers },
 ];
 
+/**
+ * Component hiển thị phần đầu trang báo cáo chi nhánh gồm bộ lọc thời gian, nút xuất và chuyển tab
+ */
 export default function BranchReportHero({
   report,
   timeRange,

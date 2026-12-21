@@ -20,6 +20,9 @@ const INITIAL_MSG = {
   text: 'Xin chào! Mình là AI Stylist của VESTORA. Bạn cần tư vấn chọn trang phục cho sự kiện nào không?',
 };
 
+/**
+ * Component hiển thị hộp thoại chat nổi tư vấn phối đồ AI Stylist tại trang chủ
+ */
 export default function AiStylistWidget() {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -41,6 +44,9 @@ export default function AiStylistWidget() {
     return null;
   }
 
+  /**
+   * Gửi tin nhắn kèm lịch sử hội thoại tới API AI Stylist và cập nhật gợi ý trang phục
+   */
   const handleSend = async (customText) => {
     const text = (customText || draft).trim();
     if (!text || sending) return;

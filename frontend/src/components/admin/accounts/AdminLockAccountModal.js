@@ -1,6 +1,9 @@
 import React from 'react';
 import { Lock, X, AlertTriangle, AlertCircle, Loader2 } from 'lucide-react';
 
+/**
+ * Component hiển thị modal xác nhận khóa tài khoản kèm lựa chọn hoặc nhập lý do gửi email thông báo
+ */
 export default function AdminLockAccountModal({
   isOpen,
   onClose,

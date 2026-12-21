@@ -25,8 +25,14 @@ const TABS = [
   { kind: 'order', label: 'Đơn khách' },
   { kind: 'replenishment', label: 'Bổ sung chi nhánh' },
 ];
+/**
+ * Tạo bản sao mới của state truy vấn để kích hoạt tải lại hàng chờ điều phối
+ */
 const reloadQueue = (current) => ({ ...current });
 
+/**
+ * Trích xuất thông báo lỗi từ phản hồi API hoặc dùng thông báo mặc định
+ */
 const messageOf = (err, fallback) => err?.response?.data?.message || err?.message || fallback;
 
 // "đã chờ X giờ" tính từ lúc vào hàng chờ
@@ -75,6 +81,9 @@ export default function ConsolidationDispatchPage() {
     return () => { active = false; };
   }, [query, kind]);
 
+  /**
+   * Tải ma trận điều phối cho đơn hoặc đợt gom và kiểm tra tính nhất quán dữ liệu
+   */
   const open = useCallback(async (row) => {
     const request = ++matrixRequest.current;
     setOpening(true);
@@ -114,6 +123,9 @@ export default function ConsolidationDispatchPage() {
     else setError('Liên kết điều phối không hợp lệ.');
   }, [params, setParams, open, busy]);
 
+  /**
+   * Chuyển tab loại đơn chờ điều phối, reset trang về đầu và xóa thông báo cũ
+   */
   const changeTab = (next) => {
     matrixRequest.current += 1;
     setOpening(false);
@@ -130,6 +142,9 @@ export default function ConsolidationDispatchPage() {
       locationName: request.locationName || '', lines,
     } },
   });
+  /**
+   * Tải chi tiết phiếu chuyển và điều hướng sang form tạo phiếu nhập kho điền sẵn
+   */
   const continueReceipt = async (reminder) => {
     try {
       const transfer = await stockTransferService.get(reminder._id);
@@ -164,6 +179,9 @@ export default function ConsolidationDispatchPage() {
     }
   };
 
+  /**
+   * Gửi xác nhận phân bổ điều phối và mở form nhập kho nếu có phần nhà cung cấp
+   */
   const confirm = async (allocations) => {
     const { order } = matrix;
     const res = await run(
@@ -187,14 +205,23 @@ export default function ConsolidationDispatchPage() {
       }, lines);
     }
   };
+  /**
+   * Đánh dấu đơn hàng không còn nguồn cung ứng trên hệ thống
+   */
   const noSource = () => run(
     () => markNoSourceApi(matrix.order.orderType, matrix.order._id),
     `Đã báo không còn nguồn cho đơn ${matrix.order.orderCode}.`,
   );
+  /**
+   * Gửi quyết định từ chối yêu cầu bổ sung hàng kèm ghi chú lý do
+   */
   const reject = (note) => run(
     () => stockTransferService.decide(matrix.order._id, { decision: 'reject', note }),
     `Đã từ chối yêu cầu ${matrix.order.orderCode}.`,
   );
+  /**
+   * Bỏ qua phần hàng còn thiếu của yêu cầu bổ sung kèm lý do
+   */
   const drop = (reason) => run(
     () => dropShortageApi(matrix.order._id, reason),
     `Đã bỏ phần thiếu của yêu cầu ${matrix.order.orderCode}.`,

@@ -3,6 +3,9 @@ const rawApiUrl = (
 ).trim().replace(/\/+$/, "");
 const API_URL = rawApiUrl.endsWith("/api") ? rawApiUrl : `${rawApiUrl}/api`;
 
+/**
+ * Tạo tiêu đề HTTP kèm mã xác thực Bearer cho yêu cầu API ví
+ */
 function getWalletHeaders(method) {
   const headers = method === "GET" ? {} : { "Content-Type": "application/json" };
   try {
@@ -16,6 +19,9 @@ function getWalletHeaders(method) {
   return headers;
 }
 
+/**
+ * Thực hiện yêu cầu HTTP tới API ví với giới hạn thời gian và chuẩn hóa lỗi
+ */
 export async function walletRequest(path = "", options = {}) {
   const { method = "GET", body } = options;
 
@@ -66,6 +72,9 @@ export async function walletRequest(path = "", options = {}) {
   }
 }
 
+/**
+ * Gửi yêu cầu POST kèm dữ liệu tới API ví qua walletRequest
+ */
 export function walletPost(path, body = {}) {
   return walletRequest(path, {
     method: "POST",

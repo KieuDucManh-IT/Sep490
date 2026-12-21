@@ -17,6 +17,9 @@ let _storeLocationCache = null;
 let _storeLocationCacheAt = 0;
 const CACHE_TTL_MS = 5000;
 
+/**
+ * Lấy danh sách mã kho tổng và chi nhánh đang hoạt động với bộ nhớ đệm 5 giây khi không dùng transaction
+ */
 const getActiveStoreLocationIds = async (session = null) => {
   const now = Date.now();
   if (!session && _storeLocationCache && now - _storeLocationCacheAt < CACHE_TTL_MS) {

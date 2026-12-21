@@ -573,6 +573,9 @@ export const getConversationById = async ({ conversationId, userId, userRole }) 
 export const MESSAGE_RETENTION_DAYS = 90;
 export const MESSAGE_RETENTION_MS = MESSAGE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
+/**
+ * Tính mốc thời gian giới hạn lưu trữ tin nhắn 90 ngày gần nhất để tối ưu truy vấn
+ */
 export const getRetentionCutoffDate = () => {
   return new Date(Date.now() - MESSAGE_RETENTION_MS);
 };
@@ -860,6 +863,9 @@ export const getTotalUnreadCount = async ({ userId, userRole }) => {
   return { unreadCount, unreadConversations };
 };
 
+/**
+ * Truy vấn thông tin chi tiết cuộc trò chuyện kèm dữ liệu chi nhánh, khách hàng và quản lý phụ trách
+ */
 const populateConversation = async (conversationId) => {
   return await Conversation.findById(conversationId)
     .populate('shopId', 'name imageUrl phone address managerId ownerId status')

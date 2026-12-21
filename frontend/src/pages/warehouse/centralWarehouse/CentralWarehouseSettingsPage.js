@@ -4,6 +4,9 @@ import { KpiCards, PageHeader } from '../../../components/warehouse';
 import inventoryLocationService from '../../../services/warehouse/inventoryLocationService';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
 
+/**
+ * Chuyển đổi dữ liệu thông tin kho tổng thành đối tượng giá trị cho form chỉnh sửa
+ */
 const toForm = (warehouse) => ({
   name: warehouse?.name || '',
   address: warehouse?.address || '',
@@ -27,6 +30,9 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải thông tin kho tổng từ API và điền vào trạng thái trang và form
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -43,8 +49,14 @@ export default function CentralWarehouseSettingsPage({ readOnly = false }) {
   useEffect(() => { load(); }, [load]);
 
   const currentQuantity = Number(warehouse?.currentQuantity) || 0;
+  /**
+   * Tạo handler cập nhật giá trị một trường nhập liệu trong form thông tin kho tổng
+   */
   const set = (key) => (event) => setForm((old) => ({ ...old, [key]: event.target.value }));
 
+  /**
+   * Kiểm tra hợp lệ và gửi cập nhật tên, địa chỉ, ghi chú của kho tổng
+   */
   const submit = async (event) => {
     event.preventDefault();
     setNotice('');

@@ -13,10 +13,16 @@ import {
   aggregateLines, assignItemsToOrder, closeReservations, orderError, refillOrderHolds, reopenOrderHold, takeOrderHold,
 } from '../warehouse/orderStockService.js';
 
+/**
+ * Kiểm tra người dùng có quyền quản lý chi nhánh cho nghiệp vụ tồn kho đơn bán
+ */
 export const isSalesBranchManager = user =>
   String(user?.Role || user?.role || '').toLowerCase()
     .replace(/[\s_-]/g, '').replace('brandmanager', 'branchmanager') === 'branchmanager';
 
+/**
+ * Xác thực quản lý chi nhánh hiện tại có quyền thao tác hiện vật thuộc chi nhánh của đơn bán
+ */
 export async function assertSalesInventoryManager(user, order, session = null) {
   if (!user?._id || !isSalesBranchManager(user)) {
     throw orderError(403, 'Chỉ quản lý chi nhánh được xác nhận hiện vật và giao đơn bán.');
@@ -29,6 +35,9 @@ export async function assertSalesInventoryManager(user, order, session = null) {
   }
 }
 
+/**
+ * Kiểm tra danh sách dòng chi tiết đơn bán phải tồn tại và có số lượng nguyên dương hợp lệ
+ */
 function assertDetails(details) {
   if (!details.length || details.some(row => !Number.isSafeInteger(row.quantity) || row.quantity < 1)) {
     throw orderError(409, 'Chi tiết hiện vật của đơn bán không hợp lệ.');
@@ -81,6 +90,9 @@ export async function getSelectedSalesInventory(order, { session = null, require
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+/**
+ * Xác nhận đơn bán đã sẵn sàng chuẩn bị và đủ hiện vật cùng giữ chỗ trước khi xuất kho
+ */
 export async function assertSalesInventoryReady(order, session = null) {
   if (order.orderStatus !== 'shipped') await assertPreparationReady(order, session);
   const selected = await getSelectedSalesInventory(order, { session });
@@ -89,6 +101,9 @@ export async function assertSalesInventoryReady(order, session = null) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+/**
+ * Gán hoặc cập nhật danh sách mã hiện vật cụ thể cho từng dòng đơn bán trong transaction
+ */
 export async function selectSalesInventory(user, order, assignments, session) {
   if (!session) throw new Error('Chọn hiện vật phải chạy trong transaction.');
   await assertSalesInventoryManager(user, order, session);
@@ -179,6 +194,9 @@ export async function selectSalesInventory(user, order, assignments, session) {
     return map;
   }, new Map());
   const hold = { orderType: 'sale', orderId: order._id, locationId: order.locationId };
+  /**
+   * Tạo bản ghi điều chỉnh số lượng giữ chỗ tồn kho theo biến thể tại chi nhánh của đơn bán
+   */
   const balanceRow = (variantId, quantityReserved) => ({
     locationId: order.locationId, storageId: null, variantId, quantityReserved,
   });
@@ -223,6 +241,9 @@ export async function selectSalesInventory(user, order, assignments, session) {
   return { alreadySelected: false, updated: oldIds.size > 0 };
 }
 
+/**
+ * Xuất kho chính thức các hiện vật đã chọn, đóng giữ chỗ và ghi sổ biến động kho cho đơn bán
+ */
 export async function commitSalesStock(order, actorId, session) {
   if (!session) throw new Error('Xuất kho phải chạy trong transaction.');
   const { details, items } = await assertSalesInventoryReady(order, session);

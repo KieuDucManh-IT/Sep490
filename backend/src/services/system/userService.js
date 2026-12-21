@@ -6,6 +6,9 @@ import { sendEmail } from '../../utils/sendEmail.js';
 import { validateUserUpdate, validateUserCreate } from '../../utils/userValidation.js';
 import { notifyRoles } from './notificationService.js';
 
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP và thuộc tính bổ sung cho service
+ */
 function createServiceError(status, message, extra = {}) {
   const err = new Error(message);
   err.status = status;
@@ -13,10 +16,16 @@ function createServiceError(status, message, extra = {}) {
   return err;
 }
 
+/**
+ * Chuẩn hóa chuỗi vai trò về chữ thường và xóa khoảng trắng, gạch dưới, gạch nối
+ */
 function cleanRoleStr(role) {
   return (role || '').toString().trim().toLowerCase().replace(/[_\s-]/g, '');
 }
 
+/**
+ * Chuyển đổi chuỗi vai trò đầu vào sang tên vai trò chuẩn của nhân viên
+ */
 function normalizeStaffRole(r) {
   const clean = cleanRoleStr(r);
   if (clean === 'shopowner' || clean === 'owner') return 'SHOP_OWNER';
@@ -138,6 +147,9 @@ export function buildResetPasswordEmailText(user, newPassword) {
   ].join('\n');
 }
 
+/**
+ * Lấy danh sách người dùng có lọc vai trò, trạng thái, từ khóa, phân trang và chi nhánh
+ */
 export async function listUsers({ role, status, search, page, limit } = {}) {
   const filter = {};
 
@@ -257,6 +269,9 @@ export async function listUsers({ role, status, search, page, limit } = {}) {
   };
 }
 
+/**
+ * Lấy chi tiết người dùng theo ID kèm thông tin chi nhánh nếu là quản lý
+ */
 export async function findUserDetailById(id) {
   const user = await User.findById(id)
     .select('-PasswordHash')
@@ -287,6 +302,9 @@ export async function findUserDetailById(id) {
   };
 }
 
+/**
+ * Khóa hoặc mở khóa tài khoản người dùng, ghi lịch sử và gửi email thông báo khi khóa
+ */
 export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
   const user = await User.findById(id);
   if (!user) {
@@ -388,6 +406,9 @@ export async function toggleUserLockStatus({ id, body = {}, actor = {} }) {
   };
 }
 
+/**
+ * Thống kê số lượng tài khoản theo từng vai trò và trạng thái hoạt động hoặc khóa
+ */
 export async function fetchUserStats() {
   const [total, customers, shopOwners, warehouseManagers, admins, active, locked] = await Promise.all([
     User.countDocuments(),
@@ -403,6 +424,9 @@ export async function fetchUserStats() {
   return { total, customers, staff, shopOwners, warehouseManagers, admins, active, locked };
 }
 
+/**
+ * Tạo tài khoản nhân viên hoặc quản lý mới, kiểm tra trùng và gửi email mật khẩu
+ */
 export async function createStaffUser(body) {
   const { Email, FullName, Role, Password, Phone, Status, Avatar, DateOfBirth, Gender } = body;
 
@@ -516,6 +540,9 @@ export async function createStaffUser(body) {
   };
 }
 
+/**
+ * Cập nhật thông tin tài khoản nhân viên và gỡ gán chi nhánh nếu đổi vai trò
+ */
 export async function updateStaffUser(id, body) {
   const { FullName, Role, Status, Phone, Address, DateOfBirth, Gender, Avatar } = body;
 
@@ -661,6 +688,9 @@ export async function updateStaffUser(id, body) {
   };
 }
 
+/**
+ * Đặt lại mật khẩu tài khoản nhân viên nội bộ, buộc đổi mật khẩu và gửi email
+ */
 export async function resetStaffPassword(id, password) {
   const user = await User.findById(id);
   if (!user) {

@@ -26,6 +26,9 @@ import {
 } from '../../validations/sale&rental/rentalDisputeValidation.js';
 import { ServiceError, generateWalletTxCode } from './rentalOrderService.js';
 
+/**
+ * Sinh mã khiếu nại đơn thuê ngẫu nhiên theo định dạng DSP-YYYYMMDD-XXXX
+ */
 export const generateDisputeCode = () => {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const rand = crypto.randomBytes(2).toString('hex').toUpperCase();

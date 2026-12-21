@@ -76,12 +76,18 @@ import AdminAccountsPage from './pages/admin/AdminAccountsPage';
 import { NotificationProvider } from './context/NotificationContext';
 import { useAuth } from './context/AuthContext';
 
+/**
+ * Component điều hướng mã tra cứu đơn hàng sang trang lịch sử đơn thuê tương ứng
+ */
 function TrackingRedirect() {
   const { trackingCode } = useParams();
   const target = trackingCode ? `/rental-orders?code=${encodeURIComponent(trackingCode)}` : '/rental-orders';
   return <Navigate to={target} replace />;
 }
 
+/**
+ * Component điều hướng trang chủ theo vai trò ADMIN, SHIPPER hoặc hiển thị trang chủ khách hàng
+ */
 function CustomerHomeRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
@@ -95,6 +101,9 @@ function CustomerHomeRoute() {
   return <HomePage />;
 }
 
+/**
+ * Component gốc cấu hình bộ định tuyến, thông báo, giỏ hàng và modal bắt buộc đổi mật khẩu
+ */
 function App() {
   return (
     <Router>

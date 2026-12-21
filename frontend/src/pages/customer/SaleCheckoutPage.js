@@ -37,6 +37,9 @@ import { createSalesOrder, getSalesOrderByRequestKey, previewSaleCheckout } from
 import { walletRequest } from '../../services/walletApi';
 import '../../styles/Cart.css';
 
+/**
+ * Trang thanh toán đơn mua đứt hỗ trợ chọn chi nhánh, địa chỉ giao hàng, ví và xác nhận đặt đơn
+ */
 export default function SaleCheckoutPage() {
   const navigate = useNavigate();
   const submissionLock = useRef(false);
@@ -85,6 +88,9 @@ export default function SaleCheckoutPage() {
     isNewAddress: true,
   });
 
+  /**
+   * Cập nhật thông tin tỉnh thành, quận huyện và phường xã vào địa chỉ nhận hàng và xóa xác nhận cũ
+   */
   const handleDivisionsChange = useCallback((divisionData) => {
     setConfirmation(null);
     setShippingAddress((prev) => ({
@@ -120,6 +126,9 @@ export default function SaleCheckoutPage() {
   // Tải số dư ví
   useEffect(() => {
     let isMounted = true;
+    /**
+     * Tải số dư khả dụng của ví người dùng để hiển thị tại trang thanh toán đơn mua
+     */
     async function loadWallet() {
       try {
         setLoadingWallet(true);
@@ -139,6 +148,9 @@ export default function SaleCheckoutPage() {
     };
   }, []);
 
+  /**
+   * Cập nhật giá trị trường địa chỉ giao hàng và đánh dấu trường thông tin người nhận đã chỉnh sửa
+   */
   const handleInputChange = (field, value) => {
     if (field === 'receiverName' || field === 'phone') touchedFieldsRef.current[field] = true;
     setShippingAddress((prev) => ({ ...prev, [field]: value }));
@@ -190,6 +202,9 @@ export default function SaleCheckoutPage() {
     return '';
   }, [saleItems, grandTotal]);
 
+  /**
+   * Kiểm tra tài khoản, trừ số lượng sản phẩm đã đặt khỏi giỏ hàng và lưu đơn mua vừa tạo
+   */
   const acceptOrder = (group, order) => {
     if (!ownerId || activeOwner.current !== ownerId) throw new Error('Tài khoản đã thay đổi.');
     const result = useCartStore.getState().decrementSubmittedItems(group.items, group.requestKey);
@@ -197,11 +212,20 @@ export default function SaleCheckoutPage() {
     setCreatedOrders(previous => [...previous, order]);
     setSuccessOrder(order);
   };
+  /**
+   * Xác nhận chủ sở hữu tài khoản và gửi yêu cầu tạo đơn mua đứt lên máy chủ
+   */
   const send = group => {
     if (!ownerId || activeOwner.current !== ownerId) throw new Error('Tài khoản đã thay đổi.');
     return createSalesOrder(buildSalePayload(group));
   };
+  /**
+   * Tạo mã dấu vân tay trạng thái giỏ hàng đơn mua hiện tại để phát hiện thay đổi
+   */
   const snapshotId = () => checkoutFingerprint(useCartStore.getState().refreshSaleSnapshot());
+  /**
+   * Kiểm tra dữ liệu giao hàng, báo giá chi nhánh, xử lý khôi phục hoặc xem trước và xác nhận đặt đơn mua
+   */
   const handleSubmitOrder = async (e, confirmed = null) => {
     e?.preventDefault();
     if (submissionLock.current || !hasSaleItems) return;
@@ -256,6 +280,9 @@ export default function SaleCheckoutPage() {
     try {
       if (confirmed) {
         setConfirmation(null);
+        /**
+         * Kiểm tra tính nhất quán của giỏ hàng, tài khoản và biểu mẫu trước khi gửi nhóm đơn mua xác nhận
+         */
         const submit = () => {
           if (confirmed.fingerprint !== snapshotId() || confirmed.ownerId !== activeOwner.current || confirmed.formVersion !== currentForm.current) {
             throw new Error('Giỏ hàng hoặc tài khoản đã thay đổi. Vui lòng kiểm tra lại.');

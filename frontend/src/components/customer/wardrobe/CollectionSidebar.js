@@ -14,6 +14,9 @@ import React, { useState } from 'react';
 import { Heart, FolderPlus, MoreVertical, Share2, Edit2, Trash2, Calendar, Globe, Lock } from 'lucide-react';
 import './WardrobeModals.css';
 
+/**
+ * Component thanh bên tủ đồ hiển thị mục tất cả yêu thích, danh sách bộ sưu tập và nút thao tác nhanh.
+ */
 export const CollectionSidebar = ({
   collections = [],
   activeId = 'default',
@@ -28,6 +31,9 @@ export const CollectionSidebar = ({
 
   const customCollections = collections.filter((c) => !c.isDefault);
 
+  /**
+   * Bật hoặc tắt menu tùy chọn nhanh của một bộ sưu tập đồng thời ngăn sự kiện nổi bọt.
+   */
   const handleMenuClick = (e, colId) => {
     e.stopPropagation();
     setOpenMenuId((prev) => (prev === colId ? null : colId));

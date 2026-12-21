@@ -54,12 +54,18 @@ const itemPopulate = {
     { path: 'storageId', select: 'code name type' },
   ],
 };
+/**
+ * Nạp thông tin món hàng, nhân sự liên quan và kệ đích cho truy vấn phiếu giặt sửa
+ */
 const populateRecord = (query) => query
   .populate(itemPopulate)
   .populate('assignedTo', 'FullName Email')
   .populate('reportedBy', 'FullName Email')
   .populate('cancelledBy', 'FullName Email')
   .populate('targetStorageId', 'code name type');
+/**
+ * Nạp thông tin món hàng, người duyệt và phiếu giặt sửa liên quan cho truy vấn thanh lý
+ */
 const populateDisposal = (query) => query
   .populate(itemPopulate)
   .populate('requestedBy', 'FullName Email')
@@ -67,15 +73,24 @@ const populateDisposal = (query) => query
   .populate('decidedBy', 'FullName Email')
   .populate('maintenanceRecordId', 'maintenanceType issueDescription repairDescription repairResult cost completedAt');
 
+/**
+ * Lấy thông tin kho tổng duy nhất đang hoạt động trong phiên giao dịch hiện tại
+ */
 const centralWarehouse = (session) => getCentralWarehouse(session, {
   select: '_id code name',
   missingMessage: 'Chưa cấu hình kho tổng đang hoạt động.',
   multipleMessage: 'Cần có đúng một kho tổng đang hoạt động.',
 });
 
+/**
+ * Kiểm tra người dùng có vai trò quản lý kho hay không, nếu không thì ném lỗi 403
+ */
 const requireManager = (user, message) => {
   if (!isManager(user)) throw appError(message, 403);
 };
+/**
+ * Kiểm tra người dùng thuộc nhóm quản lý kho hoặc nhân viên kho trước khi xem phiếu bảo trì
+ */
 const requireWarehouseUser = (user) => {
   if (!isManager(user) && !isStaff(user)) throw appError('Bạn không có quyền xem phiếu giặt/sửa.', 403);
 };
@@ -140,6 +155,9 @@ export const listMaintenanceCandidates = async (user) => {
   return rows;
 };
 
+/**
+ * Lấy danh sách nhân viên kho đang hoạt động để quản lý kho phân công phiếu giặt sửa
+ */
 export const listMaintenanceStaff = (user) => {
   requireManager(user, 'Chỉ quản lý kho mới được xem danh sách nhân viên.');
   return User.find({ Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i }).select('FullName Email')
@@ -158,6 +176,9 @@ const attachDisposals = async (records) => {
   return records.map((row) => ({ ...row, disposal: byRecord.get(String(row._id)) || null }));
 };
 
+/**
+ * Lấy danh sách phiếu giặt sửa theo trạng thái và phạm vi quyền quản lý hoặc nhân viên được giao
+ */
 export const listMaintenanceRecords = async (user, { status = '' } = {}) => {
   requireWarehouseUser(user);
   const filter = isManager(user) ? {} : { assignedTo: user._id };
@@ -166,6 +187,9 @@ export const listMaintenanceRecords = async (user, { status = '' } = {}) => {
   return attachDisposals(rows);
 };
 
+/**
+ * Lấy chi tiết một phiếu giặt sửa kèm đề xuất thanh lý liên quan và kiểm tra quyền truy cập
+ */
 export const getMaintenanceRecord = async (id, user, session) => {
   requireWarehouseUser(user);
   if (!validId(id)) throw appError('Mã phiếu giặt/sửa không hợp lệ.');
@@ -243,6 +267,9 @@ const assertCanOperate = async (id, user) => {
   return row;
 };
 
+/**
+ * Chuyển trạng thái phiếu giặt sửa từ chờ làm sang đang thực hiện và ghi nhận thời điểm bắt đầu
+ */
 export const startMaintenance = async (id, user) => {
   await assertCanOperate(id, user);
   const updated = await ItemMaintenanceRecord.findOneAndUpdate(
@@ -274,6 +301,9 @@ const assertShelfCapacity = async (locationId, fromStorageId, toStorageId, sessi
   if (!affected.length) return;
   const affectedIds = new Set(affected.map((row) => String(row._id)));
   const used = new Map();
+  /**
+   * Cộng dồn số lượng tồn dự kiến cho các kệ và khu vực cha bị ảnh hưởng khi kiểm tra sức chứa
+   */
   const add = (storageId, amount) => {
     for (const node of storageChainOf(byId, storageId)) {
       const key = String(node._id);
@@ -340,6 +370,9 @@ const proposeDisposalForUnrepairable = async ({ central, record, item, validated
   }], { session });
 };
 
+/**
+ * Xử lý trạng thái món hàng sau bảo trì theo kết quả sửa thành công, thất bại hoặc đề xuất thanh lý
+ */
 const applyRepairResult = async (context) => {
   const { item, record, validated, session } = context;
   if (validated.repairResult === 'success') {
@@ -413,6 +446,9 @@ export const cancelMaintenance = async (id, user, validated = {}) => {
 
 /* ----------------------------- Thanh lý ----------------------------- */
 
+/**
+ * Lấy danh sách đề xuất thanh lý hàng hỏng tại kho tổng dành cho quản lý kho
+ */
 export const listDisposals = async (user, { status = '' } = {}) => {
   requireManager(user, 'Chỉ quản lý kho mới được xem đề xuất thanh lý.');
   const filter = {};
@@ -420,6 +456,9 @@ export const listDisposals = async (user, { status = '' } = {}) => {
   return populateDisposal(ItemDisposal.find(filter).sort({ createdAt: -1 })).lean();
 };
 
+/**
+ * Lấy thông tin chi tiết một đề xuất thanh lý theo mã và báo lỗi 404 nếu không tồn tại
+ */
 const getDisposal = async (id) => {
   const row = await populateDisposal(ItemDisposal.findById(id)).lean();
   if (!row) throw appError('Không tìm thấy đề xuất thanh lý.', 404);
@@ -459,6 +498,9 @@ export const createDisposal = async (user, validated) => {
   return getDisposal(id);
 };
 
+/**
+ * Tổng hợp các trường cập nhật trạng thái, người duyệt và giá trị khi phê duyệt hoặc từ chối thanh lý
+ */
 const disposalDecisionFields = (validated, user, now) => {
   const decided = { isPending: false, decidedBy: user._id, decidedAt: now, decisionNote: validated.decisionNote || '' };
   if (validated.decision !== 'approve') return { ...decided, status: DISPOSAL_STATUS.REJECTED };

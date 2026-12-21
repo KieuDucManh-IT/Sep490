@@ -3,6 +3,9 @@ import OwnerSidebar from '../../components/OwnerSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import '../../styles/AdminDashboard.css';
 
+/**
+ * Trang báo cáo thống kê chuyên sâu toàn chuỗi dành cho chủ cửa hàng.
+ */
 export default function OwnerAnalyticsPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [metrics, setMetrics] = useState({

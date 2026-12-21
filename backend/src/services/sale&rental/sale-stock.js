@@ -7,6 +7,9 @@ import { orderError } from '../warehouse/orderStockService.js';
 import { loadCommittedRentalProtection } from './rental-commitment-protection.js';
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+/**
+ * Đánh giá tồn kho toàn hệ thống, lập phương án gom hàng và xác định lượng hàng bảo vệ cho đơn thuê
+ */
 export async function assessSaleStock({ locationId, items }, session = null) {
   const variantIds = [...new Set(items.map(item => String(item.variantId)))];
   const { stock, locations } = await loadSystemStock({ variantIds, deliveryLocationId: locationId, protectSaleSources: true }, session);
@@ -24,6 +27,9 @@ export async function assessSaleStock({ locationId, items }, session = null) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-022 */
+/**
+ * Tạo ảnh chụp ngữ cảnh tồn kho và mã băm đánh giá phục vụ quyết định duyệt đơn mua
+ */
 export function saleDecisionSnapshot(order, assessment, session = null, displayLines = null) {
   const { plan, stock, locations, protectedQuantityByVariant } = assessment;
   const lines = displayLines || plan.lines.map(({ variantId, quantity }) => {
@@ -55,6 +61,9 @@ export function saleAssessmentFingerprint({ locationId, plan, stock }) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+/**
+ * Giữ chỗ tồn kho cho đơn mua có kiểm tra bảo vệ lượng hàng đã cam kết cho đơn thuê
+ */
 export async function reserveProtectedSaleStock({ locationId, lines, protectedQuantityByVariant }, session) {
   for (const line of lines) {
     const protectedQuantity = protectedQuantityByVariant.get(String(line.variantId)) || 0;
@@ -77,6 +86,9 @@ export async function reserveProtectedSaleStock({ locationId, lines, protectedQu
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+/**
+ * Xem trước khả năng đáp ứng tồn kho, nhu cầu gom hàng và ngày bắt đầu gom sớm nhất cho đơn mua
+ */
 export async function previewSaleStock(input) {
   const { stock, plan } = await assessSaleStock(input);
   return {

@@ -5,6 +5,9 @@ import { HIDDEN_ITEM_STATUSES, ITEM_STATUS_LABELS, labelOf } from '../../constan
 import '../../styles/WarehouseManager.css';
 
 const NO_RECEIPT_KEY = 'no-receipt';
+/**
+ * Lấy khóa nhóm theo dòng phiếu nhập của từng món hàng trong kho
+ */
 const receiptKeyOf = (serial) => String(serial.inboundReceiptDetail?._id || NO_RECEIPT_KEY);
 
 // Mặc định chỉ món đang trong kho; món đang thuê, đang chuyển và đã rời kho thì xem riêng
@@ -13,6 +16,9 @@ const STATUS_FILTERS = [
   ...['renting', 'in_transit', ...HIDDEN_ITEM_STATUSES].map((status) => ({ value: status, label: ITEM_STATUS_LABELS[status] })),
 ];
 
+/**
+ * Gọi API lấy danh sách mã hàng chi tiết theo kho tổng hoặc chi nhánh
+ */
 function loadDetails(item, statuses) {
   if (item.branchId) {
     return inventoryReportService.getBranchItemDetails({
@@ -37,6 +43,9 @@ function groupByReceipt(serials) {
   }, {}));
 }
 
+/**
+ * Component hiển thị nhóm các món hàng theo từng dòng phiếu nhập kèm trạng thái và thao tác
+ */
 function ReceiptGroup({ group, isOpen, onToggle, onItemClick, onNeedsService }) {
   const { detail, items } = group;
   const receipt = detail?.receiptId;
@@ -126,6 +135,9 @@ export default function InventorySerialsModal({ item, onClose, onItemClick, onNe
   }, [item, statusFilter]);
 
   const groups = groupByReceipt(serials);
+  /**
+   * Đảo trạng thái đóng mở của nhóm món hàng theo dòng phiếu nhập
+   */
   const toggleGroup = (key) => setExpanded((value) => ({ ...value, [key]: !value[key] }));
 
   return (

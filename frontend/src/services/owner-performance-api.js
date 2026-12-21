@@ -3,6 +3,9 @@ const PRESETS = ['TODAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR', 'CUSTOM'];
 const messages = { 400: 'Kỳ báo cáo không hợp lệ.', 401: 'Bạn cần đăng nhập để xem báo cáo.', 403: 'Bạn không có quyền xem báo cáo chủ shop.' };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Xác thực khoảng thời gian báo cáo và tạo chuỗi query string truy vấn hiệu suất chủ cửa hàng
+ */
 export function ownerPerformanceQuery(filters = {}) {
   const timeRange = filters.timeRange || 'MONTH';
   if (!PRESETS.includes(timeRange)) throw Object.assign(new Error(messages[400]), { status: 400 });
@@ -17,6 +20,9 @@ export function ownerPerformanceQuery(filters = {}) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-019 */
+/**
+ * Gọi API lấy báo cáo hiệu suất chủ cửa hàng với kiểm tra phản hồi và ánh xạ thông báo lỗi theo mã HTTP
+ */
 export async function fetchOwnerPerformanceReport(filters, { signal } = {}) {
   const query = ownerPerformanceQuery(filters), headers = { Accept: 'application/json' };
   try { const token = localStorage.getItem('token'); if (token) headers.Authorization = `Bearer ${token}`; } catch (_) {}

@@ -3,6 +3,9 @@ import { formatDate } from '../../pages/orders/orderUtils';
 
 const statuses = { requested: 'Chờ Kho duyệt', dispatched: 'Đã điều phối', cancelled: 'Đã hủy' };
 
+/**
+ * Component hiển thị lịch sử các đợt yêu cầu gom hàng của đơn thuê
+ */
 export default function RentalConsolidationHistory({ fulfillment }) {
   const batches = fulfillment?.consolidationRequests;
   const requests = batches?.length ? batches : fulfillment?.requestedAt ? [fulfillment] : [];

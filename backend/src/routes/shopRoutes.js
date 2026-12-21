@@ -47,6 +47,9 @@ const reverseGeocodeLimiter = rateLimit({
   },
 });
 
+/**
+ * Kiểm tra định dạng tệp ảnh chi nhánh tải lên, chỉ cho phép JPG, PNG hoặc WEBP
+ */
 export const shopFileFilter = (req, file, cb) => {
   const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
   if (!allowed.includes(file.mimetype)) {
@@ -71,6 +74,9 @@ const shopUpload = multer({
 
 const shopUploadSingle = shopUpload.single('file');
 
+/**
+ * Chuẩn hóa phản hồi lỗi khi tải ảnh chi nhánh thất bại hoặc vượt giới hạn 10 MB
+ */
 export const handleShopUploadError = (error, res) => {
   if (error.name === 'MulterError') {
     const isTooLarge = error.code === 'LIMIT_FILE_SIZE';
@@ -87,6 +93,9 @@ export const handleShopUploadError = (error, res) => {
   });
 };
 
+/**
+ * Middleware tiếp nhận một ảnh chi nhánh qua Multer và chuyển lỗi sang bộ xử lý chuẩn
+ */
 export const receiveShopImage = (req, res, next) =>
   shopUploadSingle(req, res, (error) => {
     if (!error) return next();

@@ -8,8 +8,14 @@ import { ORDER_TYPES } from '../../../services/cart/cartTypes';
 import { getUserLocation } from '../../../utils/userLocation';
 import { calculateHaversineDistanceKm, formatDistanceLabel } from '../../../utils/geoUtils';
 
+/**
+ * Kiểm tra một mục trong giỏ hàng có thuộc loại đơn thuê trang phục hay không.
+ */
 const isRentalItem = (item) => item?.orderType === ORDER_TYPES.RENTAL || item?.orderType === 'rental';
 const EMPTY_ITEMS = [];
+/**
+ * Lọc và chuẩn hóa thông tin chi nhánh đang hoạt động kèm khoảng cách GPS nếu có tọa độ chính xác.
+ */
 const normalizeActiveBranch = (shop, position) => {
   const locationId = shop?.availability?.locationId || shop?.locationId;
   if (!locationId || !/^[0-9a-fA-F]{24}$/.test(String(locationId))) return null;
@@ -24,6 +30,9 @@ const normalizeActiveBranch = (shop, position) => {
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032 */
+/**
+ * Tải danh sách các chi nhánh đang hoạt động theo sản phẩm và sắp xếp tăng dần theo khoảng cách.
+ */
 export const loadRentalCheckoutBranches = async (productId) => {
   if (!productId) return [];
   const response = await getShopsListApi({ status: 'ACTIVE', limit: 100, productId: String(productId) });
@@ -37,6 +46,9 @@ export const loadRentalCheckoutBranches = async (productId) => {
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-025 */
+/**
+ * Tải các chi nhánh khả dụng và kiểm tra khả năng đáp ứng đơn thuê để xếp ưu tiên chi nhánh đủ hàng.
+ */
 export const loadRentalSelectionBranches = async (items) => {
   const firstProductId = items.find(item => isRentalItem(item) && item?.productId)?.productId;
   const branches = await loadRentalCheckoutBranches(firstProductId);
@@ -59,6 +71,9 @@ export const loadRentalSelectionBranches = async (items) => {
 
 const saleLabels = { none: 'Đủ toàn bộ đơn', consolidation: 'Cần gom hàng', replenishment: 'Chờ bổ sung hàng' };
 
+/**
+ * Gọi API lấy và kiểm tra tính hợp lệ danh sách chi nhánh tiếp nhận đơn mua theo khu vực và tồn kho.
+ */
 async function loadSaleBranches(items, area) {
   const { latitude, longitude, isExactGps } = getUserLocation();
   const response = await getSaleCheckoutBranches({
@@ -73,6 +88,9 @@ async function loadSaleBranches(items, area) {
   return branches;
 }
 
+/**
+ * Trả về câu gợi ý chọn chi nhánh dựa trên mức độ đủ hàng cho đơn mua hoặc kỳ thuê.
+ */
 function branchHint(first, sale) {
   if (sale) return first.waitLevel === 'none' ? 'Ưu tiên chi nhánh đủ toàn bộ đơn mua. Bạn có thể chọn nơi khác.'
     : 'Chưa có chi nhánh nào đủ toàn bộ đơn mua. Bạn vẫn có thể chọn nơi tiếp nhận.';
@@ -88,6 +106,9 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
   const request = useRef(0);
   const sale = items.length > 0 && items.every(item => item.orderType === ORDER_TYPES.SALE);
   if (!items.length || (!sale && !items.every(isRentalItem))) return null;
+  /**
+   * Tải danh sách chi nhánh phù hợp với giỏ mua hoặc thuê và mở khung chọn chi nhánh.
+   */
   const open = async () => {
     const token = ++request.current;
     setError(''); setSelection({ branches: null });
@@ -97,6 +118,9 @@ export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = f
     } catch (e) { if (token === request.current) { setSelection(null); setError(e.message); } }
   };
 
+  /**
+   * Chuẩn hóa thông tin chi nhánh được chọn, truyền về component cha và đóng danh sách chọn chi nhánh.
+   */
   const applySelection = (branch) => {
     const selected = {
       locationId: String(branch.locationId),

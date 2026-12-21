@@ -6,17 +6,32 @@ import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { ProductVariant } from '../../models/masterdata/ProductVariant.js';
 import { Product } from '../../models/masterdata/Product.js';
 import { createReportMetric } from './owner-report-presenter.js';
+/**
+ * Kiểm tra số lượng hoặc giá trị sản phẩm là số nguyên an toàn không âm
+ */
 const safe = (value) => Number.isSafeInteger(value) && value >= 0;
+/**
+ * Xác thực mã ObjectId 24 ký tự hex của sản phẩm và chuyển về chữ thường
+ */
 const id = (value) => /^[a-f0-9]{24}$/i.test(String(value)) ? String(value).toLowerCase() : null;
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo sản phẩm không khả dụng
+ */
 const failure = () => Object.assign(new Error('Nguồn sản phẩm không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Tạo biểu thức MongoDB kiểm tra trường số lượng hoặc thành tiền là số nguyên hợp lệ
+ */
 function validNumber(field, minimum) {
   return { $cond: [{ $in: [{ $type: field }, ['double', 'int', 'long', 'decimal']] },
     { $and: [{ $gte: [field, minimum] }, { $lte: [field, Number.MAX_SAFE_INTEGER] }, { $eq: [{ $mod: [field, 1] }, 0] }] }, false] };
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Tạo bước lookup qua biến thể sản phẩm để lấy mã và tên sản phẩm gốc
+ */
 function variantLookup() {
   return { $lookup: { from: ProductVariant.collection.name, let: { variant: '$details.variantId' }, pipeline: [
     { $match: { $expr: { $eq: ['$_id', '$$variant'] } } }, { $project: { productId: 1 } },
@@ -27,6 +42,9 @@ function variantLookup() {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Xây dựng pipeline tổng hợp sản lượng, doanh số và số đơn theo từng sản phẩm và kênh
+ */
 export function ownerProductPipeline(scope, window, channel) {
   const rental = channel === 'rental', valid = { $and: [validNumber('$details.quantity', 1), validNumber('$details.lineTotal', 0)] };
   return [{ $match: { locationId: { $in: scope.locationIds.map((value) => new mongoose.Types.ObjectId(value)) },
@@ -45,6 +63,9 @@ export function ownerProductPipeline(scope, window, channel) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Gom số liệu bán hoặc thuê theo từng sản phẩm và phát hiện thiếu liên kết hoặc sai tiền
+ */
 function collect(rows, scope) {
   if (!Array.isArray(rows)) throw failure();
   const products = new Map(); let mappingGap = false, amountGap = false;
@@ -64,6 +85,9 @@ function collect(rows, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Xếp hạng năm sản phẩm dẫn đầu theo giá trị đơn hàng kèm trạng thái khả dụng
+ */
 function ranking(source) {
   const rows = []; let bad = source.mappingGap || source.amountGap;
   for (const product of source.products.values()) {
@@ -80,6 +104,9 @@ function ranking(source) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Lọc danh sách sản phẩm còn tồn khả dụng nhưng không phát sinh đơn trong kỳ báo cáo
+ */
 function slowMoving(inventory, sources) {
   if (!Array.isArray(inventory?.availableProducts) || sources.some((source) => source.mappingGap)) return { rows: [], metadata: { availability: 'UNAVAILABLE', reasonCode: 'EVENT_LINK_MISSING' } };
   const active = new Set(sources.flatMap((source) => [...source.products.keys()])), rows = new Map();
@@ -98,6 +125,9 @@ function slowMoving(inventory, sources) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Tổng hợp top sản phẩm thuê, bán chạy và sản phẩm chậm luân chuyển kèm trạng thái dữ liệu
+ */
 export function reduceOwnerProducts(results, inventory, scope) {
   const rental = collect(results.rental, scope), sales = collect(results.sales, scope);
   const topRental = ranking(rental), topSales = ranking(sales), slow = slowMoving(inventory, [rental, sales]);
@@ -106,6 +136,9 @@ export function reduceOwnerProducts(results, inventory, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Truy vấn số liệu sản phẩm từ đơn thuê và đơn bán để tính bảng xếp hạng hiệu suất
+ */
 export async function queryOwnerProducts({ scope, window, inventory }, { RentalModel = RentalOrder, SalesModel = SalesOrder } = {}) {
   if (!scope.locationIds.length) return reduceOwnerProducts({ rental: [], sales: [] }, inventory, scope);
   const [rental, sales] = await Promise.all([RentalModel.aggregate(ownerProductPipeline(scope, window, 'rental')), SalesModel.aggregate(ownerProductPipeline(scope, window, 'sales'))]);

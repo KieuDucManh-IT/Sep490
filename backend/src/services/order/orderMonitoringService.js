@@ -95,6 +95,9 @@ export const mapSalesReturnItems = (returnDetails = [], orderItems = []) => {
   });
 };
 
+/**
+ * Chọn vận đơn đại diện đang hoạt động, ưu tiên vận đơn thu hồi hoặc vận đơn có mã vận chuyển mới nhất
+ */
 export const resolvePrimaryShipment = (list = []) => {
   if (!Array.isArray(list) || !list.length) return null;
   const active = list.filter((s) => s && ['preparing', 'shipped', 'delivered'].includes(s.shipmentStatus));
@@ -116,6 +119,9 @@ export const resolvePrimaryShipment = (list = []) => {
 // Ảnh của dòng đơn: ảnh theo màu của biến thể → ảnh đại diện sản phẩm (TASK-007).
 const attachProductImages = async (details = []) => {
   if (!details || !details.length) return details;
+  /**
+   * Trích xuất chuỗi ID sản phẩm từ cấu trúc dòng chi tiết đơn hàng đã hoặc chưa populate
+   */
   const productIdOf = (d) => {
     const pId = d.variantId?.productId?._id || d.variantId?.productId || d.productId?._id || d.productId;
     return pId ? String(pId) : '';
@@ -154,14 +160,23 @@ const attachProductImages = async (details = []) => {
   return details;
 };
 
+/**
+ * Chuẩn hóa tên vai trò người dùng về chữ thường và loại bỏ khoảng trắng, gạch dưới, gạch nối
+ */
 const normalizeRole = (r) =>
   String(r || '')
     .trim()
     .toLowerCase()
     .replace(/[\s_-]/g, '');
 
+/**
+ * Thoát ký tự đặc biệt trong chuỗi tìm kiếm đơn hàng trước khi dựng biểu thức chính quy
+ */
 const escapeRegex = (val) => String(val || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Xây dựng điều kiện tìm kiếm $or theo mã đơn, người nhận, số điện thoại và thông tin khách hàng
+ */
 const buildMonitoringSearchOr = async (search) => {
   const trimmed = String(search || '').trim();
   if (!trimmed) return null;
@@ -186,6 +201,9 @@ const buildMonitoringSearchOr = async (search) => {
   ];
 };
 
+/**
+ * Gắn một hoặc nhiều nhóm điều kiện $or vào bộ lọc MongoDB bằng $or hoặc $and
+ */
 const applyOrGroups = (filter, orGroups = []) => {
   if (orGroups.length === 1) {
     filter.$or = orGroups[0];
@@ -194,6 +212,9 @@ const applyOrGroups = (filter, orGroups = []) => {
   }
 };
 
+/**
+ * Kiểm tra mã chi nhánh của đơn hàng có nằm trong phạm vi location được phép truy cập hay không
+ */
 const isLocationAllowed = (scope, orderLocationId) => {
   if (!scope || !scope.locationFilter) return true;
   const targetId = String(orderLocationId?._id || orderLocationId || '');
@@ -203,6 +224,9 @@ const isLocationAllowed = (scope, orderLocationId) => {
   return String(scope.locationFilter) === targetId;
 };
 
+/**
+ * Xác định phạm vi chi nhánh hoặc toàn chuỗi được phép xem dựa trên vai trò và chi nhánh yêu cầu
+ */
 export const resolveLocationScope = async (
   user,
   requestedBranchId = '',
@@ -356,6 +380,9 @@ export const resolveLocationScope = async (
 };
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-046 */
+/**
+ * Kiểm tra quyền quản lý chi nhánh, áp dụng từ khóa tìm kiếm và tải danh sách công việc chi nhánh
+ */
 async function readBranchWorklist(user, scope, filter, query, rental, page, limit) {
   if (normalizeRole(user?.Role || user?.role) !== 'branchmanager' || !scope.locationFilter) {
     throw fail('Chỉ quản lý chi nhánh được xem danh sách công việc.', 403);
@@ -1056,6 +1083,9 @@ export const getOrderMetrics = async (user, { branchId = '' } = {}) => {
   };
 };
 
+/**
+ * Lấy danh sách đơn thuê của khách hàng kèm chi tiết, ảnh, vận đơn GHN và tiến độ trả từng phần
+ */
 export const getCustomerRentalOrders = async (user, query = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để xem đơn thuê.', 401);
 
@@ -1134,6 +1164,9 @@ export const getCustomerRentalOrders = async (user, query = {}) => {
   });
 };
 
+/**
+ * Xử lý thanh toán tạo đơn mua hoặc đơn thuê, xác thực địa chỉ nhận hàng, chi nhánh và biến thể
+ */
 export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để tiến hành đặt hàng.', 401);
   const {
@@ -1200,6 +1233,9 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
     isNewAddress: Boolean(data.isNewAddress),
   };
 
+  /**
+   * Xác định ID biến thể hợp lệ từ biến thể chỉ định hoặc tìm biến thể hoạt động đầu tiên của sản phẩm
+   */
   const resolveVariantId = async (it) => {
     if (it.variantId && mongoose.Types.ObjectId.isValid(it.variantId)) {
       return String(it.variantId);
@@ -1312,6 +1348,9 @@ export const createCustomerCheckoutOrder = async (user, data = {}, deps = {}) =>
 
 export const createCustomerRentalOrder = createCustomerCheckoutOrder;
 
+/**
+ * Lấy danh sách đơn mua của khách hàng kèm chi tiết, ảnh sản phẩm và trạng thái vận đơn GHN
+ */
 export const getCustomerSalesOrders = async (user, query = {}) => {
   if (!user?._id) throw fail('Vui lòng đăng nhập để xem đơn mua.', 401);
 

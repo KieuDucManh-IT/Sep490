@@ -13,25 +13,52 @@ import { REQUEST_FILTER, closeRequestIfDone, missingOfRequest } from './transfer
 export const ORDER_PENDING_MESSAGE = 'Đơn không còn chờ điều phối.';
 export const REQUEST_PENDING_MESSAGE = 'Yêu cầu không còn chờ điều phối.';
 export const SUPPLIER = 'supplier';
+/**
+ * Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
+/**
+ * Chuyển đổi giá trị ngày sang chuỗi YYYY-MM-DD hoặc null nếu rỗng
+ */
 const dateOnly = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ điều phối
+ */
 export const fail = (status, message, code) => Object.assign(new Error(message), {
   status, statusCode: status, code,
 });
+/**
+ * Gắn phiên transaction MongoDB vào truy vấn Mongoose nếu có session truyền vào
+ */
 const withSession = (query, session) => (session ? query.session(session) : query);
+/**
+ * Kiểm tra đơn thuê có sử dụng luồng gom hàng fulfillment mới hay không
+ */
 export const isFulfillmentRental = doc => Boolean(doc?.fulfillment?.lockPhase || doc?.fulfillment?.approvedAt);
+/**
+ * Tìm đợt yêu cầu gom hàng đang ở trạng thái requested trong đơn thuê
+ */
 const batchOf = doc => doc.fulfillment?.consolidationRequests?.find(row => row.requestStatus === 'requested');
+/**
+ * Tạo đường dẫn tới màn hình điều phối gom hàng cho đơn thuê và đợt gom
+ */
 export const rentalDispatchLink = order => {
   const id = batchOf(order)?._id;
   return `/warehousemanager/consolidation-dispatch?open=rental:${order._id}`
     + (id ? `&consolidationRequestId=${id}` : '');
 };
+/**
+ * Tạo map số lượng cần thu gom theo từng biến thể từ đánh giá đơn thuê
+ */
 export const missingForRental = assessment => new Map(assessment.lines
   .filter(line => line.collectQuantity > 0).map(line => [line.variantId, line.collectQuantity]));
 
 // Bộ chuyển cho đơn mua hoặc đơn thuê đang chờ gom hàng
 const orderSource = ({ kind, Model, modelName, statusField }) => {
   const pending = { [statusField]: 'awaiting_stock', 'consolidation.dispatchStatus': 'pending' };
+  /**
+   * Kiểm tra đơn bán hoặc đơn thuê có đang chờ điều phối gom hàng không
+   */
   const isPending = doc => {
     if (doc.fulfillment?.lockPhase) return ['confirmed', 'awaiting_stock'].includes(doc[statusField]) && Boolean(batchOf(doc));
     if (doc[statusField] !== 'awaiting_stock') return false;
@@ -53,6 +80,9 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
       if (!isPending(order)) throw fail(409, ORDER_PENDING_MESSAGE, 'ORDER_CHANGED');
       return order;
     },
+    /**
+     * Truy vấn danh sách đơn bán hoặc đơn thuê đang chờ điều phối gom hàng
+     */
     listPending: () => Model.find(kind === 'rental' ? { $or: [
       { ...pending, 'fulfillment.lockPhase': null, 'fulfillment.approvedAt': null },
       { rentalStatus: 'awaiting_stock', 'fulfillment.lockPhase': null,
@@ -65,8 +95,14 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
         + 'fulfillment.consolidationRequests.requestStatus fulfillment.consolidationRequests.requestedAt')
       .populate('locationId', 'code name')
       .lean(),
+    /**
+     * Tính map số lượng biến thể còn thiếu cần gom cho đơn bán hoặc đơn thuê
+     */
     missingOf: async (doc, session) => isFulfillmentRental(doc)
       ? missingForRental(await assessRentalDispatch(doc, session)) : missingOfOrder(doc, session),
+    /**
+     * Trả về ID kho giao hàng của đơn bán hoặc đơn thuê
+     */
     deliveryLocationId: (doc) => doc.locationId,
     // Đơn thuê tính khả dụng theo kỳ thuê như lúc đặt
     period: (doc) => (statusField === 'rentalStatus'
@@ -99,7 +135,13 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
       }
       return suggested;
     },
+    /**
+     * Tạo bộ lọc tìm phiếu chuyển kho theo đơn nguồn để lấy lý do điều phối
+     */
     reasonFilter: (doc) => ({ sourceOrderId: doc._id }),
+    /**
+     * Tạo dữ liệu tóm tắt đơn hàng chờ điều phối gồm mã đơn, đợt gom và thời gian chờ
+     */
     summary: (doc, redispatchReason = '') => {
       const redispatch = Boolean(doc.consolidation?.redispatch);
       const batch = batchOf(doc);
@@ -117,7 +159,13 @@ const orderSource = ({ kind, Model, modelName, statusField }) => {
         startDate: doc.startDate || null,
       };
     },
+    /**
+     * Giải phóng toàn bộ phần hàng đang giữ cho đơn bán hoặc đơn thuê
+     */
     releaseHolds: (doc, session) => releaseOrderHolds(doc, session),
+    /**
+     * Tạo các trường liên kết đơn nguồn và ghi chú gom hàng cho phiếu chuyển kho
+     */
     linkFields: (doc) => ({
       sourceOrderType: modelName,
       sourceOrderId: doc._id,
@@ -164,6 +212,9 @@ const REQUEST_PENDING = {
     { status: 'requested', 'dispatch.status': null },
   ],
 };
+/**
+ * Kiểm tra yêu cầu bổ sung hàng có đang chờ điều phối hay không
+ */
 const isRequestPending = (doc) => {
   if (doc.status === 'requested') return !doc.dispatch?.status || doc.dispatch.status === 'pending';
   return doc.status === 'dispatched' && doc.dispatch?.status === 'pending';
@@ -174,21 +225,42 @@ const replenishmentSource = {
   kind: 'replenishment',
   group: 'replenishment',
   modelName: 'StockTransfer',
+  /**
+   * Cho phép nguồn yêu cầu bổ sung hàng được phân bổ nhập từ nhà cung cấp
+   */
   supplierAllowed: () => true,
   isPending: isRequestPending,
+  /**
+   * Tải yêu cầu bổ sung hàng theo ID và kiểm tra còn đang chờ điều phối
+   */
   load: async (id, session = null) => {
     const request = await withSession(StockTransfer.findOne({ _id: id, ...REQUEST_FILTER }), session);
     if (!request) throw fail(404, 'Không tìm thấy yêu cầu bổ sung.', 'REQUEST_NOT_FOUND');
     if (!isRequestPending(request)) throw fail(409, REQUEST_PENDING_MESSAGE, 'REQUEST_CHANGED');
     return request;
   },
+  /**
+   * Truy vấn danh sách yêu cầu bổ sung hàng đang chờ điều phối kèm kho nhận
+   */
   listPending: () => StockTransfer.find(REQUEST_PENDING)
     .select('transferCode toLocationId dispatch status createdAt')
     .populate('toLocationId', 'code name')
     .lean(),
+  /**
+   * Tính map số lượng biến thể còn thiếu của yêu cầu bổ sung hàng
+   */
   missingOf: (doc, session) => missingOfRequest(doc, session),
+  /**
+   * Trả về ID kho đích nhận hàng của yêu cầu bổ sung
+   */
   deliveryLocationId: (doc) => doc.toLocationId,
+  /**
+   * Trả về đối tượng rỗng vì yêu cầu bổ sung không giới hạn theo kỳ thuê
+   */
   period: () => ({}),
+  /**
+   * Trả về map rỗng do yêu cầu bổ sung không giữ tồn trước khi điều phối
+   */
   heldOf: async () => new Map(),
   // Kho tổng lấy tối đa số đang có, phần còn lại điền vào cột nhập NCC
   suggest: ({ missing, columns, availableOf }) => {
@@ -201,7 +273,13 @@ const replenishmentSource = {
     }
     return suggested;
   },
+  /**
+   * Tạo bộ lọc tìm các phiếu điều phối con của yêu cầu bổ sung để lấy lý do
+   */
   reasonFilter: (doc) => ({ parentTransferId: doc._id, childKind: 'dispatch' }),
+  /**
+   * Tạo dữ liệu tóm tắt cho yêu cầu bổ sung hàng đang chờ điều phối
+   */
   summary: (doc) => ({
     _id: doc._id,
     orderType: 'replenishment',
@@ -213,7 +291,13 @@ const replenishmentSource = {
     waitingSince: doc.dispatch?.dispatchRequestedAt || doc.createdAt,
     startDate: null,
   }),
+  /**
+   * Bỏ qua bước giải phóng hàng giữ vì yêu cầu bổ sung không giữ tồn trước
+   */
   releaseHolds: async () => {},
+  /**
+   * Tạo các trường liên kết phiếu cha và ghi chú bổ sung cho phiếu chuyển kho con
+   */
   linkFields: (doc) => ({
     parentTransferId: doc._id,
     childKind: 'dispatch',
@@ -239,6 +323,9 @@ const replenishmentSource = {
     doc.dispatch.supplierPlanned = [...planned]
       .filter(([, quantity]) => quantity > 0)
       .map(([variantId, quantity]) => ({ variantId, quantity }));
+    /**
+     * Xác định loại nguồn xuất của dòng kế hoạch điều phối là store hay central
+     */
     const placeType = (row) => (typeOf.get(row.fromLocationId) === 'store' ? 'store' : 'central');
     doc.dispatch.plan = [
       ...rows.map((row) => ({ ...row, sourceType: placeType(row) })),

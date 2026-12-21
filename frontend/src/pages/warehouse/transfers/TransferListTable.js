@@ -22,11 +22,14 @@ const INCOMING_STATES = [
  */
 // Cột nơi bên kia: kho tổng xem chi nhánh nhận, tab hàng về xem nơi gửi, tab gửi đi xem nơi nhận
 const counterpartOf = (isCentral, scope) => {
-  if (isCentral) return { header: 'Chi nhánh yêu cầu', location: (row) => row.toLocationId };
-  if (scope === 'outgoing') return { header: 'Gửi đến', location: (row) => row.toLocationId };
-  return { header: 'Gửi từ', location: (row) => row.fromLocationId };
+  if (isCentral) return { header: 'Chi nhánh yêu cầu', /* Lấy thông tin chi nhánh nhận yêu cầu từ phiếu khi ở góc nhìn kho tổng */ location: (row) => row.toLocationId };
+  if (scope === 'outgoing') return { header: 'Gửi đến', /* Lấy thông tin kho hoặc chi nhánh nhận từ phiếu ở danh sách hàng gửi đi */ location: (row) => row.toLocationId };
+  return { header: 'Gửi từ', /* Lấy thông tin kho hoặc chi nhánh gửi từ phiếu ở danh sách hàng về */ location: (row) => row.fromLocationId };
 };
 
+/**
+ * Component hiển thị bảng danh sách phiếu điều chuyển kèm thanh tìm kiếm, lọc và phân trang
+ */
 export default function TransferListTable({ rows, total, query, searchInput, loading, isCentral, scope = '', onSearch, onStatus, onState, onPage, onLimit, onOpen }) {
   const counterpart = counterpartOf(isCentral, scope);
   const incoming = !isCentral && scope === 'incoming';

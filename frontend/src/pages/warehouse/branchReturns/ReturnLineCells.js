@@ -48,10 +48,22 @@ export function PutawayCell({ line, allocations, shelves, onChange }) {
   if (!accepted) {
     return <small>Không có món đạt cần xếp kệ.{damaged > 0 && ` ${damaged} món cần xử lý được nhập kho tổng, chưa gán kệ.`}</small>;
   }
+  /**
+   * Cập nhật thông tin kệ hoặc số lượng cho một dòng phân bổ xếp kệ theo chỉ số
+   */
   const updateRow = (index, patch) => onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  /**
+   * Xóa một dòng phân bổ kệ nhập hàng khỏi danh sách phân bổ của dòng sản phẩm
+   */
   const removeRow = (index) => onChange(rows.filter((_, i) => i !== index));
+  /**
+   * Thêm một dòng phân bổ kệ nhập hàng mới với số lượng mặc định là 1
+   */
   const addRow = () => onChange([...rows, { storageId: '', quantity: '1', itemIds: [] }]);
   const split = splitAcceptedItems(line, rows);
+  /**
+   * Trả về nhãn tên kệ theo mã vị trí lưu trữ hoặc thông báo chưa chọn kệ
+   */
   const shelfLabel = (storageId) => {
     const shelf = shelves.find((storage) => storage._id === storageId);
     return shelf ? `Kệ ${shelf.code}` : 'Chưa chọn kệ';

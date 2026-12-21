@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Sparkles, Download, Layers, Eye } from 'lucide-react';
 
+/**
+ * Component hiển thị màn hình so sánh ảnh gốc với kết quả thử đồ AI và chế độ lookbook
+ */
 export default function TryOnStageViewer({
   product,
   userUploadedFile,

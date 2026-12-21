@@ -26,8 +26,17 @@ import { DEFAULT_RETURN_WINDOW_DAYS } from './salesReturnRules.js';
 /** Phiếu trả ở các trạng thái này không còn giữ món (món có thể được trả lại ở phiếu khác). */
 const INACTIVE_RETURN_STATUSES = ['rejected', 'cancelled'];
 
+/**
+ * Tạo lỗi ServiceError kèm mã trạng thái HTTP cho dịch vụ trả hàng bán
+ */
 const serviceError = (status, message) => Object.assign(new Error(message), { name: 'ServiceError', status, statusCode: status });
+/**
+ * Lấy chuỗi định danh từ ObjectId hoặc đối tượng tài liệu trả hàng bán
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Sinh mã phiếu trả hàng bán duy nhất theo ngày hiện tại và chuỗi hex ngẫu nhiên
+ */
 const makeReturnCode = () => {
   const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   return `SR-${day}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -46,6 +55,9 @@ const assertCanManageReturns = async (order, user, session = null) => {
   if (!owned) throw serviceError(403, 'Đơn bán không thuộc chi nhánh bạn quản lý.');
 };
 
+/**
+ * Kiểm tra mã đơn hợp lệ và tải bản ghi đơn bán từ cơ sở dữ liệu
+ */
 const loadOrder = async (orderId, session = null) => {
   if (!mongoose.isValidObjectId(orderId)) throw serviceError(400, 'Mã đơn bán không hợp lệ.');
   const order = await SalesOrder.findById(orderId).session(session).lean();
@@ -197,6 +209,9 @@ export const createSalesReturn = async (orderId, payload, user) => {
   return { ...salesReturn, items };
 };
 
+/**
+ * Kiểm tra đơn bán còn nằm trong số ngày cho phép đổi trả theo chính sách hệ thống
+ */
 const checkReturnEligibility = async (order) => {
   // Lấy policy từ DB (Giả sử bạn có 1 policy chung hoặc theo shop)
   const policy = await BusinessPolicy.findOne({ isActive: true });

@@ -11,6 +11,9 @@ const config = { service: 'categories', title: 'Loại sản phẩm', defaults: 
   ['status', 'Trạng thái', 'select', true, ['active:Hoạt động', 'inactive:Ngừng hoạt động']],
 ] };
 
+/**
+ * Trang quản lý danh mục loại sản phẩm với chức năng tìm kiếm và thêm sửa xóa
+ */
 export default function CategoryManagementPage() {
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
@@ -36,6 +39,9 @@ export default function CategoryManagementPage() {
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
   }, [rows, query]);
 
+  /**
+   * Tạo mới hoặc cập nhật thông tin loại sản phẩm rồi tải lại danh sách
+   */
   const save = async (payload) => {
     if (modal.mode === 'edit') await categoryService.update(modal.record._id, payload);
     else await categoryService.create(payload);

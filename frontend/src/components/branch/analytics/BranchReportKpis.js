@@ -8,11 +8,17 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫
+ */
 function formatVnd(amount) {
   const num = Number(amount || 0);
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(num))} ₫`;
 }
 
+/**
+ * Component hiển thị lưới thẻ KPI về tổng doanh thu, cơ cấu thuê bán và tiền cọc đang giữ
+ */
 export default function BranchReportKpis({ kpi = {} }) {
   const totalRevenue = Number(kpi.totalRevenue || 0);
   const rentalRevenue = Number(kpi.rentalRevenue || 0);

@@ -20,6 +20,9 @@ export const createRentalDisputeSchema = z.object({
       'other',
     ],
     {
+      /**
+       * Trả về thông báo lỗi tùy chỉnh khi lý do khiếu nại đơn thuê không nằm trong danh sách hỗ trợ
+       */
       errorMap: () => ({
         message:
           'Lý do khiếu nại không hợp lệ (hỗ trợ: damaged_in_transit, manufacturing_defect, wrong_item_or_color, missing_accessories, other)',
@@ -39,6 +42,9 @@ export const createRentalDisputeSchema = z.object({
 export const respondRentalDisputeSchema = z.object({
   disputeId: objectIdSchema,
   decision: z.enum(['approved', 'rejected'], {
+    /**
+     * Trả về thông báo lỗi tùy chỉnh khi quyết định phản hồi khiếu nại của CSKH không hợp lệ
+     */
     errorMap: () => ({
       message: 'Quyết định phản hồi CSKH phải là approved hoặc rejected',
     }),
@@ -53,6 +59,9 @@ export const respondRentalDisputeSchema = z.object({
 export const kcsRentalDisputeSchema = z.object({
   disputeId: objectIdSchema,
   kcsResult: z.enum(['valid', 'invalid'], {
+    /**
+     * Trả về thông báo lỗi tùy chỉnh khi kết quả thẩm định KCS không phải valid hoặc invalid
+     */
     errorMap: () => ({
       message: 'Kết quả thẩm định KCS phải là valid (hợp lệ) hoặc invalid (không hợp lệ)',
     }),

@@ -5,6 +5,9 @@ import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import "../../styles/AboutPage.css";
 
+/**
+ * Trang giới thiệu thương hiệu VESTORA và tự động cuộn tới phân mục theo hash trên URL
+ */
 export default function AboutPage() {
   const location = useLocation();
 

@@ -1,7 +1,13 @@
 // Kiểm dữ liệu kết luận phiếu chênh lệch.
 import { z } from 'zod';
 
+/**
+ * Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu xử lý chênh lệch tồn kho
+ */
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Tạo schema Zod kiểm tra chuỗi MongoDB ObjectId 24 ký tự hex kèm nhãn thông báo lỗi
+ */
 const objectId = (label) =>
   z.string({ error: `${label} không hợp lệ.` }).regex(/^[a-f\d]{24}$/i, `${label} không hợp lệ.`);
 
@@ -41,6 +47,9 @@ const resolveSchema = z.object({
   }
 });
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu kết luận tìm thấy hoặc mất hàng cho phiếu chênh lệch tồn kho
+ */
 export const validateResolveDiscrepancy = (payload) => {
   const parsed = resolveSchema.safeParse(
     payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {},

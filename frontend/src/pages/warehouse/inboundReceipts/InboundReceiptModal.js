@@ -7,6 +7,9 @@ import InboundDetailView from './InboundDetailView';
 import InboundPutawayForm from './InboundPutawayForm';
 import InboundReceiveForm from './InboundReceiveForm';
 
+/**
+ * Trả về tiêu đề modal quy trình nhập kho theo chế độ hiển thị và mã phiếu
+ */
 function modalTitle(mode, receipt) {
   if (mode === 'receive') return 'Ghi nhận hàng thực nhận';
   if (mode === 'putaway') return 'Xếp hàng lên kệ';
@@ -24,6 +27,9 @@ export default function InboundReceiptModal({
 }) {
   const [activeMode, setActiveMode] = useState(mode);
   const showProgress = Boolean(receipt);
+  /**
+   * Chuyển chế độ hiển thị của modal phiếu nhập về màn hình xem chi tiết
+   */
   const backToView = () => setActiveMode('view');
 
   // Tạo phiếu dùng modal riêng cùng kiểu "Tạo yêu cầu bổ sung hàng"

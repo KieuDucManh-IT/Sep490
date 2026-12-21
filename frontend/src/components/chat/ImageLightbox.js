@@ -1,8 +1,14 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 
+/**
+ * Component hiển thị lớp phủ phóng to hình ảnh trong khung chat và cho phép đóng bằng nút hoặc Escape
+ */
 export default function ImageLightbox({ imageUrl, onClose }) {
   useEffect(() => {
+    /**
+     * Đóng hộp thoại phóng to ảnh trong chat khi người dùng nhấn phím Escape
+     */
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };

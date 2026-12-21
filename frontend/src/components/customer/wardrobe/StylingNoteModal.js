@@ -12,6 +12,9 @@ import { Sparkles, X, AlertCircle } from 'lucide-react';
 import { useWishlistStore } from '../../../stores/useWishlistStore';
 import './WardrobeModals.css';
 
+/**
+ * Component modal cho phép chỉnh sửa ghi chú phối đồ và ngày dự kiến sử dụng của món đồ trong bộ sưu tập.
+ */
 export const StylingNoteModal = ({
   isOpen,
   collectionId,
@@ -41,6 +44,9 @@ export const StylingNoteModal = ({
 
   const productName = item.productId?.name || 'Trang phục';
 
+  /**
+   * Gửi nội dung ghi chú phối đồ và ngày dự kiến sử dụng đã cập nhật lên store rồi đóng modal.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);

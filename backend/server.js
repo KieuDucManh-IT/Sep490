@@ -83,6 +83,9 @@ const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
 app.use(
   cors({
+    /**
+     * Kiểm tra và cho phép nguồn gốc CORS gửi yêu cầu tới máy chủ backend
+     */
     origin: function (origin, callback) {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) {
@@ -133,6 +136,9 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5001;
 
+/**
+ * Kết nối cơ sở dữ liệu, kiểm tra điều kiện ví, khởi chạy tác vụ nền và mở cổng máy chủ HTTP
+ */
 async function startServer() {
   try {
     await connectDB();

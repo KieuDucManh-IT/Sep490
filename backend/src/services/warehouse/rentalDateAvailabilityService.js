@@ -11,14 +11,29 @@ import {
   computeRentalHoldOnHand,
 } from './rentalScheduleRules.js';
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Tạo khóa ghép giữa mã biến thể và mã địa điểm kho để tra cứu lịch thuê
+ */
 const pairKey = (variantId, locationId) => `${idOf(variantId)}:${idOf(locationId)}`;
+/**
+ * Chuyển đổi giá trị đầu vào sang số không âm, mặc định là 0 nếu không hợp lệ
+ */
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
 
 const IN_FLIGHT_STATUSES = ['renting', 'overdue', 'partially_returned'];
 
+/**
+ * Kiểm tra model Mongoose đã kết nối cơ sở dữ liệu hoặc có mock để thực hiện truy vấn
+ */
 const canQueryModel = (model) => Boolean(model?.db?.readyState === 1 || typeof model?.find?.mock !== 'undefined');
 
+/**
+ * Gắn phiên transaction vào câu truy vấn nếu truyền vào session hợp lệ
+ */
 const withOptionalSession = (query, session) => (query && session && typeof query.session === 'function' ? query.session(session) : query);
 
 /**
@@ -106,6 +121,9 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
   return { byPair, activeSaleByPair };
 };
 
+/**
+ * Kiểm tra model giữ hàng tồn kho có sẵn sàng để truy vấn lịch thuê hay không
+ */
 export const canQueryRentalSchedule = () => canQueryModel(InventoryReservation);
 
 /**

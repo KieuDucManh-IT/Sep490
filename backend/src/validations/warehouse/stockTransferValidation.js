@@ -1,11 +1,20 @@
 // Kiểm dữ liệu phiếu điều chuyển kho tổng → chi nhánh.
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Kiểm tra giá trị đầu vào điều chuyển kho có phải là object thuần không phải mảng hay không
+ */
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/**
+ * Kiểm tra và chuẩn hóa chuỗi MongoDB ObjectId 24 ký tự hex cho phiếu điều chuyển kho
+ */
 const objectId = (value, label) => {
   const id = String(value || '');
   if (!/^[a-f\d]{24}$/i.test(id)) throw badRequest(`${label} không hợp lệ.`);
   return id;
 };
+/**
+ * Ép kiểu và kiểm tra giá trị số nguyên không nhỏ hơn ngưỡng tối thiểu trong điều chuyển kho
+ */
 const integer = (value, label, min = 0) => {
   const number = Number(value);
   if (!Number.isInteger(number) || number < min) {
@@ -14,6 +23,9 @@ const integer = (value, label, min = 0) => {
   return number;
 };
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu tạo yêu cầu điều chuyển bổ sung hàng không trùng biến thể
+ */
 export const validateCreateTransferRequest = (payload) => {
   if (!isObject(payload)) throw badRequest('Dữ liệu yêu cầu điều chuyển không hợp lệ.');
   const branchId = payload.branchId ? objectId(payload.branchId, 'Chi nhánh đang thao tác') : null;
@@ -36,6 +48,9 @@ export const validateCreateTransferRequest = (payload) => {
   return { branchId, items, note: String(payload.note || '').trim().slice(0, 1000) };
 };
 
+/**
+ * Kiểm tra dữ liệu duyệt hoặc từ chối phiếu điều chuyển kèm số lượng duyệt và nhân viên xuất kho
+ */
 export const validateTransferDecision = (payload) => {
   if (!isObject(payload) || !['approve', 'reject'].includes(payload.decision)) {
     throw badRequest('Quyết định duyệt không hợp lệ.');
@@ -68,6 +83,9 @@ export const validateTransferDecision = (payload) => {
   };
 };
 
+/**
+ * Kiểm tra phân bổ vị trí xuất, mã hàng cá thể không trùng lặp và lý do nếu xuất thiếu
+ */
 export const validateTransferPick = (payload) => {
   if (!isObject(payload) || !Array.isArray(payload.items) || payload.items.length === 0) {
     throw badRequest('Cần phân bổ vị trí xuất cho ít nhất một mặt hàng.');
@@ -112,6 +130,9 @@ export const validateTransferPick = (payload) => {
   return { items, partial, reason };
 };
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu nhận hàng điều chuyển gồm số lượng nhận, hỏng và mã cá thể
+ */
 export const validateTransferReceipt = (payload) => {
   if (!isObject(payload) || !Array.isArray(payload.items) || payload.items.length === 0) {
     throw badRequest('Thêm số lượng thực nhận cho phiếu.');
@@ -141,6 +162,9 @@ export const validateTransferReceipt = (payload) => {
   };
 };
 
+/**
+ * Kiểm tra và chuẩn hóa lý do hủy phiếu điều chuyển không rỗng và tối đa 500 ký tự
+ */
 export const validateCancelReason = (payload) => {
   const raw = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.reason : undefined;
   if (raw != null && typeof raw !== 'string') throw badRequest('Lý do hủy phiếu không hợp lệ.');

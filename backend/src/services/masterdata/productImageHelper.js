@@ -5,6 +5,9 @@
 
 export const normalizeColorKey = (value) => String(value ?? '').trim().toLowerCase();
 
+/**
+ * So sánh sắp xếp ảnh sản phẩm tăng dần theo thứ tự hiển thị và thời gian tạo
+ */
 const byDisplayOrder = (a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0)
   || new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
 
@@ -15,6 +18,9 @@ export const visibleImageRecords = (records = [], activeColors = null) => {
   return records.filter((record) => !record.color || keys.has(normalizeColorKey(record.color)));
 };
 
+/**
+ * Chọn ảnh đại diện cho sản phẩm, ưu tiên ảnh chính chung, ảnh chính theo màu rồi đến ảnh đầu
+ */
 export const pickRepresentativeImage = (records = []) => {
   if (!records.length) return null;
   const sorted = [...records].sort(byDisplayOrder);

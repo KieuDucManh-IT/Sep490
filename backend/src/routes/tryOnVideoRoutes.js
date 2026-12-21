@@ -15,6 +15,9 @@ const objectIdPattern = /^[a-f0-9]{24}$/i;
 const recordingIdPattern =
   /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP và cờ cho phép hiển thị thông báo ra client
+ */
 function fail(status, message) {
   return Object.assign(new Error(message), {
     status,
@@ -31,6 +34,9 @@ const receiveVideo = multer({
     parts: 3,
     fieldSize: 100,
   },
+  /**
+   * Kiểm tra định dạng video thử đồ tải lên, chỉ hỗ trợ WebM hoặc MP4
+   */
   fileFilter: (_req, file, callback) => {
     const allowed = ["video/webm", "video/mp4"];
 
@@ -47,6 +53,9 @@ const receiveVideo = multer({
 const uploadLimiter = rateLimit({
   windowMs: 60_000,
   max: 5,
+  /**
+   * Tạo khóa giới hạn tần suất lưu video thử đồ dựa trên ID người dùng
+   */
   keyGenerator: (req) => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,
@@ -71,6 +80,9 @@ router.use((_req, res, next) => {
   next();
 });
 
+/**
+ * Chuyển đổi bản ghi video thử đồ sang dữ liệu trả về kèm URL tải riêng tư có hạn 15 phút
+ */
 function toClient(video) {
   return {
     id: String(video._id),

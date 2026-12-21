@@ -14,6 +14,9 @@ import { FolderPlus, Edit3, X, AlertCircle } from 'lucide-react';
 import { useWishlistStore } from '../../../stores/useWishlistStore';
 import './WardrobeModals.css';
 
+/**
+ * Component modal cung cấp biểu mẫu tạo mới hoặc chỉnh sửa tên, mô tả, ảnh bìa và ngày sự kiện bộ sưu tập.
+ */
 export const CreateCollectionModal = ({
   isOpen,
   collection = null, // null: Tạo mới, object: Chỉnh sửa
@@ -53,6 +56,9 @@ export const CreateCollectionModal = ({
 
   if (!isOpen) return null;
 
+  /**
+   * Xác thực tên bộ sưu tập và gọi store tạo mới hoặc cập nhật thông tin bộ sưu tập lên server.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError(null);

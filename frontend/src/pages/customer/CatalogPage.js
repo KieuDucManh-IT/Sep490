@@ -44,6 +44,9 @@ import '../../styles/Catalog.css';
 //   { name: 'Tím nhạt', code: '#C084FC', key: 'lilac' },
 // ];
 
+/**
+ * Trang danh mục sản phẩm hỗ trợ tìm kiếm, lọc đa tiêu chí, sắp xếp và phân trang
+ */
 export default function CatalogPage() {
   const location = useLocation();
 
@@ -155,6 +158,9 @@ export default function CatalogPage() {
 
   // Toggle favorite
   const [favoriteError, setFavoriteError] = useState(null);
+  /**
+   * Thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích và cập nhật lỗi nếu thao tác thất bại
+   */
   const toggleFavorite = async (e, productId) => {
     e.preventDefault();
     e.stopPropagation();
@@ -164,6 +170,9 @@ export default function CatalogPage() {
     } catch (error) { setFavoriteError(error.message); }
   };
 
+  /**
+   * Bật hoặc tắt bộ lọc danh mục sản phẩm và đưa trang hiện tại về trang đầu
+   */
   const toggleCategory = (catName) => {
     setCurrentPage(1);
     setSelectedCategories((prev) =>
@@ -171,6 +180,9 @@ export default function CatalogPage() {
     );
   };
 
+  /**
+   * Bật hoặc tắt bộ lọc kích thước sản phẩm và đưa trang hiện tại về trang đầu
+   */
   const toggleSize = (size) => {
     setCurrentPage(1);
     setSelectedSizes((prev) =>
@@ -178,6 +190,9 @@ export default function CatalogPage() {
     );
   };
 
+  /**
+   * Bật hoặc tắt bộ lọc tình trạng sản phẩm và đưa trang hiện tại về trang đầu
+   */
   const toggleCondition = (cond) => {
     setCurrentPage(1);
     setSelectedConditions((prev) =>
@@ -185,6 +200,9 @@ export default function CatalogPage() {
     );
   };
 
+  /**
+   * Đặt lại toàn bộ bộ lọc tìm kiếm, khoảng giá, sắp xếp và trang hiện tại về mặc định
+   */
   const resetFilters = () => {
     setActiveTab('all');
     setSearchQuery('');
@@ -200,6 +218,9 @@ export default function CatalogPage() {
     setCurrentPage(1);
   };
 
+  /**
+   * Định dạng số tiền sang chuỗi tiền tệ Việt Nam đồng kèm hậu tố đ
+   */
   const formatVND = (amount) => {
     if (!amount) return '0đ';
     return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';

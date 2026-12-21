@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
+/**
+ * Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu bảo trì và thanh lý
+ */
 const invalid = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Tạo schema Zod kiểm tra chuỗi MongoDB ObjectId 24 ký tự hex kèm thông báo lỗi
+ */
 const objectId = (message) => z.string({ error: message }).regex(/^[a-f\d]{24}$/i, { error: message });
+/**
+ * Tạo schema Zod cắt khoảng trắng và giới hạn độ dài tối đa cho trường văn bản bảo trì
+ */
 const text = (max, message) => z.string({ error: message }).trim().max(max, { error: `${message} tối đa ${max} ký tự.` });
 // '' hoặc null => không nhập; còn lại ép về số >= 0.
 const money = (message) => z.preprocess((value) => (value === '' || value === null ? undefined : value), z.coerce.number({ error: message }).finite({ error: message }).min(0, { error: message }).optional());
@@ -10,6 +19,9 @@ export const MAINTENANCE_TYPES = ['cleaning', 'repair', 'inspection', 'replaceme
 export const DISPOSAL_METHODS = ['discard', 'sell_as_is', 'recycle', 'donate', 'other'];
 export const MAINTENANCE_RESULTS = ['success', 'failed', 'unrepairable'];
 
+/**
+ * Kiểm tra dữ liệu đầu vào theo schema Zod và ném lỗi 400 nếu không hợp lệ
+ */
 const parse = (schema, payload) => {
   const result = schema.safeParse(payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {});
   if (!result.success) throw invalid(result.error.issues[0]?.message || 'Dữ liệu không hợp lệ.');
@@ -58,7 +70,13 @@ const decideDisposalSchema = z.object({
   decisionNote: text(1000, 'Ghi chú').optional().default(''),
 });
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu tạo phiếu bảo trì hoặc giặt sửa món hàng
+ */
 export const validateCreateMaintenance = (payload) => parse(createMaintenanceSchema, payload);
+/**
+ * Kiểm tra dữ liệu hoàn tất bảo trì và lọc kệ xếp lại hoặc phương thức thanh lý tương ứng
+ */
 export const validateCompleteMaintenance = (payload) => {
   const data = parse(completeMaintenanceSchema, payload);
   return {
@@ -69,6 +87,15 @@ export const validateCompleteMaintenance = (payload) => {
     cost: data.cost ?? 0,
   };
 };
+/**
+ * Kiểm tra và chuẩn hóa lý do hủy phiếu bảo trì món hàng
+ */
 export const validateCancelMaintenance = (payload) => parse(cancelMaintenanceSchema, payload);
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu tạo đề xuất thanh lý món hàng
+ */
 export const validateCreateDisposal = (payload) => parse(createDisposalSchema, payload);
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu phê duyệt hoặc từ chối phiếu thanh lý món hàng
+ */
 export const validateDecideDisposal = (payload) => parse(decideDisposalSchema, payload);

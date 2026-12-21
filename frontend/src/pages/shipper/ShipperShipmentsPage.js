@@ -39,6 +39,9 @@ const STATUS_ICONS = {
   cancelled: XCircle,
 };
 
+/**
+ * Định dạng mốc thời gian sang chuỗi giờ ngày tiếng Việt hoặc ký tự gạch ngang khi trống
+ */
 function formatTime(value) {
   if (!value) return '—';
   const d = new Date(value);
@@ -53,6 +56,9 @@ function formatTime(value) {
       });
 }
 
+/**
+ * Trang cổng vận chuyển cho shipper tìm kiếm, lọc vận đơn và cập nhật trạng thái giao nhận
+ */
 export default function ShipperShipmentsPage() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -80,12 +86,18 @@ export default function ShipperShipmentsPage() {
   const requestSeqRef = useRef(0);
   const isAnyBusy = Boolean(busyId);
 
+  /**
+   * Đóng khung nhập minh chứng hoặc lý do giao thất bại và xóa dữ liệu đã nhập
+   */
   const resetPanel = () => {
     setActivePanel(null);
     setProofFile(null);
     setReasonInput('');
   };
 
+  /**
+   * Tải danh sách vận đơn của shipper theo bộ lọc và thứ tự yêu cầu mới nhất
+   */
   const fetchShipments = useCallback(async () => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
@@ -117,12 +129,18 @@ export default function ShipperShipmentsPage() {
     fetchShipments();
   }, [fetchShipments]);
 
+  /**
+   * Cập nhật giá trị bộ lọc vận đơn, đưa về trang một và đóng bảng thao tác đang mở
+   */
   const handleFilterChange = (setter) => (e) => {
     setter(e.target.value);
     setPage(1);
     resetPanel();
   };
 
+  /**
+   * Đăng xuất phiên làm việc của shipper và chuyển hướng về trang đăng nhập
+   */
   const handleLogout = async () => {
     if (typeof logout === 'function') {
       await logout();
@@ -130,6 +148,9 @@ export default function ShipperShipmentsPage() {
     navigate('/login', { replace: true });
   };
 
+  /**
+   * Sao chép mã vận đơn vào khay nhớ tạm và hiển thị phản hồi đã sao chép tạm thời
+   */
   const handleCopy = (id, code) => {
     if (!code || !navigator.clipboard?.writeText) return;
     navigator.clipboard.writeText(code);
@@ -137,6 +158,9 @@ export default function ShipperShipmentsPage() {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
   };
 
+  /**
+   * Gửi yêu cầu chuyển trạng thái vận đơn GHN hoặc đơn trả hàng cũ rồi tải lại danh sách
+   */
   const executeTransition = async (shipment, action, extra = {}) => {
     setBusyId(shipment._id);
     setFeedback(null);
@@ -170,6 +194,9 @@ export default function ShipperShipmentsPage() {
     }
   };
 
+  /**
+   * Xử lý nhấn nút chuyển trạng thái, mở khung nhập ảnh minh chứng hoặc lý do thất bại nếu cần
+   */
   const handleActionClick = (shipment, action) => {
     if (isAnyBusy || action.disabled) return;
     if (action.requiresProof) {
@@ -189,6 +216,9 @@ export default function ShipperShipmentsPage() {
     executeTransition(shipment, action);
   };
 
+  /**
+   * Tải ảnh minh chứng giao hàng lên máy chủ rồi thực hiện chuyển trạng thái vận đơn
+   */
   const handleSubmitProof = async (shipment) => {
     if (!proofFile) {
       setFeedback({ type: 'error', text: 'Vui lòng chọn ảnh minh chứng giao hàng trước khi xác nhận.' });
@@ -215,6 +245,9 @@ export default function ShipperShipmentsPage() {
     }
   };
 
+  /**
+   * Kiểm tra lý do giao hàng không thành công và gửi chuyển trạng thái thất bại cho vận đơn
+   */
   const handleSubmitFail = (shipment) => {
     const trimmed = reasonInput.trim();
     if (!trimmed) {

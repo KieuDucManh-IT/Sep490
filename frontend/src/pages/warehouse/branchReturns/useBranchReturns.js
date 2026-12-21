@@ -13,6 +13,9 @@ import { initialAllocations, initialReceipt } from './branchReturnHelpers';
 function useReturnList(isBranch) {
   const [activeBranch, setActiveBranch] = useState(null);
   const [branchId, setBranchId] = useState('');
+  /**
+   * Tải danh sách phiếu trả hàng phân trang cho kho tổng hoặc lọc theo chi nhánh đang chọn
+   */
   const fetchPage = useCallback(async (params) => {
     if (!isBranch) return branchReturnService.listPage(params);
     const [rows, context] = await Promise.all([branchReturnService.list(), stockTransferService.getBranchContext()]);
@@ -31,6 +34,9 @@ function useReturnContext(isManager, isStaff) {
   const [context, setContext] = useState({ staff: [], storages: [], error: '' });
   useEffect(() => {
     let active = true;
+    /**
+     * Tải danh sách nhân viên kho cho quản lý hoặc các kệ đang hoạt động cho nhân viên
+     */
     const load = async () => {
       if (isManager) return { staff: await branchReturnService.listStaff() };
       if (isStaff) {
@@ -60,6 +66,9 @@ function useSelectedReturn() {
   const [receipt, setReceipt] = useState({});
   const [allocations, setAllocations] = useState({});
 
+  /**
+   * Tải chi tiết phiếu trả hàng theo mã và khởi tạo dữ liệu form nhận, xếp kệ
+   */
   const open = useCallback(async (id) => {
     const transfer = await branchReturnService.get(id);
     setSelected(transfer);
@@ -73,7 +82,13 @@ function useSelectedReturn() {
     setAssignedStaffId,
     receipt,
     allocations,
+    /**
+     * Cập nhật dữ liệu kết quả kiểm nhận cho một dòng hàng theo lineId
+     */
     setReceiptFor: (lineId, value) => setReceipt((old) => ({ ...old, [lineId]: value })),
+    /**
+     * Cập nhật danh sách phân bổ kệ cho một dòng hàng trả theo lineId
+     */
     setAllocationsFor: (lineId, value) => setAllocations((old) => ({ ...old, [lineId]: value })),
   };
   return { selected, setSelected, open, form };
@@ -96,6 +111,9 @@ export default function useBranchReturns(mode) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Thực thi thao tác API trên phiếu trả hàng, tải lại dữ liệu và xử lý xung đột 409
+   */
   const act = async (callback, message) => {
     const currentId = detail.selected?._id;
     setBusy(true);
@@ -120,6 +138,9 @@ export default function useBranchReturns(mode) {
     }
   };
 
+  /**
+   * Xóa lỗi cũ và mở xem chi tiết phiếu trả hàng theo mã
+   */
   const openDetail = (id) => {
     setError('');
     detail.open(id).catch((openError) => setError(openError.message));

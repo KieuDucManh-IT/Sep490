@@ -11,6 +11,9 @@ import '../../../styles/BranchOperationsPagination.css';
 
 const PAGE_SIZE = 5;
 
+/**
+ * Hook quản lý phân trang cục bộ cho danh sách tác vụ vận hành theo kích thước trang cố định
+ */
 function useListPage(items) {
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [items]);
@@ -20,6 +23,9 @@ function useListPage(items) {
     items: items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE) };
 }
 
+/**
+ * Component hiển thị thanh điều hướng phân trang cho từng bảng danh sách vận hành chi nhánh
+ */
 function ListPagination({ label, pagination }) {
   const { page, pageCount, total, setPage } = pagination;
   if (!total) return null;
@@ -39,11 +45,17 @@ const ISSUE_TYPE_LABELS = {
   FAILED_SHIPMENT: 'Giao vận thất bại',
 };
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫
+ */
 function formatVnd(amount) {
   const num = Number(amount || 0);
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(num))} ₫`;
 }
 
+/**
+ * Trích xuất và định dạng giờ phút HH:mm từ chuỗi thời gian ISO
+ */
 function formatTimeOnly(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -53,6 +65,9 @@ function formatTimeOnly(iso) {
   return `${hh}:${mm}`;
 }
 
+/**
+ * Định dạng chuỗi thời gian ISO sang ngày tháng ngắn dạng dd/mm
+ */
 function formatDateShortVi(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -62,6 +77,9 @@ function formatDateShortVi(iso) {
   return `${dd}/${mo}`;
 }
 
+/**
+ * Component hiển thị tab vận hành chi nhánh gồm số lượng tác vụ, lịch trả 48 giờ và sự cố cần xử lý
+ */
 export default function BranchReportOperationsTab({
   operations = {},
   upcomingReturns = [],

@@ -11,6 +11,9 @@ const RATING_DESCRIPTIONS = {
   5: 'Tuyệt vời',
 };
 
+/**
+ * Component modal cho phép khách hàng chấm sao và viết nhận xét đánh giá từng sản phẩm trong đơn.
+ */
 export default function ProductReviewModal({
   isOpen,
   onClose,
@@ -35,6 +38,9 @@ export default function ProductReviewModal({
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
+  /**
+   * Trích xuất mã định danh sản phẩm gốc từ đối tượng sản phẩm hoặc biến thể trong đơn hàng.
+   */
   const getProductId = (prod) => {
     if (!prod) return '';
     return (
@@ -49,6 +55,9 @@ export default function ProductReviewModal({
     );
   };
 
+  /**
+   * Tạo khóa duy nhất cho từng sản phẩm để quản lý trạng thái biểu mẫu đánh giá riêng biệt.
+   */
   const getProductKey = useCallback((prod, idx = 0) => {
     if (!prod) return String(idx);
     return (
@@ -60,6 +69,9 @@ export default function ProductReviewModal({
     );
   }, []);
 
+  /**
+   * Lấy đường dẫn ảnh đại diện ưu tiên từ thông tin sản phẩm, biến thể hoặc mục đơn hàng.
+   */
   const getProductImage = (prod) => {
     if (!prod) return '';
     const p = prod.variantId?.productId || prod.productId || prod;
@@ -77,6 +89,9 @@ export default function ProductReviewModal({
     );
   };
 
+  /**
+   * Lấy tên hiển thị của sản phẩm với giá trị dự phòng khi thiếu dữ liệu chi tiết.
+   */
   const getProductName = (prod) => {
     if (!prod) return 'Trang phục VESTORA';
     return (
@@ -122,6 +137,9 @@ export default function ProductReviewModal({
   const currentProdId = getProductId(currentProduct);
   const currentProdData = reviewsData[currentKey] || { rating: 5, comment: '' };
 
+  /**
+   * Cập nhật điểm đánh giá số sao vào dữ liệu form của sản phẩm đang được chọn.
+   */
   const handleRatingChange = (score) => {
     setReviewsData((prev) => ({
       ...prev,
@@ -132,6 +150,9 @@ export default function ProductReviewModal({
     }));
   };
 
+  /**
+   * Cập nhật nội dung nhận xét vào dữ liệu form đánh giá của sản phẩm hiện tại.
+   */
   const handleCommentChange = (text) => {
     setReviewsData((prev) => ({
       ...prev,

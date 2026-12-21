@@ -14,6 +14,9 @@ import { Share2, Copy, Check, ShieldCheck, X, Globe, Lock, AlertCircle } from 'l
 import { useWishlistStore } from '../../../stores/useWishlistStore';
 import './WardrobeModals.css';
 
+/**
+ * Component modal bật tắt chế độ riêng tư và sao chép liên kết chia sẻ công khai lookbook bộ sưu tập.
+ */
 export const ShareLookbookModal = ({
   isOpen,
   collection,
@@ -45,6 +48,9 @@ export const ShareLookbookModal = ({
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vestora.vn';
   const lookbookUrl = shareCode ? `${origin}/lookbook/${shareCode}` : '';
 
+  /**
+   * Gọi store chuyển đổi trạng thái công khai hoặc riêng tư của bộ sưu tập và cập nhật mã chia sẻ.
+   */
   const handleTogglePrivacy = async () => {
     setIsToggling(true);
     setErrorMsg(null);
@@ -63,6 +69,9 @@ export const ShareLookbookModal = ({
     }
   };
 
+  /**
+   * Sao chép đường dẫn chia sẻ lookbook vào clipboard kèm phương án dự phòng bằng textarea ẩn.
+   */
   const handleCopyLink = async () => {
     if (!lookbookUrl) return;
     try {

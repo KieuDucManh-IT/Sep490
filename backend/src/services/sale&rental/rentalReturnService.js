@@ -52,6 +52,9 @@ import {
 } from './rentalOrderService.js';
 import { resolveProductPricing } from '../masterdata/productPricing.js';
 
+/**
+ * Sinh mã phiếu trả đồ ngẫu nhiên theo định dạng RET-YYYYMMDD-XXXX
+ */
 export const generateReturnCode = () => {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -102,13 +105,22 @@ export const calculateLateFee = (
   return { lateDays, lateFee };
 };
 
+/**
+ * Kiểm tra chế độ mô phỏng trả đồ trên môi trường phát triển có bật hay không
+ */
 export const returnSimulatorEnabled = () => isSimulatorEnabled();
 
+/**
+ * Kiểm tra đơn thuê có đang ở trạng thái được phép thực hiện trả đồ
+ */
 const returnable = order =>
   ['renting', 'partially_returned', 'overdue'].includes(
     order.rentalStatus
   );
 
+/**
+ * Tính số tiền cọc còn đang tạm giữ chưa hoàn trả hoặc khấu trừ của đơn
+ */
 const remainingLockedDepositOf = order =>
   Math.max(
     0,
@@ -506,12 +518,18 @@ export async function prepareRentalReturnRequest(
   };
 }
 
+/**
+ * Chuẩn hóa tên vai trò người dùng về dạng viết thường thống nhất
+ */
 const roleKey = (user) =>
   String(user?.Role || user?.role || '')
     .toLowerCase()
     .replace(/[\s_-]/g, '')
     .replace('brandmanager', 'branchmanager');
 
+/**
+ * Kiểm tra người dùng có thuộc vai trò chủ shop hoặc quản lý chi nhánh
+ */
 const staffRole = (user) =>
   ['owner', 'shopowner', 'branchmanager'].includes(
     roleKey(user)
@@ -524,6 +542,9 @@ export const EVIDENCE_FIELDS = Object.freeze({
   'return-received': 'returnReceivedVideo',
 });
 
+/**
+ * Xác định quyền tải lên các loại video bằng chứng theo vai trò và trạng thái đơn
+ */
 async function evidencePermissions(
   order,
   user,
@@ -612,6 +633,9 @@ export async function accessReturnOrder(
   return { order, manager };
 }
 
+/**
+ * Tạo liên kết tải video bằng chứng Cloudinary có chữ ký và thời hạn 15 phút
+ */
 function signedEvidence(video) {
   if (!video) {
     return null;
@@ -636,6 +660,9 @@ function signedEvidence(video) {
   };
 }
 
+/**
+ * Liên kết các mã hiện vật thực tế vào đơn thuê theo quyền quản lý chi nhánh
+ */
 export async function linkRentalInventory(user, id, assignments) {
   if (roleKey(user) !== 'branchmanager') {
     throw new ServiceError(
@@ -658,6 +685,9 @@ export async function linkRentalInventory(user, id, assignments) {
     };
   });
 }
+/**
+ * Tổng hợp toàn bộ dữ liệu luồng giao nhận, trả đồ và bằng chứng của đơn thuê
+ */
 export async function getReturnFlow(user, id) {
   const { order, manager } = await accessReturnOrder(
     user,
@@ -849,6 +879,9 @@ export async function getReturnFlow(user, id) {
     }
   }
 
+  /**
+   * Đọc và ký URL video bằng chứng, bỏ qua video trả nếu vận đơn bị hủy
+   */
   const readEvidenceField = (field) => {
     if (
       ['returnVideo', 'returnReceivedVideo'].includes(field) &&
@@ -943,6 +976,9 @@ export async function getReturnFlow(user, id) {
   };
 }
 
+/**
+ * Kiểm tra quyền và điều kiện chống ghi đè trước khi tải lên video bằng chứng
+ */
 export async function checkEvidenceAccess(
   user,
   id,
@@ -1005,6 +1041,9 @@ export async function checkEvidenceAccess(
   return field;
 }
 
+/**
+ * Tạo vận đơn thu hồi trả đồ thử nghiệm khi chế độ mô phỏng được bật
+ */
 export async function requestSimulatedReturn(
   user,
   id
@@ -1110,6 +1149,9 @@ export async function releaseSimulatedReservations(
   );
 }
 
+/**
+ * Xác thực giao dịch giữ cọc và số dư khóa trong ví trước khi hoàn hoặc trừ cọc
+ */
 export async function validateDepositHold(
   order,
   wallet,
@@ -1216,6 +1258,9 @@ export async function validateDepositHold(
   }
 }
 
+/**
+ * Giải phóng một phần giữ chỗ tồn kho theo số lượng trang phục khách đã trả
+ */
 async function releasePartialRentalReservations(
   order,
   releaseByVariant,
@@ -1318,6 +1363,9 @@ async function releasePartialRentalReservations(
   );
 }
 
+/**
+ * Hoàn tất nghiệm thu đợt trả hàng thuê mô phỏng, đối trừ phí phát sinh và hoàn cọc vào ví khách
+ */
 export async function completeSimulatedReturn(
   user,
   id,
@@ -1970,6 +2018,9 @@ export async function completeSimulatedReturn(
   return result;
 }
 
+/**
+ * Xác định đơn giá căn cứ tính bồi thường cho sản phẩm thuê từ chi tiết đơn hoặc bảng giá gốc
+ */
 export function rentalCompensationBasis(detail) {
   if (detail.compensationValuePerUnit != null) {
     return {
@@ -1990,6 +2041,9 @@ export function rentalCompensationBasis(detail) {
   };
 }
 
+/**
+ * Kiểm tra danh sách hiện vật trả theo đợt và tính tổng phí bồi thường hư hỏng hoặc mất hàng
+ */
 export async function assessRentalReturnItems(
   order,
   batchLines,
@@ -2226,6 +2280,9 @@ export async function assessRentalReturnItems(
   };
 }
 
+/**
+ * Phân bổ số tiền bồi thường thực thu cho từng hiện vật theo tỷ lệ thiệt hại đánh giá
+ */
 export function allocateCollectedDamage(entries, collected) {
   const total = entries.reduce(
     (sum, entry) => sum + BigInt(entry.assessedDamageFee),

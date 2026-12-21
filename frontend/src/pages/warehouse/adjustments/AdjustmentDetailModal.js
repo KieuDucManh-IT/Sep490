@@ -27,6 +27,9 @@ function placeOf(line) {
   return to && idOf(line.toStorageId) !== idOf(line.storageId) ? `${from} → ${to}` : from;
 }
 
+/**
+ * Component hiển thị bảng các dòng mặt hàng, vị trí, biến động số lượng và trạng thái điều chỉnh
+ */
 function AdjustmentLinesTable({ lines }) {
   return (
     <div className="wm-table-wrap">

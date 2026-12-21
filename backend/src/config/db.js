@@ -8,6 +8,9 @@ try {
   // Bỏ qua nếu runtime không cho phép cấu hình DNS
 }
 
+/**
+ * Đọc chuỗi kết nối từ biến môi trường và thiết lập kết nối Mongoose tới MongoDB
+ */
 export const connectDB = async () => {
   const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
   if (!mongoUri) {

@@ -13,6 +13,9 @@ import { formatCurrency } from './orderUtils';
 import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
 
+/**
+ * Component hiển thị thẻ chỉ số tổng quan cho đơn thuê hoặc đơn bán theo phạm vi lọc.
+ */
 export default function OrderKpiCards({
   type = 'rental',
   metrics,

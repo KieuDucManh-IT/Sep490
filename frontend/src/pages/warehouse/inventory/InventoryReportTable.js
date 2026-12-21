@@ -2,10 +2,19 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState, TableLoadingRows, clickableRow } from '../../../components/warehouse';
 
+/**
+ * Định dạng giá trị số lượng tồn kho theo chuẩn tiếng Việt
+ */
 const number = (value) => Number(value || 0).toLocaleString('vi-VN');
 const QUANTITY_FIELDS = ['quantityOnHand', 'quantityAvailable', 'quantityReserved', 'quantityUnavailable',
   'quantityRenting'];
+/**
+ * Khởi tạo đối tượng chứa các trường số lượng tồn kho với giá trị ban đầu bằng 0
+ */
 const emptyQuantities = () => Object.fromEntries(QUANTITY_FIELDS.map((field) => [field, 0]));
+/**
+ * Cộng dồn các trường số lượng tồn kho từ dòng nguồn vào đối tượng đích
+ */
 const addQuantities = (target, source) => {
   for (const field of QUANTITY_FIELDS) target[field] += Number(source[field]) || 0;
 };
@@ -30,6 +39,9 @@ export function totalsOf(rows = []) {
   return total;
 }
 
+/**
+ * Tạo nhãn hiển thị kích cỡ và màu sắc của biến thể hoặc dùng SKU thay thế
+ */
 const variantLabel = (variant) =>
   [variant.size && `Size ${variant.size}`, variant.color].filter(Boolean).join(' · ') || variant.sku;
 
@@ -177,6 +189,9 @@ function TotalRow({ totals, labelSpan, label = 'Tổng theo bộ lọc' }) {
   </tr>;
 }
 
+/**
+ * Component hiển thị phần đầu bảng báo cáo tồn kho cùng dòng tổng số lượng
+ */
 function TableHead({ firstLabel, totals }) {
   return <thead>
     <tr>
@@ -192,6 +207,9 @@ function TableHead({ firstLabel, totals }) {
   </thead>;
 }
 
+/**
+ * Component hiển thị các ô cột tồn trong kho, khả dụng, đang giữ, hỏng và đang thuê
+ */
 function QuantityCells({ row }) {
   return <>
     <td className="wm-nowrap fw-semibold">{number(row.quantityOnHand)}</td>
@@ -205,14 +223,23 @@ function QuantityCells({ row }) {
 // Thụt lề theo cấp của dòng trong cây
 const indent = (depth) => ({ paddingLeft: `${8 + depth * 22}px` });
 
+/**
+ * Component hiển thị biểu tượng mũi tên mở rộng hoặc thu gọn dòng trong bảng cây
+ */
 function Toggle({ open, label }) {
   return <span className="wm-toggle-button" aria-hidden="true" title={open ? `Thu gọn ${label}` : `Mở rộng ${label}`}>
     {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
   </span>;
 }
 
+/**
+ * Hook quản lý tập hợp các khóa dòng đang được mở rộng trong bảng báo cáo tồn kho
+ */
 function useExpanded() {
   const [expanded, setExpanded] = useState(() => new Set());
+  /**
+   * Đảo trạng thái mở rộng hoặc thu gọn cho một khóa dòng trong cây tồn kho
+   */
   const toggle = (key) => setExpanded((old) => {
     const next = new Set(old);
     if (next.has(key)) next.delete(key);

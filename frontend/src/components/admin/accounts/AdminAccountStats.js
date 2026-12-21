@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Component hiển thị các thẻ thống kê tổng quan tài khoản trên trang quản trị người dùng
+ */
 export default function AdminAccountStats({ stats }) {
   return (
     <div className="admin-acc-kpis">

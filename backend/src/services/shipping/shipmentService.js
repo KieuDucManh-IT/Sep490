@@ -551,6 +551,9 @@ export const createOutboundShipment = async (user, payload = {}) => {
       ? `${order.orderCode}-R${attemptOffset}`
       : order.orderCode;
 
+    /**
+     * Gọi API GHN tạo vận đơn giao đi, lưu bản ghi vận đơn và cập nhật địa chỉ vào đơn hàng
+     */
     const executeShipment = async (markProviderAccepted = () => {}) => {
       // Gọi GHN API tạo đơn (nếu GHN timeout -> tăng ghnCreateAttempts để lần retry đổi mã không bị GHN chặn trùng)
       const ghnRes = await createGhnOrderWithTimeoutTracking({
@@ -922,6 +925,9 @@ const executeReturnShipment = async (user, payload = {}) => {
     ? 'Đã tạo yêu cầu trả hàng mua qua GHN, đang chờ bưu tá đến lấy hàng'
     : 'Đã tạo yêu cầu thu hồi trang phục, đang chờ bưu tá đến lấy đồ từ khách hàng';
 
+  /**
+   * Đóng các vận đơn thu hồi bị lỗi trước đó thành đã hủy khi tạo vận đơn thu hồi mới thay thế
+   */
   const closeFailedReturnShipments = async (session = null) => {
     if (OrderShipment.db?.readyState !== 1) return;
     await OrderShipment.updateMany(

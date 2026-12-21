@@ -7,8 +7,17 @@ import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCr
 import { buildCreatePayload, validateCreate } from './inboundHelpers';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ tiếng Việt kèm đơn vị đ
+ */
 const money = (value) => `${Number(value).toLocaleString('vi-VN')} đ`;
+/**
+ * Kiểm tra giá trị có phải số nguyên dương lớn hơn 0 hay không
+ */
 const isPositiveInt = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
+/**
+ * Kiểm tra giá trị đơn giá nhập có hợp lệ và không âm hay không
+ */
 const isPrice = (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
 
 /** Dòng mới từ picker; `variant` chỉ để hiển thị, buildCreatePayload chỉ lấy variantId / số lượng / giá. */
@@ -75,6 +84,9 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
   // Tồn kho tổng theo biến thể, lấy từ báo cáo tồn một lần rồi dùng lại (chỉ để xem, không giới hạn số nhập)
   const stockRef = useRef(null);
   const centralId = centralLocation?._id || '';
+  /**
+   * Lấy tồn kho hiện tại ở kho tổng cho danh sách biến thể và cache kết quả
+   */
   const centralStock = useCallback(async (variantIds) => {
     if (!stockRef.current) {
       stockRef.current = inventoryReportService.get({ locationId: centralId, storageLevel: 'zone', itemLevel: 'variant' })
@@ -88,9 +100,18 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
     return new Map(variantIds.map((id) => [String(id), totals.get(String(id)) || 0]));
   }, [centralId]);
 
+  /**
+   * Cập nhật thông tin số lượng hoặc giá nhập của một dòng biến thể trong phiếu nhập
+   */
   const updateLine = (variantId, changes) => setLines((old) => old
     .map((line) => (line.variantId === variantId ? { ...line, ...changes } : line)));
+  /**
+   * Xóa một dòng mặt hàng khỏi danh sách tạo phiếu nhập kho
+   */
   const removeLine = (variantId) => setLines((old) => old.filter((line) => line.variantId !== variantId));
+  /**
+   * Gộp các biến thể vừa chọn từ bộ chọn vào danh sách dòng phiếu nhập
+   */
   const addPicked = (picked) => setLines((old) => mergeQuantityLines(old, picked, { quantityKey: 'quantityExpected', createLine: lineFromPick }));
 
   const validLines = lines.filter((line) => isPositiveInt(line.quantityExpected));
@@ -98,6 +119,9 @@ export default function InboundCreateForm({ show = true, centralLocation, suppli
   const totalMoney = validLines.filter((line) => isPrice(line.unitCost))
     .reduce((sum, line) => sum + Number(line.quantityExpected) * Number(line.unitCost), 0);
 
+  /**
+   * Kiểm tra hợp lệ các dòng hàng và gửi yêu cầu tạo phiếu nhập từ nhà cung cấp
+   */
   const submit = async () => {
     const form = { centralLocation, supplierId, assignedStaffId, note, lines, forTransferId: prefill?.forTransferId };
     const message = lines.length ? validateCreate(form) : 'Hãy thêm ít nhất một mặt hàng vào phiếu.';

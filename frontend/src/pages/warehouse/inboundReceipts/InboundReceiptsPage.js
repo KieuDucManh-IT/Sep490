@@ -17,6 +17,9 @@ import { recountLabel } from './RecountNotice';
 
 const STATUS_OPTIONS = statusOptionsFrom(INBOUND_STATUS_LABELS);
 
+/**
+ * Component hiển thị một hàng tóm tắt phiếu nhập kho trong bảng danh sách
+ */
 function ReceiptRow({ receipt, onOpen }) {
   return (
     <tr {...clickableRow(() => onOpen(receipt._id))}>
@@ -46,6 +49,9 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
   const isManager = mode === 'manager';
   const role = isManager ? 'warehouse_manager' : 'warehouse_staff';
   const master = useInboundMasterData(isManager);
+  /**
+   * Gọi API lấy danh sách phiếu nhập kho phân trang theo tham số lọc
+   */
   const fetchPage = useCallback((params) => inboundReceiptService.listPage(params), []);
   const list = usePagedList(fetchPage);
   const location = useLocation();
@@ -57,6 +63,9 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
   const [dialog, setDialog] = useState('');
   const [error, setError] = useState('');
 
+  /**
+   * Đóng modal phiếu nhập, xóa trạng thái chọn và dọn dữ liệu prefill trên URL nếu có
+   */
   const closeModal = () => {
     setSelected(null);
     setModalMode('');
@@ -78,6 +87,9 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
     }
   };
 
+  /**
+   * Tải lại danh sách phiếu nhập và làm mới chi tiết đầy đủ của phiếu đang chọn
+   */
   const refreshSelected = async (id) => {
     await list.reload();
     const fresh = await inboundReceiptService.get(id).catch(() => null);
@@ -96,13 +108,25 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
     }
   };
 
+  /**
+   * Gọi API tạo phiếu nhập kho mới và tải lại danh sách phiếu
+   */
   const saveCreate = async (payload) => {
     await inboundReceiptService.create(payload);
     await list.reload();
   };
+  /**
+   * Gửi kết quả ghi nhận thực nhận hàng cho phiếu nhập đang chọn
+   */
   const saveReceive = (payload) => runOnSelected((id) => inboundReceiptService.receive(id, payload));
+  /**
+   * Gửi dữ liệu xếp hàng lên kệ cho phiếu nhập đang chọn
+   */
   const savePutaway = (payload) => runOnSelected((id) => inboundReceiptService.putaway(id, payload));
 
+  /**
+   * Phê duyệt kết quả tiếp nhận của phiếu nhập đang mở và đóng modal
+   */
   const approve = async () => {
     try {
       await runOnSelected((id) => inboundReceiptService.approve(id, 'approve', ''));
@@ -118,6 +142,9 @@ export default function InboundReceiptsPage({ mode = 'manager' }) {
     closeModal();
   };
 
+  /**
+   * Hủy phiếu nhập kèm lý do, làm mới chi tiết phiếu và xử lý xung đột 409
+   */
   const confirmCancel = async (reason) => {
     const id = selected._id;
     try {

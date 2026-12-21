@@ -35,6 +35,9 @@ export const withStatus = (err) => {
 const BALANCE_MISMATCH_MESSAGE = 'Tồn kho chi nhánh không khớp với đơn hàng (giữ chỗ hoặc tồn không đủ). '
   + 'Vui lòng báo quản lý kho đối soát tồn.';
 
+/**
+ * Chuyển đổi giá trị đầu vào thành số không âm, trả về 0 nếu không hợp lệ
+ */
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
 
 // Món reserved của những người giữ này cộng 1 vào quantityReserved (TASK-032); đơn thuê vẫn giữ theo lịch
@@ -81,6 +84,9 @@ export const returnTransition = (inspectionResult) => {
   return { ...transition };
 };
 
+/**
+ * Kiểm tra lỗi có phải xung đột ghi hoặc lỗi giao dịch tạm thời của MongoDB
+ */
 const isWriteConflict = (err) => err?.code === 112 || err?.codeName === 'WriteConflict'
   || (typeof err?.hasErrorLabel === 'function' && err.hasErrorLabel('TransientTransactionError'));
 
@@ -95,16 +101,31 @@ export const createOrderStockService = ({
   moveItems,
   adjustOrderReservation,
 } = {}) => {
+  /**
+   * Kiểm tra bắt buộc phải có phiên transaction MongoDB trước khi thao tác tồn kho đơn hàng
+   */
   const requireSession = (session) => {
     if (!session) throw new Error('orderStockService phải chạy trong transaction: thiếu session.');
   };
+  /**
+   * Gắn phiên transaction vào câu truy vấn Mongoose nếu đối tượng truy vấn hỗ trợ
+   */
   const withSession = (query, session) => (query && typeof query.session === 'function'
     ? query.session(session)
     : query);
+  /**
+   * Thực thi chế độ truy vấn lean trên query Mongoose để trả về dữ liệu thuần
+   */
   const lean = (query) => (query && typeof query.lean === 'function' ? query.lean() : query);
+  /**
+   * Kiểm tra model MongoDB đã sẵn sàng kết nối hoặc có hàm giả lập để truy vấn
+   */
   const canQuery = (model) =>
     Boolean(model?.db?.readyState === 1 || typeof model?.find?.mock !== 'undefined');
 
+  /**
+   * Tải tổng tồn kho, các đặt giữ hiện tại và lịch thuê đang chạy của biến thể tại chi nhánh
+   */
   const loadVariantScheduleContext = async ({ locationId, variantId }, session) => {
     const balanceRows = canQuery(InventoryBalance)
       ? await lean(withSession(InventoryBalance.find({ locationId, variantId }), session))

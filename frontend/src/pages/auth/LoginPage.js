@@ -10,6 +10,9 @@ import { GoogleLogin } from "@react-oauth/google";
 import AuthLayout from "../../components/AuthLayout";
 import { useAuth } from "../../context/AuthContext";
 
+/**
+ * Ánh xạ vai trò người dùng sang đường dẫn trang chủ mặc định tương ứng trong hệ thống.
+ */
 function getHome(role) {
   const normalized = (role || "").toLowerCase().replace(/[\s_-]/g, "");
   if (normalized === "admin") return "/admin/accounts";
@@ -23,6 +26,9 @@ function getHome(role) {
   return "/";
 }
 
+/**
+ * Trang đăng nhập hỗ trợ xác thực bằng email, mật khẩu hoặc Google OAuth và điều hướng theo vai trò.
+ */
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -38,6 +44,9 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
+  /**
+   * Cập nhật giá trị trường đăng nhập vào state và xóa lỗi của trường đó cùng lỗi máy chủ.
+   */
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -53,6 +62,9 @@ export default function LoginPage() {
     }));
   };
 
+  /**
+   * Kiểm tra email và mật khẩu, gọi API đăng nhập rồi điều hướng tới trang đích phù hợp với vai trò.
+   */
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -108,6 +120,9 @@ export default function LoginPage() {
     }
   };
 
+  /**
+   * Xác thực credential trả về từ Google, đăng nhập tài khoản và điều hướng tới trang quản trị hoặc điều phối kho.
+   */
   const handleGoogleSuccess = async (response) => {
     if (submitting) return;
 
@@ -140,6 +155,9 @@ export default function LoginPage() {
     }
   };
 
+  /**
+   * Cập nhật thông báo lỗi máy chủ khi quá trình đăng nhập bằng Google thất bại.
+   */
   const handleGoogleError = () => {
     setErrors({
       server: "Không thể đăng nhập Google. Vui lòng thử lại",

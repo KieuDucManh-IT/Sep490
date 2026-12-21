@@ -7,6 +7,9 @@ import {
 } from '../../services/orderApi';
 import { getAssignedBranchApi, getBranchesListApi } from '../../services/shopApi';
 
+/**
+ * Hook quản lý danh sách đơn hàng, chỉ số thống kê, bộ lọc, chi nhánh và modal chi tiết đơn.
+ */
 export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   const isBranchMode =
     typeof isBranchProp === 'boolean'
@@ -98,6 +101,9 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
+    /**
+     * Áp dụng từ khóa tìm kiếm đã cắt khoảng trắng và đặt lại phân trang về trang đầu nếu thay đổi.
+     */
     const applySearch = () => {
       if (prevAppliedSearchRef.current !== trimmed) {
         prevAppliedSearchRef.current = trimmed;
@@ -209,6 +215,9 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
 
   useEffect(() => {
     if (!isBranchMode || loading || isModalOpen) return undefined;
+    /**
+     * Tải lại danh sách đơn hàng chế độ nền khi tab trình duyệt đang hiển thị.
+     */
     const refresh = () => { if (!document.hidden) fetchOrders(true); };
     const timer = setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
@@ -237,6 +246,9 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
 
   // 4. Lắng nghe sự kiện đồng bộ khi người dùng chọn chi nhánh từ TopHeader
   useEffect(() => {
+    /**
+     * Đồng bộ chi nhánh đang chọn từ sự kiện thanh tiêu đề, đóng modal cũ và đặt lại trang.
+     */
     const handleSyncFromHeader = (e) => {
       const incomingId = e.detail?.branchId || e.detail?.branch?._id;
       if (incomingId !== undefined) {
@@ -274,15 +286,24 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     setPagination((prev) => ({ ...prev, page: 1 }));
   }, []);
 
+  /**
+   * Cập nhật giá trị bộ lọc đơn hàng và đặt lại tab về tất cả khi đổi tiêu chí lọc.
+   */
   const updateFilter = (key, value) => {
     setFilters(previous => ({ ...previous, [key]: value }));
     changeTab(key === 'sort' ? activeTab : 'all');
   };
+  /**
+   * Đặt lại toàn bộ từ khóa tìm kiếm, tab trạng thái và bộ lọc đơn hàng về mặc định.
+   */
   const resetFilters = () => {
     setSearchQuery('');
     changeTab('all');
     setFilters({ period: 'all', warning: 'all', sort: 'priority' });
   };
+  /**
+   * Thay đổi chi nhánh đang theo dõi, lưu vào bộ nhớ cục bộ và phát sự kiện đồng bộ toàn cục.
+   */
   const changeBranch = useCallback((branchId) => {
     if (isBranchMode && !branchId) return;
     setSelectedBranchId(branchId);
@@ -317,15 +338,24 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     }
   }, [branchesList, isBranchMode]);
 
+  /**
+   * Cập nhật số trang phân trang hiện tại cho danh sách đơn hàng.
+   */
   const changePage = useCallback((newPage) => {
     setPagination((prev) => ({ ...prev, page: newPage }));
   }, []);
 
+  /**
+   * Gán ID đơn hàng được chọn và mở modal hiển thị chi tiết đơn.
+   */
   const openOrderDetail = useCallback((orderId) => {
     setSelectedOrderId(orderId);
     setIsModalOpen(true);
   }, []);
 
+  /**
+   * Đóng modal chi tiết đơn và xóa tham số orderId cùng code trên URL nếu có.
+   */
   const closeOrderDetail = useCallback(() => {
     setSelectedOrderId(null);
     setIsModalOpen(false);
@@ -337,6 +367,9 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     }
   }, [searchParams, setSearchParams]);
 
+  /**
+   * Gọi làm mới đồng thời cả danh sách đơn hàng và số liệu thống kê tổng quan.
+   */
   const refetch = useCallback(() => {
     fetchOrders();
     fetchMetrics();
@@ -371,9 +404,15 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   };
 }
 
+/**
+ * Hook chuyên biệt quản lý danh sách và bộ lọc đơn thuê dựa trên useOrders.
+ */
 export const useRentalOrders = (initialBranchId, isBranch) =>
   useOrders('rental', initialBranchId, isBranch);
 
+/**
+ * Hook chuyên biệt quản lý danh sách và bộ lọc đơn bán dựa trên useOrders.
+ */
 export const useSaleOrders = (initialBranchId, isBranch) =>
   useOrders('sale', initialBranchId, isBranch);
 

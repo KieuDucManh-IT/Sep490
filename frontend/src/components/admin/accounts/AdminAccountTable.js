@@ -1,6 +1,9 @@
 import React from 'react';
 import { ROLE_LABELS, isShipperUser as defaultIsShipperUser } from './accountHelpers';
 
+/**
+ * Component hiển thị bảng danh sách tài khoản có chọn dòng, menu thao tác và điều khiển phân trang
+ */
 export default function AdminAccountTable({
   isLoading,
   paginatedUsers,

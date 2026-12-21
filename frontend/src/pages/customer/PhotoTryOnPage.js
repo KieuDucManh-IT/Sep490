@@ -15,6 +15,9 @@ import TryOnOutfitPairing from '../../components/tryon/TryOnOutfitPairing';
 import TryOnBottomBar from '../../components/tryon/TryOnBottomBar';
 import TryOnPhotoGuideModal from '../../components/tryon/TryOnPhotoGuideModal';
 
+/**
+ * Trang thử đồ AI bằng ảnh cho phép chọn trang phục phối đồ và đặt thuê
+ */
 export default function PhotoTryOnPage() {
   const { user } = useAuth();
   const isAuthenticated = Boolean(user);
@@ -39,6 +42,9 @@ export default function PhotoTryOnPage() {
   const FALLBACK_GARMENT_IMAGE =
     'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80';
 
+  /**
+   * Kiểm tra sản phẩm có thuộc nhóm trang sức dựa trên tên và danh mục sản phẩm hay không
+   */
   const isJewelry = (item) => {
     if (!item) return false;
     const text = `${item.name || ''} ${
@@ -49,6 +55,9 @@ export default function PhotoTryOnPage() {
     );
   };
 
+  /**
+   * Kiểm tra sản phẩm có thuộc nhóm phụ kiện hoặc trang sức dựa trên tên và danh mục hay không
+   */
   const isAccessory = useCallback((item) => {
     if (!item) return false;
     if (isJewelry(item)) return true;
@@ -253,6 +262,9 @@ export default function PhotoTryOnPage() {
     }, { replace: true });
   };
 
+  /**
+   * Xóa trang phục phối kèm hiện tại và loại bỏ tham số phối đồ khỏi URL
+   */
   const handleClearAllPaired = () => {
     setPairedGarment(null);
     setSearchParams((prev) => {
@@ -649,6 +661,9 @@ export default function PhotoTryOnPage() {
     (Array.isArray(product?.images) && product.images[0]) ||
     FALLBACK_GARMENT_IMAGE;
 
+  /**
+   * Tải bổ sung thông tin chi tiết và danh sách biến thể nếu dữ liệu sản phẩm chưa có biến thể
+   */
   const resolveProductWithVariants = async (prod) => {
     if (!prod?._id || prod._id === 'sample-001') return prod;
     if (Array.isArray(prod.variants) && prod.variants.length > 0) return prod;
@@ -660,6 +675,9 @@ export default function PhotoTryOnPage() {
     }
   };
 
+  /**
+   * Tạo đối tượng sản phẩm thuê mặc định ba ngày từ biến thể khớp kích thước và màu sắc
+   */
   const buildRentalCartItem = (prod, size, color) => {
     const variants = Array.isArray(prod?.variants)
       ? prod.variants.filter((v) => v?.isActive !== false && isValidObjectId(v?._id))
@@ -674,6 +692,9 @@ export default function PhotoTryOnPage() {
     const today = new Date();
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 3);
+    /**
+     * Định dạng đối tượng Date thành chuỗi ngày theo mẫu YYYY-MM-DD
+     */
     const fmt = (d) =>
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -708,6 +729,9 @@ export default function PhotoTryOnPage() {
     };
   };
 
+  /**
+   * Thêm bộ trang phục đang thử vào giỏ thuê và chuyển sang giỏ hàng hoặc trang chi tiết sản phẩm
+   */
   const handleRentOutfit = async () => {
     // Nếu chỉ có 1 sản phẩm thì giữ nguyên luồng sang trang chi tiết sản phẩm đó
     if (!pairedGarment?._id) {

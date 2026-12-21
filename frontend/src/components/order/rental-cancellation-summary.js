@@ -5,6 +5,9 @@ const UNKNOWN = 'Chưa ghi nhận';
 const ROLE_LABELS = { customer: 'Khách hàng', branch_manager: 'Quản lý chi nhánh',
   owner: 'Chủ cửa hàng', shop_owner: 'Chủ cửa hàng', admin: 'Quản trị viên' };
 
+/**
+ * Component hiển thị thông tin người hủy, vai trò, thời điểm theo giờ Việt Nam và lý do hủy đơn thuê.
+ */
 export default function RentalCancellationSummary({ order, compact = false }) {
   if ((order?.rentalStatus || order?.status) !== 'cancelled') return null;
 

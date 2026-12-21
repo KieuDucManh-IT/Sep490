@@ -14,24 +14,39 @@ import OwnerReportCustomers from '../../components/owner/analytics/owner-report-
 import '../../styles/OwnerPerformance.css';
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Định dạng chuỗi thời gian ISO sang ngày giờ tiếng Việt hoặc trả về nhãn chưa xác minh
+ */
 const stamp = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : 'Chưa xác minh';
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-018 */
+/**
+ * Hook quản lý trạng thái thu gọn thanh bên, mở menu điều hướng và đóng bằng phím Escape
+ */
 function useOwnerNavigation() {
   const [collapsed, setCollapsed] = useState(false), [open, setOpen] = useState(false);
   const panel = useRef(null), button = useRef(null);
+  /**
+   * Đóng ngăn điều hướng hiệu quả cửa hàng và trả tiêu điểm về nút mở menu
+   */
   const close = useCallback(() => { setOpen(false); button.current?.focus(); }, []);
   useEffect(() => {
     if (!open) return undefined;
     panel.current?.querySelector('a,button')?.focus();
+    /**
+     * Đóng menu điều hướng khi người dùng nhấn phím Escape
+     */
     const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open, close]);
-  return { collapsed, toggleCollapsed: () => setCollapsed((value) => !value), open, toggle: () => setOpen((value) => !value), close, panel, button };
+  return { collapsed, /* Đảo ngược trạng thái thu gọn hoặc mở rộng thanh bên của chủ cửa hàng */ toggleCollapsed: () => setCollapsed((value) => !value), open, /* Đảo ngược trạng thái đóng hoặc mở ngăn điều hướng đáp ứng trên màn hình nhỏ */ toggle: () => setOpen((value) => !value), close, panel, button };
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-018 */
+/**
+ * Component bọc vùng cuộn ngang có nhãn trợ năng cho các bảng và biểu đồ báo cáo
+ */
 function ReportSection({ label, children }) {
   return <div className="owner-report-scroll-frame" role="region" aria-label={label} tabIndex={0}>{children}</div>;
 }
@@ -39,6 +54,9 @@ function ReportSection({ label, children }) {
 const REPORT_TABS = [['overview', 'Tổng quan'], ['stock', 'Tồn kho & sản phẩm'], ['operations', 'Vận hành & khách hàng']];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-018 */
+/**
+ * Điều hướng chuyển tab báo cáo hiệu quả cửa hàng bằng phím mũi tên, Home hoặc End
+ */
 function moveReportTab(event, select) {
   const buttons = [...event.currentTarget.parentElement.querySelectorAll('[role="tab"]')];
   const index = buttons.indexOf(event.currentTarget);
@@ -48,10 +66,16 @@ function moveReportTab(event, select) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Component hiển thị tổng quan KPI, cảnh báo thiếu dữ liệu và các tab chi tiết báo cáo
+ */
 function ReportOverview({ report }) {
   const [tab, setTab] = useState('overview');
   const notes = [...Object.values(report.metricAvailability || {}), ...(report.storeInventoryByBranch || []), ...(report.operationsByBranch || []), report.centralWarehouseInventory];
   const partial = notes.some((note) => note?.availability === 'PARTIAL'), unavailable = notes.some((note) => note?.availability === 'UNAVAILABLE');
+  /**
+   * Chuyển sang tab vận hành trong báo cáo hiệu quả và đặt tiêu điểm vào nút tab đó
+   */
   const showOperations = () => { setTab('operations'); document.getElementById('owner-report-tab-operations')?.focus(); };
   return <>
     <div className="owner-report-context"><p className="owner-report-freshness">{report.scope.branches.length} cửa hàng trong phạm vi · Cập nhật <time dateTime={report.generatedAt}>{stamp(report.generatedAt)}</time> · Lịch Việt Nam · VND</p>
@@ -76,6 +100,9 @@ function ReportOverview({ report }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Component kiểm tra phạm vi chi nhánh hợp lệ trước khi hiển thị nội dung báo cáo hoặc trạng thái trống
+ */
 function ReportContent({ report, retry }) {
   if (typeof report.scope?.hasBranches !== 'boolean' || !Array.isArray(report.scope.branches) || report.scope.hasBranches !== (report.scope.branches.length > 0)) return <section className="owner-report-state" role="alert">
     <h2>Không thể hiển thị báo cáo</h2><p>Phạm vi báo cáo chưa được xác minh.</p><button type="button" onClick={retry}>Thử lại</button></section>;
@@ -84,6 +111,9 @@ function ReportContent({ report, retry }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-018 */
+/**
+ * Component hiển thị thanh công cụ đầu trang với nút mở menu và nút làm mới báo cáo
+ */
 function ReportToolbar({ navigation, loading, retry }) {
   return <header className="owner-performance-toolbar">
     <button type="button" className="owner-report-menu-button" ref={navigation.button} aria-label="Điều hướng cửa hàng"
@@ -94,6 +124,9 @@ function ReportToolbar({ navigation, loading, retry }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-019 */
+/**
+ * Trang báo cáo hiệu quả kinh doanh cửa hàng gồm bộ lọc, trạng thái tải và điều hướng chủ shop
+ */
 export default function OwnerPerformancePage() {
   const state = useOwnerPerformanceReport(), navigation = useOwnerNavigation();
   if (state.forbidden) return <main className="owner-report-denied"><h1>Không có quyền xem báo cáo chủ shop</h1><p>Vui lòng đăng nhập bằng tài khoản chủ cửa hàng.</p></main>;
@@ -117,6 +150,9 @@ export default function OwnerPerformancePage() {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-002 */
+/**
+ * Route bảo vệ trang báo cáo hiệu quả chỉ cho phép tài khoản chủ cửa hàng truy cập
+ */
 export function OwnerPerformanceRoute() {
   return <ProtectedRoute allowedRoles={['SHOP_OWNER', 'OWNER']} allowAdmin={false}><OwnerPerformancePage /></ProtectedRoute>;
 }

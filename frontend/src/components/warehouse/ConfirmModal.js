@@ -2,11 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
 import '../../styles/WarehouseShared.css';
 
+/**
+ * Chuyển đổi lỗi thao tác thành thông báo tiếng Việt hiển thị trong modal xác nhận
+ */
 function errorText(error) {
   if (error?.status === 403) return error.message || 'Bạn không có quyền thực hiện thao tác này.';
   return error?.message || 'Không thể thực hiện thao tác.';
 }
 
+/**
+ * Xác định chế độ hiển thị ô nhập lý do theo cấu hình modal xác nhận
+ */
 function resolveReasonMode(reasonMode, withReason) {
   if (reasonMode) return reasonMode;
   if (withReason) return 'optional';
@@ -59,6 +65,9 @@ export default function ConfirmModal({
     setError('');
   }, [show]);
 
+  /**
+   * Xử lý gửi biểu mẫu xác nhận thao tác kèm lý do và hiển thị lỗi nếu có
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (!canSubmit) return;

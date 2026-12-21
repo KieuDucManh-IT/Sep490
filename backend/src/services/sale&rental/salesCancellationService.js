@@ -15,16 +15,31 @@ import { SalesOrderDetail } from '../../models/sale&rental/SalesOrderDetail.js';
 import { salePaymentBalance } from './sale-payment-ledger.js';
 
 const cancellableStatuses = ['draft', 'confirmed', 'processing'];
+/**
+ * Tạo đối tượng lỗi kèm mã HTTP và mã lỗi nghiệp vụ cho luồng hủy đơn mua
+ */
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
+/**
+ * Kiểm tra danh sách vận đơn có chứa vận đơn giao đi hay chưa
+ */
 const hasOutbound = (shipments) => shipments.some((shipment) => shipment.shipmentType === 'outbound');
+/**
+ * Kiểm tra người dùng có vai trò quản lý chi nhánh sau khi chuẩn hóa chuỗi vai trò
+ */
 const isBranchManager = user => String(user?.Role || user?.role || '').toLowerCase().replace(/[\s_-]/g, '') === 'branchmanager';
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+/**
+ * Thực hiện từ chối đơn mua đang chờ duyệt nhân danh quản lý chi nhánh
+ */
 export async function cancelSalesOrderByManager({ orderId, user, cancelReason, assessmentFingerprint = null }) {
   return cancelSalesOrder({ orderId, user, cancelReason, managerReject: true, assessmentFingerprint });
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-015 */
+/**
+ * Thực hiện hủy đơn mua đã duyệt trước khi tạo vận đơn nhân danh quản lý chi nhánh
+ */
 export async function cancelSalesOrderAfterApproval({ orderId, user, cancelReason }) {
   return cancelSalesOrder({ orderId, user, cancelReason, managerCancel: true });
 }
@@ -32,14 +47,23 @@ export async function cancelSalesOrderAfterApproval({ orderId, user, cancelReaso
 // Khách hủy được cả đơn đang gom hàng; danh sách trên vẫn dùng riêng cho bước tạo vận đơn
 const customerCancellableStatuses = [...cancellableStatuses, 'requested', 'awaiting_stock'];
 
+/**
+ * Kiểm tra đơn mua còn đủ điều kiện hủy dựa trên trạng thái đơn và tình trạng vận đơn giao đi
+ */
 export const canCancelSalesOrder = (order, shipments = []) =>
   customerCancellableStatuses.includes(order.orderStatus) &&
   !order.outboundCreationPending && !hasOutbound(shipments);
 
+/**
+ * Giải phóng cờ khóa đang tạo vận đơn giao đi trên bản ghi đơn mua
+ */
 const releaseSalesShipmentClaim = (orderId) =>
   SalesOrder.updateOne({ _id: orderId }, { $set: { outboundCreationPending: false, outboundCreationPendingAt: null } });
 
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-007 */
+/**
+ * Khóa lạc quan quá trình tạo vận đơn giao đi cho đơn mua để tránh xung đột với thao tác hủy
+ */
 export async function withSalesShipmentCreation(orderId, operation, validate = async () => {}) {
   const now = new Date();
   const claimed = await SalesOrder.updateOne({
@@ -80,6 +104,9 @@ export async function withSalesShipmentCreation(orderId, operation, validate = a
 }
 
 /** @ears .sdd/features/sales-cancellation/SPEC.md#REQ-SC-001 */
+/**
+ * Xử lý hủy hoặc từ chối đơn mua trong transaction, nhả giữ hàng, hủy gom hàng và hoàn tiền ví
+ */
 export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {}, managerReject = false, managerCancel = false, assessmentFingerprint = null }) {
   if (!user?._id) throw fail(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập để hủy đơn mua.');
   const role = String(user.Role || user.role || '').trim().toLowerCase();

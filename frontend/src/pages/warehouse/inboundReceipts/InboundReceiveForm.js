@@ -10,10 +10,16 @@ export default function InboundReceiveForm({ receipt, onReceive, onBack, onDone 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  /**
+   * Cập nhật số lượng thực nhận, số hỏng hoặc ghi chú tại một dòng phiếu nhập
+   */
   const update = (index, key, value) => {
     setLines((old) => old.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
   };
 
+  /**
+   * Kiểm tra số liệu thực nhận hợp lệ và gửi xác nhận tiếp nhận cho phiếu nhập
+   */
   const submit = async (event) => {
     event.preventDefault();
     const message = validateReceive(lines);

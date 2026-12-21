@@ -2,6 +2,9 @@ import React from 'react';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 import './order-history-items.css';
 
+/**
+ * Component hiển thị danh sách sản phẩm trong đơn gồm size, màu sắc, số lượng và tổng tiền thuê.
+ */
 export default function OrderHistoryItems({ items = [], showRentalTotals = false }) {
   if (!items.length) return <p className="order-history-items__empty">Chưa có thông tin sản phẩm.</p>;
   return <ul className="order-history-items" aria-label="Sản phẩm trong đơn">

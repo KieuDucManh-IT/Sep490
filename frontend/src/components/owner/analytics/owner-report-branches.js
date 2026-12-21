@@ -3,6 +3,9 @@ import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 const FIELDS = [['orderValue', 'Giá trị đơn hàng', true], ['successfulCollections', 'Khoản thu thành công', true], ['completedRefundOutflows', 'Hoàn tiền hoàn tất', true], ['orders', 'Đơn hợp lệ', false]];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-012 */
+/**
+ * Component hiển thị bảng so sánh chỉ số kinh doanh giữa các cửa hàng của chủ sở hữu
+ */
 export default function OwnerReportBranches({ report }) {
   const branches = report.scope?.branches || [], values = new Map((report.branches || []).map((row) => [row.shopId, row]));
   return <section aria-label="So sánh cửa hàng" className="owner-report-section"><h2>So sánh cửa hàng</h2><p>Cùng kỳ báo cáo · Dấu — là chưa có dữ liệu xác minh.</p>

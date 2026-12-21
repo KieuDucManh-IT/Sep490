@@ -4,6 +4,9 @@ import { InventoryBalance } from '../../../models/warehouse/inventory/InventoryB
 import { InventoryLocation } from '../../../models/warehouse/location/InventoryLocation.js';
 import { StorageLocation } from '../../../models/warehouse/location/StorageLocation.js';
 
+/**
+ * Chuẩn hóa giá trị số lượng thành số không âm, trả về 0 nếu nhỏ hơn hoặc rỗng
+ */
 const positive = (value) => Math.max(0, value || 0);
 
 // Cộng số lượng cho kệ và các cấp cha của nó, có chặn vòng lặp
@@ -18,6 +21,9 @@ export const addToStorageChain = (totals, storageById, storageId, quantity) => {
   }
 };
 
+/**
+ * Tính tổng hàng đang chứa của toàn kho và cộng dồn sức chứa lên từng cấp vị trí cha
+ */
 const sumUsedByStorage = (balances, storageById) => {
   let used = 0;
   const usedWithAncestors = new Map();

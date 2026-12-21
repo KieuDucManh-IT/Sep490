@@ -144,6 +144,9 @@ const parseGhnLocationFields = (body = {}, { partial = false } = {}) => {
   return parsed;
 };
 
+/**
+ * Kiểm tra đường dẫn ảnh cửa hàng là URL HTTP(S) hoặc đường dẫn tải lên cục bộ hợp lệ
+ */
 const validateShopImageUrl = (rawUrl, fieldLabel = 'Đường dẫn ảnh') => {
   if (rawUrl === undefined || rawUrl === null) return '';
   const trimmed = String(rawUrl).trim();
@@ -381,6 +384,9 @@ export const validateUpdateShopInfoInput = (body) => {
  */
 export const validateReverseGeocodeQuery = (query) => {
   const { lat, lng, latitude, longitude } = query || {};
+  /**
+   * Chuyển giá trị tọa độ dạng số hoặc chuỗi sang số thực để kiểm tra kinh độ và vĩ độ
+   */
   const parseCoord = (val) => {
     if (typeof val === 'number') return val;
     if (typeof val !== 'string' || !val.trim()) return NaN;
@@ -405,6 +411,9 @@ export const validateReverseGeocodeQuery = (query) => {
 
 const ALLOWED_REPORT_PRESETS = ['TODAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR', 'CUSTOM'];
 
+/**
+ * Phân tích chuỗi ngày thành đối tượng Date theo lịch địa phương và chỉnh cuối ngày nếu cần
+ */
 const parseLocalCalendarDate = (rawValue, isEndOfDay = false) => {
   const str = String(rawValue || '').trim();
   if (!str) return null;

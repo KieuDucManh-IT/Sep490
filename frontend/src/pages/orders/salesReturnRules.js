@@ -4,11 +4,17 @@
  */
 import { fillItemIds } from '../../components/warehouse/itemSelectionRules';
 
+/**
+ * Chuẩn hóa giá trị ID hoặc đối tượng có trường _id thành chuỗi định danh.
+ */
 const idOf = (value) => String(value?._id || value || '');
 
 /** Một dòng trả trống: chưa chọn món, kết quả theo món (món không ghi = Đạt). */
 export const emptyReturnLine = () => ({ itemIds: [], results: {}, note: '' });
 
+/**
+ * Khởi tạo bản đồ dữ liệu dòng trả hàng rỗng cho từng dòng chi tiết đơn có thể trả.
+ */
 export const initialReturnLines = (returnable = []) => Object.fromEntries(returnable.map((line) => [
   idOf(line.salesOrderDetailId), emptyReturnLine(),
 ]));
@@ -28,6 +34,9 @@ export const toggleReturnItem = (value, itemId, checked) => ({
 /** Kết quả kiểm của một món: 'ok' (mặc định) hoặc 'needs_service'. */
 export const resultOf = (value, itemId) => value.results?.[itemId] || 'ok';
 
+/**
+ * Cập nhật kết quả kiểm tra tình trạng cho một món hàng cụ thể trong dòng trả.
+ */
 export const setItemResult = (value, itemId, result) => ({ ...value, results: { ...(value.results || {}), [itemId]: result } });
 
 /** Kiểm tra form; trả message lỗi hoặc ''. */

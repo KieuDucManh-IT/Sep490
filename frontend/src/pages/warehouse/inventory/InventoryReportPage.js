@@ -22,6 +22,9 @@ const EMPTY_STORAGE_FILTER = { zone: '', row: '', shelf: '' };
 
 // Giá trị lọc vị trí: "mã kho|đường dẫn", ví dụ "id|A / A-01"
 const pathKey = (row, depth) => `${row.locationId}|${String(row.storagePath).split(' / ').slice(0, depth).join(' / ')}`;
+/**
+ * Kiểm tra một dòng tồn kho có thuộc vị trí khu, dãy hoặc kệ đang lọc hay không
+ */
 const inStorage = (row, value) => {
   if (!value) return true;
   if (!row.storageId) return false;
@@ -47,6 +50,9 @@ export default function InventoryReportPage({ mode = 'manager' }) {
   const [serialDetail, setSerialDetail] = useState(null);
   const [historyItemId, setHistoryItemId] = useState(null);
 
+  /**
+   * Tải dữ liệu báo cáo tồn kho chi tiết theo kệ và biến thể từ API
+   */
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -110,6 +116,9 @@ export default function InventoryReportPage({ mode = 'manager' }) {
   const tableRows = useMemo(() => groupByProductAtStorage(rows), [rows]);
   const visible = tableRows.slice((page - 1) * pageSize, page * pageSize);
 
+  /**
+   * Cập nhật kho được chọn và đặt lại bộ lọc khu, dãy, kệ về mặc định
+   */
   const changeLocation = (value) => {
     setLocationId(value);
     setStorageFilter(EMPTY_STORAGE_FILTER);

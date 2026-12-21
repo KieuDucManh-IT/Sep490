@@ -18,6 +18,9 @@ import * as returnFlow from '../services/sale&rental/rentalReturnService.js';
 const router = express.Router();
 
 router.use(authMiddleware);
+/**
+ * Bọc handler route bất đồng bộ, tắt cache phản hồi và chuyển lỗi về middleware xử lý chung
+ */
 const handle = fn => async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
@@ -34,6 +37,9 @@ const videoUpload = multer({
     files: 1,
     fields: 0,
   },
+  /**
+   * Kiểm tra định dạng tệp video tải lên, chỉ chấp nhận MP4 hoặc WebM
+   */
   fileFilter: (_req, file, cb) => {
     const allowed = [
       'video/mp4',
@@ -52,6 +58,9 @@ const videoUpload = multer({
   },
 }).single('video');
 
+/**
+ * Middleware nhận video từ Multer và trả lỗi 400 nếu vượt dung lượng 50 MB hoặc sai định dạng
+ */
 const receiveVideo = (req, res, next) =>
   videoUpload(req, res, error => {
     if (error) {
@@ -68,6 +77,9 @@ const receiveVideo = (req, res, next) =>
 const videoLimit = rateLimit({
   windowMs: 60_000,
   max: 5,
+  /**
+   * Tạo khóa giới hạn tần suất tải video bằng chứng dựa trên ID người dùng
+   */
   keyGenerator: req => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,
@@ -138,12 +150,18 @@ router.post(
   })
 );
 
+/**
+ * Tạo chuỗi middleware xác thực, kiểm tra định dạng, tải video bằng chứng lên Cloudinary và lưu vào đơn hàng
+ */
 export function createEvidenceUploadHandlers({
   Model,
   checkAccess,
   statusFilter,
   folder,
 }) {
+  /**
+   * Middleware kiểm tra quyền và điều kiện trạng thái đơn trước khi nhận tệp video bằng chứng
+   */
   const checkUpload = async (req, res, next) => {
     try {
       await checkAccess(req.user, req.params.id, req.params.kind);
@@ -311,6 +329,9 @@ router.post(
     Model: RentalOrder,
     checkAccess: returnFlow.checkEvidenceAccess,
     folder: 'rental-evidence',
+    /**
+     * Tạo bộ lọc trạng thái đơn thuê hợp lệ theo loại video đóng gói hoặc trả hàng
+     */
     statusFilter: kind => ({
       rentalStatus: {
         $in: kind === 'packing'

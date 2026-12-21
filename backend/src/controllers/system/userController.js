@@ -8,6 +8,9 @@ import {
   resetStaffPassword,
 } from '../../services/system/userService.js';
 
+/**
+ * Xử lý lỗi tập trung cho controller người dùng và trả thông báo lỗi theo mã trạng thái
+ */
 function handleControllerError(res, error, fallbackMessage, logLabel) {
   if (error?.status) {
     return res.status(error.status).json({

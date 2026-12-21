@@ -146,11 +146,17 @@ const walletTransactionSchema = new mongoose.Schema(
 
     nextCheckAt: {
       type: Date,
+      /**
+       * Trả về mốc thời gian mặc định sau 60 giây cho lần đối soát giao dịch ví tiếp theo
+       */
       default: () => new Date(Date.now() + 60000),
     },
 
     nextUserSyncAt: {
       type: Date,
+      /**
+       * Trả về mốc thời gian epoch mặc định cho lần người dùng đồng bộ giao dịch thủ công tiếp theo
+       */
       default: () => new Date(0),
     },
 

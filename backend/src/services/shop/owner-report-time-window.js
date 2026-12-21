@@ -3,11 +3,23 @@ const DAY = 24 * HOUR;
 const OFFSET = 7 * HOUR;
 const PRESETS = ['TODAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR', 'CUSTOM'];
 const UNITS = ['hour', 'day', 'week', 'month'];
+/**
+ * Chuyển đổi dấu thời gian mili-giây sang chuỗi định dạng ISO UTC
+ */
 const iso = (stamp) => new Date(stamp).toISOString();
+/**
+ * Dịch dấu thời gian UTC sang đối tượng Date theo múi giờ Việt Nam UTC+7
+ */
 const local = (stamp) => new Date(stamp + OFFSET);
+/**
+ * Tạo lỗi HTTP 400 khi tham số bộ lọc thời gian báo cáo không hợp lệ
+ */
 const invalid = () => Object.assign(new Error('Bộ lọc báo cáo không hợp lệ.'), { statusCode: 400, code: 'ERR_OWNER_REPORT_QUERY' });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Tính dấu thời gian UTC ứng với 0 giờ theo lịch Việt Nam của ngày chỉ định
+ */
 function calendarStamp(year, month, day = 1) {
   const date = new Date(0);
   date.setUTCFullYear(year, month, day);
@@ -15,6 +27,9 @@ function calendarStamp(year, month, day = 1) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Cộng thêm số tháng theo lịch Việt Nam và giới hạn ngày không vượt cuối tháng
+ */
 function addMonths(stamp, count) {
   const date = local(stamp);
   const year = date.getUTCFullYear();
@@ -24,6 +39,9 @@ function addMonths(stamp, count) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-005 */
+/**
+ * Kiểm tra định dạng YYYY-MM-DD và chuyển ngày báo cáo sang dấu thời gian đầu ngày UTC+7
+ */
 export function parseLocalReportDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw invalid();
   const stamp = Date.parse(`${value}T00:00:00.000+07:00`);
@@ -32,6 +50,9 @@ export function parseLocalReportDate(value) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Tính khoảng thời gian kỳ hiện tại và kỳ đối chiếu theo bộ lọc preset cài sẵn
+ */
 function presetRange(preset, now) {
   const date = local(now);
   const year = date.getUTCFullYear();
@@ -51,6 +72,9 @@ function presetRange(preset, now) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Kiểm tra bộ lọc ngày tùy chọn và tính khoảng thời gian đối chiếu tương ứng
+ */
 function customRange(query, now) {
   const start = parseLocalReportDate(query.startDate);
   const endDay = parseLocalReportDate(query.endDate);
@@ -62,6 +86,9 @@ function customRange(query, now) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-006 */
+/**
+ * Xác định đơn vị chia trục thời gian theo giờ, ngày, tuần hoặc tháng cho biểu đồ
+ */
 function resolutionFor(preset, span) {
   if (preset !== 'CUSTOM') return { TODAY: 'hour', WEEK: 'day', MONTH: 'day', QUARTER: 'week', YEAR: 'month' }[preset];
   return span <= 48 * HOUR ? 'hour' : span <= 92 * DAY ? 'day' : span <= 548 * DAY ? 'week' : 'month';
@@ -93,6 +120,9 @@ export function resolveOwnerReportTimeWindow(query = {}, now = new Date()) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-006 */
+/**
+ * Làm tròn xuống dấu thời gian về mốc đầu của khung giờ, ngày, tuần hoặc tháng
+ */
 function floorBucket(stamp, unit) {
   if (unit === 'hour') return Math.floor((stamp + OFFSET) / HOUR) * HOUR - OFFSET;
   const date = local(stamp);
@@ -102,6 +132,9 @@ function floorBucket(stamp, unit) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-002 */
+/**
+ * Định dạng nhãn hiển thị tiếng Việt cho mốc thời gian trên chuỗi biểu đồ báo cáo
+ */
 function bucketLabel(stamp, unit) {
   const date = local(stamp).toISOString();
   return unit === 'hour' ? `${date.slice(0, 13).replace('T', ' ')}:00`

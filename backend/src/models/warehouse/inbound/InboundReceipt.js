@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const inboundReceiptSchema = new mongoose.Schema({
   receiptCode: { type: String, required: true, unique: true, trim: true },
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
-  supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier', default: null, required: function requiredSupplier() { return this.receiptType === 'supplier'; } },
+  supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier', default: null, /* Bắt buộc phải có nhà cung cấp khi loại phiếu nhập là nhập từ supplier */ required: function requiredSupplier() { return this.receiptType === 'supplier'; } },
   transferId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer', default: null },
   // Phiếu nhập cho phần thiếu của một yêu cầu bổ sung hàng
   forTransferId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockTransfer', default: null, index: true },

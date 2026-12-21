@@ -4,10 +4,16 @@ import { Button, ProgressBar } from 'react-bootstrap';
 import inventoryInsightService from '../../../services/warehouse/inventoryInsightService';
 import { STORAGE_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
 
+/**
+ * Định dạng giá trị số theo chuẩn phân cách hàng nghìn tiếng Việt
+ */
 const number = (value) => Number(value || 0).toLocaleString('vi-VN');
 /** Màu theo ngưỡng do server tính: < 80% bình thường, 80–95% vàng, > 95% đỏ. */
 const TONE_VARIANT = { normal: 'success', warning: 'warning', danger: 'danger' };
 
+/**
+ * Component hiển thị thanh tiến trình sức chứa và tỷ lệ phần trăm sử dụng của vị trí
+ */
 function UsageBar({ used, maxCapacity, percent, tone }) {
   if (maxCapacity == null) return <span className="wm-capacity-text">Đang chứa {number(used)} · chưa đặt sức chứa tối đa</span>;
   return (
@@ -20,6 +26,9 @@ function UsageBar({ used, maxCapacity, percent, tone }) {
   );
 }
 
+/**
+ * Component đệ quy hiển thị một nút vị trí lưu trữ và cây con trong bảng sức chứa
+ */
 function CapacityNode({ node, depth }) {
   const [open, setOpen] = useState(depth < 1);
   const hasChildren = node.children.length > 0;
@@ -56,6 +65,9 @@ export default function CentralCapacityPanel() {
   const [state, setState] = useState({ loading: true, error: '', data: null });
   const [expanded, setExpanded] = useState(false);
 
+  /**
+   * Tải dữ liệu sức chứa kho tổng và cây vị trí lưu trữ từ API
+   */
   const load = useCallback(() => {
     setState((old) => ({ ...old, loading: true, error: '' }));
     inventoryInsightService.getCapacity()

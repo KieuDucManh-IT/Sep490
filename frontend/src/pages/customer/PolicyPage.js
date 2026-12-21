@@ -50,6 +50,9 @@ function renderFormattedContent(text) {
   });
 }
 
+/**
+ * Trang hiển thị các chính sách công khai của hệ thống theo tab được chọn trên URL
+ */
 export default function PolicyPage() {
   const { tab } = useParams();
   const navigate = useNavigate();
@@ -64,6 +67,9 @@ export default function PolicyPage() {
    */
   useEffect(() => {
     let isMounted = true;
+    /**
+     * Gọi API lấy danh sách chính sách công khai và cập nhật state khi component còn mount
+     */
     const fetchPolicies = async () => {
       try {
         const data = await getPublicPolicies();

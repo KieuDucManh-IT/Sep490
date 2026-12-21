@@ -10,6 +10,9 @@ import AuthLayout from "../../components/AuthLayout";
 import { useAuth } from "../../context/AuthContext";
 import { resetPasswordApi } from "../../services/authApi";
 
+/**
+ * Trang đặt lại mật khẩu mới sau khi xác minh OTP thành công và kiểm tra tính hợp lệ của resetToken.
+ */
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,6 +30,9 @@ export default function ResetPasswordPage() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
+  /**
+   * Cập nhật mật khẩu mới hoặc xác nhận mật khẩu vào state và xóa thông báo lỗi tương ứng.
+   */
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -42,6 +48,9 @@ export default function ResetPasswordPage() {
     }));
   };
 
+  /**
+   * Kiểm tra độ dài và khớp mật khẩu mới, gọi API đặt lại mật khẩu, làm mới phiên đăng nhập và chuyển về trang login.
+   */
   const handleSubmit = async (event) => {
     event.preventDefault();
 

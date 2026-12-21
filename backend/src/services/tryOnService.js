@@ -85,6 +85,9 @@ let replicateClient = null;
 // Bộ nhớ đệm lưu ảnh trang phục đã bóc tách để tránh gọi lại Replicate nhiều lần
 const garmentIsolationCache = new Map();
 
+/**
+ * Khởi tạo và trả về singleton Replicate client từ biến môi trường REPLICATE_API_TOKEN
+ */
 function getReplicateClient() {
   if (!replicateClient) {
     const token = process.env.REPLICATE_API_TOKEN;
@@ -675,12 +678,18 @@ const WEBCAM_PROVIDERS = ['decart', 'ikawn'];
 const IKAWN_API_BASE = 'https://api.ikawn.com/v1';
 const IKAWN_SESSION_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
+/**
+ * Che giấu chuỗi bí mật của nhà cung cấp khỏi nội dung thông báo lỗi
+ */
 function sanitizeProviderSecret(text, secret) {
   const safeText = String(text || 'Không có thông tin lỗi');
   const trimmedSecret = typeof secret === 'string' ? secret.trim() : '';
   return trimmedSecret ? safeText.split(trimmedSecret).join('[HIDDEN]') : safeText;
 }
 
+/**
+ * Lấy danh sách các nhà cung cấp thử đồ webcam đã cấu hình API key
+ */
 function getConfiguredWebcamProviders() {
   const configured = [];
   if (process.env.DECART_API_KEY?.trim()) configured.push('decart');
@@ -688,6 +697,9 @@ function getConfiguredWebcamProviders() {
   return configured;
 }
 
+/**
+ * Trả về trạng thái cấu hình nhà cung cấp thử đồ webcam và chế độ dự phòng ảnh
+ */
 export function getWebcamProviderStatus() {
   const configured = getConfiguredWebcamProviders();
   const envDefault = (process.env.WEBCAM_TRYON_PROVIDER || 'auto').trim().toLowerCase();

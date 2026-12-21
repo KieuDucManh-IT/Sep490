@@ -2,6 +2,9 @@
 // Chỉ là gợi ý, lúc lưu vẫn kiểm tra lại
 
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Làm tròn xuống và ép giá trị số lượng thành số nguyên không âm
+ */
 const positive = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0);
 
 // So sánh mã vị trí để sắp xếp
@@ -9,6 +12,9 @@ export const compareStorageCode = (a, b) => String(a || '').localeCompare(String
   numeric: true, sensitivity: 'base',
 });
 
+/**
+ * So sánh hai kệ lưu trữ theo mã kệ tự nhiên và mã định danh
+ */
 const byCode = (a, b) =>
   compareStorageCode(a.storageCode, b.storageCode) || idOf(a.storageId).localeCompare(idOf(b.storageId));
 

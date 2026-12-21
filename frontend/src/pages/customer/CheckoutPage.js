@@ -32,8 +32,14 @@ import { getUserLocation } from '../../utils/userLocation';
 import '../../styles/Cart.css';
 import '../../styles/rental-checkout.css';
 
+/**
+ * Định dạng số tiền hiển thị theo chuẩn phân cách hàng nghìn của Việt Nam
+ */
 const formatSuccessAmount = (amount) => new Intl.NumberFormat('vi-VN').format(Number(amount) || 0);
 
+/**
+ * Trang thanh toán và gửi yêu cầu thuê trang phục theo chi nhánh và địa chỉ giao hàng
+ */
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { user = null, loading: authLoading = false, authError = '' } = useAuth() || {};
@@ -76,6 +82,9 @@ export default function CheckoutPage() {
   // ── Selection state (using unselectedIds to prevent infinite render loops) ──
   const [unselectedIds, setUnselectedIds] = useState(() => new Set());
 
+  /**
+   * Chọn hoặc bỏ chọn một sản phẩm thuê trong danh sách thanh toán
+   */
   const toggleItem = useCallback((cartItemId) => {
     setUnselectedIds((prev) => {
       const next = new Set(prev);
@@ -88,6 +97,9 @@ export default function CheckoutPage() {
     });
   }, []);
 
+  /**
+   * Chuyển đổi trạng thái chọn tất cả hoặc bỏ chọn tất cả sản phẩm thuê
+   */
   const toggleAll = useCallback(() => {
     setUnselectedIds((prev) => {
       if (prev.size === 0) {
@@ -140,16 +152,25 @@ export default function CheckoutPage() {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [deliveryRiskAccepted, setDeliveryRiskAccepted] = useState(false);
   const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems]);
+  /**
+   * Kiểm tra tài khoản hiện tại và gửi yêu cầu tạo đơn thuê lên máy chủ theo từng nhóm
+   */
   const sendRequestGroup = group => {
     if (!profileOwnerId || activeOwnerIdRef.current !== profileOwnerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
     return createRentalRequestApi(buildRequestPayload(group, group.requestKey));
   };
+  /**
+   * Cập nhật giảm số lượng sản phẩm đã gửi trong giỏ hàng và lưu đơn thuê vừa tạo
+   */
   const acceptRequest = (group, request) => {
     const applied = useCartStore.getState().decrementSubmittedItems(group.items, group.requestKey);
     if (!applied.success) throw new Error(applied.errorMessage || 'Chưa thể cập nhật giỏ. Vui lòng tra lại kết quả.');
     setCreatedOrders(previous => [...previous, request]);
     setRecoveryVersion(value => value + 1);
   };
+  /**
+   * Thử gửi lại nhóm yêu cầu thuê đang chờ xử lý để xác định kết quả đơn hàng trước đó
+   */
   const retryRequest = async () => {
     if (submissionLock.current || authLoading || authError) return;
     submissionLock.current = true;
@@ -167,6 +188,9 @@ export default function CheckoutPage() {
       setRecoveryVersion(value => value + 1);
     }
   };
+  /**
+   * Truy vấn máy chủ theo mã định danh để khôi phục kết quả yêu cầu thuê đang chờ
+   */
   const recoverRequest = async () => {
     if (submissionLock.current || authLoading || authError) return;
     submissionLock.current = true;
@@ -197,6 +221,9 @@ export default function CheckoutPage() {
     isNewAddress: true,
   });
 
+  /**
+   * Cập nhật giá trị trường địa chỉ giao hàng và đánh dấu trường thông tin người nhận đã chỉnh sửa
+   */
   const handleAddressChange = (field, value) => {
     if (field === 'receiverName' || field === 'phone') {
       touchedFieldsRef.current[field] = true;
@@ -248,6 +275,9 @@ export default function CheckoutPage() {
     }));
   }, [user, authLoading, authError, profileOwnerId, submitting]);
 
+  /**
+   * Cập nhật tỉnh thành, quận huyện và phường xã mới vào biểu mẫu địa chỉ giao hàng
+   */
   const handleDivisionsChange = useCallback((divisionData) => {
     setShippingAddress((prev) => ({
       ...prev,
@@ -261,6 +291,9 @@ export default function CheckoutPage() {
     }));
   }, []);
 
+  /**
+   * Cập nhật chi nhánh được chọn, hủy luồng báo giá cũ và xóa thông báo lỗi hiện tại
+   */
   const handleBranchChange = useCallback((branch) => {
     selectedBranchRef.current = branch;
     setSelectedBranch(branch);

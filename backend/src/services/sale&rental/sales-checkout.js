@@ -8,6 +8,9 @@ import { getBalances, sumByVariantLocation } from '../warehouse/balanceQueryServ
 import { loadCommittedRentalProtection, sellableQuantity } from './rental-commitment-protection.js';
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+/**
+ * Gộp các dòng sản phẩm trùng biến thể và ghi chú rồi sắp xếp cố định danh sách hàng mua
+ */
 export function normalizeSaleItems(items) {
   const lines = new Map();
   for (const { variantId, quantity, note } of items) {
@@ -20,6 +23,9 @@ export function normalizeSaleItems(items) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+/**
+ * Tạo mã băm SHA-256 chuẩn hóa từ nội dung đặt mua để kiểm tra trùng lặp yêu cầu
+ */
 export function salesRequestFingerprint(payload) {
   const { expectedTotalAmount, locationId, paymentMethod, shippingAddress, waitConsent, note } = payload;
   const address = Object.fromEntries(Object.keys(shippingAddress).sort().map(key => [key, shippingAddress[key]]));
@@ -28,6 +34,9 @@ export function salesRequestFingerprint(payload) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009 */
+/**
+ * Truy vấn danh sách cửa hàng và vị trí kho bán hàng đang hoạt động hợp lệ
+ */
 async function activeStores(locationId, session) {
   const rows = await InventoryLocation.find({ type: 'store', status: 'active', isDeleted: { $ne: true },
     ...(locationId && { _id: locationId }) })
@@ -38,14 +47,23 @@ async function activeStores(locationId, session) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
+/**
+ * Xác định mức độ chờ của đơn mua gồm có sẵn, cần gom hàng hoặc cần bổ sung tồn kho
+ */
 function waitLevel({ plan, stock }, locationId) {
   if (plan.shortage.length) return 'replenishment';
   return plan.lines.some(line => (stock[line.variantId]?.[locationId] || 0) < line.quantity) ? 'consolidation' : 'none';
 }
 
+/**
+ * So sánh hai tên khu vực hành chính sau khi chuẩn hóa chữ thường và bỏ khoảng trắng thừa
+ */
 const sameArea = (a, b) => a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-010 */
+/**
+ * Xếp hạng mức độ gần khu vực giữa cửa hàng và địa chỉ nhận theo tỉnh thành và phường xã
+ */
 function areaRank(store, area) {
   const city = store.provinceId && area.provinceId ? store.provinceId === area.provinceId : sameArea(store.city, area.city);
   if (!city) return 2;
@@ -55,6 +73,9 @@ function areaRank(store, area) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-010 */
+/**
+ * Sắp xếp danh sách chi nhánh theo tình trạng sẵn hàng, khoảng cách địa lý hoặc độ khớp khu vực
+ */
 export function rankSaleBranches(stores, levels, area = {}) {
   const levelMap = levels instanceof Map ? levels : new Map(stores.map(store => [store.locationId, waitLevel(levels, store.locationId)]));
   const rows = stores.map(store => ({
@@ -70,6 +91,9 @@ export function rankSaleBranches(stores, levels, area = {}) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009 */
+/**
+ * Lấy danh sách chi nhánh tiếp nhận đơn mua kèm mức độ chờ và thứ tự ưu tiên theo khu vực
+ */
 export async function listSaleBranches({ items, area }) {
   const stores = await activeStores(null, null);
   if (!stores.length) return { branches: [] };
@@ -84,6 +108,9 @@ export async function listSaleBranches({ items, area }) {
   ]);
   const local = sumByVariantLocation(localRows);
   const anchor = sumByVariantLocation(anchorRows);
+  /**
+   * Tính số lượng tồn kho khả dụng để bán sau khi trừ phần bảo vệ cho đơn thuê
+   */
   const available = (rows, variantId, id) => sellableQuantity(
     rows[variantId]?.byLocation[id]?.available || 0, protection, variantId, id);
   const lines = assessment.plan.lines.map(({ variantId, quantity }) => {
@@ -96,6 +123,9 @@ export async function listSaleBranches({ items, area }) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
+/**
+ * Tính mức độ chờ giao hàng của từng chi nhánh dựa trên tồn kho tại chỗ và nguồn gom toàn hệ thống
+ */
 export function branchWaitLevels(locationIds, lines, localAvailable) {
   const levels = new Map();
   for (const id of locationIds) {
@@ -112,6 +142,9 @@ export function branchWaitLevels(locationIds, lines, localAvailable) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-012 */
+/**
+ * Kiểm tra chi nhánh tiếp nhận, đánh giá tồn kho và xác nhận sự đồng ý chờ của khách khi đặt mua
+ */
 export async function resolveSaleCheckout(payload, session, { preview = false } = {}) {
   const { locationId, items, waitConsent } = payload;
   if (!locationId) throw orderError(400, 'Vui lòng chọn chi nhánh tiếp nhận.', 'ERR_BRANCH_SELECTION_REQUIRED');

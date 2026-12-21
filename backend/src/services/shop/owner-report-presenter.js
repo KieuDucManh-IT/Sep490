@@ -3,12 +3,21 @@ const MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const AVAILABILITY = ['AVAILABLE', 'PARTIAL', 'UNAVAILABLE'];
 const REASONS = ['EVENT_TIME_MISSING', 'EVENT_LINK_MISSING', 'SOURCE_COVERAGE_INCOMPLETE', 'INVALID_AMOUNT', 'INVENTORY_SOURCE_CONFLICT'];
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-003 */
+/**
+ * Chuyển giá trị số nguyên hoặc BigInt không âm trong giới hạn an toàn về BigInt
+ */
 const integer = (value) => typeof value === 'bigint' ? (value >= 0n && value <= MAX ? value : null)
   : Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Chuẩn hóa mã lý do thiếu dữ liệu về danh sách mã hợp lệ hoặc giá trị mặc định
+ */
 const reason = (value) => REASONS.includes(value) ? value : 'SOURCE_COVERAGE_INCOMPLETE';
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tạo đối tượng chỉ số báo cáo chuẩn hóa giá trị, trạng thái khả dụng và mã lý do lỗi
+ */
 export function createReportMetric(value, { availability = 'AVAILABLE', reasonCode } = {}) {
   const amount = integer(value);
   const status = amount === null || !AVAILABILITY.includes(availability) ? 'UNAVAILABLE' : availability;
@@ -17,6 +26,9 @@ export function createReportMetric(value, { availability = 'AVAILABLE', reasonCo
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Cộng an toàn mảng số tiền VND nguyên bằng BigInt và trả về chỉ số báo cáo chuẩn
+ */
 export function sumIntegerVnd(values) {
   if (!Array.isArray(values)) return createReportMetric(null);
   let sum = 0n;
@@ -28,6 +40,9 @@ export function sumIntegerVnd(values) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-003 */
+/**
+ * Tính tỷ lệ phần trăm làm tròn hai chữ số thập phân bằng phép toán số nguyên BigInt
+ */
 function roundedPercent(numerator, denominator) {
   const negative = numerator < 0n;
   const magnitude = negative ? -numerator : numerator;
@@ -38,6 +53,9 @@ function roundedPercent(numerator, denominator) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tính phần trăm thay đổi tăng trưởng giữa chỉ số hiện tại và mốc so sánh khả dụng
+ */
 export function calculatePercentChange(current, baseline) {
   const currentValue = integer(current?.value);
   const baselineValue = integer(baseline?.value);
@@ -49,6 +67,9 @@ export function calculatePercentChange(current, baseline) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Tính tỷ lệ phần trăm khách hàng quay lại trên tổng số khách hàng duy nhất
+ */
 export function calculateReturningRate(returning, unique) {
   const count = integer(returning);
   const total = integer(unique);
@@ -56,13 +77,34 @@ export function calculateReturningRate(returning, unique) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Xác thực và chuyển giá trị số tiền nguyên không âm sang kiểu Number hoặc null
+ */
 const amount = (value) => { const parsed = integer(value); return parsed === null ? null : Number(parsed); };
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#NFR-SOA-003 */
+/**
+ * Kiểm tra giá trị phần trăm hữu hạn có tối đa hai chữ số thập phân
+ */
 const percent = (value) => typeof value === 'number' && Number.isFinite(value) && /^-?\d+(\.\d{1,2})?$/.test(String(value)) ? value : null;
+/**
+ * Kiểm tra và giữ nguyên giá trị boolean hoặc trả về null nếu sai kiểu
+ */
 const flag = (value) => typeof value === 'boolean' ? value : null;
+/**
+ * Kiểm tra và giữ nguyên chuỗi văn bản hoặc trả về null nếu sai kiểu
+ */
 const text = (value) => typeof value === 'string' ? value : null;
+/**
+ * Kiểm tra chuỗi ObjectId 24 ký tự hex và chuẩn hóa về chữ thường
+ */
 const id = (value) => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value) ? value.toLowerCase() : null;
+/**
+ * Kiểm tra chuỗi thời gian ISO 8601 hợp lệ hoặc trả về null
+ */
 const timestamp = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
+/**
+ * Chuẩn hóa trạng thái khả dụng của chỉ số về danh sách hợp lệ hoặc UNAVAILABLE
+ */
 const availability = (value) => AVAILABILITY.includes(value) ? value : 'UNAVAILABLE';
 const META = { availability, reasonCode: reason };
 const MONEY = { rental: amount, sales: amount, total: amount };
@@ -72,14 +114,17 @@ const METRICS = {
   heldDepositsSnapshot: amount, orders: MONEY,
   customers: { unique: amount, new: amount, returning: amount, returningRate: percent, ...META },
 };
-const LABEL = { shopId: id, name: text, status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null };
+const LABEL = { shopId: id, name: text, /* Xác thực trạng thái hoạt động của chi nhánh thuộc ACTIVE hoặc SUSPENDED trong schema nhãn */ status: (value) => ['ACTIVE', 'SUSPENDED'].includes(value) ? value : null };
 const INVENTORY = { available: amount, renting: amount, reserved: amount, maintenance: amount, unavailable: amount, inTransit: amount, ...META };
 const PRODUCT = { productId: id, name: text, quantity: amount, orderCount: amount, orderValue: amount, ...META };
 const OPERATIONS = { overdue: amount, upcomingReturns: amount, inspection: amount, openDisputes: amount, pendingHandover: amount, incomingTransfers: amount, failedShipments: amount, ...META };
-const TIME = { preset: (value) => ['TODAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR', 'CUSTOM'].includes(value) ? value : null,
+const TIME = { /* Xác thực giá trị bộ lọc khoảng thời gian thuộc danh sách preset hợp lệ của báo cáo */ preset: (value) => ['TODAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR', 'CUSTOM'].includes(value) ? value : null,
   startAt: timestamp, endAtExclusive: timestamp, comparisonStartAt: timestamp, comparisonEndAtExclusive: timestamp };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Trích xuất đệ quy toàn bộ đường dẫn khóa lồng nhau từ lược đồ cấu trúc chỉ số
+ */
 function metricPaths(schema, prefix = '') {
   return Object.entries(schema).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
@@ -90,6 +135,9 @@ const PATHS = new Set([...metricPaths(METRICS), 'series', 'storeInventoryByBranc
 for (const path of [...PATHS]) { PATHS.add(`metrics.${path}`); PATHS.add(`comparisonMetrics.${path}`); }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Lọc và chuẩn hóa đệ quy dữ liệu đầu vào theo lược đồ trường cho phép
+ */
 function pick(value, schema) {
   if (value === undefined) return undefined;
   if (typeof schema === 'function') return schema(value);
@@ -99,12 +147,24 @@ function pick(value, schema) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Lọc các mục bản đồ có đường dẫn chỉ số hợp lệ và chuẩn hóa theo lược đồ
+ */
 function metricMap(value, schema) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([key]) => PATHS.has(key)).map(([key, entry]) => [key, pick(entry, schema)]));
 }
+/**
+ * Lọc và chuẩn hóa bản đồ tỷ lệ phần trăm tăng trưởng theo các đường dẫn chỉ số
+ */
 const changes = (value) => metricMap(value, percent);
+/**
+ * Lọc và chuẩn hóa bản đồ cờ xác định mốc so sánh theo các đường dẫn chỉ số
+ */
 const baselines = (value) => metricMap(value, flag);
+/**
+ * Lọc và chuẩn hóa siêu dữ liệu trạng thái khả dụng và mã lý do theo đường dẫn chỉ số
+ */
 const metadata = (value) => metricMap(value, META);
 const BREAKDOWN = {
   rental: Object.fromEntries([...OPERATIONAL_STATUSES, REQUEST_STATUS].map((key) => [key, amount])),
@@ -121,6 +181,9 @@ const DATA = {
 };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Đồng bộ trạng thái khả dụng và mã lý do khi chỉ số bị thiếu hoặc không hợp lệ
+ */
 function normalizeMetricAvailability(projected) {
   const notes = projected.metricAvailability || {};
   for (const namespace of ['metrics', 'comparisonMetrics']) {

@@ -1,6 +1,9 @@
 import jwt from "jsonwebtoken";
 import User from "../models/system/User.js";
 
+/**
+ * Giải mã JWT từ header hoặc cookie, xác thực tài khoản người dùng đang hoạt động từ cơ sở dữ liệu
+ */
 async function resolveAuthenticatedUser(req) {
   const authHeader = req.get?.('Authorization') || req.headers?.authorization || '';
   const headerToken =
@@ -53,6 +56,9 @@ async function resolveAuthenticatedUser(req) {
   return { status: 200, user };
 }
 
+/**
+ * Middleware bắt buộc đăng nhập, gắn thông tin người dùng vào request hoặc trả lỗi xác thực
+ */
 export async function authMiddleware(req, res, next) {
   try {
     const result = await resolveAuthenticatedUser(req);
@@ -82,8 +88,14 @@ export async function optionalAuthMiddleware(req, _res, next) {
   return next();
 }
 
+/**
+ * Chuẩn hóa chuỗi vai trò bằng cách viết thường và loại bỏ khoảng trắng, gạch dưới, gạch ngang
+ */
 const normalizeRole = (r) => String(r || '').trim().toLowerCase().replace(/[\s_-]/g, '');
 
+/**
+ * Middleware phân quyền cho phép quản trị viên hoặc các vai trò được chỉ định truy cập endpoint
+ */
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user) {
@@ -124,6 +136,9 @@ export function requireExactRole(...allowedRoles) {
   };
 }
 
+/**
+ * Middleware giới hạn quyền truy cập chỉ dành cho chủ cửa hàng
+ */
 export function requireShopOwnerOnly(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ success: false, message: "Bạn chưa đăng nhập" });
@@ -138,12 +153,18 @@ export function requireShopOwnerOnly(req, res, next) {
   return next();
 }
 
+/**
+ * Middleware trả về lỗi 404 khi đường dẫn API không tồn tại
+ */
 export function notFound(req, res) {
   return res.status(404).json({
     message: "API không tồn tại",
   });
 }
 
+/**
+ * Middleware xử lý lỗi tập trung cho Multer, trùng khóa MongoDB, validate dữ liệu, lỗi parse JSON và lỗi hệ thống
+ */
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
   if (error.name === "MulterError") {

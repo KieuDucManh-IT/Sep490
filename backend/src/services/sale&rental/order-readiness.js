@@ -5,10 +5,16 @@ import { InventoryBalance } from '../../models/warehouse/inventory/InventoryBala
 import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js';
 import { orderError } from '../warehouse/orderStockService.js';
 
+/**
+ * Chuyển đổi giá trị hoặc tài liệu sang chuỗi định danh an toàn
+ */
 const id = value => String(value?._id ?? value ?? '');
 export const readyPhase = 'ready_for_handover';
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-021 */
+/**
+ * Kiểm tra đơn hàng đã được duyệt và đang ở trạng thái chuẩn bị hợp lệ
+ */
 export function activeApproval(order) {
   return order?.approvalDecision === 'accepted' && !order.cancelledAt && (
     order.rentalStatus ? ['confirmed', 'awaiting_stock'].includes(order.rentalStatus)
@@ -17,6 +23,9 @@ export function activeApproval(order) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-021 */
+/**
+ * Kiểm tra mức độ đủ hàng giữ chỗ tại chi nhánh giao của đơn hàng
+ */
 export function destinationCoverage(order, details, holds, balances, now = new Date(), assignedItems = []) {
   const rental = Boolean(order.rentalStatus);
   const required = new Map();
@@ -66,6 +75,9 @@ export function destinationCoverage(order, details, holds, balances, now = new D
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-045 */
+/**
+ * Truy vấn dữ liệu tồn giữ chỗ và đánh giá mức độ sẵn sàng của đơn
+ */
 export async function readCoverage(order, session = null, now = new Date()) {
   const rental = Boolean(order.rentalStatus);
   const details = await (rental ? RentalOrderDetail.find({ rentalOrderId: order._id })
@@ -83,6 +95,9 @@ export async function readCoverage(order, session = null, now = new Date()) {
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-021
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+/**
+ * Cập nhật pha chuẩn bị và trạng thái sẵn sàng giao của đơn hàng
+ */
 export async function refreshOrderReadiness(order, session, now = new Date()) {
   if (!activeApproval(order)) return false;
   const { ready } = await readCoverage(order, session, now);
@@ -100,6 +115,9 @@ export async function refreshOrderReadiness(order, session, now = new Date()) {
 
 /** @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-007
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+/**
+ * Xác nhận đơn đã khóa đủ hàng tại chi nhánh trước khi xuất kho
+ */
 export async function assertPreparationReady(order, session = null) {
   const coverage = activeApproval(order) ? await readCoverage(order, session) : null;
   if (order?.fulfillmentPhase !== readyPhase || !coverage?.ready) {

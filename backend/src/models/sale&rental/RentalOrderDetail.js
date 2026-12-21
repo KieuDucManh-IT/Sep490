@@ -10,6 +10,9 @@ const rentalOrderDetailSchema = new mongoose.Schema({
     type: Number,
     default: null,
     min: 0,
+    /**
+     * Kiểm tra giá trị bồi thường mỗi đơn vị phải rỗng hoặc là số nguyên an toàn
+     */
     validate: value =>
       value == null || Number.isSafeInteger(value),
   },

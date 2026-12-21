@@ -2,10 +2,16 @@ import React, { useState } from 'react';
 import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 const FIELDS = [['orderValue', 'Giá trị đơn hàng', true], ['successfulCollections', 'Khoản thu thành công', true], ['completedRefundOutflows', 'Hoàn tiền hoàn tất', true], ['orders', 'Đơn hàng hợp lệ', false]];
 const axisFormat = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
+/**
+ * Lấy giá trị tổng hợp lệ tại một mốc chuỗi thời gian hoặc trả về null nếu thiếu
+ */
 const knownValue = (row, field) => row[field]?.availability === 'UNAVAILABLE' || row.metricAvailability?.[field]?.availability === 'UNAVAILABLE'
   || !Number.isSafeInteger(row[field]?.total) || row[field].total < 0 ? null : row[field].total;
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-018 */
+/**
+ * Định dạng nhãn mốc thời gian hiển thị trên trục hoành của biểu đồ diễn biến
+ */
 function axisLabel(row) {
   const label = String(row.label || ''), time = label.match(/\d{2}:\d{2}$/), month = label.match(/^(\d{4})-(\d{2})$/);
   if (time) return time[0];
@@ -15,12 +21,18 @@ function axisLabel(row) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Tính giới hạn trục tung làm tròn đẹp dựa trên giá trị lớn nhất của biểu đồ
+ */
 function axisMaximum(value) {
   const magnitude = 10 ** Math.floor(Math.log10(value));
   return [1, 2, 5, 10].map((step) => step * magnitude).find((step) => step >= value) || value;
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Component vẽ biểu đồ cột SVG thể hiện diễn biến chỉ số theo từng mốc thời gian
+ */
 function SeriesChart({ rows, field, label, money, values }) {
   const max = axisMaximum(Math.max(...values.filter((value) => value !== null)));
   const ticks = money || max >= 4 ? [0, money ? max / 2 : Math.floor(max / 2), max] : Array.from({ length: max + 1 }, (_, index) => index);
@@ -39,6 +51,9 @@ function SeriesChart({ rows, field, label, money, values }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Component điều phối hiển thị biểu đồ diễn biến hoặc thông báo khi thiếu và bằng không
+ */
 function MetricPlot({ report, field, label, money, rows }) {
   const values = rows.map((row) => knownValue(row, field)), known = values.filter((value) => value !== null);
   const partial = rows.some((row) => row[field]?.availability === 'PARTIAL' || row.metricAvailability?.[field]?.availability === 'PARTIAL');
@@ -53,6 +68,9 @@ function MetricPlot({ report, field, label, money, rows }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Component hiển thị bảng chi tiết số liệu các chỉ số theo từng mốc thời gian
+ */
 function SeriesTable({ rows }) {
   return <details className="owner-report-data-details" open={rows.length <= 2}><summary>Xem bảng số liệu · {rows.length} mốc thời gian</summary>
     <div className="owner-report-table-wrap" role="region" aria-label="Chi tiết mốc thời gian" tabIndex={0}><table><caption>Số liệu theo từng mốc thời gian</caption>
@@ -65,6 +83,9 @@ function SeriesTable({ rows }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Component quản lý bộ chọn chỉ số, biểu đồ và bảng diễn biến theo kỳ báo cáo
+ */
 export default function OwnerReportSeries({ report }) {
   const [selected, setSelected] = useState('orderValue'), rows = report.series || [];
   const [field, label, money] = FIELDS.find(([key]) => key === selected);

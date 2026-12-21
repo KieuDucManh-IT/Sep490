@@ -6,6 +6,9 @@ import { missingRequiredPrices } from './productPricing.js';
 import { representativeUrlByProduct } from './productImageHelper.js';
 
 import { appError as fail } from '../warehouse/shared/errors.js';
+/**
+ * Thoát các ký tự đặc biệt trong chuỗi tìm kiếm để tạo biểu thức chính quy an toàn
+ */
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
 
@@ -77,6 +80,9 @@ export const pricingService = {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 20));
 
+    /**
+     * Tạo bộ lọc MongoDB cơ bản theo từ khóa tên, mã hoặc thương hiệu cho danh sách định giá
+     */
     const base = () => {
       const filter = { isDeleted: { $ne: true } };
       const keyword = typeof search === 'string' ? search.trim() : '';

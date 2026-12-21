@@ -13,6 +13,9 @@ import InventoryReportTable, {
 
 const pageSizes = [10, 20, 50];
 
+/**
+ * Trang tồn kho chi nhánh hiển thị KPI, tìm kiếm phân trang sản phẩm, xem serial từng món và báo món cần xử lý.
+ */
 export default function BranchInventoryPage() {
   useWarehouseScope();
   const [branchId, setBranchId] = useState(() => localStorage.getItem('vestora_active_branch_id') || '');
@@ -27,6 +30,9 @@ export default function BranchInventoryPage() {
   const [serviceItem, setServiceItem] = useState(null);
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải báo cáo tồn kho chi nhánh hiện tại từ inventoryReportService và quản lý trạng thái loading cùng lỗi.
+   */
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -37,6 +43,9 @@ export default function BranchInventoryPage() {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
+    /**
+     * Cập nhật branchId khi nhận sự kiện đổi chi nhánh để tải lại báo cáo tồn kho tương ứng.
+     */
     const onBranchChanged = (event) => {
       const nextId = event.detail?.branchId || event.detail?.branch?._id || '';
       setBranchId(nextId);
@@ -53,6 +62,9 @@ export default function BranchInventoryPage() {
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
 
+  /**
+   * Gọi API đánh dấu món hàng cần xử lý kèm lý do, hiển thị thông báo hướng dẫn tạo phiếu trả và tải lại tồn kho.
+   */
   const confirmNeedsService = async (reason) => {
     await branchReturnService.markNeedsService(serviceItem._id, reason);
     setNotice(`Đã báo món ${serviceItem.itemCode} cần xử lý. Hãy tạo phiếu trả để gửi về kho tổng.`);

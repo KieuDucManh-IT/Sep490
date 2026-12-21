@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Component hiển thị thanh tìm kiếm, bộ lọc vai trò, trạng thái và thanh thao tác hàng loạt tài khoản
+ */
 export default function AdminAccountFilters({
   searchQuery,
   onSearchChange,

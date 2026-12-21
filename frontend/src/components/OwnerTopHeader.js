@@ -9,6 +9,9 @@ import { getAssignedBranchApi } from '../services/shopApi';
 import NotificationBell from './common/NotificationBell';
 import '../styles/ShopDashboard.css';
 
+/**
+ * Component hiển thị thanh tiêu đề trên cùng cho cổng chủ cửa hàng và quản lý chi nhánh
+ */
 export default function OwnerTopHeader({
   onToggleSidebar,
   isSidebarCollapsed,
@@ -47,6 +50,9 @@ export default function OwnerTopHeader({
     }
   });
 
+  /**
+   * Tải thông tin chi nhánh được phân công và danh sách chi nhánh quản lý rồi đồng bộ vào localStorage
+   */
   const loadBranchData = useCallback(async (targetBranchId) => {
     const generation = branchRequestGeneration.current;
     try {
@@ -99,6 +105,9 @@ export default function OwnerTopHeader({
 
   // Synchronize branch updates across components and window storage events
   useEffect(() => {
+    /**
+     * Cập nhật chi nhánh đang hoạt động trên header khi nhận sự kiện chuyển đổi chi nhánh
+     */
     const handleBranchChanged = (e) => {
       if (e.detail && 'branch' in e.detail && !e.detail.branch) {
         setAssignedBranch(null);
@@ -118,6 +127,9 @@ export default function OwnerTopHeader({
         }
       }
     };
+    /**
+     * Đồng bộ lại chi nhánh đang chọn và danh sách chi nhánh từ localStorage khi dữ liệu lưu trữ thay đổi
+     */
     const handleStorageChange = () => {
       try {
         const cachedBranch = localStorage.getItem('vestora_branch_cache');

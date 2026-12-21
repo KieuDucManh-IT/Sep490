@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import { Mail, Check, X } from "lucide-react";
 import "../styles/RegisterOtpModal.css";
 
+/**
+ * Component hiển thị hộp thoại nhập và xác minh mã OTP sáu chữ số khi đăng ký tài khoản
+ */
 export default function RegisterOtpModal({
   email,
   challengeId,
@@ -51,6 +54,9 @@ export default function RegisterOtpModal({
     }
   }, [busy, registered, error]);
 
+  /**
+   * Kiểm tra mã OTP gồm đúng 6 chữ số và gọi callback xác minh đăng ký
+   */
   const handleSubmit = (e) => {
     e.preventDefault();
 

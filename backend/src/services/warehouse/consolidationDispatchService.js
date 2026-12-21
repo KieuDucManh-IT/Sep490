@@ -26,6 +26,9 @@ import { isWarehouseManagerOrAdmin, normalizeRole } from './shared/roles.js';
 import { autoAssignTransferItems } from './transferAutoPick.js';
 
 const KINDS = ['all', 'order', 'replenishment'];
+/**
+ * Trích xuất chuỗi ID từ đối tượng chứa trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
 
 // Chỉ quản lý kho hoặc admin được điều phối
@@ -51,6 +54,9 @@ const availableFor = async (source, doc, variantIds, session = null) => {
   }, session);
   const held = await source.heldOf(doc, session);
   const sources = locations.filter((place) => place.locationId !== deliveryId);
+  /**
+   * Tính tồn khả dụng của biến thể tại kho bằng tồn trống cộng phần đang giữ
+   */
   const availableOf = (variantId, locationId) => (stock[variantId]?.[locationId] || 0)
     + (held.get(`${locationId}|${variantId}`) || 0);
   return { stock, locations, sources, availableOf };
@@ -95,6 +101,9 @@ const decisionReasons = async (filter, session = null, groupByOrder = false) => 
   return groups;
 };
 
+/**
+ * Lấy map lý do điều phối lại theo từng đơn thuê cần gom hàng bổ sung
+ */
 const rentalReasonsByOrder = async (orders, session = null) => {
   const scopes = orders.filter(order => order.consolidation?.redispatch).map(order => {
     const ids = order.consolidation.redispatchTransferIds;
@@ -104,9 +113,15 @@ const rentalReasonsByOrder = async (orders, session = null) => {
   return decisionReasons({ sourceOrderType: 'RentalOrder', $or: scopes }, session, true);
 };
 
+/**
+ * Lấy map lý do điều phối lại cho một đơn thuê cụ thể
+ */
 export const rentalRedispatchReasons = async (order, session = null) =>
   (await rentalReasonsByOrder([order], session)).get(idOf(order)) || new Map();
 
+/**
+ * Kiểm tra chỉ quản lý kho được phép điều phối đơn thuê theo luồng fulfillment
+ */
 const assertRentalDispatcher = (doc, user) => {
   if (isFulfillmentRental(doc) && normalizeRole(user) !== 'warehousemanager') {
     throw fail(403, 'Chỉ quản lý Kho được điều phối đơn thuê.', 'ERR_FORBIDDEN');
@@ -122,6 +137,9 @@ const reserveMissingLocal = (order, assessment, session) => {
   return reserveLocalRentalLines(order, lines, session);
 };
 
+/**
+ * Tổng hợp tồn khả dụng tại các kho nguồn ngoài kho giao cho đơn thuê
+ */
 const rentalDispatchStock = async (order, session = null) => {
   const assessment = await assessRentalDispatch(order, session);
   const places = new Map();
@@ -134,6 +152,9 @@ const rentalDispatchStock = async (order, session = null) => {
       stock[line.variantId][place.locationId] = place.quantity;
     }
   }
+  /**
+   * Tra cứu tồn khả dụng của biến thể tại một vị trí trong bảng tồn điều phối
+   */
   const availableOf = (variantId, locationId) => stock[variantId]?.[locationId] || 0;
   return { assessment, missing: missingForRental(assessment), sources: [...places.values()], stock, availableOf };
 };
@@ -352,6 +373,9 @@ const createSourceTransfer = async ({ source, doc, fromLocationId, fromStore, it
   return transfer;
 };
 
+/**
+ * Tạo phiếu chuyển kho nguồn gom hàng cho đơn thuê theo phân bổ đã chọn
+ */
 export const createRentalSourceTransfer = (order, allocation, user, session, consolidationRequestId, skipHold = false) =>
   createSourceTransfer({ source: orderSourceByModel('RentalOrder'), doc: order, ...allocation, user, session, consolidationRequestId, skipHold });
 

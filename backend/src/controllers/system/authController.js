@@ -15,6 +15,9 @@ import {
 const COOKIE_NAME = "vestora_token";
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60 * 1000;
 
+/**
+ * Tạo cấu hình bảo mật cookie httpOnly, secure và sameSite phù hợp với môi trường kết nối
+ */
 function cookieOptions(req) {
   const isSecure =
     process.env.NODE_ENV === "production" ||
@@ -29,6 +32,9 @@ function cookieOptions(req) {
   };
 }
 
+/**
+ * Tiếp nhận yêu cầu đăng ký tài khoản mới và gửi mã xác thực OTP
+ */
 export async function register(req, res, next) {
   try {
     const result = await registerAccount(req.body);
@@ -38,6 +44,9 @@ export async function register(req, res, next) {
   }
 }
 
+/**
+ * Xác thực mã OTP đăng ký để hoàn tất tạo tài khoản người dùng mới
+ */
 export async function verifyRegisterOtp(req, res, next) {
   try {
     const result = await verifyRegistration(req.body);
@@ -47,6 +56,9 @@ export async function verifyRegisterOtp(req, res, next) {
   }
 }
 
+/**
+ * Xác thực đăng nhập tài khoản, thiết lập cookie phiên và trả về token cùng thông tin người dùng
+ */
 export async function login(req, res, next) {
   try {
     const result = await loginAccount(req.body);
@@ -68,6 +80,9 @@ export async function login(req, res, next) {
   }
 }
 
+/**
+ * Xác thực đăng nhập bằng Google, thiết lập cookie phiên và trả về token cùng thông tin người dùng
+ */
 export async function loginGoogle(req, res, next) {
   try {
     const result = await loginGoogleAccount(req.body);
@@ -89,6 +104,9 @@ export async function loginGoogle(req, res, next) {
   }
 }
 
+/**
+ * Gia hạn cookie phiên nếu có và trả về thông tin công khai của người dùng đang đăng nhập
+ */
 export function getMe(req, res) {
   const cookieToken = req.cookies?.[COOKIE_NAME];
   if (cookieToken) {
@@ -105,6 +123,9 @@ export function getMe(req, res) {
   });
 }
 
+/**
+ * Xóa cookie phiên đăng nhập trên trình duyệt và tắt bộ nhớ đệm phản hồi
+ */
 export function logout(req, res) {
   res.clearCookie(COOKIE_NAME, cookieOptions(req));
 
@@ -115,6 +136,9 @@ export function logout(req, res) {
   });
 }
 
+/**
+ * Tiếp nhận yêu cầu quên mật khẩu và gửi mã OTP đặt lại mật khẩu
+ */
 export async function forgotPassword(req, res, next) {
   try {
     const result = await requestPasswordReset(req.body);
@@ -127,6 +151,9 @@ export async function forgotPassword(req, res, next) {
   }
 }
 
+/**
+ * Xác thực mã OTP phục vụ quy trình đặt lại mật khẩu tài khoản
+ */
 export async function verifyForgotPasswordOtp(req, res, next) {
   try {
     const result = await verifyPasswordResetOtp(req.body);
@@ -139,6 +166,9 @@ export async function verifyForgotPasswordOtp(req, res, next) {
   }
 }
 
+/**
+ * Đặt lại mật khẩu mới cho tài khoản và xóa cookie đăng nhập hiện tại
+ */
 export async function resetPassword(req, res, next) {
   try {
     const result = await resetAccountPassword(req.body);
@@ -153,6 +183,9 @@ export async function resetPassword(req, res, next) {
   }
 }
 
+/**
+ * Đổi mật khẩu cho người dùng đang đăng nhập và ngăn lưu bộ nhớ đệm
+ */
 export async function changePassword(req, res, next) {
   try {
     const result = await changeAccountPassword(
@@ -168,6 +201,9 @@ export async function changePassword(req, res, next) {
   }
 }
 
+/**
+ * Cập nhật ảnh đại diện mới từ tệp tải lên cho người dùng hiện tại
+ */
 export async function updateAvatar(req, res, next) {
   try {
     const result = await updateAccountAvatar(
@@ -183,6 +219,9 @@ export async function updateAvatar(req, res, next) {
   }
 }
 
+/**
+ * Cập nhật thông tin hồ sơ cá nhân của người dùng đang đăng nhập
+ */
 export async function updateProfile(req, res, next) {
   try {
     const result = await updateAccountProfile(

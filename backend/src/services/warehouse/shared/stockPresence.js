@@ -15,6 +15,9 @@ const BALANCE_HAS_STOCK = {
   ],
 };
 
+/**
+ * Gắn phiên transaction vào truy vấn Mongoose nếu có truyền vào session
+ */
 const withSession = (query, session) => (session ? query.session(session) : query);
 
 // Có món hoặc balance nào khớp điều kiện không

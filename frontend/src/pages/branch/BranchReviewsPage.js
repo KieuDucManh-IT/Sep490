@@ -3,6 +3,9 @@ import BranchSidebar from '../../components/BranchSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import '../../styles/ShopDashboard.css';
 
+/**
+ * Trang xem đánh giá của khách hàng và gửi phản hồi cho chi nhánh
+ */
 export default function BranchReviewsPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [reviews, setReviews] = useState([
@@ -28,6 +31,9 @@ export default function BranchReviewsPage() {
 
   const [replyText, setReplyText] = useState({});
 
+  /**
+   * Lưu nội dung phản hồi của chi nhánh vào đánh giá khách hàng và xóa ô nhập liệu
+   */
   const handleSendReply = (id) => {
     if (!replyText[id]) return;
     setReviews(prev => prev.map(r => r.id === id ? { ...r, reply: replyText[id] } : r));

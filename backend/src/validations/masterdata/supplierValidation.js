@@ -11,4 +11,7 @@ const rules = {
   address: { label: 'Địa chỉ', type: 'string', maxLength: 500 },
   status: { label: 'Trạng thái', type: 'string', enum: ['active', 'inactive'] },
 };
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu đầu vào khi tạo hoặc cập nhật thông tin nhà cung cấp
+ */
 export const validateSupplier = (payload, current) => validateInput(payload, current, fields, rules);

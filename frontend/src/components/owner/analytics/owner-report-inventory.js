@@ -3,6 +3,9 @@ import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 const FIELDS = [['available', 'Sẵn có'], ['reserved', 'Đã giữ chỗ'], ['renting', 'Đang thuê'], ['unavailable', 'Bảo trì / không khả dụng'], ['inTransit', 'Đang vận chuyển']];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Component hiển thị bảng snapshot tồn kho hiện tại theo cửa hàng và kho trung tâm
+ */
 export default function OwnerReportInventory({ report }) {
   const names = new Map((report.scope?.branches || []).map((row) => [row.shopId, row.name]));
   const rows = report.storeInventoryByBranch || [], warehouse = report.centralWarehouseInventory;

@@ -74,6 +74,9 @@ export const apiFetch = async (endpoint, options = {}) => {
 // GUEST LOCALSTORAGE HELPERS
 // ==========================================
 
+/**
+ * Đọc danh sách sản phẩm yêu thích của khách vãng lai từ localStorage một cách an toàn
+ */
 export const getGuestWishlist = () => {
   try {
     if (typeof localStorage === 'undefined') return [];
@@ -86,6 +89,9 @@ export const getGuestWishlist = () => {
   }
 };
 
+/**
+ * Lưu danh sách sản phẩm yêu thích của khách vãng lai vào localStorage dưới dạng JSON
+ */
 export const setGuestWishlist = (items) => {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -94,6 +100,9 @@ export const setGuestWishlist = (items) => {
   } catch (_) {}
 };
 
+/**
+ * Xóa toàn bộ dữ liệu danh sách yêu thích của khách vãng lai khỏi localStorage
+ */
 export const clearGuestWishlist = () => {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -102,12 +111,18 @@ export const clearGuestWishlist = () => {
   } catch (_) {}
 };
 
+/**
+ * Kiểm tra một mã sản phẩm có đang nằm trong danh sách yêu thích của khách vãng lai hay không
+ */
 export const isGuestWishlisted = (productId) => {
   const list = getGuestWishlist();
   const idStr = String(productId);
   return list.some((item) => (typeof item === 'string' ? item === idStr : item._id === idStr || item.productId === idStr));
 };
 
+/**
+ * Thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích khách vãng lai trong localStorage và trả về trạng thái mới
+ */
 export const toggleGuestWishlistItem = (productOrId) => {
   const idStr = typeof productOrId === 'string' ? productOrId : (productOrId._id || productOrId.productId || '').toString();
   if (!idStr) return { isWishlisted: false, itemCount: 0 };

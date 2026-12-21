@@ -27,6 +27,9 @@ import { getPrintTokenApi } from '../../services/shippingApi';
 
 import '../../styles/ShippingModal.css';
 
+/**
+ * Component hiển thị dòng thời gian theo dõi vận đơn GHN cùng các thao tác in phiếu, hủy và thử lại
+ */
 export default function ShipmentTrackingTimeline({
   shipment,
   rentalStatus = null,
@@ -83,6 +86,9 @@ export default function ShipmentTrackingTimeline({
             chipClass: 'pending',
           };
 
+  /**
+   * Sao chép mã vận đơn GHN vào khay nhớ tạm và bật thông báo đã sao chép trong 2 giây
+   */
   const handleCopyCode = () => {
     const code = shipment.trackingCode;
 
@@ -93,11 +99,17 @@ export default function ShipmentTrackingTimeline({
     }
   };
 
+  /**
+   * Đóng mở biểu mẫu nhập lý do hủy vận đơn và xóa thông báo lỗi thao tác trước đó
+   */
   const handleCancelClick = () => {
     setActionError('');
     setConfirmingCancel((prev) => !prev);
   };
 
+  /**
+   * Kiểm tra độ dài lý do từ 3 đến 500 ký tự và gọi callback hủy vận đơn
+   */
   const handleConfirmCancel = async (e) => {
     e.preventDefault();
     if (!onCancel || cancelling) return;

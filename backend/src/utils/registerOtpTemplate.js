@@ -1,3 +1,6 @@
+/**
+ * Tạo nội dung email văn bản và HTML chứa mã OTP 6 chữ số xác thực đăng ký
+ */
 export function registerOtpTemplate(otp) {
   const code = String(otp);
 

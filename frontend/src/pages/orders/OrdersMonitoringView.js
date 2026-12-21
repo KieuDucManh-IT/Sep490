@@ -36,15 +36,24 @@ import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
 
 
+/**
+ * Trang theo dõi và quản lý danh sách đơn thuê hoặc đơn bán cho chủ chuỗi và chi nhánh.
+ */
 export default function OrdersMonitoringView({ type = 'rental', isBranch = false }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /**
+   * Đóng mở ngăn kéo điều hướng trên màn hình nhỏ hoặc thu gọn thanh bên điều hướng.
+   */
   const toggleSidebar = () => {
     if (isBranch && window.matchMedia?.('(max-width: 800px)').matches) setDrawerOpen(open => !open);
     else setIsSidebarCollapsed(prev => !prev);
   };
   useEffect(() => {
     if (!drawerOpen) return undefined;
+    /**
+     * Đóng ngăn kéo điều hướng di động khi người dùng nhấn phím Escape.
+     */
     const close = e => { if (e.key === 'Escape') setDrawerOpen(false); };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
@@ -545,10 +554,16 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
   );
 }
 
+/**
+ * Component bao bọc hiển thị giao diện theo dõi đơn hàng ở chế độ đơn thuê.
+ */
 export const RentalOrdersView = (props) => (
   <OrdersMonitoringView type="rental" {...props} />
 );
 
+/**
+ * Component bao bọc hiển thị giao diện theo dõi đơn hàng ở chế độ đơn bán.
+ */
 export const SaleOrdersView = (props) => (
   <OrdersMonitoringView type="sale" {...props} />
 );

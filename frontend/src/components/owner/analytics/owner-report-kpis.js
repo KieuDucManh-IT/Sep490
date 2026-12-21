@@ -7,6 +7,9 @@ const REASONS = {
 };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Component định dạng và hiển thị giá trị báo cáo kèm trạng thái thiếu hoặc một phần
+ */
 export function ReportValue({ value, availability, money = false, percent = false, compact = false }) {
   const valid = typeof value === 'number' && Number.isFinite(value) && (percent ? value >= -Number.MAX_SAFE_INTEGER : Number.isSafeInteger(value) && value >= 0);
   if (!valid || availability === 'UNAVAILABLE') return <span className="owner-report-unavailable" aria-label={compact ? 'Chưa có dữ liệu' : undefined} title={compact ? 'Chưa có dữ liệu xác minh; không phải số 0' : undefined}>{compact ? '—' : 'Chưa có dữ liệu'}</span>;
@@ -17,6 +20,9 @@ export function ReportValue({ value, availability, money = false, percent = fals
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Component hiển thị ghi chú giải thích khi dữ liệu báo cáo thiếu hoặc chỉ có một phần
+ */
 export function AvailabilityNote({ note, availability = note?.availability }) {
   if (!['PARTIAL', 'UNAVAILABLE'].includes(availability)) return null;
   return <p className="owner-report-source-note">{availability === 'PARTIAL' ? 'Dữ liệu một phần. ' : ''}
@@ -24,6 +30,9 @@ export function AvailabilityNote({ note, availability = note?.availability }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-007 */
+/**
+ * Component hiển thị thẻ chỉ số chính kèm tách kênh thuê bán và tỷ lệ tăng trưởng
+ */
 function KpiCard({ report, field, title, money = true, snapshot = false }) {
   const metric = report.metrics?.[field], note = report.metricAvailability?.[field];
   const availability = metric?.availability || note?.availability;
@@ -37,6 +46,9 @@ function KpiCard({ report, field, title, money = true, snapshot = false }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-007 */
+/**
+ * Component hiển thị nhóm thẻ chỉ số kết quả kinh doanh và thu chi chính
+ */
 export default function OwnerReportKpis({ report }) {
   return <section aria-label="Chỉ số tổng quan" className="owner-report-kpi-section">
     <div className="owner-report-section-heading"><h2>Kết quả chính</h2><span>Giá trị đơn và số đơn theo kỳ đã chọn</span></div>

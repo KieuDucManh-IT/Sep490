@@ -52,6 +52,9 @@ const SALE_TABS = [
   { id: 'cancelled', label: 'Đã hủy' },
 ];
 
+/**
+ * Xác định nhãn trạng thái hiển thị, màu sắc và cảnh báo cho đơn thuê hoặc đơn mua của khách
+ */
 function getOrderSmartStatus(order, type = 'rental') {
   const resolved = order.customerStatus || resolveOrderDisplayStatus(order, type, false);
   const warning = type === 'rental' ? {
@@ -83,6 +86,9 @@ function getOrderSmartStatus(order, type = 'rental') {
   };
 }
 
+/**
+ * Trích xuất chuỗi ID sản phẩm từ một dòng sản phẩm thuộc đơn hàng
+ */
 function extractOrderItemProductId(item) {
   if (!item) return '';
   return String(
@@ -97,6 +103,9 @@ function extractOrderItemProductId(item) {
   );
 }
 
+/**
+ * Lọc ra danh sách sản phẩm duy nhất trong đơn hàng chưa được khách hàng đánh giá
+ */
 function getUnreviewedOrderItems(order, orderReviews = []) {
   const items = order?.items || order?.orderDetails || [];
   const reviewedIds = new Set(
@@ -113,6 +122,9 @@ function getUnreviewedOrderItems(order, orderReviews = []) {
   return result;
 }
 
+/**
+ * Định dạng chuỗi ngày tháng sang dạng ngày/tháng/năm theo chuẩn Việt Nam
+ */
 function formatDate(dateStr) {
   if (!dateStr) return '—';
 
@@ -127,6 +139,9 @@ function formatDate(dateStr) {
   }
 }
 
+/**
+ * Trang lịch sử đơn hàng quản lý danh sách đơn thuê, đơn mua, đánh giá và khiếu nại của khách hàng
+ */
 export default function RentalOrdersHistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -169,6 +184,9 @@ export default function RentalOrdersHistoryPage() {
   const [reviewAllProducts, setReviewAllProducts] = useState([]);
   const [orderReviewsMap, setOrderReviewsMap] = useState({});
 
+  /**
+   * Tải danh sách đánh giá đã gửi của người dùng và gom nhóm theo mã đơn hàng
+   */
   const fetchMyReviews = useCallback(async () => {
     try {
       const res = await getMyOrderReviews();
@@ -186,6 +204,9 @@ export default function RentalOrdersHistoryPage() {
     }
   }, []);
 
+  /**
+   * Lấy các sản phẩm chưa đánh giá trong đơn và mở modal viết đánh giá sản phẩm
+   */
   const openReviewModal = (order, orderType, specificProduct = null) => {
     const existingReviews = orderReviewsMap[String(order._id)] || [];
     const unreviewedItems = getUnreviewedOrderItems(order, existingReviews);
@@ -344,6 +365,9 @@ export default function RentalOrdersHistoryPage() {
     }
   };
 
+  /**
+   * Đóng modal khiếu nại và đặt lại lý do, mô tả cùng kết quả xử lý về mặc định
+   */
   const closeDisputeModal = () => {
     setDisputeOrder(null);
     setDisputeReason('wrong_item');

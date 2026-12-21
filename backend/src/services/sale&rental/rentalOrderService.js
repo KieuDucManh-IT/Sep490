@@ -351,6 +351,9 @@ async function notifyAssignedRentalOrder(order) {
 }
 
 export class ServiceError extends Error {
+  /**
+   * Khởi tạo đối tượng lỗi nghiệp vụ ServiceError kèm mã trạng thái và chi tiết
+   */
   constructor(status, message, code = null, details = null) {
     super(message);
     this.status = status;
@@ -1465,11 +1468,17 @@ export const listRentalOrders = async ({
 };
 
 /** @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-007 */
+/**
+ * Đảm bảo liên kết đủ hiện vật kho và thực hiện bàn giao cho đơn thuê
+ */
 export async function ensureRentalInventory(
   id,
   options = {},
   externalSession = null
 ) {
+  /**
+   * Xử lý gán mã hiện vật, đối soát giữ chỗ và bàn giao xuất kho trong giao dịch
+   */
   const execute = async session => {
     const order = await RentalOrder.findById(id).session(session);
 
@@ -1846,7 +1855,13 @@ export async function ensureRentalInventory(
  */
 export async function assertRentalInventoryReady(order, session = null) {
   await assertPreparationReady(order, session);
+  /**
+   * Gắn phiên giao dịch MongoDB vào truy vấn kiểm tra hiện vật nếu có
+   */
   const withSession = (query) => (session && typeof query?.session === 'function' ? query.session(session) : query);
+  /**
+   * Chuyển truy vấn Mongoose sang chế độ lean để lấy đối tượng thuần
+   */
   const runLean = (query) => (typeof query?.lean === 'function' ? query.lean() : query);
 
   const details = await runLean(

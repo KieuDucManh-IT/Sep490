@@ -1,5 +1,8 @@
 import { pricingService } from '../../services/masterdata/pricingService.js';
 
+/**
+ * Xác định mã lỗi HTTP hợp lệ trong khoảng 400 đến 599 hoặc mặc định 500
+ */
 const errorStatus = (error) => (error.statusCode && error.statusCode >= 400 && error.statusCode < 600 ? error.statusCode : 500);
 
 /**

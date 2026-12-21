@@ -19,15 +19,24 @@ import '../../models/system/User.js';
 import { getInventoryReport } from '../warehouse/inventoryReportService.js';
 import { validationError } from '../../validations/shop/shopValidation.js';
 
+/**
+ * Chuẩn hóa chuỗi vai trò về chữ thường không khoảng trắng hoặc ký tự gạch nối
+ */
 const normalizeRole = (role) =>
   String(role || '')
     .trim()
     .toLowerCase()
     .replace(/[\s_-]/g, '');
 
+/**
+ * Lấy tên hiển thị của khách hàng từ hồ sơ người dùng hoặc địa chỉ giao hàng
+ */
 const extractCustomerName = (customer, shippingAddress) =>
   customer?.FullName || customer?.fullName || shippingAddress?.receiverName || 'Khách hàng';
 
+/**
+ * Trích xuất số điện thoại liên hệ của khách hàng từ mảng thông tin, tài khoản hoặc địa chỉ giao
+ */
 const extractCustomerPhone = (customer, shippingAddress) => {
   if (Array.isArray(customer?.Information) && customer.Information.length > 0) {
     const firstPhone = customer.Information.find((info) => info?.Phone)?.Phone;
@@ -36,6 +45,9 @@ const extractCustomerPhone = (customer, shippingAddress) => {
   return customer?.phone || shippingAddress?.phone || '';
 };
 
+/**
+ * Tính tổng số ngày của một tháng trong năm dương lịch
+ */
 const daysInMonth = (year, monthIndex) => new Date(year, monthIndex + 1, 0).getDate();
 
 /**
@@ -289,6 +301,9 @@ function buildRevenueSeries({ preset, start, end, rentalOrders, salesOrders }) {
   return buckets.map(({ startMs, endMs, ...rest }) => rest);
 }
 
+/**
+ * Khởi tạo cấu trúc báo cáo chi nhánh rỗng với các chỉ số KPI và biểu đồ mặc định bằng 0
+ */
 const buildEmptyReport = ({
   hasAssignment,
   hasStoreLocation,
@@ -767,6 +782,9 @@ export async function getBranchPerformanceReportData({
   const productPerfMap = new Map();
   let totalRentalUnits = 0;
 
+  /**
+   * Khởi tạo hoặc trả về mục gom số liệu hiệu suất của sản phẩm trong báo cáo chi nhánh
+   */
   const ensureProductBucket = (prod) => {
     const pid = String(prod._id);
     if (!productPerfMap.has(pid)) {

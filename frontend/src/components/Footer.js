@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { Mail, Phone } from 'lucide-react';
 import '../styles/Footer.css';
 
+/**
+ * Component hiển thị chân trang thương hiệu với liên kết mạng xã hội, danh mục và thông tin liên hệ
+ */
 export default function Footer() {
   return (
     <footer className="vestora-footer">

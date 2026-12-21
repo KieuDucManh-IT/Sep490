@@ -15,22 +15,34 @@ import { calculateDistanceKm } from '../shipping/storeGpsResolver.js';
 import { effectiveBookingInterval, maxConcurrentQuantity, toCalendarDayIndex } from '../warehouse/rentalScheduleRules.js';
 import { assessPeriod, calendarDaysFromToday } from './rental-fulfillment-rules.js';
 
+/**
+ * Trả về chuỗi ID từ đối tượng tài liệu hoặc giá trị định danh
+ */
 const idOf = value => String(value?._id || value);
 
 // Đơn thuê lấy Kho tổng trước, sau đó lấy từ gần đến xa kể cả khi phải chia nguồn.
 export function rentalSourcePriority(destination) {
+  /**
+   * Tính khoảng cách địa lý từ chi nhánh nhận đến điểm nguồn hàng
+   */
   const distance = source => calculateDistanceKm(destination?.latitude, destination?.longitude,
     source.latitude, source.longitude) ?? Infinity;
   return (a, b) => Number(b.type === 'warehouse') - Number(a.type === 'warehouse')
     || distance(a) - distance(b) || a.locationId.localeCompare(b.locationId);
 }
 
+/**
+ * Đánh giá tồn kho và nguồn cung cấp khi kho điều phối đơn thuê
+ */
 export function assessRentalDispatch(order, session = null) {
   const { _id, locationId, fulfillment, startDate, dueDate } = order;
   return assessFulfillmentStock({ _id, locationId: locationId?._id || locationId, fulfillment, startDate, dueDate },
     session, new Date(), { dispatch: true });
 }
 
+/**
+ * Đánh giá chi tiết lượng đã khóa, đang về và còn thiếu của đơn thuê
+ */
 export async function assessFulfillmentStock(order, session = null, now = new Date(), { dispatch = false } = {}) {
   const assessment = await assessPendingOrder(order, session, { dispatch });
   const autoLock = Boolean(order.fulfillment?.lockPhase);
@@ -114,6 +126,9 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
       transferable.set(key, Math.max(0, Math.min(free, afterCommitments)));
     }
   }
+  /**
+   * Đánh giá khả năng đáp ứng lịch thuê và các nguồn bổ sung tại một chi nhánh
+   */
   const assessAt = target => {
     const extra = new Map();
     const remainingTransfers = new Map(transferable);
@@ -191,6 +206,9 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
+/**
+ * Đánh giá tồn kho cho đơn thuê hiện tại kèm danh sách đơn chờ cạnh tranh
+ */
 export async function assessPendingOrder(order, session = null, { dispatch = false } = {}) {
   const details = await RentalOrderDetail.find({ rentalOrderId: order._id }).session(session).lean();
   const assessment = await assessRentalRequest({ locationId: order.locationId, excludeOrderId: order._id,

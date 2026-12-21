@@ -7,6 +7,9 @@ import {
 } from '../../services/warehouse/consolidationDispatchService.js';
 import { previewConsolidation } from '../../services/warehouse/orderConsolidationService.js';
 
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP để dừng xử lý và trả phản hồi lỗi
+ */
 const fail = (status, message) => Object.assign(new Error(message), { status, statusCode: status });
 
 // Trả lỗi nghiệp vụ dạng JSON, lỗi khác để middleware xử lý

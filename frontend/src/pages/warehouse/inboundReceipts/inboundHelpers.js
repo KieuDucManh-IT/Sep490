@@ -5,6 +5,9 @@ import { idOf } from '../shared/slipHelpers';
 /** Chủ kho được hủy phiếu khi phiếu chưa hoàn tất / chưa bị từ chối. */
 export const CANCELLABLE_STATUSES = ['awaiting_receiving', 'received', 'approved'];
 
+/**
+ * Trả về đối tượng dòng mặt hàng rỗng mặc định cho form tạo phiếu nhập
+ */
 export const emptyLine = () => ({ variantId: '', quantityExpected: '', unitCost: '' });
 
 /** Màn phiếu nhập của chủ kho; gửi kèm state.inboundPrefill để mở form tạo phiếu nhập điền sẵn cho yêu cầu bổ sung. */
@@ -16,11 +19,23 @@ export const lineName = (line) => formatVariantName(line.variantId) || 'Mặt h�
 /** Số lượng hàng đạt chất lượng của một dòng (nhận - hỏng), không âm. */
 export const acceptedQuantity = (line) => Math.max(0, line.quantityReceived - line.quantityDamaged);
 
+/**
+ * Tính tổng số lượng món đã được phân bổ qua các vị trí kệ
+ */
 export const sumAllocated = (allocations = []) => allocations
   .reduce((total, allocation) => total + (Number(allocation.quantity) || 0), 0);
 
+/**
+ * Kiểm tra giá trị có phải là số nguyên dương lớn hơn hoặc bằng 1
+ */
 const isPositiveInteger = (value) => Number.isInteger(Number(value)) && Number(value) >= 1;
+/**
+ * Kiểm tra giá trị có phải là số nguyên không âm lớn hơn hoặc bằng 0
+ */
 const isNonNegativeInteger = (value) => Number.isInteger(Number(value)) && Number(value) >= 0;
+/**
+ * Kiểm tra giá trị có phải là số hữu hạn không âm hay không
+ */
 const isNonNegativeNumber = (value) => Number.isFinite(Number(value)) && Number(value) >= 0;
 
 /** Kiểm tra form tạo phiếu; trả message lỗi hoặc ''. */
@@ -36,6 +51,9 @@ export function validateCreate({ centralLocation, supplierId, assignedStaffId, l
   return '';
 }
 
+/**
+ * Chuyển dữ liệu form tạo phiếu nhập thành payload chuẩn để gửi lên API
+ */
 export function buildCreatePayload({ centralLocation, supplierId, assignedStaffId, note, lines, forTransferId }) {
   return {
     locationId: centralLocation._id,
@@ -76,6 +94,9 @@ export function validateReceive(lines) {
   return '';
 }
 
+/**
+ * Chuẩn hóa mảng dòng hàng thành payload ghi nhận thực nhận với số liệu dạng số
+ */
 export const buildReceivePayload = (lines) => ({
   items: lines.map((line) => ({
     ...line,
@@ -110,6 +131,9 @@ export const initialPutawayLines = (receipt) => receipt.items.map((item) => {
   };
 });
 
+/**
+ * Kiểm tra phân bổ kệ có thiếu kệ, số lượng không dương hoặc lệch tổng cần xếp
+ */
 const allocationsInvalid = (allocations, total) => sumAllocated(allocations) !== total
   || allocations.some((allocation) => !allocation.storageId || !(Number(allocation.quantity) > 0));
 
@@ -124,9 +148,15 @@ export function validatePutaway(lines) {
   return '';
 }
 
+/**
+ * Chuyển danh sách phân bổ kệ thành mảng chỉ gồm storageId và quantity dạng số
+ */
 const toPayloadAllocations = (allocations = []) => allocations
   .map(({ storageId, quantity }) => ({ storageId, quantity: Number(quantity) }));
 
+/**
+ * Tạo payload xếp hàng lên kệ gồm phân bổ hàng tốt và hàng hỏng nếu có
+ */
 export const buildPutawayPayload = (lines) => ({
   items: lines.map(({ detailId, allocations, damagedAllocations, damaged }) => {
     const item = { detailId, allocations: toPayloadAllocations(allocations) };
@@ -135,6 +165,9 @@ export const buildPutawayPayload = (lines) => ({
   }),
 });
 
+/**
+ * Định dạng danh sách phân bổ kệ thành chuỗi mã kệ kèm số lượng
+ */
 const positionsText = (allocations) => allocations
   .map((allocation) => `${allocation.storageId?.code || 'Kệ'} (${allocation.quantity})`)
   .join(', ');
@@ -146,4 +179,7 @@ export function storedPositions(item) {
   if (item.damagedStorageAllocations?.length) text += ` · hỏng: ${positionsText(item.damagedStorageAllocations)}`;
   return text;
 }
+/**
+ * Định dạng giá trị số thành chuỗi tiền tệ tiếng Việt kèm ký hiệu ₫
+ */
 export const money = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`;

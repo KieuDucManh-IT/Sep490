@@ -42,6 +42,9 @@ import {
   RentalDeliveryVideos,
 } from '../shipping/ShipmentReturnModal';
 
+/**
+ * Component modal hiển thị chi tiết đơn thuê, vận đơn, chứng từ giao nhận và quy trình trả đồ.
+ */
 export default function RentalOrderDetailModal({
   isOpen,
   onClose,
@@ -59,6 +62,9 @@ export default function RentalOrderDetailModal({
   const [returnFlowOpen, setReturnFlowOpen] = useState(false);
   const [deliveryEvidence, setDeliveryEvidence] = useState(null);
 
+  /**
+   * Tải lại thông tin chi tiết đơn thuê mới nhất và báo cập nhật cho danh sách đơn.
+   */
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
     onAction('updated');
@@ -73,6 +79,9 @@ export default function RentalOrderDetailModal({
       });
   };
 
+  /**
+   * Gửi yêu cầu hủy vận đơn của đơn thuê theo lý do và làm mới chi tiết đơn.
+   */
   const handleCancelShipment = async (shipmentId, reason) => {
     try {
       const res = await cancelShipmentApi(shipmentId, reason);
@@ -147,6 +156,9 @@ export default function RentalOrderDetailModal({
   const canPrepare = canPrepareOrder(order);
   const showEvidence = canPrepare || ['ready_to_ship', 'shipped', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(order.rentalStatus);
   const canPrintHandover = !loading && !error && showEvidence;
+  /**
+   * Kiểm tra trạng thái đơn thuê hợp lệ trước khi kích hoạt thao tác in phiếu bàn giao.
+   */
   const printOrder = () => printCheckedOrder({ order, orderId, load: getRentalOrderDetailApi, onAction, setDetailData, setError });
   const actualReturned = order.actualReturnedAt || order.actualReturnDate;
   const isReturned = order.rentalStatus === 'returned';

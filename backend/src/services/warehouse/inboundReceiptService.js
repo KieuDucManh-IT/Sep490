@@ -55,6 +55,9 @@ const RECEIPT_STATUSES = Object.values(RECEIPT_STATUS);
 const SUPPLIER_RECEIPT = { receiptType: 'supplier' };
 const NOT_ASSIGNED_MESSAGE = 'Phiếu này chưa được giao cho bạn.';
 
+/**
+ * Chuẩn hóa sức chứa vị trí lưu trữ về số nguyên dương hoặc 0 nếu sai
+ */
 const capacityOf = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
 
 const receiptPopulation = [
@@ -153,6 +156,9 @@ export const listInboundReceipts = async (query = {}, user = null) => {
   return listSlips({
     Model: InboundReceipt,
     filter: andFilter(filter, searchFilter),
+    /**
+     * Nạp thông tin liên kết cho truy vấn danh sách phiếu nhập kho
+     */
     decorate: (find) => find.populate(receiptPopulation),
     paging: parsePaging(query),
     attachDetails: { findDetails, parentField: 'receiptId' },
@@ -196,6 +202,9 @@ const loadCreateReferences = async (data, session = null) => {
   return [location, supplier, staff, variants];
 };
 
+/**
+ * Kiểm tra kho tổng, nhà cung cấp, nhân viên và biến thể trước khi tạo phiếu nhập
+ */
 const checkCreateReferences = async (data, [location, supplier, staff, variants], session = null) => {
   if (!location || location.status !== 'active') {
     throw appError('Kho/cửa hàng không tồn tại hoặc đang ngừng hoạt động.', 400);
@@ -266,6 +275,9 @@ const reopenOrderFromReceipt = async (reopenOrder, session) => {
   return order ? { order, reason: reopenOrder.reason } : null;
 };
 
+/**
+ * Tạo phiếu nhập kho trong transaction, đánh dấu hàng sắp về và trả về chi tiết
+ */
 export const createInboundReceipt = async (payload, userId) => {
   const session = await mongoose.startSession();
   let receiptId;
@@ -428,6 +440,9 @@ const storeOnShelf = async ({ receipt, line, sku, user, session }) => {
   await recordItemMovements(created, { ...inboundMovement(receipt, line, user), quantityChange: 1 }, session);
 };
 
+/**
+ * Tạo thông tin biến động kho nhập hàng gắn với phiếu nhập và kệ lưu trữ
+ */
 const inboundMovement = (receipt, line, user) => ({
   variantId: line.detail.variantId,
   locationId: receipt.locationId,
@@ -438,6 +453,9 @@ const inboundMovement = (receipt, line, user) => ({
   createdBy: user._id,
 });
 
+/**
+ * Lưu phân bổ vị trí kệ hàng đạt chuẩn và hàng hỏng vào chi tiết phiếu nhập
+ */
 const saveDetailAllocations = async (lines, session) => {
   for (const { detail, allocations, damagedAllocations } of lines) {
     await InboundReceiptDetail.findByIdAndUpdate(detail._id, {

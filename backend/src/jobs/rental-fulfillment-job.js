@@ -2,6 +2,9 @@ import { RentalOrder } from '../models/sale&rental/RentalOrder.js';
 import { lockDueCommitments, processFulfillmentSla, refreshFulfillmentAvailability } from '../services/sale&rental/rental-fulfillment-service.js';
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015 */
+/**
+ * Quét các đơn thuê đã thanh toán để xử lý SLA, khóa giữ hàng đến hạn và cập nhật khả dụng
+ */
 export async function runRentalFulfillmentJob(now = new Date()) {
   const cursor = RentalOrder.find({ 'requestConfirmation.paymentConfirmed': true,
     rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] } }).select('_id rentalStatus fulfillment.lockPhase fulfillment.lockDeadline')
@@ -19,8 +22,14 @@ export async function runRentalFulfillmentJob(now = new Date()) {
 
 let timer;
 let running = false;
+/**
+ * Khởi chạy tác vụ nền điều phối đơn thuê theo chu kỳ 60 giây
+ */
 export function startRentalFulfillmentJob() {
   if (timer) return;
+  /**
+   * Thực thi một chu kỳ xử lý đơn thuê và chống chạy chồng chéo
+   */
   const tick = async () => {
     if (running) return;
     running = true;
@@ -33,6 +42,9 @@ export function startRentalFulfillmentJob() {
   void tick();
 }
 
+/**
+ * Dừng tác vụ nền xử lý điều phối đơn thuê
+ */
 export function stopRentalFulfillmentJob() {
   clearInterval(timer);
   timer = null;

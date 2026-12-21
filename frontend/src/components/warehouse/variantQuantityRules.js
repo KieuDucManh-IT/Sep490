@@ -6,6 +6,9 @@
 export const idOf = (value) => String(value?._id || value || '');
 
 const SIZE_ORDER = ['XXXS', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL', 'FREESIZE', 'FREE SIZE'];
+/**
+ * Tính bộ khóa xếp hạng kích cỡ quần áo theo chuẩn chữ, số hoặc ký tự
+ */
 const sizeRank = (size) => {
   const text = String(size || '').trim().toUpperCase();
   const known = SIZE_ORDER.indexOf(text);

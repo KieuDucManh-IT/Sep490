@@ -27,6 +27,9 @@ import { productThumbnail } from '../../utils/productThumbnail';
 import { getUserLocation } from '../../utils/userLocation';
 import '../../styles/HomePage.css';
 
+/**
+ * Trang chủ hiển thị sản phẩm nổi bật, bộ lọc loại sản phẩm và băng chuyền sản phẩm
+ */
 export default function HomePage() {
   const navigate = useNavigate();
   const [productFilter, setProductFilter] = useState('ALL');
@@ -37,6 +40,9 @@ export default function HomePage() {
   const [userLoc, setUserLoc] = useState(getUserLocation);
 
   useEffect(() => {
+    /**
+     * Cập nhật tọa độ vị trí người dùng khi nhận sự kiện thay đổi vị trí
+     */
     const handleLocUpdate = () => setUserLoc(getUserLocation());
     window.addEventListener('userLocationChanged', handleLocUpdate);
     return () => window.removeEventListener('userLocationChanged', handleLocUpdate);
@@ -44,6 +50,9 @@ export default function HomePage() {
 
   const favoriteIds = useWishlistStore((state) => state.wishlistedIds);
   const [favoriteError, setFavoriteError] = useState(null);
+  /**
+   * Thêm hoặc xóa sản phẩm khỏi danh sách yêu thích trên trang chủ và báo lỗi nếu thất bại
+   */
   const toggleFavorite = async (e, id) => {
     e.preventDefault();
     e.stopPropagation();
@@ -54,6 +63,9 @@ export default function HomePage() {
     } catch (error) { setFavoriteError(error.message); }
   };
 
+  /**
+   * Định dạng giá tiền sang chuỗi số kiểu Việt Nam kèm ký hiệu đ
+   */
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('vi-VN').format(val) + 'đ';
   };
@@ -76,6 +88,9 @@ export default function HomePage() {
     return allFilteredProducts.slice(start, start + pageSize);
   }, [allFilteredProducts, carouselIndex, maxPages]);
 
+  /**
+   * Chuyển sang trang tiếp theo của băng chuyền sản phẩm hoặc điều hướng tới trang danh mục
+   */
   const handleNextCarousel = () => {
     if (carouselIndex + 1 < maxPages) {
       setCarouselIndex((prev) => prev + 1);

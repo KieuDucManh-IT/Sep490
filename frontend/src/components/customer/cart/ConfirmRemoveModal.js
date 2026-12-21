@@ -9,6 +9,9 @@ import React from 'react';
 import { AlertCircle, Trash2, X } from 'lucide-react';
 import './CartComponents.css';
 
+/**
+ * Component modal xác nhận xóa sản phẩm khỏi giỏ hàng với bản xem trước tên, ảnh và phân loại.
+ */
 export default function ConfirmRemoveModal({
   isOpen,
   item,

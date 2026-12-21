@@ -6,6 +6,9 @@ import { codeAndName } from '../shared/slipHelpers';
 import RecountNotice from './RecountNotice';
 import { CANCELLABLE_STATUSES, money, storedPositions } from './inboundHelpers';
 
+/**
+ * Component hiển thị lưới thông tin chung của phiếu nhập kho và ghi chú liên quan
+ */
 function ReceiptInfo({ receipt }) {
   return (
     <div className="wm-detail-grid">
@@ -33,6 +36,9 @@ function ReceiptInfo({ receipt }) {
   );
 }
 
+/**
+ * Component hiển thị bảng chi tiết từng mặt hàng, giá nhập, số nhận và vị trí xếp
+ */
 function ReceiptLines({ items }) {
   return (
     <div className="wm-table-wrap">

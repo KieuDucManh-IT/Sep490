@@ -16,6 +16,9 @@ const STATUS_OPTIONS = statusOptionsFrom(ADJUSTMENT_STATUS_LABELS);
 
 /** Màn phiếu điều chỉnh tồn (chủ kho): duyệt phiếu sinh ra từ kiểm kê rồi áp dụng vào tồn. */
 export default function WarehouseAdjustmentPage() {
+  /**
+   * Gọi service tải danh sách phiếu điều chỉnh tồn kho theo tham số phân trang và bộ lọc
+   */
   const fetchPage = useCallback((params) => stockAdjustmentService.list(params), []);
   const list = usePagedList(fetchPage);
   const [selected, setSelected] = useState(null);
@@ -24,6 +27,9 @@ export default function WarehouseAdjustmentPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải chi tiết một phiếu điều chỉnh tồn kho theo mã để mở modal xem và xử lý
+   */
   const open = async (id) => {
     setError('');
     try {
@@ -33,6 +39,9 @@ export default function WarehouseAdjustmentPage() {
     }
   };
 
+  /**
+   * Tải lại danh sách và chi tiết phiếu điều chỉnh khi phát sinh xung đột trạng thái 409
+   */
   const reloadAfterConflict = async (id) => {
     await list.reload();
     await open(id);
@@ -57,20 +66,32 @@ export default function WarehouseAdjustmentPage() {
     }
   };
 
+  /**
+   * Thực thi thao tác trên phiếu điều chỉnh và bắt lỗi để hiển thị thông báo lên giao diện
+   */
   const runAndShowError = (action, message) => runAction(action, message).catch((actionError) => {
     setError(actionError.message);
   });
 
+  /**
+   * Gửi yêu cầu phê duyệt phiếu điều chỉnh tồn kho đang mở trong modal
+   */
   const approve = () => runAndShowError(
     () => stockAdjustmentService.decide(selected._id, 'approve'),
     'Đã duyệt phiếu.',
   );
 
+  /**
+   * Gửi yêu cầu từ chối phiếu điều chỉnh kèm lý do và đóng hộp thoại xác nhận
+   */
   const confirmReject = async (reason) => {
     await runAction(() => stockAdjustmentService.decide(selected._id, 'reject', reason), 'Đã từ chối phiếu.');
     setConfirm('');
   };
 
+  /**
+   * Gửi yêu cầu áp dụng phiếu điều chỉnh vào tồn kho thực tế và đóng hộp thoại xác nhận
+   */
   const confirmApply = async () => {
     await runAction(() => stockAdjustmentService.apply(selected._id), 'Đã cập nhật tồn kho.');
     setConfirm('');

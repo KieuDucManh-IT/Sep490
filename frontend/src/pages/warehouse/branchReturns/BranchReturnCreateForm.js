@@ -49,10 +49,16 @@ function ReturnLine({ line, busy, onToggle, onSelect, onReload, onRemove }) {
  */
 export default function BranchReturnCreateForm({ show, activeBranch, branchId, lines, setLines, busy, error, onSubmit, onCancel }) {
   const [pickedId, setPickedId] = useState('');
+  /**
+   * Cập nhật dữ liệu một dòng biến thể trong danh sách tạo phiếu trả hàng chi nhánh
+   */
   const updateLine = (variantId, patch) => setLines((old) => old.map((line) => (
     line.variantId === variantId ? { ...line, ...(typeof patch === 'function' ? patch(line) : patch) } : line
   )));
 
+  /**
+   * Tải danh sách hiện vật đủ điều kiện trả của biến thể tại chi nhánh và giữ các món đã chọn
+   */
   const loadItems = async (variantId) => {
     updateLine(variantId, { loading: true, error: '' });
     try {
@@ -67,6 +73,9 @@ export default function BranchReturnCreateForm({ show, activeBranch, branchId, l
     }
   };
 
+  /**
+   * Thêm một dòng biến thể mới chưa trùng vào phiếu trả hàng chi nhánh và tải hiện vật của nó
+   */
   const addVariant = (variantId, variant) => {
     setPickedId('');
     if (!variantId || lines.some((line) => line.variantId === variantId)) return;

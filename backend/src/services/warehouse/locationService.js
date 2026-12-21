@@ -18,8 +18,17 @@ import { addToStorageChain } from './shared/capacity.js';
 import { hasStockAtLocation, hasStockInStorage } from './shared/stockPresence.js';
 import { pickCentralWarehouseChanges } from './locationRules.js';
 
+/**
+ * Tạo đối tượng lỗi xung đột sức chứa kèm mã trạng thái HTTP 409
+ */
 const capacityConflict = (message) => Object.assign(new Error(message), { statusCode: 409 });
+/**
+ * Chuẩn hóa giá trị sức chứa thành số nguyên không âm, mặc định bằng 0 nếu không hợp lệ
+ */
 const capacityOf = (value) => Number.isInteger(value) && value >= 0 ? value : 0;
+/**
+ * Tính tổng sức chứa tối đa của các vị trí lưu trữ con khớp bộ lọc
+ */
 const childCapacityTotal = async (filter) => {
   const children = await StorageLocation.find(filter).select('maxCapacity').lean();
   return children.reduce((total, child) => total + capacityOf(child.maxCapacity), 0);
@@ -44,11 +53,17 @@ export const getCentralWarehouseSettings = async () => {
 
 // Thêm sửa xóa kho và cửa hàng
 export const inventoryLocationService = {
+  /**
+   * Lấy danh sách toàn bộ kho và cửa hàng kèm thông tin người quản lý và chi nhánh
+   */
   list: () =>
     InventoryLocation.find()
       .sort({ createdAt: -1 })
       .populate('managerId', 'FullName Email Role')
       .populate('shopId', 'name status isDeleted'),
+  /**
+   * Xác thực dữ liệu, kiểm tra ràng buộc kho tổng hoặc chi nhánh và tạo địa điểm kho mới
+   */
   create: async (payload) => {
     const data = validateInventoryLocation(payload);
     await validateWarehouseManager(data.managerId);
@@ -80,6 +95,9 @@ export const inventoryLocationService = {
     Object.assign(location, changes);
     return location.save();
   },
+  /**
+   * Xóa địa điểm kho hoặc cửa hàng sau khi kiểm tra không còn vị trí con và hàng tồn
+   */
   remove: async (id) => {
     if (await StorageLocation.exists({ locationId: id })) {
       throw capacityConflict('Không thể xóa kho/cửa hàng khi vẫn còn vị trí lưu trữ bên trong.');
@@ -101,6 +119,9 @@ const assertSingleCentral = async (candidate, currentId = null) => {
   }
 };
 
+/**
+ * Kiểm tra tính hợp lệ và tính duy nhất của chi nhánh liên kết với kho cửa hàng
+ */
 const validateShopLink = async (candidate, currentId = null) => {
   if (candidate.type === 'warehouse') return;
   if (!candidate.shopId) {
@@ -124,6 +145,9 @@ const validateShopLink = async (candidate, currentId = null) => {
   }
 };
 
+/**
+ * Kiểm tra người quản lý được gán có phải tài khoản warehouse manager đang hoạt động
+ */
 const validateWarehouseManager = async (managerId) => {
   if (!managerId) return;
   const manager = await User.findOne({ _id: managerId, Role: /^warehouse_manager$/i, Status: /^active$/i })
@@ -136,8 +160,14 @@ const validateWarehouseManager = async (managerId) => {
   }
 };
 
+/**
+ * Lấy danh sách toàn bộ vị trí lưu trữ trong kho kèm thông tin kho và vị trí cha
+ */
 const listStorageLocations = () =>
   StorageLocation.find().sort({ createdAt: -1 }).populate('locationId parentStorageId');
+/**
+ * Kiểm tra cấu trúc phân cấp Khu - Dãy - Kệ, mã tiền tố và ràng buộc sức chứa
+ */
 const validateParentAndCapacity = async (candidate, currentId = null) => {
   let parent;
   if (candidate.parentStorageId) {
@@ -237,6 +267,9 @@ export const storageLocationService = {
     await validateParentAndCapacity(data);
     return StorageLocation.create(data);
   },
+  /**
+   * Cập nhật thông tin vị trí lưu trữ thuộc kho tổng sau khi kiểm tra phân cấp và sức chứa
+   */
   update: async (id, payload) => {
     const storage = await StorageLocation.findById(id);
     if (!storage) return null;
@@ -259,6 +292,9 @@ export const storageLocationService = {
     Object.assign(storage, changes);
     return storage.save();
   },
+  /**
+   * Xóa vị trí lưu trữ sau khi xác nhận không còn vị trí con và hàng tồn
+   */
   remove: async (id) => {
     if (await StorageLocation.exists({ parentStorageId: id })) {
       throw capacityConflict('Hãy xóa các dãy/kệ bên trong trước khi xóa vị trí này.');

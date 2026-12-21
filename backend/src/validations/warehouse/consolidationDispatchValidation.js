@@ -1,11 +1,20 @@
 // Kiểm dữ liệu điều phối gom hàng và bước chi nhánh lấy xác nhận phiếu
 const badRequest = (message) => Object.assign(new Error(message), { status: 400, statusCode: 400 });
+/**
+ * Kiểm tra giá trị đầu vào có phải là object hợp lệ và không phải mảng hay không
+ */
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/**
+ * Kiểm tra và chuẩn hóa chuỗi MongoDB ObjectId 24 ký tự hex cho điều phối gom hàng
+ */
 const objectId = (value, label) => {
   const id = String(value || '');
   if (!/^[a-f\d]{24}$/i.test(id)) throw badRequest(`${label} không hợp lệ.`);
   return id;
 };
+/**
+ * Ép kiểu và kiểm tra số lượng điều phối phải là số nguyên từ 0 trở lên
+ */
 const integer = (value, label) => {
   const number = Number(value);
   if (value === '' || value == null || !Number.isInteger(number) || number < 0) {

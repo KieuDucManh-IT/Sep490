@@ -6,12 +6,18 @@ import AdminToastContainer from '../admin/accounts/AdminToastContainer';
 import DecisionContext from './DecisionContext';
 import '../../styles/rental-fulfillment.css';
 
+/**
+ * Component hiển thị thời gian đã chờ duyệt tính theo phút kể từ khi tạo đơn
+ */
 function RequestWaitTime({ createdAt }) {
   const start = Date.parse(createdAt);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!Number.isFinite(start)) return;
     let timer;
+    /**
+     * Cập nhật mốc thời gian hiện tại và hẹn giờ đếm lại ở phút kế tiếp
+     */
     const tick = () => {
       const current = Date.now();
       setNow(current);
@@ -25,6 +31,9 @@ function RequestWaitTime({ createdAt }) {
   return minutes ? `Đã chờ ${minutes} phút. ` : 'Đã chờ dưới 1 phút. ';
 }
 
+/**
+ * Component quản lý kiểm tra tồn kho và phê duyệt đáp ứng đơn thuê hoặc đơn bán
+ */
 export default function OrderFulfillmentPanel({ order, items = [], readOnly = false, onUpdated, onWait, sale = false }) {
   const [data, setData] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -84,6 +93,9 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
   const acceptedSale = sale && data?.canManagerCancel === true && data?.approvalDecision === 'accepted' && ['confirmed', 'awaiting_stock', 'processing'].includes(status);
   const assessmentFingerprint = data?.assessmentFingerprint;
 
+  /**
+   * Thực hiện hành động duyệt, từ chối, hủy đơn hoặc gửi yêu cầu gom hàng
+   */
   const act = async () => {
     if ((confirmAction === 'approve' && !mayApprove) || (['reject', 'cancel'].includes(confirmAction) && !cancelReason.trim())) return;
     if (busy || loading || readOnly || !confirmAction || (confirmAction === 'cancel' ? !acceptedSale : confirmAction !== 'send' && (!pending || !assessmentFingerprint))) return;
@@ -132,6 +144,9 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
     : status === 'awaiting_stock' && fulfillment?.approvedAt && !fulfillment?.requestStatus);
   const needsConsent = sale && !assessment?.systemEnough && data?.waitConsent !== 'replenishment';
   const mayApprove = !!assessment && !!assessmentFingerprint && (!needsConsent || customerConsent) && (!data.dependencies?.length || riskAccepted);
+  /**
+   * Tạo nhãn hiển thị tên sản phẩm, màu sắc, kích cỡ và SKU cho biến thể
+   */
   const label = (line, index) => {
     const item = items.find(item => String(item.variantId?._id || item.variantId) === String(line.variantId));
     const sku = item?.variantId?.sku || item?.sku || item?.productSku || line.sku;

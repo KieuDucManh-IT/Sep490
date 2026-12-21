@@ -1,3 +1,6 @@
+/**
+ * Chuẩn hóa lỗi nghiệp vụ, lỗi trùng khóa MongoDB 11000 và lỗi validate thành phản hồi HTTP JSON
+ */
 const handleError = (error, res, next) => {
   if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
   if (error.code === 11000) {
@@ -18,15 +21,27 @@ const handleError = (error, res, next) => {
   return next(error);
 };
 
+/**
+ * Khởi tạo bộ handler CRUD chuẩn cho Express controller dựa trên service truyền vào
+ */
 export const createCrudController = (service) => ({
+  /**
+   * Lấy danh sách toàn bộ bản ghi qua service CRUD
+   */
   list: async (req, res, next) => {
     try { res.json({ success: true, data: await service.list() }); }
     catch (error) { handleError(error, res, next); }
   },
+  /**
+   * Tạo mới một bản ghi từ dữ liệu gửi lên qua service CRUD
+   */
   create: async (req, res, next) => {
     try { res.status(201).json({ success: true, data: await service.create(req.body) }); }
     catch (error) { handleError(error, res, next); }
   },
+  /**
+   * Cập nhật bản ghi theo ID qua service CRUD và trả 404 nếu không tồn tại
+   */
   update: async (req, res, next) => {
     try {
       const data = await service.update(req.params.id, req.body);
@@ -34,6 +49,9 @@ export const createCrudController = (service) => ({
       res.json({ success: true, data });
     } catch (error) { handleError(error, res, next); }
   },
+  /**
+   * Xóa bản ghi theo ID qua service CRUD và trả 404 nếu không tồn tại
+   */
   remove: async (req, res, next) => {
     try {
       const data = await service.remove(req.params.id);

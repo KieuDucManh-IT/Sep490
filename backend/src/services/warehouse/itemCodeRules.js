@@ -2,6 +2,9 @@
 
 export const ITEM_CODE_DIGITS = 4;
 
+/**
+ * Thoát các ký tự đặc biệt của biểu thức chính quy trong chuỗi đầu vào
+ */
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Mẫu mã món của một SKU

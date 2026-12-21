@@ -17,6 +17,9 @@ const router = express.Router();
 // Tất cả endpoints đơn mua đều yêu cầu đăng nhập
 router.use(authMiddleware);
 
+/**
+ * Bọc handler route đơn mua bất đồng bộ, tắt cache và gắn mã trạng thái cho lỗi phát sinh
+ */
 const handle = fn => async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
@@ -73,6 +76,9 @@ router.post(
     Model: SalesOrder,
     checkAccess: salesFlow.checkSalesEvidenceAccess,
     folder: 'sales-evidence',
+    /**
+     * Tạo bộ lọc trạng thái đơn mua và trạng thái trả hàng theo từng loại video bằng chứng
+     */
     statusFilter: kind => ({
       orderStatus: {
         $in: kind === 'packing'

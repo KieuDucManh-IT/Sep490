@@ -25,10 +25,25 @@ export const normalizeRole = (userOrRole) => {
 // Người dùng có thuộc một trong các vai trò này không
 export const hasRole = (user, roles) => roles.map(normalizeRole).includes(normalizeRole(user));
 
+/**
+ * Kiểm tra người dùng có vai trò quản trị viên hệ thống hay không
+ */
 export const isAdmin = (user) => normalizeRole(user) === ROLES.ADMIN;
+/**
+ * Kiểm tra người dùng có vai trò quản lý kho tổng hay không
+ */
 export const isWarehouseManager = (user) => normalizeRole(user) === ROLES.WAREHOUSE_MANAGER;
+/**
+ * Kiểm tra người dùng có vai trò nhân viên kho hay không
+ */
 export const isWarehouseStaff = (user) => normalizeRole(user) === ROLES.WAREHOUSE_STAFF;
+/**
+ * Kiểm tra người dùng có vai trò quản lý chi nhánh hay không
+ */
 export const isBranchManager = (user) => normalizeRole(user) === ROLES.BRANCH_MANAGER;
+/**
+ * Kiểm tra người dùng có vai trò nhân viên giao hàng hay không
+ */
 export const isShipper = (user) => normalizeRole(user) === ROLES.SHIPPER;
 
 // Quản lý kho hoặc admin

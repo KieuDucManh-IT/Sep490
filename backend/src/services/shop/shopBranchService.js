@@ -17,20 +17,35 @@ import {
   toLocationStatus,
 } from './branchLocationRules.js';
 
+/**
+ * Kiểm tra kết nối Mongoose hiện tại đang ở trạng thái sẵn sàng hoạt động
+ */
 const isLiveMongoConnection = () => mongoose.connection?.readyState === 1;
 
+/**
+ * Kiểm tra phương thức trên đối tượng có bị ghi đè hay mock so với bản gốc
+ */
 const isOverriddenMethod = (target, methodName, baseMethod) =>
   typeof target?.[methodName] === 'function' && target[methodName] !== baseMethod;
 
+/**
+ * Kiểm tra môi trường hiện tại có hỗ trợ mở transaction Mongoose cho thao tác chi nhánh
+ */
 const canUseBranchTransaction = () =>
   isLiveMongoConnection() ||
   isOverriddenMethod(mongoose, 'startSession', mongoose.Mongoose?.prototype?.startSession);
 
+/**
+ * Kiểm tra khả năng thực thi thao tác dữ liệu trên model InventoryLocation
+ */
 const canRunLocationOp = (methodName) =>
   isLiveMongoConnection() ||
   InventoryLocation?.db?.readyState === 1 ||
   isOverriddenMethod(InventoryLocation, methodName, mongoose.Model?.[methodName]);
 
+/**
+ * Thực thi hàm xử lý chi nhánh trong transaction MongoDB hoặc chạy trực tiếp khi không hỗ trợ
+ */
 const runInBranchTransaction = async (work) => {
   if (!canUseBranchTransaction()) {
     return work(null);
@@ -47,6 +62,9 @@ const runInBranchTransaction = async (work) => {
   }
 };
 
+/**
+ * Cập nhật đồng bộ thông tin các vị trí kho cửa hàng thuộc chi nhánh
+ */
 const syncBranchStoreLocations = async (shopId, patch, session = null) => {
   if (!patch || !canRunLocationOp('updateMany')) return;
   const options = session ? { session } : {};
@@ -57,6 +75,9 @@ const syncBranchStoreLocations = async (shopId, patch, session = null) => {
   );
 };
 
+/**
+ * Lưu chi nhánh và đồng bộ vị trí kho trong transaction, xóa cache khi đổi trạng thái
+ */
 const saveShopAndSyncLocations = async (shop, patch, { clearCacheOnStatus = false } = {}) => {
   await runInBranchTransaction(async (session) => {
     await shop.save(session ? { session } : undefined);
@@ -76,6 +97,9 @@ const isShopOwner = (u, s) => {
   if (!s?.ownerId) return true;
   return String(s.ownerId) === String(u._id);
 };
+/**
+ * Kiểm tra tài khoản quản lý chi nhánh hợp lệ, đang hoạt động và chưa gán nơi khác
+ */
 const resolveEligibleBranchManager = async (managerId, excludeShopId = null) => {
   const mgrUser = await User.findById(managerId);
   if (!mgrUser) {
@@ -551,6 +575,9 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
     throw validationError('Chưa xác thực người dùng. Vui lòng đăng nhập lại.', 401);
   }
 
+  /**
+   * Nạp thông tin chủ sở hữu và quản lý cho truy vấn chi nhánh dạng lean
+   */
   const populateShop = (query) =>
     query
       .populate('ownerId', 'FullName Email Role Status phone')
@@ -559,6 +586,9 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
 
   const validBranchId = branchId && mongoose.Types.ObjectId.isValid(branchId) ? branchId : null;
 
+  /**
+   * Tìm chi nhánh chưa bị xóa do người dùng hiện tại quản lý theo bộ lọc
+   */
   const findManagedShop = (branchFilter = {}) =>
     populateShop(
       Shop.findOne({
@@ -581,6 +611,9 @@ export const resolveAssignedBranchForUser = async ({ userId, userRole, branchId 
     const isOwnerRole = ['shopowner', 'owner'].includes(role);
 
     if (isOwnerRole) {
+      /**
+       * Tìm chi nhánh đang hoạt động thuộc sở hữu của người dùng theo bộ lọc
+       */
       const findOwnedActiveShop = (branchFilter = {}) =>
         populateShop(
           Shop.findOne({

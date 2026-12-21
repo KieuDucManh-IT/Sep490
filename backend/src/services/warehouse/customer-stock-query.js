@@ -3,8 +3,17 @@ import { InventoryItem } from '../../models/warehouse/inventory/InventoryItem.js
 import { InventoryReservation } from '../../models/warehouse/inventory/InventoryReservation.js';
 import { getBalances } from './balanceQueryService.js';
 
+/**
+ * Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = value => String(value?._id || value || '');
+/**
+ * Tạo khóa ghép giữa ID biến thể và ID vị trí kho cho dòng tồn
+ */
 const keyOf = row => `${idOf(row.variantId)}:${idOf(row.locationId)}`;
+/**
+ * Loại bỏ các phần tử trùng ID trong danh sách giá trị hoặc document
+ */
 const uniqueIds = values => [...new Map(values.map(value => [idOf(value), value])).values()];
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021

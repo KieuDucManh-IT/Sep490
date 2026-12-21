@@ -79,16 +79,25 @@ function refreshItemTotals(item) {
   };
 }
 
+/**
+ * Tạo đối tượng kết quả thất bại từ mã lỗi và thông báo tính toán giỏ hàng
+ */
 const calculationFailure = (result) => ({
   success: false,
   errorCode: result.errorCode,
   errorMessage: result.errorMessage,
 });
+/**
+ * Trả về kết quả lỗi số lượng sản phẩm không hợp lệ trong giỏ hàng
+ */
 const invalidQuantityResult = () => ({
   success: false,
   errorCode: CART_ERROR_CODES.ERR_INVALID_QUANTITY,
   errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_QUANTITY],
 });
+/**
+ * Chuẩn hóa sản phẩm và tính lại thành tiền, tổng giỏ hàng một cách an toàn
+ */
 const safeItemTotals = (items) => {
   const normalizedItems = items.map(stripCartBranch);
   const next = normalizedItems.map(refreshItemTotals);
@@ -101,6 +110,9 @@ const safeItemTotals = (items) => {
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-030 */
+/**
+ * Trừ số lượng sản phẩm đã đặt từ snapshot khỏi giỏ hàng và tính lại tổng tiền
+ */
 const decrementSnapshotItems = (items, snapshotItems) => {
   const submitted = new Map();
   for (const row of snapshotItems || []) {
@@ -127,12 +139,18 @@ const decrementSnapshotItems = (items, snapshotItems) => {
   return safeResult.ok ? safeResult : { ok: false, errorCode: safeResult.errorCode, errorMessage: safeResult.errorMessage };
 };
 
+/**
+ * Tính tổng số lượng sản phẩm hợp lệ còn lưu trong giỏ hàng
+ */
 const countPreservedItems = (items) => items.reduce((sum, item) => {
   const next = sum + Number(item?.quantity || 0);
   return Number.isSafeInteger(next) && next >= 0 ? next : sum;
 }, 0);
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-033 */
+/**
+ * Phân tích dữ liệu JSON giỏ hàng từ sự kiện storage và phát hiện dữ liệu hỏng
+ */
 const parseStorageEvent = (raw) => {
   if (typeof raw !== 'string') return { corruptJson: true, ok: false, errorCode: CART_ERROR_CODES.ERR_STORAGE_CORRUPT, errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_STORAGE_CORRUPT] };
   try {
@@ -145,6 +163,9 @@ const parseStorageEvent = (raw) => {
   }
 };
 
+/**
+ * Đồng bộ trạng thái giỏ hàng giữa các tab khi localStorage thay đổi
+ */
 const syncCartFromStorageEvent = (event, set, get) => {
   if (!event || event.key !== CART_STORAGE_KEY || (event.storageArea && event.storageArea !== localStorage)) return;
   if (event.newValue !== undefined && event.newValue === event.oldValue) return;
@@ -204,6 +225,9 @@ const syncCartFromStorageEvent = (event, set, get) => {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (event) => syncCartFromStorageEvent(event, useCartStore.setState, useCartStore.getState));
 }
+/**
+ * Kiểm tra số lượng sản phẩm có phải số nguyên an toàn lớn hơn hoặc bằng 1
+ */
 const itemQuantityIsValid = quantity => Number.isSafeInteger(quantity) && quantity >= 1;
 
 /**
@@ -216,7 +240,13 @@ function generateCartItemId(item) {
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-027 */
+/**
+ * Trả về kết quả lỗi khi số lượng sản phẩm mua vượt quá giới hạn tối đa
+ */
 const saleLimitFailure = () => ({ ...invalidQuantityResult(), errorMessage: SALE_LIMIT_MESSAGE });
+/**
+ * Trả về kết quả lỗi khi số lượng sản phẩm thuê vượt quá giới hạn tối đa
+ */
 const rentalLimitFailure = () => ({ ...invalidQuantityResult(), errorMessage: RENTAL_LIMIT_MESSAGE });
 
 const initialSubtotals = calculateCartSubtotals([]);
@@ -228,6 +258,9 @@ const nullMonetaryTotals = {
 };
 let pendingCorruptPayload = null;
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-015 */
+/**
+ * Kiểm tra tình trạng dữ liệu giỏ hàng bị hỏng và trả về đối tượng lỗi tương ứng
+ */
 const corruptStorageFailure = (state) => pendingCorruptPayload !== null || state.hasCorruptStorage
   ? {
     success: false,
@@ -237,6 +270,9 @@ const corruptStorageFailure = (state) => pendingCorruptPayload !== null || state
   : null;
 let onStorageFailure = null;
 let suppressPersistence = false;
+/**
+ * Báo lỗi ghi bộ nhớ trình duyệt thông qua callback khi lưu giỏ hàng thất bại
+ */
 const reportStorageFailure = () => {
   if (suppressPersistence || typeof onStorageFailure !== 'function') return;
   suppressPersistence = true;
@@ -247,6 +283,9 @@ const reportStorageFailure = () => {
   }
 };
 const safeCartStorage = {
+  /**
+   * Đọc dữ liệu giỏ hàng từ localStorage và giữ lại payload nếu JSON bị hỏng
+   */
   getItem: (name) => {
     let raw;
     try {
@@ -268,6 +307,9 @@ const safeCartStorage = {
       return null;
     }
   },
+  /**
+   * Lưu dữ liệu giỏ hàng vào localStorage khi không bị khóa ghi hoặc lỗi dữ liệu
+   */
   setItem: (name, value) => {
     if (suppressPersistence || pendingCorruptPayload !== null) return;
     try {
@@ -276,6 +318,9 @@ const safeCartStorage = {
       reportStorageFailure();
     }
   },
+  /**
+   * Xóa khóa dữ liệu giỏ hàng khỏi localStorage kèm xử lý lỗi truy cập
+   */
   removeItem: (name) => {
     try {
       localStorage.removeItem(name);
@@ -288,6 +333,9 @@ const safeCartStorage = {
 export const useCartStore = create(
   persist(
     (set, get) => {
+      /**
+       * Cập nhật thông báo lỗi lưu trữ vào trạng thái store khi ghi localStorage thất bại
+       */
       onStorageFailure = (message) => set({ storageError: message });
       return {
       items: [],
@@ -305,8 +353,14 @@ export const useCartStore = create(
       saleSubtotal: initialSubtotals.saleSubtotal,
       grandTotal: initialSubtotals.grandTotal,
 
+      /**
+       * Xóa các thông báo lỗi giỏ hàng và lỗi bộ nhớ trong store
+       */
       clearCartError: () => set({ cartError: null, storageError: null }),
 
+      /**
+       * Xóa dữ liệu giỏ hàng bị hỏng trong localStorage và đặt lại giỏ hàng rỗng
+       */
       confirmResetCorruptStorage: () => {
         try {
           localStorage.removeItem(CART_STORAGE_KEY);
@@ -592,6 +646,9 @@ export const useCartStore = create(
         return { success: true };
       },
 
+      /**
+       * Xóa nhiều sản phẩm khỏi giỏ hàng theo danh sách mã và tính lại tổng tiền
+       */
       removeItems: (cartItemIds = []) => {
         const storageFailure = corruptStorageFailure(get());
         if (storageFailure) return storageFailure;
@@ -604,7 +661,13 @@ export const useCartStore = create(
         return { success: true };
       },
 
+      /**
+       * Giảm trừ số lượng sản phẩm đã đặt hàng thành công kèm kiểm tra chống trùng lặp
+       */
       decrementSubmittedItems: (snapshotItems = [], requestKey = null) => {
+        /**
+         * Kiểm tra mã yêu cầu thanh toán đã được lưu vào localStorage thành công hay chưa
+         */
         const verifySavedRequest = () => {
           try {
             const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || 'null');
@@ -732,6 +795,9 @@ export const useCartStore = create(
       storage: createJSONStorage(() => safeCartStorage),
       // Chỉ lưu trữ items vào LocalStorage; isOpen là UI state tạm thời
       partialize: (state) => ({ items: state.items, ...(state.appliedRequestKeys?.length ? { appliedRequestKeys: state.appliedRequestKeys } : {}) }),
+      /**
+       * Xử lý khôi phục dữ liệu giỏ hàng sau khi nạp từ storage và kiểm tra tính hợp lệ
+       */
       onRehydrateStorage: () => (state, error) => {
         if (pendingCorruptPayload !== null) {
           if (state) {

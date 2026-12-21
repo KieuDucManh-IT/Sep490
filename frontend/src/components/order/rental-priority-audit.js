@@ -3,10 +3,16 @@ import { getPriorityAuditApi } from '../../services/rental-fulfillment-api';
 import '../../styles/rental-fulfillment.css';
 
 const reasons = { vip: 'Khách VIP / thân thiết', high_value: 'Đơn giá trị lớn', owner_commitment: 'Cam kết từ Shop Owner', other: 'Lý do khác' };
+/**
+ * Component hiển thị báo cáo các đơn thuê được duyệt ngoài thứ tự trong 7 ngày
+ */
 export default function RentalPriorityAudit() {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /**
+   * Tải dữ liệu báo cáo các đơn thuê duyệt ngoài thứ tự từ API
+   */
   const load = async () => {
     setBusy(true); setError('');
     try { setRows((await getPriorityAuditApi()).data || []); }

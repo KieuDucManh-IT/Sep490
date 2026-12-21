@@ -6,7 +6,13 @@ import RentalCancellationSummary from '../order/rental-cancellation-summary';
 import OrderHistoryItems from './order-history-items';
 import './RentalRequestCard.css';
 
+/**
+ * Định dạng ngày tháng theo chuẩn Việt Nam hoặc trả về dấu gạch ngang nếu thiếu giá trị.
+ */
 const dateLabel = value => value ? new Date(value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+/**
+ * Chuyển đổi trạng thái yêu cầu thuê và nguồn hủy đơn thành nhãn mô tả tiếng Việt thân thiện.
+ */
 const statusLabel = request => {
   if (request.rentalStatus === 'confirmed') return 'Đã xác nhận đơn thuê';
   if (request.rentalStatus === 'awaiting_stock') return 'Đang gom hàng';
@@ -17,12 +23,21 @@ const statusLabel = request => {
   }
   return 'Đang chờ cửa hàng xác nhận';
 };
+/**
+ * Hiển thị trạng thái thanh toán hoặc hoàn tiền về ví kèm số tiền đã trả của yêu cầu thuê.
+ */
 const moneyLabel = request => request.paymentStatus === 'refunded' ? 'Đã hoàn tiền về ví' :
   request.paymentStatus === 'paid' ? `Đã thanh toán ${formatCurrencyVND(request.paidAmount)}` : 'Chưa thanh toán';
 
+/**
+ * Component thẻ hiển thị tóm tắt yêu cầu thuê trang phục và hộp thoại xem chi tiết khi nhấn vào.
+ */
 export default function RentalRequestCard({ request, onOpenDetail }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
+  /**
+   * Mở chi tiết yêu cầu thuê qua callback cha hoặc gọi API tải đầy đủ thông tin yêu cầu.
+   */
   const openDetail = async () => {
     if (onOpenDetail) {
       onOpenDetail(request);

@@ -19,8 +19,14 @@ export const ORDER_TYPES = {
   RENTAL: 'rental',
   SALE: 'sale',
 };
+/**
+ * Tính tổng số lượng đơn vị sản phẩm thuộc loại mua trong danh sách giỏ hàng
+ */
 export const saleUnitCount = items => items.reduce((sum, item) =>
   item.orderType === ORDER_TYPES.SALE ? sum + item.quantity : sum, 0);
+/**
+ * Tính tổng số lượng đơn vị sản phẩm thuộc loại thuê trong danh sách giỏ hàng
+ */
 export const rentalUnitCount = items => items.reduce((sum, item) =>
   item.orderType === ORDER_TYPES.RENTAL ? sum + item.quantity : sum, 0);
 
@@ -46,10 +52,19 @@ export const CART_ERROR_MESSAGES = {
   [CART_ERROR_CODES.ERR_STORAGE_FAILED]: 'Không thể lưu thay đổi giỏ hàng vào bộ nhớ trình duyệt.',
 };
 
+/**
+ * Kiểm tra chuỗi có đúng định dạng ObjectId 24 ký tự thập lục phân hay không
+ */
 const isValidHexObjectId = (id) => Boolean(id) && /^[0-9a-fA-F]{24}$/.test(String(id).trim());
+/**
+ * Kiểm tra giá trị có phải số nguyên dương an toàn lớn hơn hoặc bằng 1
+ */
 const isSafePosInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-026 */
+/**
+ * Tạo khóa gộp dòng giỏ hàng theo biến thể và ngày thuê hoặc theo biến thể đơn mua
+ */
 export function getCartMergeKey(item) {
   if (!item || !item.variantId) return '';
   if (item.orderType === ORDER_TYPES.RENTAL) {
@@ -58,21 +73,33 @@ export function getCartMergeKey(item) {
   return `sale:${String(item.variantId)}`;
 }
 
+/**
+ * Kiểm tra dòng giỏ hàng có khớp cartItemId trực tiếp hoặc nằm trong danh sách ID đã gộp của dòng mua
+ */
 export const matchesCartItemId = (item, id) => item.cartItemId === id ||
   (item.orderType === ORDER_TYPES.SALE && Array.isArray(item.mergedCartItemIds) && item.mergedCartItemIds.includes(id));
 
+/**
+ * Loại bỏ thông tin chi nhánh và tồn kho tạm thời khỏi một mục giỏ hàng
+ */
 export function stripCartBranch(item) {
   const { selectedBranch, locationId, availableStock, ...rest } = item;
   return rest;
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-029 */
+/**
+ * Xóa thông tin chi nhánh gắn cũ khỏi mục giỏ hàng nếu mục đó thuộc loại thuê
+ */
 export function stripLegacyRentalBranch(item) {
   if (!item || item.orderType !== ORDER_TYPES.RENTAL) return item;
   return stripCartBranch(item);
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-029 */
+/**
+ * Chuẩn hóa, xác thực và gộp trùng danh sách sản phẩm giỏ hàng đọc từ bộ nhớ trình duyệt
+ */
 export function normalizeCartItems(rawItems) {
   if (!Array.isArray(rawItems)) {
     return {

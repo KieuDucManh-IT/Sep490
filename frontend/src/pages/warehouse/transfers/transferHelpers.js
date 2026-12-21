@@ -37,6 +37,9 @@ export const progressText = (transfer, progress) => {
   return `Đã gửi ${progress.shipped}/${progress.requested} · Đã nhận ${progress.received}`;
 };
 
+/**
+ * Trả về nhãn trạng thái tiếng Việt của phiếu điều chuyển theo hướng chuyển và ngữ cảnh điều phối
+ */
 export const transferStatusLabel = (transfer) => {
   if (isOrderSupplierParent(transfer) && transfer?.status === 'dispatched') return 'Chờ hàng NCC';
   if (transfer?.status === 'requested' && transfer?.direction === 'branch_to_branch' && isDispatchedSource(transfer)) {

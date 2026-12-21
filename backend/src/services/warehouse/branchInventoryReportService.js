@@ -9,6 +9,9 @@ import { availableOf, getBalances } from './balanceQueryService.js';
 import { appError } from './shared/errors.js';
 import { isBranchManager } from './shared/roles.js';
 
+/**
+ * Xác thực quyền quản lý chi nhánh và lấy chi nhánh cùng kho cửa hàng duy nhất
+ */
 const getManagedBranchLocation = async (user, branchId = '') => {
   if (!isBranchManager(user)) throw appError('Chỉ quản lý chi nhánh mới được xem tồn kho chi nhánh.', 403);
   if (branchId && !mongoose.isValidObjectId(branchId)) throw appError('Chi nhánh không hợp lệ.');

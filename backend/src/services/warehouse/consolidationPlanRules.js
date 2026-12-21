@@ -3,6 +3,9 @@
 // không ai đủ thì lấy chi nhánh nhiều hàng nhất rồi xét lại cho phần còn thiếu
 import { calculateDistanceKm } from '../shipping/storeGpsResolver.js';
 
+/**
+ * Trích xuất chuỗi ID từ đối tượng có trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
 
 // Gộp các dòng cùng biến thể, bỏ dòng số lượng không dương
@@ -63,9 +66,15 @@ export const buildConsolidationPlan = ({ lines = [], deliveryLocationId, stock =
 
   for (const { variantId, quantity } of mergeLines(lines)) {
     const available = { ...(stock[variantId] || {}) };
+    /**
+     * Lấy số lượng tồn khả dụng còn lại tại vị trí kho và chặn dưới bằng 0
+     */
     const left = (place) => Math.max(0, Number(available[place.locationId]) || 0);
     const sources = [];
     let remaining = quantity;
+    /**
+     * Trích lấy hàng từ kho nguồn, cập nhật tồn còn lại và tập kho đã chọn
+     */
     const take = (place, wanted) => {
       const amount = Math.min(wanted, left(place));
       if (amount <= 0) return;

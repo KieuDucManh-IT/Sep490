@@ -9,8 +9,14 @@ const CACHE_MS = 30 * 1000;
 let cachedLoad = null;
 let cachedAt = 0;
 
+/**
+ * Chuẩn hóa giá trị hoặc đối tượng biến thể và sản phẩm thành chuỗi ID
+ */
 const idOf = (value) => String(value?._id || value || '');
 
+/**
+ * Kiểm tra tham chiếu sản phẩm đã được populate đầy đủ thông tin hay chưa
+ */
 function isPopulated(productRef) {
   return Boolean(productRef && typeof productRef === 'object' && productRef.name);
 }
@@ -29,6 +35,9 @@ async function attachProducts(variants) {
   });
 }
 
+/**
+ * Tải danh sách biến thể kèm thông tin sản phẩm với bộ nhớ đệm dùng chung
+ */
 export function loadVariantsWithProducts() {
   const cacheIsFresh = Date.now() - cachedAt < CACHE_MS;
   if (cachedLoad && cacheIsFresh) return cachedLoad;
@@ -51,6 +60,9 @@ function isActiveVariant(variant) {
   return true;
 }
 
+/**
+ * Chuyển đổi đối tượng biến thể thành tùy chọn hiển thị cho ô chọn tìm kiếm
+ */
 function toOption(variant) {
   const product = isPopulated(variant.productId) ? variant.productId : null;
   return {
@@ -136,6 +148,9 @@ export default function ProductVariantPicker({
   if (loading) shownPlaceholder = 'Đang tải sản phẩm...';
   if (error) shownPlaceholder = error;
 
+  /**
+   * Xử lý sự kiện chọn biến thể và truyền mã cùng dữ liệu biến thể ra ngoài
+   */
   const handleChange = (variantId, option) => {
     if (!onChange) return;
     onChange(variantId || '', option?.variant || null);

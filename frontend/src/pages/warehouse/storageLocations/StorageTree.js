@@ -5,6 +5,9 @@ import { childCapacity } from './storageHelpers';
 
 const CHILD_TYPE = { zone: 'row', row: 'shelf' };
 
+/**
+ * Component hiển thị các nút thêm con, xem, sửa và xóa cho một nút vị trí
+ */
 function NodeActions({ node, onCreateChild, onView, onEdit, onRemove }) {
   const childType = CHILD_TYPE[node.type];
   return (
@@ -23,6 +26,9 @@ function NodeActions({ node, onCreateChild, onView, onEdit, onRemove }) {
   );
 }
 
+/**
+ * Component hiển thị nhãn loại, mã, tên và thông tin phụ của một nút vị trí
+ */
 function NodeTitle({ node, children }) {
   return (
     <span className="wm-tree-title">
@@ -34,6 +40,9 @@ function NodeTitle({ node, children }) {
   );
 }
 
+/**
+ * Component nút mũi tên đóng mở nhánh cây cho khu hoặc dãy trong kho
+ */
 function Toggle({ isOpen, size, onClick }) {
   return (
     <button className="wm-tree-toggle" type="button" onClick={onClick} aria-label={isOpen ? 'Thu gọn' : 'Mở rộng'}>
@@ -60,6 +69,9 @@ export default function StorageTree({ root, tree, actions }) {
     );
   }
 
+  /**
+   * Hiển thị một nút kệ lưu trữ kèm thông tin sức chứa tối đa và thao tác
+   */
   const renderShelf = (shelf) => (
     <div className="wm-tree-node wm-shelf-node" key={shelf._id}>
       <NodeTitle node={shelf}><small>Sức chứa: {shelf.maxCapacity ?? '—'} cái</small></NodeTitle>
@@ -67,6 +79,9 @@ export default function StorageTree({ root, tree, actions }) {
     </div>
   );
 
+  /**
+   * Hiển thị một nút dãy, tổng sức chứa và danh sách các kệ con đang mở
+   */
   const renderRow = (row) => {
     const shelves = childrenOf(row._id, 'shelf').filter(matches);
     const isOpen = expanded[row._id] ?? true;

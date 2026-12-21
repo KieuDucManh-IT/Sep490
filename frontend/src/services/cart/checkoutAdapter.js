@@ -11,9 +11,18 @@
 import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, CART_ERROR_CODES } from './cartTypes';
 import { calculateCartSubtotals } from './cartCalculations';
 
+/**
+ * Kiểm tra giá trị số có phải số nguyên không âm an toàn hay không
+ */
 const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
+/**
+ * Kiểm tra tổng số lượng sản phẩm mua có vượt quá giới hạn tối đa cho một đơn hay không
+ */
 const exceedsSaleLimit = rows => rows.reduce((sum, row) => sum + row.quantity, 0) > MAX_SALE_UNITS;
+/**
+ * Kiểm tra giới hạn số lượng mua và tính các tổng tiền tạm tính cho danh sách sản phẩm thanh toán
+ */
 const checkoutTotals = (items, saleItems) => exceedsSaleLimit(saleItems)
   ? { ok: false, errorCode: CART_ERROR_CODES.ERR_INVALID_QUANTITY, errorMessage: SALE_LIMIT_MESSAGE }
   : calculateCartSubtotals(items);

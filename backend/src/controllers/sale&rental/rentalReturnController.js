@@ -8,6 +8,9 @@ import * as rentalReturnService from '../../services/sale&rental/rentalReturnSer
 import { RentalReturn } from '../../models/sale&rental/RentalReturn.js';
 import { RentalReturnDetail } from '../../models/sale&rental/RentalReturnDetail.js';
 
+/**
+ * Lấy biên bản trả đồ kèm chi tiết từng hiện vật sau khi kiểm tra quyền truy cập đơn
+ */
 export const getReturnById = async (req, res, next) => {
   try {
     const { id } = req.params;

@@ -172,6 +172,9 @@ export const matchesProductTagFilter = (itemTag, filterValue = 'ALL') => {
  */
 export const computePricingKpis = (items = []) => {
   const total = items.length;
+  /**
+   * Kiểm tra sản phẩm có cho phép thuê hay không bằng cách loại trừ thẻ chỉ bán
+   */
   const isRentable = (i) => String(i.tag || '').trim().toLowerCase() !== 'sale';
   const rentalItems = items.filter((i) => isRentable(i) && Number(i.rentalPricePerDay || 0) > 0);
   const depositItems = items.filter((i) => isRentable(i) && Number(i.deposit || 0) > 0);

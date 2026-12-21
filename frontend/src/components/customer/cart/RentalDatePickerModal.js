@@ -15,6 +15,9 @@ import {
 } from '../../../services/cart/cartCalculations';
 import './CartComponents.css';
 
+/**
+ * Component modal cho phép khách chỉnh sửa ngày nhận và ngày trả thuê cùng tính toán tạm tính chi phí.
+ */
 export default function RentalDatePickerModal({
   isOpen,
   item,
@@ -48,6 +51,9 @@ export default function RentalDatePickerModal({
     item.quantity
   );
 
+  /**
+   * Cập nhật ngày bắt đầu thuê và tự động điều chỉnh ngày trả nếu ngày trả nhỏ hơn ngày mới.
+   */
   const handleStartDateChange = (e) => {
     const newStart = e.target.value;
     setStartDate(newStart);
@@ -58,11 +64,17 @@ export default function RentalDatePickerModal({
     }
   };
 
+  /**
+   * Cập nhật ngày trả thuê đã chọn và xóa thông báo lỗi xác thực cũ.
+   */
   const handleDueDateChange = (e) => {
     setDueDate(e.target.value);
     setValidationError('');
   };
 
+  /**
+   * Kiểm tra tính hợp lệ của khoảng ngày thuê và tổng tiền trước khi lưu thay đổi ra ngoài.
+   */
   const handleSave = () => {
     const val = validateRentalDates(startDate, dueDate);
     if (!val.isValid) {

@@ -25,10 +25,19 @@ import { saveTransactionalNotifications, emitCommittedNotifications, getRoleRege
 import { assessPendingOrder, assessRentalDispatch, assessFulfillmentStock, rentalSourcePriority } from './rental-fulfillment-assessment.js';
 import { validateApproval, paidRequestRefund, workingMinutesBetween, rentalLockDeadline, fulfillmentAssessmentFingerprint } from './rental-fulfillment-rules.js';
 
+/**
+ * Chuyển giá trị đối tượng hoặc mã định danh sang chuỗi ID
+ */
 const idOf = value => String(value?._id || value || '');
 const pending = { rentalStatus: 'requested', 'requestConfirmation.paymentConfirmed': true };
+/**
+ * Ném lỗi nghiệp vụ đơn hàng kèm mã trạng thái HTTP và mã lỗi
+ */
 const fail = (status, code, message) => { throw orderError(status, message, code); };
 
+/**
+ * Tìm các đơn thuê quá hạn trả gây thiếu hụt tồn kho cho đơn hiện tại
+ */
 async function overdueRentalCauses(order, assessment, session, now) {
   const byVariant = new Map();
   const variantIds = new Set(assessment.lines.filter(line => line.branchMissing > 0).map(line => idOf(line.variantId)));
@@ -57,6 +66,9 @@ async function overdueRentalCauses(order, assessment, session, now) {
   return byVariant;
 }
 
+/**
+ * Thực thi thao tác trong giao dịch MongoDB và phát thông báo sau khi xác nhận
+ */
 async function inTransaction(callback) {
   const session = await mongoose.startSession();
   let result;
@@ -71,6 +83,9 @@ async function inTransaction(callback) {
   } finally { await session.endSession(); }
 }
 
+/**
+ * Kiểm tra mã đơn hợp lệ và tải thông tin đơn thuê từ cơ sở dữ liệu
+ */
 async function loadOrder(orderId, session = null) {
   if (!mongoose.isValidObjectId(orderId)) fail(404, 'ERR_NOT_FOUND', 'Không tìm thấy đơn thuê.');
   const order = await RentalOrder.findById(orderId).session(session);
@@ -78,6 +93,9 @@ async function loadOrder(orderId, session = null) {
   return order;
 }
 
+/**
+ * Kiểm tra quyền quản lý chi nhánh hoặc chủ shop đối với đơn thuê
+ */
 async function branchScope(order, user, { owner = false, session = null } = {}) {
   const location = await InventoryLocation.findById(order.locationId).session(session).lean();
   const shop = location?.shopId ? await Shop.findById(location.shopId).session(session).lean() : null;
@@ -88,6 +106,9 @@ async function branchScope(order, user, { owner = false, session = null } = {}) 
   return { location, shop };
 }
 
+/**
+ * Lưu thông báo xử lý đơn thuê theo giao dịch cho danh sách người nhận
+ */
 async function notify(order, recipients, message, session, notifications, link = '/branch/rental-orders') {
   const unique = [...new Set(recipients.filter(Boolean).map(idOf))];
   notifications.push(...await saveTransactionalNotifications(unique.map(userId => ({ userId,
@@ -95,6 +116,9 @@ async function notify(order, recipients, message, session, notifications, link =
     referenceType: 'RentalOrder', referenceId: order._id, metadata: { orderId: idOf(order) } })), session));
 }
 
+/**
+ * Phân loại khóa cảnh báo tồn kho từ nội dung tin nhắn thông báo
+ */
 const alertKeyFromMessage = (msg = '') => {
   if (msg.startsWith('Đã đến hạn khóa')) return 'deadline_shortage';
   if (msg.startsWith('Cần bổ sung')) return 'upcoming_shortage';
@@ -106,6 +130,9 @@ const alertKeyFromMessage = (msg = '') => {
 
 const ALERT_COOLDOWN_MS = 15 * 60 * 1000;
 
+/**
+ * Lấy thông tin cảnh báo tồn kho gần nhất của một đơn thuê
+ */
 async function lastOrderAlert(orderId, session) {
   const latest = await Notification.findOne({
     referenceType: 'RentalOrder',
@@ -118,6 +145,9 @@ async function lastOrderAlert(orderId, session) {
   };
 }
 
+/**
+ * Kiểm tra điều kiện gửi cảnh báo mới tránh trùng lặp và quá tần suất
+ */
 const canSendAlert = (lastAlert, nextKey, now) => {
   if (!nextKey) return false;
   if (lastAlert.key === nextKey) return false;
@@ -126,6 +156,9 @@ const canSendAlert = (lastAlert, nextKey, now) => {
 };
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
+/**
+ * Lấy chi tiết đánh giá tồn kho, ngữ cảnh quyết định và lịch sử duyệt đơn thuê
+ */
 export async function getFulfillment(orderId, user) {
   const order = await loadOrder(orderId);
   await branchScope(order, user, { owner: true });
@@ -157,6 +190,9 @@ export async function getFulfillment(orderId, user) {
 }
 
 
+/**
+ * Khóa tồn kho thực tế cho các cam kết đơn thuê đã đến hạn
+ */
 export async function lockDueCommitments(orderId, now = new Date()) {
   return inTransaction(async session => {
     const order = await loadOrder(orderId, session);
@@ -171,8 +207,14 @@ export async function lockDueCommitments(orderId, now = new Date()) {
 async function holdAvailableStock(order, assessment, shop, session) {
   const held = await InventoryReservation.find({ orderId: order._id, status: 'active',
     orderType: { $in: ['rental', 'transfer'] } }).session(session).lean();
+  /**
+   * Tính tổng số lượng đang giữ chỗ của một biến thể tại chi nhánh chỉ định
+   */
   const heldAt = (variantId, locationId) => held.filter(row => idOf(row.variantId) === idOf(variantId)
     && idOf(row.locationId) === idOf(locationId)).reduce((sum, row) => sum + row.quantity, 0);
+  /**
+   * Tính số lượng biến thể còn thiếu cần giữ chỗ thêm cho dòng đơn
+   */
   const remaining = line => Math.max(0, line.quantity - held.filter(row => idOf(row.variantId) === idOf(line.variantId))
     .reduce((sum, row) => sum + row.quantity, 0));
   const localLines = assessment.lines.map(line => ({ variantId: line.variantId,
@@ -221,6 +263,9 @@ async function holdAvailableStock(order, assessment, shop, session) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+/**
+ * Duyệt yêu cầu thuê đã thanh toán, giữ chỗ tồn kho hoặc ghi nhận cam kết theo hạn
+ */
 export async function approveFulfillment(orderId, input, user) {
   return inTransaction(async (session, notifications) => {
     const order = await loadOrder(orderId, session);
@@ -274,6 +319,9 @@ export async function approveFulfillment(orderId, input, user) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-031 */
+/**
+ * Gửi yêu cầu gom hàng từ chi nhánh lên quản lý kho để điều phối
+ */
 export async function sendConsolidationRequest(orderId, user, requestKey) {
   return inTransaction(async (session, notifications) => {
     const order = await loadOrder(orderId, session);
@@ -311,6 +359,9 @@ export async function sendConsolidationRequest(orderId, user, requestKey) {
   });
 }
 
+/**
+ * Hủy yêu cầu thuê, đối soát giao dịch và hoàn trả tiền thuê cùng cọc về ví
+ */
 async function refundRequested(order, reason, source, userId, session, notifications) {
   const transactions = await WalletTransaction.find({ referenceType: 'RentalOrder', referenceId: order._id,
     userId: order.customerId, transactionType: { $in: ['rental_payment', 'rental_deposit'] }, status: 'success' }).session(session).lean();
@@ -341,6 +392,9 @@ async function refundRequested(order, reason, source, userId, session, notificat
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-013 */
+/**
+ * Từ chối yêu cầu thuê đang chờ duyệt và hoàn tiền về ví khách hàng
+ */
 export async function rejectFulfillment(orderId, reason, user, assessmentFingerprint = null) {
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) fail(422, 'ERR_CANCEL_REASON', 'Cần lý do hủy (tối đa 500 ký tự).');
   return inTransaction(async (session, notifications) => {
@@ -358,6 +412,9 @@ export async function rejectFulfillment(orderId, reason, user, assessmentFingerp
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-033 */
+/**
+ * Cho phép khách hàng hủy yêu cầu thuê đang chờ duyệt và nhận hoàn tiền ví
+ */
 export async function cancelRequestedRental(orderId, reason, customerId) {
   if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) {
     fail(422, 'ERR_CANCEL_REASON', 'Lý do hủy cần từ 3 đến 500 ký tự.');
@@ -378,6 +435,9 @@ export async function cancelRequestedRental(orderId, reason, customerId) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+/**
+ * Lấy danh sách yêu cầu gom hàng theo vai trò quản lý kho hoặc chi nhánh
+ */
 export async function listConsolidationRequests(user) {
   const role = normalizeRole(user);
   if (!['warehousemanager', 'branchmanager'].includes(role) || !user?._id) {
@@ -406,6 +466,9 @@ export async function listConsolidationRequests(user) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+/**
+ * Điều phối yêu cầu gom hàng, phân bổ nguồn xuất và tạo phiếu chuyển kho
+ */
 export async function dispatchConsolidationRequest(orderId, user, requestId, selectedSources = null) {
   if (normalizeRole(user) !== 'warehousemanager') fail(403, 'ERR_FORBIDDEN', 'Chỉ quản lý Kho được điều phối.');
   return inTransaction(async (session, notifications) => {
@@ -562,6 +625,9 @@ export async function dispatchConsolidationRequest(orderId, user, requestId, sel
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015 */
+/**
+ * Xử lý mốc thời gian SLA duyệt đơn thuê: nhắc nhở, leo thang hoặc tự động hủy
+ */
 export async function processFulfillmentSla(orderId, now = new Date()) {
   return inTransaction(async (session, notifications) => {
     const order = await RentalOrder.findOne({ _id: orderId, ...pending }).session(session);
@@ -587,6 +653,9 @@ export async function processFulfillmentSla(orderId, now = new Date()) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+/**
+ * Liệt kê báo cáo các đơn thuê bị bỏ qua thứ tự ưu tiên trong khoảng ngày chọn
+ */
 export async function listPriorityAudit(user, { from, to } = {}) {
   if (!['owner', 'shopowner'].includes(normalizeRole(user))) fail(403, 'ERR_FORBIDDEN', 'Chỉ chủ shop được xem báo cáo.');
   const end = to ? new Date(to) : new Date();
@@ -601,6 +670,9 @@ export async function listPriorityAudit(user, { from, to } = {}) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
+/**
+ * Kiểm tra lại khả năng đáp ứng tồn kho đơn thuê và gửi cảnh báo khi thay đổi
+ */
 export async function refreshFulfillmentAvailability(orderId, now = new Date()) {
   return inTransaction(async (session, notifications) => {
     const order = await RentalOrder.findOne({ _id: orderId, rentalStatus: { $in: ['requested', 'confirmed', 'awaiting_stock'] },

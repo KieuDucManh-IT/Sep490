@@ -85,6 +85,9 @@ import {
   selectSalesInventory,
 } from './salesInventoryService.js';
 
+/**
+ * Mở transaction kiểm tra quyền truy cập và gán danh sách hiện vật cho đơn mua
+ */
 export async function linkSalesInventory(user, id, assignments) {
   return inTransaction(async session => {
     const { order } = await accessSalesReturnOrder(user, id, true, session);
@@ -92,6 +95,9 @@ export async function linkSalesInventory(user, id, assignments) {
   });
 }
 
+/**
+ * Gửi thông báo đơn mua mới tới khách hàng và quản lý chi nhánh phụ trách đơn
+ */
 async function notifyNewSalesOrder(order, customerId) {
   try {
     const [location, customer] = await Promise.all([
@@ -459,6 +465,9 @@ async function notifySalesOrderStatusChanged(
   }
 }
 
+/**
+ * Hủy đơn mua, cập nhật lại cờ sản phẩm và gửi thông báo thay đổi trạng thái đơn
+ */
 export async function cancelSalesOrder(input) {
   const result = await cancelCustomerSalesOrder(input);
   await refreshSalesProductFlags(result.order._id);
@@ -473,6 +482,9 @@ export async function cancelSalesOrder(input) {
 }
 
 export class ServiceError extends Error {
+  /**
+   * Khởi tạo đối tượng lỗi nghiệp vụ ServiceError kèm mã trạng thái HTTP, mã lỗi và chi tiết
+   */
   constructor(status, message, code = null, details = null) {
     super(message);
     this.status = status;
@@ -482,6 +494,9 @@ export class ServiceError extends Error {
   }
 }
 
+/**
+ * Sinh mã đơn mua hàng duy nhất theo định dạng ngày hiện tại và hậu tố hex ngẫu nhiên
+ */
 export const generateSalesOrderCode = () => {
   const dateStr = new Date()
     .toISOString()
@@ -496,6 +511,9 @@ export const generateSalesOrderCode = () => {
   return `SO-${dateStr}-${randomSuffix}`;
 };
 
+/**
+ * Sinh mã giao dịch ví duy nhất theo tiền tố, dấu thời gian base36 và chuỗi hex ngẫu nhiên
+ */
 export const generateWalletTxCode = (prefix = 'PAY-SO') => {
   const ts = Date.now().toString(36).toUpperCase();
   const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -622,6 +640,9 @@ export const calculateSalesOrderPrice = async (items, session = null) => {
 };
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+/**
+ * Đọc đơn mua đã tạo theo mã yêu cầu và kiểm tra tính nhất quán dấu vân tay dữ liệu
+ */
 async function readSaleAttempt(customerId, requestKey, fingerprint, session = null) {
   const order = await SalesOrder.findOne({ customerId, requestKey })
     .select('+requestFingerprint').session(session).lean();
@@ -635,6 +656,9 @@ async function readSaleAttempt(customerId, requestKey, fingerprint, session = nu
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
+/**
+ * Tra cứu lại thông tin đơn mua và chi tiết sản phẩm theo mã yêu cầu idempotency của khách hàng
+ */
 export async function getSalesOrderByRequestKey({ customerId, requestKey }) {
   const key = salesRequestKeySchema.safeParse(requestKey);
   if (!customerId || !key.success) throw new ServiceError(400, 'Mã yêu cầu không hợp lệ.', 'ERR_VALIDATION_FAILED');
@@ -644,6 +668,9 @@ export async function getSalesOrderByRequestKey({ customerId, requestKey }) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001 */
+/**
+ * Kiểm tra điều kiện ví và trừ tiền thanh toán đơn mua trong transaction
+ */
 async function debitSale(customerId, orderId, amount, session, deps) {
   const wallet = await Wallet.findOne({ userId: customerId }).select(MONEY_SELECT + ' +passwordHash').session(session);
   if (!wallet?.passwordHash || wallet.status !== 'active') {
@@ -664,6 +691,9 @@ async function debitSale(customerId, orderId, amount, session, deps) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-021 */
+/**
+ * Tạo bản ghi đơn mua, chi tiết sản phẩm và thực hiện thanh toán ví nếu được chọn
+ */
 async function writeSale(input, payload, pricing, fields, session) {
   const { customerId, deps = {} } = input;
   const { paymentMethod, shippingAddress, note } = payload;
@@ -683,6 +713,9 @@ async function writeSale(input, payload, pricing, fields, session) {
   return { order, items };
 }
 
+/**
+ * Kiểm tra dữ liệu đầu vào đơn mua bằng schema Zod và ném lỗi 400 nếu không hợp lệ
+ */
 function validateSaleInput(schema, input) {
   const result = schema.safeParse(input);
   if (!result.success) throw new ServiceError(400, result.error.issues.map(issue => issue.message).join('; '), 'ERR_VALIDATION_FAILED');
@@ -690,6 +723,9 @@ function validateSaleInput(schema, input) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-009 */
+/**
+ * Xác thực danh sách sản phẩm mua và trả về danh sách chi nhánh tiếp nhận phù hợp
+ */
 export async function getSaleCheckoutBranches(input) {
   const payload = validateSaleInput(saleBranchesSchema, input);
   await calculateSalesOrderPrice(payload.items);
@@ -697,6 +733,9 @@ export async function getSaleCheckoutBranches(input) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
+/**
+ * Kiểm tra biến động giá và xem trước mức độ chờ xử lý tại chi nhánh khi đặt mua
+ */
 export async function previewSaleCheckout(input) {
   const payload = validateSaleInput(salePreviewSchema, input);
   const price = await calculateSalesOrderPrice(payload.items);
@@ -707,13 +746,22 @@ export async function previewSaleCheckout(input) {
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-001
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-021 */
+/**
+ * Tạo yêu cầu đặt mua hàng an toàn theo mã idempotency, kiểm tra giá, tồn kho và phát thông báo
+ */
 export async function createSalesOrder(input) {
   const { customerId } = input;
   if (!customerId) throw new ServiceError(401, 'Bạn cần đăng nhập để đặt mua.');
   const payload = validateSaleInput(createSalesOrderSchema, input);
   const { requestKey, expectedTotalAmount, waitConsent } = payload;
   const fingerprint = salesRequestFingerprint(payload);
+  /**
+   * Đọc lại kết quả đặt mua theo khóa yêu cầu và dấu vân tay trong phiên giao dịch
+   */
   const read = session => readSaleAttempt(customerId, requestKey, fingerprint, session);
+  /**
+   * Thực thi quy trình kiểm tra trùng, tính giá, ghi đơn mua chờ duyệt và lưu thông báo trong transaction
+   */
   const submit = async session => {
     const existing = await read(session);
     if (existing) return existing;
@@ -759,6 +807,9 @@ export async function createSalesOrder(input) {
 
 // Existing staff/POS checkout is not a customer approval request.
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
+/**
+ * Tạo đơn mua theo luồng cũ, kiểm tra giá, giữ tồn kho và kích hoạt gom hàng nếu thiếu tại chỗ
+ */
 export async function createLegacySalesOrder(input) {
   const payload = validateSaleInput(legacySalesOrderSchema, input);
   const { locationId, items } = payload;
@@ -766,6 +817,9 @@ export async function createLegacySalesOrder(input) {
   if (input.expectedTotalAmount !== undefined && pricing.totalAmount !== input.expectedTotalAmount) {
     throw new ServiceError(409, 'Giá đã thay đổi. Vui lòng kiểm tra lại.', 'ERR_PRICE_CHANGED');
   }
+  /**
+   * Đánh giá tồn kho, giữ hàng tại chi nhánh, ghi đơn mua và tạo phiếu gom hàng trong transaction
+   */
   const write = async session => {
     const { plan, localLines, locations, protectedQuantityByVariant } = await assessSaleStock(payload, session);
     if (plan.shortage.length) throw orderError(409, 'Không đủ hàng khả dụng.', 'ERR_OUT_OF_STOCK', { shortage: plan.shortage });
@@ -788,11 +842,17 @@ export async function createLegacySalesOrder(input) {
   return result;
 }
 
+/**
+ * Gửi thông báo đơn mua mới và cảnh báo điều phối gom hàng khi đơn cần chuyển kho
+ */
 export async function notifyLegacySaleCreated(order, customerId) {
   await notifyNewSalesOrder(order, customerId);
   if (order.consolidation?.required) await notifyDispatchPending(order);
 }
 
+/**
+ * Lấy danh sách đơn mua phân trang của khách hàng kèm chi tiết sản phẩm, vận đơn và hàng trả
+ */
 export const getMySalesOrders = async ({
   customerId,
   page = 1,
@@ -985,6 +1045,9 @@ export const getMySalesOrders = async ({
   };
 };
 
+/**
+ * Lấy chi tiết đơn mua theo mã đơn sau khi kiểm tra quyền chủ sở hữu hoặc nhân sự quản lý
+ */
 export const getSalesOrderById = async (
   orderId,
   currentUser
@@ -1050,6 +1113,9 @@ export const getSalesOrderById = async (
 };
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
+/**
+ * Tổng hợp đánh giá khả năng đáp ứng tồn kho, ngữ cảnh quyết định và lịch sử xem cho quản lý chi nhánh
+ */
 export async function getSalesFulfillment(orderId, user) {
   if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được xem đánh giá đơn mua.', 'ERR_FORBIDDEN');
   const order = await SalesOrder.findById(orderId).lean();
@@ -1094,6 +1160,9 @@ export async function getSalesFulfillment(orderId, user) {
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+/**
+ * Kiểm tra quyền và lý do rồi hủy đơn mua đã duyệt thay cho quản lý chi nhánh
+ */
 export async function cancelApprovedSalesOrder(orderId, { user, reason } = {}) {
   if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được hủy đơn mua đã duyệt.', 'ERR_FORBIDDEN');
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) throw new ServiceError(422, 'Cần lý do hủy đơn mua.', 'ERR_CANCEL_REASON');
@@ -1101,6 +1170,9 @@ export async function cancelApprovedSalesOrder(orderId, { user, reason } = {}) {
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
+/**
+ * Kiểm tra quyền, lý do và dấu vân tay tồn kho rồi từ chối đơn mua đang chờ duyệt
+ */
 export async function rejectSalesOrder(orderId, { user, reason, assessmentFingerprint } = {}) {
   if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được từ chối đơn mua.', 'ERR_FORBIDDEN');
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) throw new ServiceError(422, 'Cần lý do từ chối đơn mua.', 'ERR_REJECT_REASON');
@@ -1108,6 +1180,9 @@ export async function rejectSalesOrder(orderId, { user, reason, assessmentFinger
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-013 */
+/**
+ * Duyệt đơn mua trong transaction, đối chiếu dấu vân tay tồn kho, giữ hàng tại chỗ và tạo yêu cầu gom
+ */
 export async function approveSalesOrder(orderId, { assessmentFingerprint, user, customerConsent = false } = {}) {
   if (!user?._id || !isSalesBranchManager(user)) throw new ServiceError(403, 'Chỉ quản lý chi nhánh được duyệt đơn mua.', 'ERR_FORBIDDEN');
   return inTransaction(async session => {
@@ -1159,6 +1234,9 @@ export async function approveSalesOrder(orderId, { assessmentFingerprint, user, 
   });
 }
 
+/**
+ * Lấy danh sách đơn mua của chi nhánh có lọc trạng thái, thanh toán, tìm kiếm và phân trang
+ */
 export const getBranchSalesOrders = async ({
   locationId,
   page = 1,
@@ -1483,8 +1561,14 @@ export const SALES_EVIDENCE_FIELDS = Object.freeze({
   'return-received': 'returnReceivedVideo',
 });
 
+/**
+ * Kiểm tra cấu hình hệ thống có đang bật luồng mô phỏng trả hàng mua hay không
+ */
 export const salesReturnSimulatorEnabled = () => isSimulatorEnabled();
 
+/**
+ * Chuẩn hóa chuỗi vai trò người dùng về dạng chữ thường viết liền để kiểm tra quyền đơn bán
+ */
 const normalizeSaleRole = user =>
   String(user?.Role || user?.role || '')
     .toLowerCase()
@@ -1493,16 +1577,25 @@ const normalizeSaleRole = user =>
 
 export { isSalesBranchManager };
 
+/**
+ * Kiểm tra người dùng có thuộc nhóm quản lý hoặc chủ shop được thao tác đơn bán
+ */
 const salesManager = user =>
   ['owner', 'shopowner', 'branchmanager'].includes(
     normalizeSaleRole(user)
   );
 
+/**
+ * Kiểm tra đơn mua đã hoàn tất, đã thanh toán và chưa hoàn tất trả hàng hay chưa
+ */
 export const saleReturnable = order =>
   order.orderStatus === 'completed' &&
   order.paymentStatus === 'paid' &&
   order.returnStatus !== 'completed';
 
+/**
+ * Tính mốc giao hàng, hạn cuối 24 giờ và trạng thái còn trong thời hạn trả đơn mua
+ */
 export const getSalesReturnWindow = (
   order,
   outboundShipment = null
@@ -1805,6 +1898,9 @@ export async function prepareSalesReturnRequest(
   };
 }
 
+/**
+ * Tải bản ghi đơn mua kèm các trường video bằng chứng và xác thực quyền truy cập của người dùng
+ */
 export async function accessSalesReturnOrder(
   user,
   id,
@@ -1859,6 +1955,9 @@ export async function accessSalesReturnOrder(
   };
 }
 
+/**
+ * Xác định quyền tải lên từng loại video bằng chứng đóng gói, nhận hàng và trả hàng cho đơn mua
+ */
 async function salesEvidencePermissions(
   order,
   user,
@@ -1908,6 +2007,9 @@ async function salesEvidencePermissions(
   };
 }
 
+/**
+ * Tạo URL tải xuống có chữ ký thời hạn 15 phút từ Cloudinary cho video bằng chứng đơn mua
+ */
 function signedSalesEvidence(video) {
   if (!video) return null;
 
@@ -1931,9 +2033,15 @@ function signedSalesEvidence(video) {
   };
 }
 
+/**
+ * Trích xuất chuỗi định danh từ giá trị ObjectId hoặc đối tượng đã populate
+ */
 const saleId = value =>
   String(value?._id || value || '');
 
+/**
+ * Kiểm tra giá trị tiền tệ phải là số nguyên an toàn không âm
+ */
 const saleMoney = value =>
   Number.isSafeInteger(value) && value >= 0;
 
@@ -2192,6 +2300,9 @@ function saleDamageFee(row, baseAmount) {
   return value;
 }
 
+/**
+ * Đối chiếu từng hiện vật trả hàng mua khi nghiệm thu, kiểm tra giá gốc và tính phí hư hỏng
+ */
 function assessSalesInspection(plan, input) {
   const count = plan.lines.reduce(
     (sum, line) => sum + line.quantity,
@@ -2699,6 +2810,9 @@ export async function getSalesReturnFlow(user, id) {
   };
 }
 
+/**
+ * Kiểm tra quyền tải video bằng chứng theo loại video và bảo đảm chưa ghi đè video đã lưu
+ */
 export async function checkSalesEvidenceAccess(
   user,
   id,
@@ -3200,6 +3314,9 @@ export async function restoreSalesReturnStock(
     ])
   );
 
+  /**
+   * So sánh số lượng tổng hợp theo từng biến thể của danh sách bản ghi với kỳ vọng đơn trả
+   */
   const matches = records => {
     const actual = new Map(
       aggregateLines(records).map(line => [

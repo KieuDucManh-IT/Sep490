@@ -8,9 +8,21 @@ export const SALES_RETURN_RESULTS = Object.freeze(['ok', 'needs_service']);
 /** Trạng thái món sau khi nhận trả theo kết quả kiểm. */
 export const returnedItemStatus = (result) => (result === 'needs_service' ? 'unavailable' : 'available');
 
+/**
+ * Tạo đối tượng lỗi HTTP 400 với thông báo lỗi cho quy tắc trả hàng bán
+ */
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400, status: 400 });
+/**
+ * Tạo đối tượng lỗi xung đột HTTP 409 cho quy tắc trả hàng bán
+ */
 const conflict = (message) => Object.assign(new Error(message), { statusCode: 409, status: 409 });
+/**
+ * Chuyển đổi ObjectId hoặc tài liệu chứa _id sang chuỗi định danh chuẩn
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Kiểm tra chuỗi đầu vào có đúng định dạng ObjectId 24 ký tự hex hay không
+ */
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value || ''));
 export const DEFAULT_RETURN_WINDOW_DAYS = 1;
 

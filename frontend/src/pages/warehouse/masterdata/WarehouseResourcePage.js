@@ -39,7 +39,13 @@ const PricingStatusBadge = ({ isSetPrice }) => (isSetPrice === true
   ? <span className="badge bg-success">Đã mở bán</span>
   : <span className="badge bg-warning text-dark">Chờ Shop Owner định giá</span>);
 
+/**
+ * Chuyển đổi giá trị trường dữ liệu hoặc đối tượng liên kết thành chuỗi hiển thị
+ */
 const display = (value) => value == null || value === '' ? '—' : typeof value === 'object' ? value.FullName || value.name || value.code || value._id : String(value);
+/**
+ * Tách mảng chuỗi tùy chọn dạng giá trị nhãn thành danh sách đối tượng lựa chọn
+ */
 const optionItems = (options) => options.map((option) => { const [value, label] = option.split(':'); return { value, label }; });
 
 // Trường kiểu select thì hiện nhãn tiếng Việt, không có nhãn thì hiện giá trị gốc
@@ -47,6 +53,9 @@ const selectLabels = (config, key) => {
   const field = config.fields.find((item) => item[0] === key && item[2] === 'select');
   return field ? Object.fromEntries(optionItems(field[4]).map((option) => [option.value, option.label])) : null;
 };
+/**
+ * Định dạng nội dung văn bản hiển thị cho ô dữ liệu theo cấu hình trường
+ */
 const cellText = (config, key, value) => {
   const labels = selectLabels(config, key);
   if (labels && value != null && value !== '') return labels[String(value)] || String(value);
@@ -54,6 +63,9 @@ const cellText = (config, key, value) => {
 };
 // Màu trạng thái danh mục: hoạt động xanh, còn lại đỏ
 const STATUS_CLASS = { active: 'status-completed', inactive: 'status-cancelled', discontinued: 'status-rejected' };
+/**
+ * Hiển thị ô bảng kèm huy hiệu trạng thái định giá hoặc trạng thái hoạt động
+ */
 const renderCell = (config, row, key) => {
   if (key === 'isSetPrice') return <PricingStatusBadge isSetPrice={row.isSetPrice} />;
   if (key === 'status' && row.status) {
@@ -62,6 +74,9 @@ const renderCell = (config, row, key) => {
   return cellText(config, key, row[key]);
 };
 
+/**
+ * Component điều hướng hiển thị trang quản lý danh mục kho theo loại tài nguyên
+ */
 export default function WarehouseResourcePage({ resourceOverride }) {
   const { resource = 'inventory-locations' } = useParams();
   const selectedResource = resourceOverride || resource;
@@ -70,6 +85,9 @@ export default function WarehouseResourcePage({ resourceOverride }) {
   return <WarehouseResourceList key={selectedResource} config={configs[selectedResource]} />;
 }
 
+/**
+ * Component hiển thị bảng danh mục dùng chung với tìm kiếm, lọc và thao tác CRUD
+ */
 function WarehouseResourceList({ config }) {
   useWarehouseScope();
   const { user } = useAuth();
@@ -92,6 +110,9 @@ function WarehouseResourceList({ config }) {
   const [loading, setLoading] = useState(true);
   const [variantProduct, setVariantProduct] = useState(null);
 
+  /**
+   * Tải danh sách bản ghi chính và dữ liệu danh mục liên quan từ máy chủ
+   */
   const load = useCallback(async () => {
     setError('');
     try {
@@ -108,6 +129,9 @@ function WarehouseResourceList({ config }) {
   useEffect(() => { setPage(1); }, [query, filters, pageSize]);
 
   const filteredRows = useMemo(() => {
+    /**
+     * Kiểm tra bản ghi danh mục có khớp từ khóa tìm kiếm và bộ lọc hiện tại
+     */
     const matchesQuery = (row) => {
       const searchFields =
         config.searchFields ||
@@ -136,12 +160,18 @@ function WarehouseResourceList({ config }) {
   const visibleFields = config.listFields || config.fields;
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
 
+  /**
+   * Lưu tạo mới hoặc cập nhật bản ghi danh mục rồi tải lại danh sách
+   */
   const save = async (payload) => {
     if (modal.mode === 'edit') await service.update(modal.record._id, payload);
     else await service.create(payload);
     await load();
   };
   const [confirmRemove, setConfirmRemove] = useState(null);
+  /**
+   * Lấy tên hoặc mã định danh đại diện của bản ghi để hiển thị xác nhận xóa
+   */
   const labelOfRow = (row) => row.name || row.code || row.supplierCode || row.productCode || row.sku || 'dữ liệu này';
   // Lỗi ném ra để ConfirmModal giữ mở và hiện lỗi
   const remove = async () => {

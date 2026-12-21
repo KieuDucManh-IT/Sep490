@@ -29,6 +29,9 @@ const SALE_HISTORY_GROUPS = {
   returns: ['returning', 'returned'],
 };
 
+/**
+ * Tổng hợp trạng thái hiển thị cho khách hàng từ trạng thái đơn, vận đơn giao trả và tiến độ trả đồ
+ */
 export function resolveCustomerOrderStatus(order, type, shipments = [], completedRentalStatus = null, rentalQuantity = 0) {
   let raw = type === 'rental' ? order.rentalStatus : order.orderStatus;
   // Approval and stock collection precede shipping, even with stale shipment records.
@@ -80,12 +83,21 @@ export function resolveCustomerOrderStatus(order, type, shipments = [], complete
   return { id, text, chipClass };
 }
 
+/**
+ * Chuẩn hóa tham số trang và giới hạn bản ghi lịch sử đơn hàng tối đa 100 dòng mỗi trang
+ */
 export function normalizeHistoryPagination(page, limit) {
+  /**
+   * Chuyển đổi giá trị sang số nguyên dương từ 1 trở lên hoặc trả về giá trị mặc định
+   */
   const positive = (value, fallback) => Number.isFinite(Number(value)) && Number(value) >= 1
     ? Math.floor(Number(value)) : fallback;
   return { page: positive(page, 1), limit: Math.min(100, positive(limit, 20)) };
 }
 
+/**
+ * Tính tổng số lượng đã đặt và trạng thái hoàn trả thực tế cho danh sách đơn thuê của khách hàng
+ */
 async function loadRentalReturnProgress(returns, pendingOrderIds = []) {
   const statuses = new Map();
   const quantities = new Map();

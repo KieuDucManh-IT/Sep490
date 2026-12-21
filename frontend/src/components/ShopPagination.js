@@ -1,11 +1,17 @@
 import React from 'react';
 
+/**
+ * Component hiển thị thanh phân trang với nút nhảy trang nhanh và chọn số mục mỗi trang
+ */
 export default function ShopPagination({ page, pages, pageSize, onPageChange, onPageSizeChange }) {
   const pageCount = Math.max(1, pages || 1);
   const numbers = Array.from({ length: Math.min(5, pageCount) }, (_, index) => {
     const start = Math.max(1, Math.min(page - 2, pageCount - 4));
     return start + index;
   });
+  /**
+   * Chuyển tới trang chỉ định sau khi giới hạn trong khoảng từ trang đầu đến trang cuối
+   */
   const jump = (next) => onPageChange(Math.max(1, Math.min(pageCount, next)));
   return <div className="shop-products-pagination">
     <button aria-label="Trang đầu" disabled={page <= 1} onClick={() => jump(1)}>«</button>

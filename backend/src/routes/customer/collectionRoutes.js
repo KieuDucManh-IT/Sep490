@@ -9,6 +9,9 @@ const ipRateLimitMap = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 60;
 
+/**
+ * Middleware giới hạn tối đa 60 lượt xem Lookbook công khai mỗi phút theo địa chỉ IP
+ */
 export const publicLookbookRateLimiter = (req, res, next) => {
   const ip = req.ip || req.connection?.remoteAddress || 'unknown';
   const now = Date.now();

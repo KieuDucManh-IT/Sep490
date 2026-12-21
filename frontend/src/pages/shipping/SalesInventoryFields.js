@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { linkSalesInventory } from '../../services/salesOrderApi';
 import '../../styles/ShippingModal.css';
 
+/**
+ * Component hiển thị và cho phép gán hoặc đổi mã hiện vật thực tế của đơn hàng bán
+ */
 export default function SalesInventoryFields({ orderId, data, busy, run, readOnly = false }) {
   const [selectedByDetail, setSelectedByDetail] = useState({});
   const [filters, setFilters] = useState({});
@@ -19,13 +22,22 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
 
   if (!data) return null;
 
+  /**
+   * Lấy danh sách mã hiện vật đang được chọn cho một dòng chi tiết đơn bán
+   */
   const getSelected = detailId => selectedByDetail[detailId] || [];
 
+  /**
+   * Chuẩn hóa và lưu danh sách mã hiện vật duy nhất theo từng dòng chi tiết đơn bán
+   */
   const setDetailCodes = (detailId, nextCodes) => {
     const unique = [...new Set(nextCodes.map(c => c.trim()).filter(Boolean))];
     setSelectedByDetail(prev => ({ ...prev, [detailId]: unique }));
   };
 
+  /**
+   * Thêm hoặc bỏ chọn một mã hiện vật khỏi danh sách đã chọn của dòng chi tiết đơn bán
+   */
   const toggleCode = (detailId, code) => {
     const current = getSelected(detailId);
     if (current.includes(code)) {
@@ -35,6 +47,9 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
     }
   };
 
+  /**
+   * Tổng hợp danh sách mã hiện vật đang gán và khả dụng không trùng lặp cho dòng đơn bán
+   */
   const getPoolForDetail = detail => {
     const currentAssigned = items
       .filter(item => String(item.detailId) === String(detail.detailId))
@@ -51,6 +66,9 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
     return pool;
   };
 
+  /**
+   * Nạp các mã hiện vật đã gán hiện tại vào bộ chọn và bật chế độ chỉnh sửa
+   */
   const handleStartEdit = () => {
     const initial = {};
     for (const detail of details) {
@@ -63,11 +81,17 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
     setIsEditing(true);
   };
 
+  /**
+   * Thoát chế độ chỉnh sửa mã hiện vật đơn bán và xóa từ khóa lọc đang nhập
+   */
   const handleCancelEdit = () => {
     setIsEditing(false);
     setFilters({});
   };
 
+  /**
+   * Tự động chọn thêm hoặc cắt bớt mã hiện vật cho khớp đúng số lượng của dòng đơn bán
+   */
   const handleQuickSelect = detail => {
     const current = getSelected(detail.detailId);
     const pool = getPoolForDetail(detail);
@@ -84,11 +108,17 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
     setDetailCodes(detail.detailId, [...current, ...additions]);
   };
 
+  /**
+   * Chọn toàn bộ mã hiện vật khả dụng trong kho cho dòng chi tiết đơn bán
+   */
   const handleSelectAllAvailable = detail => {
     const pool = getPoolForDetail(detail);
     setDetailCodes(detail.detailId, pool.map(item => item.itemCode));
   };
 
+  /**
+   * Xóa toàn bộ mã hiện vật đang chọn của một dòng chi tiết đơn bán
+   */
   const handleClearDetail = detailId => {
     setDetailCodes(detailId, []);
   };
@@ -102,6 +132,9 @@ export default function SalesInventoryFields({ orderId, data, busy, run, readOnl
   const complete = details.length > 0 && assignments.every((row, index) =>
     row.itemCodes.length === details[index].quantity);
 
+  /**
+   * Gửi danh sách mã hiện vật đã gán cho đơn bán lên API và tắt chế độ chỉnh sửa
+   */
   const handleSubmit = () => {
     run(async () => {
       const res = await linkSalesInventory(orderId, assignments);

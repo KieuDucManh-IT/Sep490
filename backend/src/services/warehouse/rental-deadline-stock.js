@@ -10,9 +10,15 @@ import { aggregateLines, orderError, reserveStock } from './orderStockService.js
 import { isOrderSupplierParent, supplierPendingOf } from './transferForwardService.js';
 
 const openStates = ['requested', 'approved', 'preparing', 'shipped', 'dispatched'];
+/**
+ * Ép kiểu giá trị định danh đầu vào sang dạng chuỗi
+ */
 const id = value => String(value);
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-012 */
+/**
+ * Giữ tồn kho tại chi nhánh và tạo bản ghi đặt giữ cho các dòng sản phẩm thuê
+ */
 export async function reserveLocalRentalLines(order, lines, session) {
   if (!lines.length) return;
   const period = { locationId: order.locationId, startDate: order.startDate, dueDate: order.dueDate, turnaroundDays: 0 };
@@ -23,6 +29,9 @@ export async function reserveLocalRentalLines(order, lines, session) {
   })), { session });
 }
 
+/**
+ * Tăng phiên bản lịch tồn kho cho các biến thể trong đơn thuê để chống xung đột cập nhật
+ */
 export async function lockRentalSchedule(order, session) {
   const variantIds = await RentalOrderDetail.find({ rentalOrderId: order._id }).distinct('variantId').session(session);
   await InventoryBalance.updateMany({ variantId: { $in: variantIds } }, { $inc: { scheduleVersion: 1 } }, { session });
@@ -32,6 +41,9 @@ export async function lockRentalSchedule(order, session) {
 export const rentalInbound = (order, session) => orderInbound(order, session, 'RentalOrder');
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-020 */
+/**
+ * Tính số lượng hàng đang trên đường điều chuyển về chi nhánh đích cho đơn hàng
+ */
 export async function orderInbound(order, session, sourceOrderType) {
   const roots = await StockTransfer.find({ sourceOrderId: order._id, sourceOrderType,
     toLocationId: order.locationId }).select('_id status parentTransferId sourceOrderId dispatch').session(session).lean();
@@ -65,6 +77,9 @@ export async function orderInbound(order, session, sourceOrderType) {
 }
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-033 */
+/**
+ * Chuyển giữ hàng từ cam kết theo lịch sang giữ vật lý khi đơn thuê đến hạn khóa
+ */
 export async function applyDueRentalLock(order, session, now = new Date(), receipt = null) {
   if (!order.fulfillment?.lockPhase || !['confirmed', 'awaiting_stock'].includes(order.rentalStatus)
       || now < order.fulfillment.lockDeadline) return;

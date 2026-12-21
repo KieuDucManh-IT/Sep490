@@ -21,6 +21,9 @@ const ERROR_CATALOG = {
   ERR_INSUFFICIENT_WALLET_BALANCE: [409, 'Ví không đủ tiền thuê và cọc. Vui lòng nạp thêm.'],
 };
 
+/**
+ * Trả về phản hồi lỗi chuẩn hóa kèm mã lỗi, thông điệp và request_id cho luồng yêu cầu thuê
+ */
 export function sendRequestError(req, res, error) {
   const entry = ERROR_CATALOG[error?.code];
   const [status, message] = entry || [500, null];
@@ -34,8 +37,14 @@ export function sendRequestError(req, res, error) {
   });
 }
 
+/**
+ * Middleware bọc res.json để chuẩn hóa phản hồi lỗi 401 hoặc 403 chưa có error_code
+ */
 export function wrapLegacyAuthResponse(req, res, next) {
   const json = res.json;
+  /**
+   * Ghi đè res.json nhằm chuyển đổi các phản hồi lỗi xác thực cũ sang định dạng chuẩn
+   */
   res.json = function (body) {
     if (res.statusCode >= 400 && body && !body.error_code) {
       res.json = json;

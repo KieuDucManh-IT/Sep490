@@ -1,6 +1,9 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 
+/**
+ * Component hiển thị khu vực tải ảnh cá nhân, chọn mẫu mặc định và mở hướng dẫn chụp
+ */
 export default function TryOnModelUploader({
   userUploadedFile,
   activeModelImage,

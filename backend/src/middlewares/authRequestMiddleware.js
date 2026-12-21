@@ -21,6 +21,9 @@ export function isOriginAllowed(origin) {
   return getAllowedOrigins().includes(normalized);
 }
 
+/**
+ * Kiểm tra nguồn Origin hợp lệ và bắt buộc định dạng application/json cho request xác thực
+ */
 export default function authRequestMiddleware(req, res, next) {
   const origin = req.get("Origin");
 

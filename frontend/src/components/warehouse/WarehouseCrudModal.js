@@ -7,6 +7,9 @@ import {
 } from '../../utils/productImageGroups';
 import '../../styles/WarehouseManager.css';
 
+/**
+ * Khởi tạo giá trị ban đầu cho các trường biểu mẫu dựa trên cấu hình và bản ghi
+ */
 const getInitialValues = (config, record) => Object.fromEntries(config.fields.map(([key]) => {
   const value = record?.[key];
   const normalized = config.multipleFields?.includes(key)
@@ -15,6 +18,9 @@ const getInitialValues = (config, record) => Object.fromEntries(config.fields.ma
   const initial = normalized === '' && config.defaults?.[key] !== undefined ? config.defaults[key] : normalized;
   return [key, key === 'aiTryOn' && initial !== '' ? String(initial) : initial];
 }));
+/**
+ * Lấy chuỗi hiển thị đại diện từ đối tượng bản ghi hoặc giá trị nguyên thủy
+ */
 const display = (value) => value && typeof value === 'object' ? value.FullName || value.name || value.code || value._id : value ?? '—';
 // Ô chi tiết: trường select hiện nhãn tiếng Việt
 const detailText = ([key, , type, , options], record) => {
@@ -30,11 +36,17 @@ const detailText = ([key, , type, , options], record) => {
 let imageKeySeed = 0;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_MB = 10;
+/**
+ * Kiểm tra định dạng JPG, PNG, WEBP và dung lượng tối đa của tệp ảnh
+ */
 const imageFileError = (file) => {
   if (!IMAGE_TYPES.includes(file.type)) return `${file.name}: chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.`;
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) return `${file.name}: ảnh vượt quá ${MAX_IMAGE_MB} MB.`;
   return '';
 };
+/**
+ * Gán khóa định danh duy nhất cho từng ảnh sản phẩm phục vụ hiển thị danh sách
+ */
 const withKey = (image) => ({ ...image, _key: image._key || image._id || `new-${imageKeySeed += 1}` });
 
 /** Màu của các biến thể chưa xóa của sản phẩm (giữ cách viết của biến thể đầu tiên). */
@@ -60,6 +72,9 @@ const optionsFor = ({ key, type, optionOrResource, displayKey, choices, form }) 
   return items.map((item) => ({ value: item._id, label: `${item[displayKey || 'name'] || item.code || item._id}` }));
 };
 
+/**
+ * Component hiển thị modal xem, thêm mới, chỉnh sửa dữ liệu kho và ảnh sản phẩm
+ */
 export default function WarehouseCrudModal({ config, mode, record, choices, onClose, onSave }) {
   const [form, setForm] = useState(() => getInitialValues(config, record));
   const [error, setError] = useState('');
@@ -84,6 +99,9 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
     return current;
   };
 
+  /**
+   * Tổng hợp dữ liệu biểu mẫu, tải ảnh mới lên Cloudinary và lưu bản ghi kho
+   */
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true); setError('');
@@ -104,6 +122,9 @@ export default function WarehouseCrudModal({ config, mode, record, choices, onCl
     finally { setSaving(false); setProgress(''); }
   };
 
+  /**
+   * Tạo trường nhập liệu tương ứng theo cấu hình loại trường trong biểu mẫu kho
+   */
   const renderField = ([key, label, type, required, optionOrResource, displayKey]) => {
     const multiple = config.multipleFields?.includes(key);
     const fieldRequired = required;
@@ -160,6 +181,9 @@ function ProductImagesEditor({ images, onChange, colorOptions = [], readOnly = f
   const [fileErrors, setFileErrors] = useState([]);
   const previewUrls = useRef([]);
   useEffect(() => () => previewUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  /**
+   * Kiểm tra tệp ảnh hợp lệ và tạo đường dẫn xem trước cho danh sách ảnh mới
+   */
   const acceptFiles = (files) => {
     setFileErrors(files.map(imageFileError).filter(Boolean));
     return files.filter((file) => !imageFileError(file)).map((file) => {
@@ -169,11 +193,23 @@ function ProductImagesEditor({ images, onChange, colorOptions = [], readOnly = f
     });
   };
   const groups = imageGroups(images, colorOptions);
+  /**
+   * Cập nhật danh sách ảnh sản phẩm sau khi đảm bảo luôn có một ảnh đại diện
+   */
   const update = (next) => onChange(ensureOnePrimary(next));
+  /**
+   * Tìm vị trí chỉ mục của một ảnh trong mảng ảnh sản phẩm hiện tại
+   */
   const indexOf = (image) => images.indexOf(image);
+  /**
+   * Thêm các tệp ảnh hợp lệ mới chọn vào nhóm màu tương ứng của sản phẩm
+   */
   const addImages = (color, files) => update([...images, ...acceptFiles(files).map((picked) => withKey({
     imageUrl: '', imageType: 'GALLERY', isPrimary: false, color: color || null, ...picked,
   }))]);
+  /**
+   * Thay thế ảnh tại vị trí chỉ định bằng tệp ảnh mới được chọn hợp lệ
+   */
   const replaceImage = (index, files) => {
     const [picked] = acceptFiles(files);
     if (picked) onChange(images.map((image, position) => (position === index ? { ...image, ...picked } : image)));

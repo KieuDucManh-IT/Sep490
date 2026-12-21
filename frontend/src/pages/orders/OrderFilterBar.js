@@ -14,6 +14,9 @@ import '../../styles/ShopBranches.css';
 import '../../styles/OrderMonitoring.css';
 
 
+/**
+ * Component hiển thị danh sách thả xuống hoặc huy hiệu chọn chi nhánh lọc đơn hàng.
+ */
 function BranchSelectDropdown({
   branches = [],
   selectedBranchId = '',
@@ -25,11 +28,17 @@ function BranchSelectDropdown({
   const dropdownRef = useRef(null);
 
   useEffect(() => {
+    /**
+     * Đóng menu chọn chi nhánh khi người dùng nhấn chuột ra ngoài vùng dropdown.
+     */
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setIsOpen(false);
       }
     };
+    /**
+     * Đóng menu chọn chi nhánh khi người dùng nhấn phím Escape.
+     */
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') setIsOpen(false);
     };

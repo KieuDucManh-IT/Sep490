@@ -6,6 +6,9 @@ import inventoryReportService from '../../../services/warehouse/inventoryReportS
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';
 
+/**
+ * Kiểm tra số lượng yêu cầu bổ sung có phải số nguyên dương hợp lệ hay không
+ */
 const isValidQuantity = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
 
 /** Một dòng trong yêu cầu: sản phẩm, ô tăng / giảm số lượng, nút xóa. */
@@ -37,12 +40,27 @@ export default function CreateRequestForm({ show, branchId, branchName, busy, er
   const [lines, setLines] = useState([]);
   useEffect(() => { setLines([]); }, [branchId]);
 
+  /**
+   * Cập nhật số lượng hoặc thuộc tính của một dòng hàng trong yêu cầu bổ sung
+   */
   const updateLine = (key, changes) => setLines((old) => old.map((line) => (line.key === key ? { ...line, ...changes } : line)));
+  /**
+   * Xóa một dòng mặt hàng khỏi yêu cầu bổ sung theo khóa định danh
+   */
   const removeLine = (key) => setLines((old) => old.filter((line) => line.key !== key));
+  /**
+   * Gộp các biến thể và số lượng vừa chọn vào danh sách dòng yêu cầu bổ sung
+   */
   const addPicked = (picked) => setLines((old) => mergeQuantityLines(old, picked, {
     quantityKey: 'quantityRequested',
+    /**
+     * Tạo đối tượng dòng yêu cầu bổ sung mới kèm khóa tạm từ lựa chọn của người dùng
+     */
     createLine: (pick) => ({ key: nextKey.current++, variantId: pick.variantId, variant: pick.variant, quantityRequested: pick.quantity }),
   }));
+  /**
+   * Truy vấn tồn kho khả dụng tại chi nhánh cho các biến thể đang chọn
+   */
   const branchStock = useCallback(
     (variantIds) => inventoryReportService.getBranchAvailability({ branchId, variantIds }),
     [branchId],
@@ -51,6 +69,9 @@ export default function CreateRequestForm({ show, branchId, branchName, busy, er
   const total = lines.reduce((sum, line) => sum + (isValidQuantity(line.quantityRequested) ? Number(line.quantityRequested) : 0), 0);
   const canSubmit = Boolean(branchId) && lines.length > 0 && lines.every((line) => isValidQuantity(line.quantityRequested));
 
+  /**
+   * Gửi yêu cầu bổ sung hàng lên kho tổng rồi xóa danh sách và đóng modal
+   */
   const submit = async () => {
     if (!canSubmit) return;
     const items = lines.map(({ variantId, quantityRequested }) => ({ variantId, quantityRequested: Number(quantityRequested) }));

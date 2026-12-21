@@ -11,6 +11,9 @@ export const emptyReturnLine = (variantId, variant = null) => ({
   variantId, variant, items: [], itemIds: [], loading: false, error: '',
 });
 
+/**
+ * Thêm hoặc bỏ mã món khỏi danh sách itemIds của một dòng phiếu trả hàng
+ */
 export const toggleReturnItem = (line, itemId, checked) => ({
   itemIds: checked ? [...new Set([...line.itemIds, itemId])] : line.itemIds.filter((id) => id !== itemId),
 });
@@ -18,6 +21,9 @@ export const toggleReturnItem = (line, itemId, checked) => ({
 /** Số lượng hàng tốt cần xếp kệ của một dòng (thực nhận - hỏng). */
 export const acceptedQuantity = (line) => Math.max(0, (line.quantityReceived || 0) - (line.quantityDamaged || 0));
 
+/**
+ * Tính tổng số lượng từ mảng các dòng phân bổ hoặc dòng hàng
+ */
 export const sumQuantity = (rows = []) => rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
 
 /** Kiểm tra phiếu trả trước khi gửi; trả message lỗi hoặc ''. */
@@ -28,6 +34,9 @@ export function validateCreateLines(branchId, lines) {
   return '';
 }
 
+/**
+ * Tạo payload gửi API tạo phiếu trả hàng gồm mã chi nhánh và danh sách món
+ */
 export const buildCreatePayload = (branchId, lines) => ({
   branchId,
   items: lines.map(({ variantId, itemIds }) => ({ variantId, itemIds })),

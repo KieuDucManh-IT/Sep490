@@ -26,16 +26,25 @@ import AdminLockAccountModal from '../../components/admin/accounts/AdminLockAcco
 import AdminToastContainer from '../../components/admin/accounts/AdminToastContainer';
 import apiClient from '../../services/api';
 
+/**
+ * Trang quản trị tài khoản người dùng hỗ trợ lọc, tìm kiếm, tạo mới, chỉnh sửa, khóa mở khóa, đặt lại mật khẩu và xuất CSV.
+ */
 export default function AdminAccountsPage() {
   const { user: currentUser } = useAuth();
 
   // --- Toast Notifications ---
   const [toasts, setToasts] = useState([]);
+  /**
+   * Thêm thông báo toast mới vào danh sách và tự động ẩn đi sau 4 giây.
+   */
   const showToast = (message, type = 'info') => {
     const id = Date.now();
     setToasts(prev => [...prev, { id, message, type }]);
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
   };
+  /**
+   * Xóa một thông báo toast khỏi danh sách hiển thị theo mã id.
+   */
   const removeToast = (id) => setToasts(prev => prev.filter(t => t.id !== id));
 
   // --- Core State ---
@@ -107,6 +116,9 @@ export default function AdminAccountsPage() {
 
   // Close row action dropdown on outside click
   useEffect(() => {
+    /**
+     * Đóng menu thao tác dòng tài khoản khi người dùng nhấp chuột ra ngoài vùng popover.
+     */
     const handleOutsideClick = (e) => {
       if (actionMenuRef.current && !actionMenuRef.current.contains(e.target)) {
         setOpenActionId(null);
@@ -117,6 +129,9 @@ export default function AdminAccountsPage() {
   }, []);
 
   // --- Fetch Users API (Server-side Filter, Search & Pagination) ---
+  /**
+   * Gọi API lấy danh sách người dùng phân trang kèm thống kê tổng quan, sau đó chuẩn hóa dữ liệu hiển thị bảng.
+   */
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
@@ -235,6 +250,9 @@ export default function AdminAccountsPage() {
   const paginatedUsers = users;
 
   // --- Row Selection ---
+  /**
+   * Chọn hoặc bỏ chọn toàn bộ tài khoản đang hiển thị trên trang hiện tại.
+   */
   const handleSelectAll = (e) => {
     if (e.target.checked) {
       setSelectedIds(paginatedUsers.map(u => u.id));
@@ -243,6 +261,9 @@ export default function AdminAccountsPage() {
     }
   };
 
+  /**
+   * Thêm hoặc loại bỏ mã người dùng khỏi danh sách các dòng đang được chọn để thao tác hàng loạt.
+   */
   const handleSelectRow = (id, e) => {
     e.stopPropagation();
     setSelectedIds(prev =>
@@ -251,6 +272,9 @@ export default function AdminAccountsPage() {
   };
 
   // --- Lock / Unlock Handlers ---
+  /**
+   * Mở khóa ngay tài khoản đang bị khóa hoặc mở modal nhập lý do khi thực hiện khóa tài khoản hợp lệ.
+   */
   const handleToggleLock = async (userId) => {
     const target = users.find(u => u.id === userId);
     if (cannotLock(target, currentUser)) {
@@ -325,6 +349,9 @@ export default function AdminAccountsPage() {
     setShowLockReasonModal(true);
   };
 
+  /**
+   * Kiểm tra lý do khóa tối thiểu 5 ký tự và gọi API khóa tài khoản kèm cập nhật lịch sử vi phạm.
+   */
   const confirmLockWithReason = async () => {
     const reason = lockReasonText.trim();
     if (!reason || reason.length < 5) {
@@ -403,6 +430,9 @@ export default function AdminAccountsPage() {
     }
   };
 
+  /**
+   * Lọc bỏ tài khoản admin hoặc bản thân rồi lần lượt thực hiện khóa các tài khoản đang hoạt động được chọn.
+   */
   const handleBulkLock = async () => {
     const safeIds = selectedIds.filter(id => {
       const u = users.find(user => user.id === id);
@@ -424,6 +454,9 @@ export default function AdminAccountsPage() {
     showToast('Đã thực hiện khóa các tài khoản được chọn.', 'success');
   };
 
+  /**
+   * Duyệt qua danh sách id đã chọn và gọi xử lý mở khóa cho các tài khoản đang ở trạng thái bị khóa.
+   */
   const handleBulkUnlock = async () => {
     for (const id of selectedIds) {
       const user = users.find(u => u.id === id);
@@ -436,6 +469,9 @@ export default function AdminAccountsPage() {
   };
 
   // --- Export CSV Handler ---
+  /**
+   * Xuất danh sách tài khoản đã chọn hoặc đang lọc thành tệp CSV có UTF-8 BOM để tải xuống.
+   */
   const handleExportCSV = () => {
     const listToExport = selectedIds.length > 0
       ? users.filter(u => selectedIds.includes(u.id))
@@ -465,6 +501,9 @@ export default function AdminAccountsPage() {
   };
 
   // --- Edit User Handlers ---
+  /**
+   * Kiểm tra quyền chỉnh sửa đối tượng tài khoản rồi nạp dữ liệu hồ sơ vào form và mở modal cập nhật.
+   */
   const openEditModalForUser = (user) => {
     if (!user) return;
     if (isUserAdmin(user)) {
@@ -498,6 +537,9 @@ export default function AdminAccountsPage() {
     setOpenActionId(null);
   };
 
+  /**
+   * Kiểm tra định dạng và dung lượng tối đa 5MB của tệp ảnh đại diện rồi đọc thành chuỗi base64.
+   */
   const handleAvatarFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -513,22 +555,34 @@ export default function AdminAccountsPage() {
     }
 
     const reader = new FileReader();
+    /**
+     * Lưu ảnh đại diện base64 vừa đọc vào biểu mẫu chỉnh sửa và xóa thông báo lỗi ảnh nếu có.
+     */
     reader.onload = () => {
       setEditForm(prev => ({ ...prev, avatar: reader.result }));
       if (editFormErrors.avatar) setEditFormErrors(prev => ({ ...prev, avatar: null }));
       showToast('Đã tải ảnh đại diện lên!', 'success');
     };
+    /**
+     * Hiển thị thông báo toast lỗi khi FileReader không thể đọc tệp ảnh đại diện.
+     */
     reader.onerror = () => {
       showToast('Không thể đọc file ảnh đã chọn', 'error');
     };
     reader.readAsDataURL(file);
   };
 
+  /**
+   * Xóa ảnh đại diện khỏi biểu mẫu chỉnh sửa để quay về hiển thị chữ cái mặc định.
+   */
   const handleRemoveAvatar = () => {
     setEditForm(prev => ({ ...prev, avatar: '' }));
     showToast('Đã gỡ ảnh đại diện (sử dụng chữ cái mặc định)', 'info');
   };
 
+  /**
+   * Kiểm tra ràng buộc vai trò duy nhất và hợp lệ dữ liệu trước khi gửi API cập nhật thông tin người dùng.
+   */
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -609,6 +663,9 @@ export default function AdminAccountsPage() {
   };
 
   // --- Create User Handler ---
+  /**
+   * Xác thực dữ liệu tạo tài khoản mới và gọi API thêm người dùng rồi làm mới danh sách.
+   */
   const handleCreateUser = async (e) => {
     e.preventDefault();
 
@@ -704,6 +761,9 @@ export default function AdminAccountsPage() {
   };
 
   // --- Reset Password Handlers ---
+  /**
+   * Kiểm tra điều kiện tài khoản được phép đặt lại mật khẩu, sinh mật khẩu mẫu và mở modal xác nhận.
+   */
   const openResetPasswordModal = (user) => {
     if (!user) return;
     if (isUserAdmin(user)) {
@@ -724,6 +784,9 @@ export default function AdminAccountsPage() {
     setOpenActionId(null);
   };
 
+  /**
+   * Kiểm tra độ dài mật khẩu mới tối thiểu 6 ký tự và gọi API đặt lại mật khẩu cho người dùng.
+   */
   const handleConfirmResetPassword = async () => {
     if (!selectedUser) return;
     if (isCustomer(selectedUser)) {
@@ -761,12 +824,18 @@ export default function AdminAccountsPage() {
   };
 
   // --- Reset Filters Handler ---
+  /**
+   * Đặt lại từ khóa tìm kiếm, bộ lọc vai trò và bộ lọc trạng thái về giá trị mặc định.
+   */
   const handleResetFilters = () => {
     setSearchQuery('');
     setRoleFilter('ALL');
     setStatusFilter('ALL');
   };
 
+  /**
+   * Chọn người dùng, đặt tab thông tin mặc định và mở ngăn kéo chi tiết tài khoản.
+   */
   const handleSelectUserForDrawer = (u) => {
     setSelectedUser(u);
     setActiveDrawerTab('INFO');

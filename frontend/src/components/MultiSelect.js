@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 
+/**
+ * Component hiển thị hộp chọn nhiều giá trị có thanh tìm kiếm lọc tùy chọn
+ */
 export default function MultiSelect({ options, value, onChange, placeholder = 'Chọn...' }) {
   const rootRef = useRef(null);
   const [open, setOpen] = useState(false);
@@ -16,6 +19,9 @@ export default function MultiSelect({ options, value, onChange, placeholder = 'C
   const filteredOptions = options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()));
 
   useEffect(() => {
+    /**
+     * Đóng danh sách thả xuống của bộ chọn nhiều giá trị khi nhấp chuột ra ngoài thành phần
+     */
     const closeOnOutsideClick = (event) => {
       if (!rootRef.current?.contains(event.target)) setOpen(false);
     };
@@ -23,6 +29,9 @@ export default function MultiSelect({ options, value, onChange, placeholder = 'C
     return () => document.removeEventListener('mousedown', closeOnOutsideClick);
   }, []);
 
+  /**
+   * Thêm hoặc bỏ giá trị tùy chọn khỏi mảng đã chọn và kích hoạt callback onChange
+   */
   const toggle = (option) => {
     const nextValues = selectedValues.includes(option.value)
       ? selectedValues.filter((id) => id !== option.value)

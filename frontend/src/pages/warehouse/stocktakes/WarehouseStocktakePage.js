@@ -22,7 +22,13 @@ import { buildCountPayload, emptyCreateForm, validateCounts } from './stocktakeH
 function useCounting() {
   const [results, setResults] = useState({});
   const [newItems, setNewItems] = useState([]);
+  /**
+   * Đặt lại trạng thái kết quả kiểm đếm đã sửa và danh sách món lạ về rỗng
+   */
   const reset = () => { setResults({}); setNewItems([]); };
+  /**
+   * Lưu tạm kết quả kiểm đếm đã thay đổi cho một dòng kiểm kê
+   */
   const setResult = (lineId, value) => setResults((old) => ({ ...old, [lineId]: value }));
   return { results, newItems, setNewItems, setResult, reset };
 }
@@ -36,6 +42,9 @@ export default function WarehouseStocktakePage() {
   const role = user?.Role || user?.role || user?.roleName || '';
   const isManager = /warehouse_manager|admin/i.test(role);
   const master = useStocktakeMasterData(isManager);
+  /**
+   * Gọi API lấy danh sách phiếu kiểm kê có phân trang theo tham số lọc
+   */
   const fetchPage = useCallback((params) => stocktakeService.list(params), []);
   const list = usePagedList(fetchPage);
   const counting = useCounting();
@@ -56,6 +65,9 @@ export default function WarehouseStocktakePage() {
     setCreateForm((old) => (old.locationId ? old : { ...old, locationId: centralId }));
   }, [centralId]);
 
+  /**
+   * Tải chi tiết phiếu kiểm kê theo mã định danh và đặt lại bộ đếm nhập liệu
+   */
   const openStocktake = async (id) => {
     const row = await stocktakeService.get(id);
     setSelected(row);
@@ -87,12 +99,18 @@ export default function WarehouseStocktakePage() {
     }
   };
 
+  /**
+   * Bật tắt biểu mẫu tạo phiếu kiểm kê mới và khởi tạo lại dữ liệu mặc định
+   */
   const toggleCreate = () => {
     setShowCreate((value) => !value);
     setCreateForm(emptyCreateForm(centralId));
     setSelected(null);
   };
 
+  /**
+   * Kiểm tra phạm vi kiểm kê, gửi tạo phiếu nháp và mở chi tiết phiếu mới
+   */
   const createStocktake = async (event) => {
     event.preventDefault();
     if (!createForm.locationId) {
@@ -113,6 +131,9 @@ export default function WarehouseStocktakePage() {
     await openStocktake(id);
   };
 
+  /**
+   * Kiểm tra món lạ và lưu kết quả kiểm đếm của phiếu kiểm kê lên máy chủ
+   */
   const saveCounts = async () => {
     const message = validateCounts(counting.newItems);
     if (message) {
@@ -124,12 +145,18 @@ export default function WarehouseStocktakePage() {
     return Boolean(result);
   };
 
+  /**
+   * Lưu kết quả kiểm đếm hiện tại rồi gửi phiếu kiểm kê sang trạng thái đã kiểm
+   */
   const submitCounts = async () => {
     const saved = await saveCounts();
     if (!saved) return;
     await runAction(() => stocktakeService.submit(selected._id), 'Đã gửi kết quả kiểm kê.');
   };
 
+  /**
+   * Duyệt kết quả phiếu kiểm kê và thông báo mã phiếu điều chỉnh nếu phát sinh chênh lệch
+   */
   const approve = () => runAction(async () => {
     const result = await stocktakeService.approve(selected._id);
     return { ...(result.stocktake || result), createdAdjustment: result.adjustment };
@@ -140,6 +167,9 @@ export default function WarehouseStocktakePage() {
     return `Đã duyệt kiểm kê, không có chênh lệch.${skipped}`;
   });
 
+  /**
+   * Xác nhận hủy phiếu kiểm kê kèm lý do và tải lại chi tiết khi thành công hoặc xung đột
+   */
   const confirmCancel = async (reason) => {
     const id = selected._id;
     try {
@@ -160,13 +190,22 @@ export default function WarehouseStocktakePage() {
   };
 
   const detailActions = {
+    /**
+     * Mở hộp thoại xác nhận hủy phiếu kiểm kê đang xem
+     */
     onCancel: () => setShowCancel(true),
+    /**
+     * Bắt đầu thực hiện phiếu kiểm kê để chụp trạng thái tồn kho từng món
+     */
     onStart: () => runAction(() => stocktakeService.start(selected._id), 'Đã bắt đầu kiểm kê và chụp trạng thái từng món.'),
     onSave: saveCounts,
     onSubmit: submitCounts,
     onApprove: approve,
   };
 
+  /**
+   * Đóng biểu mẫu tạo mới, xóa lỗi cũ và mở chi tiết phiếu kiểm kê từ bảng
+   */
   const openFromList = (id) => {
     setShowCreate(false);
     setError('');

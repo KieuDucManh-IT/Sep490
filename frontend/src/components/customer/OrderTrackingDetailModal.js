@@ -39,6 +39,9 @@ import {
 } from '../../pages/shipping/shippingUtils';
 import '../../styles/CustomerOrderTracking.css';
 
+/**
+ * Ánh xạ trạng thái vận chuyển đơn hàng sang chỉ số bước tiến trình hiển thị trên thanh theo dõi.
+ */
 const getStepIndex = (status, displayStatusText = '') => {
   if (String(displayStatusText).toLowerCase().includes('chuẩn bị lại')) {
     return 1;
@@ -61,6 +64,9 @@ const getStepIndex = (status, displayStatusText = '') => {
   }
 };
 
+/**
+ * Định dạng chuỗi ngày giờ kèm giờ phút theo chuẩn hiển thị tiếng Việt hoặc trả về dấu gạch ngang.
+ */
 const formatDate = (dateStr) => {
   if (!dateStr) return '—';
 
@@ -484,6 +490,9 @@ function TrackingTimeline({ statusHistory, onImageClick }) {
   );
 }
 
+/**
+ * Trích xuất chuỗi ID sản phẩm từ nhiều cấu trúc dữ liệu khác nhau của một mục trong đơn hàng.
+ */
 const extractItemProductId = (item) => {
   if (!item) return '';
   return String(
@@ -1282,6 +1291,9 @@ function EvidenceLightboxModal({ imageSrc, onClose }) {
    MAIN COMPONENT: OrderTrackingDetailModal
    ========================================================================== */
 
+/**
+ * Component modal hiển thị chi tiết theo dõi vận chuyển, hủy đơn, khiếu nại đổi trả và đánh giá đơn hàng.
+ */
 export default function OrderTrackingDetailModal({
   isOpen,
   onClose,
@@ -1314,6 +1326,9 @@ export default function OrderTrackingDetailModal({
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [orderReviews, setOrderReviews] = useState([]);
 
+  /**
+   * Gọi API tải danh sách đánh giá sản phẩm hiện có của đơn hàng và lưu vào state.
+   */
   const fetchOrderReviewsList = useCallback(async (oid) => {
     if (!oid) {
       setOrderReviews([]);
@@ -1327,6 +1342,9 @@ export default function OrderTrackingDetailModal({
     }
   }, []);
 
+  /**
+   * Lưu sản phẩm được chọn và mở modal đánh giá chất lượng sản phẩm trong đơn hàng.
+   */
   const handleOpenReview = (item = null) => {
     setReviewModalProduct(item);
     setIsReviewModalOpen(true);
@@ -1436,6 +1454,9 @@ export default function OrderTrackingDetailModal({
     return elapsed <= 24 * 60 * 60 * 1000;
   };
 
+  /**
+   * Kiểm tra điều kiện, gửi yêu cầu hủy đơn thuê hoặc đơn mua lên server và hiển thị kết quả hoàn tiền.
+   */
   const handleCancelSubmit = async (e) => {
     e.preventDefault();
 
@@ -1503,6 +1524,9 @@ export default function OrderTrackingDetailModal({
     }
   };
 
+  /**
+   * Xác thực mô tả lỗi và gửi phiếu khiếu nại đổi trả 24 giờ cho đơn thuê lên hệ thống.
+   */
   const handleDisputeSubmit = async (e) => {
     e.preventDefault();
 

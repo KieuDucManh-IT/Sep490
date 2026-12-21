@@ -35,6 +35,9 @@ export const RELOCATION_STATUS = {
 const OPEN_STATUSES = [RELOCATION_STATUS.ASSIGNED, RELOCATION_STATUS.IN_PROGRESS];
 const OPERATION_TYPES = ['move', 'split', 'merge'];
 
+/**
+ * Nạp thông tin kho, người tạo và nhân viên phụ trách cho truy vấn phiếu chuyển kệ
+ */
 const populated = (query) => query
   .populate('locationId', 'code name')
   .populate('createdBy', 'FullName Email')
@@ -180,6 +183,9 @@ const assertVariantsActive = async (items, session) => {
     .populate('productId', 'status isDeleted')
     .session(session)
     .lean();
+  /**
+   * Kiểm tra biến thể có thuộc sản phẩm không tồn tại, ngừng kinh doanh hoặc đã xóa
+   */
   const inactive = (v) => !v.productId || v.productId.status !== 'active' || v.productId.isDeleted;
   if (variantRows.length !== variantIds.length || variantRows.some(inactive)) {
     throw appError('Có biến thể không tồn tại hoặc đã ngừng kinh doanh.');
@@ -293,6 +299,9 @@ const checkConfirmation = (row, result) => {
   }
 };
 
+/**
+ * Tạo dữ liệu ghi nhận biến động tồn kho cho thao tác chuyển kệ nội bộ
+ */
 const relocationMovement = (doc, row, user, extra) => ({
   variantId: row.variantId,
   locationId: doc.locationId,

@@ -124,6 +124,9 @@ const BANKS = [
   ["970405", "Agribank"],
 ];
 
+/**
+ * Định dạng số tiền sang đơn vị tiền tệ VND theo chuẩn tiếng Việt.
+ */
 const money = (value) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -131,6 +134,9 @@ const money = (value) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
+/**
+ * Component hiển thị nhãn trường nhập liệu cùng nội dung điều khiển bên trong.
+ */
 function Field({ label, children }) {
   return (
     <label className="vw-field">
@@ -140,6 +146,9 @@ function Field({ label, children }) {
   );
 }
 
+/**
+ * Chuyển đổi lỗi thao tác ví thành thông báo tiếng Việt dễ hiểu cho người dùng.
+ */
 function walletErrorMessage(error) {
   const message = error?.message || "";
 
@@ -154,6 +163,9 @@ function walletErrorMessage(error) {
   return message || "Không thực hiện được thao tác. Vui lòng thử lại.";
 }
 
+/**
+ * Trang quản lý ví Vestora gồm thiết lập mật khẩu ví, nạp tiền, rút tiền và lịch sử giao dịch.
+ */
 export default function WalletPage() {
   const [data, setData] = useState(null);
 
@@ -223,6 +235,9 @@ export default function WalletPage() {
     return () => clearInterval(timer);
   }, []);
 
+  /**
+   * Tải thông tin ví, lịch sử giao dịch theo bộ lọc và đồng bộ trạng thái nạp tiền đang chờ.
+   */
   const load = useCallback(async () => {
     const key = JSON.stringify([page, type, status]);
 
@@ -375,6 +390,9 @@ export default function WalletPage() {
     };
   }, [load]);
 
+  /**
+   * Thực thi thao tác ví an toàn chống bấm lặp rồi tự động làm mới dữ liệu ví.
+   */
   async function run(action) {
     if (busyRef.current) return;
 
@@ -412,11 +430,17 @@ export default function WalletPage() {
     }
   }
 
+  /**
+   * Đóng và xóa các thông báo lỗi hoặc kết quả thao tác trên trang ví.
+   */
   function closeNotification() {
     setError("");
     setNotice("");
   }
 
+  /**
+   * Cập nhật giá trị các trường thông tin trong biểu mẫu yêu cầu rút tiền.
+   */
   function changeWithdraw(event) {
     const { name, value } = event.target;
 
@@ -426,6 +450,9 @@ export default function WalletPage() {
     }));
   }
 
+  /**
+   * Gửi yêu cầu thiết lập mật khẩu ví bằng mã OTP và đặt lại biểu mẫu.
+   */
   function submitSetup(event) {
     event.preventDefault();
 
@@ -442,6 +469,9 @@ export default function WalletPage() {
     });
   }
 
+  /**
+   * Gửi yêu cầu tạo giao dịch nạp tiền vào ví khi chưa có phiên nạp đang hoạt động.
+   */
   function submitTopup(event) {
     event.preventDefault();
 
@@ -464,6 +494,9 @@ export default function WalletPage() {
     });
   }
 
+  /**
+   * Gửi yêu cầu rút tiền kèm mã OTP xác thực và xóa mật khẩu ví đã nhập.
+   */
   function requestWithdrawal(event) {
     event.preventDefault();
 
@@ -484,6 +517,9 @@ export default function WalletPage() {
     });
   }
 
+  /**
+   * Xác nhận hoàn tất giao dịch rút tiền bằng mã OTP và xóa trạng thái chờ xác thực.
+   */
   function confirmWithdrawal(event) {
     event.preventDefault();
 

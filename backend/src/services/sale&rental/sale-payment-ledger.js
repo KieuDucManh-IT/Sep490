@@ -3,6 +3,9 @@ import { Wallet } from '../../models/finance/Wallet.js';
 import { MONEY_SELECT } from '../walletService.js';
 import { orderError } from '../warehouse/orderStockService.js';
 
+/**
+ * Ném lỗi xung đột 409 khi sổ giao dịch thanh toán không khớp trạng thái đơn mua
+ */
 const conflict = () => { throw orderError(409, 'Sổ giao dịch không khớp đơn mua. Cần đối soát trước khi xử lý.', 'PAYMENT_STATE_CONFLICT'); };
 
 /** Reconcile before any pre-delivery refund. Never create an empty wallet to repair a missing ledger.

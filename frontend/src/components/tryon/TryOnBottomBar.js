@@ -2,6 +2,9 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 
+/**
+ * Component hiển thị thanh tác vụ chân trang thử đồ AI gồm giá thuê, tải ảnh và lưu tủ đồ
+ */
 export default function TryOnBottomBar({
   product,
   pairedGarment,

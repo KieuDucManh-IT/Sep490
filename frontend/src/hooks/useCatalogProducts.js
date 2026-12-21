@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import { catalogProductsResource, catalogQueryKey } from '../services/catalogProducts';
 
+/**
+ * Hook tải danh sách sản phẩm catalog kèm phân trang, dùng cache tạm thời và tự động làm mới khi cửa sổ được focus.
+ */
 export default function useCatalogProducts(params) {
   const key = catalogQueryKey(params);
   const [snapshot, setSnapshot] = useState(() => ({ key, response: catalogProductsResource.peek(params), error: null, pending: true }));
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
+    /**
+     * Gọi tài nguyên catalogProductsResource lấy dữ liệu sản phẩm theo tham số lọc và cập nhật snapshot mới nhất.
+     */
     const refresh = async () => {
       const cached = catalogProductsResource.peek(params);
       setSnapshot({ key, response: cached, error: null, pending: true });
@@ -17,6 +23,9 @@ export default function useCatalogProducts(params) {
         if (active) setSnapshot({ key, response: null, error: error.message, pending: false });
       }
     };
+    /**
+     * Kích hoạt làm mới danh sách sản phẩm catalog khi tab trình duyệt trở lại trạng thái hiển thị.
+     */
     const onFocus = () => { if (document.visibilityState !== 'hidden') refresh(); };
     refresh();
     window.addEventListener('focus', onFocus);
@@ -35,6 +44,9 @@ export default function useCatalogProducts(params) {
     initialLoading: !current.response && current.pending,
     isFiltering: Boolean(current.response && current.pending),
     errorMsg: current.error,
+    /**
+     * Tăng biến attempt để gọi lại API tải danh sách sản phẩm catalog sau khi gặp lỗi.
+     */
     retry: () => setAttempt(value => value + 1),
   };
 }

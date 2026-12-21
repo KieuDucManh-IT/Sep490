@@ -10,6 +10,9 @@
 
 import { z } from 'zod';
 
+/**
+ * Phân tích chuỗi ngày YYYY-MM-DD hoặc ISO thành đối tượng Date theo lịch địa phương nếu hợp lệ
+ */
 export const parseCalendarDate = (value) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return null;
   if (value.includes('T') && !Number.isFinite(new Date(value).getTime())) return null;
@@ -17,12 +20,18 @@ export const parseCalendarDate = (value) => {
   const date = new Date(year, month - 1, day);
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 };
+/**
+ * Tính số ngày thuê theo lịch từ ngày nhận đến ngày trả với tối thiểu 1 ngày
+ */
 export const computeCalendarRentalDays = (startDate, dueDate) => {
   const start = parseCalendarDate(startDate); const due = parseCalendarDate(dueDate);
   if (!start || !due || due < start) return 0;
   return Math.max(1, Math.round((Date.UTC(due.getFullYear(), due.getMonth(), due.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000));
 };
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-022 */
+/**
+ * Kiểm tra khoảng ngày thuê không nằm trong quá khứ, ngày trả hợp lệ và tối đa 30 ngày
+ */
 export const validateCalendarRentalRange = (startDate, dueDate) => {
   const start = parseCalendarDate(startDate); const due = parseCalendarDate(dueDate);
   const today = parseCalendarDate(formatLocalDateString(new Date()));

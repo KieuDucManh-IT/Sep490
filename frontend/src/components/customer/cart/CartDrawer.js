@@ -15,6 +15,9 @@ import CartSummary from './CartSummary';
 import ConfirmRemoveModal from './ConfirmRemoveModal';
 import './CartDrawer.css';
 
+/**
+ * Component ngăn kéo giỏ hàng trượt ngang hiển thị danh sách sản phẩm, tổng tiền và thao tác làm trống giỏ.
+ */
 export default function CartDrawer() {
   const navigate = useNavigate();
   const { items, isOpen, totalItemCount, closeCart, clearCart, cartError, storageError, hasCorruptStorage, confirmResetCorruptStorage } = useCartStore();
@@ -24,11 +27,17 @@ export default function CartDrawer() {
 
   const hasItems = items && items.length > 0;
 
+  /**
+   * Đóng ngăn kéo giỏ hàng và điều hướng người dùng đến trang danh mục sản phẩm.
+   */
   const handleExploreCatalog = () => {
     closeCart();
     navigate('/catalog');
   };
 
+  /**
+   * Xóa toàn bộ sản phẩm khỏi giỏ hàng, cập nhật thông báo lỗi nếu thất bại và đóng hộp thoại xác nhận.
+   */
   const handleConfirmClear = () => {
     const result = clearCart();
     if (result?.success === false) {
@@ -39,6 +48,9 @@ export default function CartDrawer() {
     setIsConfirmClearOpen(false);
   };
 
+  /**
+   * Khôi phục lại dữ liệu giỏ hàng bị lỗi trong bộ nhớ cục bộ và đóng modal xác nhận.
+   */
   const handleConfirmReset = () => {
     const result = confirmResetCorruptStorage();
     if (result?.success === false) {

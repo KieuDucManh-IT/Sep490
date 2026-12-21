@@ -1,6 +1,9 @@
 import React from 'react';
 import { ArrowLeft, Store, Phone, ShoppingBag } from 'lucide-react';
 
+/**
+ * Component hiển thị phần đầu khung chat với tên, ảnh đại diện và trạng thái trực tuyến của đối phương
+ */
 export default function ChatHeader({
   conversation,
   isCustomerView,

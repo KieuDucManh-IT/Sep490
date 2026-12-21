@@ -4,6 +4,9 @@ import { RECEIPT_STATE_LABELS } from '../../constants/warehouseLabels';
 import { allowedReceiptStates, itemCodeOf, receiptCounts, receiptStateOf, setReceiptState } from './itemSelectionRules';
 import './stackedModal.css';
 
+/**
+ * Chuẩn hóa giá trị hoặc đối tượng món hàng thành chuỗi ID định danh
+ */
 const idOf = (value) => String(value?._id || value || '');
 
 /**

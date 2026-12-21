@@ -9,9 +9,21 @@ import { queryOwnerInventory } from './owner-report-inventory-query.js';
 import { queryOwnerProducts } from './owner-report-product-query.js';
 import { queryOwnerOperations } from './owner-report-operations-query.js';
 import { queryOwnerCustomers } from './owner-report-customer-query.js';
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ cho báo cáo chủ shop
+ */
 const error = (statusCode, code, message) => Object.assign(new Error(message), { statusCode, code });
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo chủ shop không khả dụng
+ */
 const sourceError = () => error(500, 'ERR_OWNER_REPORT_SOURCE', 'Không thể tải báo cáo chủ shop.');
+/**
+ * Xác thực giá trị là đối tượng hợp lệ và ném lỗi nguồn báo cáo nếu sai kiểu
+ */
 const object = (value) => { if (!value || typeof value !== 'object' || Array.isArray(value)) throw sourceError(); return value; };
+/**
+ * Xác thực giá trị là mảng hợp lệ và ném lỗi nguồn báo cáo nếu sai kiểu
+ */
 const array = (value) => { if (!Array.isArray(value)) throw sourceError(); return value; };
 const QUERIES = { orders: queryOwnerOrders, finance: queryOwnerFinance, inventory: queryOwnerInventory, products: queryOwnerProducts, operations: queryOwnerOperations, customers: queryOwnerCustomers };
 const SAFE_ERRORS = {
@@ -22,6 +34,9 @@ const SAFE_ERRORS = {
 };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-002 */
+/**
+ * Kiểm tra xác thực đăng nhập và quyền chủ shop trước khi truy xuất báo cáo hiệu suất
+ */
 function requireOwner(user) {
   if (!mongoose.isObjectIdOrHexString(user?._id)) throw error(401, 'ERR_UNAUTHENTICATED', 'Bạn cần đăng nhập để xem báo cáo.');
   const role = String(user?.Role || user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -29,6 +44,9 @@ function requireOwner(user) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Gộp các chỉ số đơn hàng, tài chính và khách hàng cùng trạng thái khả dụng cho một kỳ báo cáo
+ */
 function period(order, finance, customer) {
   const metrics = { ...object(order?.metrics), ...object(finance?.metrics), ...(customer ? object(customer.metrics) : {}) };
   for (const key of ['orderValue', 'orders', 'successfulCollections', 'completedRefundOutflows']) object(metrics[key]);
@@ -38,11 +56,17 @@ function period(order, finance, customer) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tính phần trăm tăng trưởng và cờ mốc so sánh giữa kỳ hiện tại và kỳ đối chiếu
+ */
 function growth(current, comparison) {
   const fields = { orderValue: ['rental', 'sales', 'total'], orders: ['rental', 'sales', 'total'], successfulCollections: ['rental', 'sales', 'total'], completedRefundOutflows: ['total'], customers: ['unique', 'new', 'returning'] };
   const changePercent = {}, hasGrowthBaseline = {};
   for (const [key, children] of Object.entries(fields)) for (const child of children) {
     const path = `${key}.${child}`;
+    /**
+     * Chuẩn hóa một chỉ số cùng trạng thái khả dụng từ dữ liệu kỳ báo cáo để tính tăng trưởng
+     */
     const metric = (box) => createReportMetric(box.metrics[key]?.[child], { availability: box.metricAvailability[path]?.availability || box.metricAvailability[key]?.availability || box.metrics[key]?.availability || 'AVAILABLE' });
     const result = calculatePercentChange(metric(current), metric(comparison));
     changePercent[path] = result.changePercent; hasGrowthBaseline[path] = result.hasGrowthBaseline;
@@ -52,6 +76,9 @@ function growth(current, comparison) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-011 */
+/**
+ * Gắn số liệu ảnh chụp tiền cọc đang giữ và trạng thái khả dụng vào dữ liệu kỳ hiện tại
+ */
 function snapshot(current, deposit) {
   object(deposit);
   const metric = createReportMetric(deposit.value, { availability: deposit.availability, reasonCode: deposit.reasonCode });
@@ -60,12 +87,18 @@ function snapshot(current, deposit) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tổng hợp số liệu kỳ hiện tại, kỳ đối chiếu, tỷ lệ tăng trưởng và trạng thái khả dụng
+ */
 function comparisons(current, comparison) {
   return { metrics: current.metrics, comparisonMetrics: comparison.metrics, ...growth(current, comparison),
     metricAvailability: { ...current.metricAvailability, ...Object.fromEntries(Object.entries(comparison.metricAvailability).map(([key, value]) => [`comparisonMetrics.${key}`, value])) } };
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-012 */
+/**
+ * Tổng hợp chỉ số hiệu suất, tiền cọc và tăng trưởng theo từng chi nhánh trong phạm vi báo cáo
+ */
 function branches(sources, scope) {
   const orders = new Map(array(sources.orders.branches).map((row) => [row.shopId, row]));
   const finance = new Map(array(sources.finance.branches).map((row) => [row.shopId, row]));
@@ -78,6 +111,9 @@ function branches(sources, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Khớp và gộp chuỗi thời gian đơn hàng với tài chính theo từng mốc thời gian của bộ lọc
+ */
 function series(sources, window) {
   const buckets = buildOwnerReportBuckets(window);
   const maps = ['orders', 'finance'].map((source) => {
@@ -94,6 +130,9 @@ function series(sources, window) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Lắp ráp toàn bộ cấu trúc báo cáo hiệu suất chủ shop từ kết quả truy vấn các nguồn
+ */
 function assemble(sources, context) {
   const current = period(sources.orders.current, sources.finance.current, sources.customers.current);
   const comparison = period(sources.orders.comparison, sources.finance.comparison, sources.customers.comparison);
@@ -108,6 +147,9 @@ function assemble(sources, context) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Thực thi song song các truy vấn nguồn báo cáo và kiểm tra kết quả trả về dạng đối tượng
+ */
 async function readSources(context, queries) {
   const inventory = Promise.resolve(queries.inventory(context));
   const products = inventory.then((value) => queries.products({ ...context, inventory: value }));

@@ -11,6 +11,9 @@ import React, { useEffect } from 'react';
 import { HelpCircle, Trash2, X } from 'lucide-react';
 import './WardrobeModals.css';
 
+/**
+ * Component hộp thoại xác nhận thao tác tùy biến cho hành động thông thường hoặc xóa dữ liệu, hỗ trợ phím Escape.
+ */
 export const ConfirmActionModal = ({
   isOpen,
   title = 'Xác nhận thao tác',
@@ -24,6 +27,9 @@ export const ConfirmActionModal = ({
 }) => {
   // Đóng modal khi nhấn phím Escape
   useEffect(() => {
+    /**
+     * Lắng nghe phím Escape để đóng modal xác nhận khi đang mở và không trong trạng thái tải.
+     */
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen && !isLoading) {
         onClose();

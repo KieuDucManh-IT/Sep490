@@ -62,6 +62,9 @@ export const effectiveBookingInterval = (
   };
 };
 
+/**
+ * Kiểm tra hai khoảng ngày thuê có giao nhau hay không
+ */
 export const intervalsOverlap = (a, b) => Boolean(a && b && a.startDay <= b.endDay && b.startDay <= a.endDay);
 
 /**

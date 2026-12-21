@@ -16,13 +16,22 @@ import { assessRentalRequest } from './rental-fulfillment-assessment.js';
 import { Shop } from '../../models/shop/Shop.js';
 import { saveTransactionalNotifications, emitCommittedNotifications } from '../system/notificationService.js';
 
+/**
+ * Tạo đối tượng lỗi dịch vụ yêu cầu thuê kèm trạng thái và mã lỗi
+ */
 const failure = (status, code, message) => Object.assign(new Error(message), { status, code });
+/**
+ * Chuẩn hóa mã định danh sang chuỗi chữ thường để so khớp nhất quán
+ */
 const normalizeId = value => String(value).toLowerCase();
 const noWriteCodes = new Set(['ERR_ITEM_NOT_FOUND', 'ERR_ITEM_INACTIVE', 'ERR_ITEM_TYPE_MISMATCH',
   'ERR_INVALID_PRICE', 'ERR_INVALID_QUANTITY', 'ERR_INVALID_DATES', 'ERR_BRANCH_UNAVAILABLE',
   'ERR_PRICE_CHANGED', 'ERR_DELIVERY_RISK_NOT_ACCEPTED', 'ERR_ASSESSMENT_UNAVAILABLE',
   'ERR_WALLET_UNAVAILABLE', 'ERR_INSUFFICIENT_WALLET_BALANCE']);
 
+/**
+ * Tạo dấu vân tay SHA-256 từ nội dung yêu cầu thuê để đảm bảo tính lũy đẳng
+ */
 function requestFingerprint(payload) {
   const canonical = {
     expectedTotalAmount: payload.expectedTotalAmount,
@@ -40,6 +49,9 @@ function requestFingerprint(payload) {
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
+/**
+ * Kiểm tra lỗi MongoDB có phải do trùng khóa yêu cầu của cùng khách hàng
+ */
 function isRequestKeyDuplicate(error) {
   if (error?.code !== 11000) return false;
   const keyPattern = error.keyPattern || error.errorResponse?.keyPattern;
@@ -47,6 +59,9 @@ function isRequestKeyDuplicate(error) {
   return String(error.message || '').includes('customerId_1_requestKey_1');
 }
 
+/**
+ * Kiểm tra yêu cầu trùng mã có khớp hoàn toàn nội dung với đơn đã tạo
+ */
 function assertSameFingerprint(existing, fingerprint) {
   if (existing.requestFingerprint !== fingerprint) {
     throw failure(409, 'ERR_IDEMPOTENCY_CONFLICT', 'Định danh đã được dùng cho nội dung yêu cầu khác.');
@@ -54,6 +69,9 @@ function assertSameFingerprint(existing, fingerprint) {
   return existing;
 }
 
+/**
+ * Chuyển đổi chi tiết đơn thuê thành dữ liệu dòng sản phẩm trả về cho khách
+ */
 function mapRequestItem(detail) {
   const variant = detail.variantId && typeof detail.variantId === 'object' ? detail.variantId : null;
   const product = variant?.productId && typeof variant.productId === 'object' ? variant.productId : null;
@@ -74,6 +92,9 @@ function mapRequestItem(detail) {
   };
 }
 
+/**
+ * Biến đổi đơn thuê và danh sách chi tiết thành đối tượng DTO phản hồi API
+ */
 function toRentalRequestDto(order, details = []) {
   const location = order.locationId && typeof order.locationId === 'object' ? order.locationId : null;
   return {
@@ -104,6 +125,9 @@ function toRentalRequestDto(order, details = []) {
   };
 }
 
+/**
+ * Tải danh sách chi tiết sản phẩm kèm thông tin biến thể cho các yêu cầu thuê
+ */
 async function loadRentalRequestDetails(orderIds) {
   if (!orderIds.length) return [];
   return RentalOrderDetail.find({ rentalOrderId: { $in: orderIds } })
@@ -111,6 +135,9 @@ async function loadRentalRequestDetails(orderIds) {
     .sort({ createdAt: 1 }).lean();
 }
 
+/**
+ * Chuyển đổi danh sách đơn thuê sang mảng DTO kèm đầy đủ chi tiết sản phẩm
+ */
 async function toRentalRequestDtos(orders) {
   if (!orders.length) return [];
   const details = await loadRentalRequestDetails(orders.map(order => order._id));
@@ -123,6 +150,9 @@ async function toRentalRequestDtos(orders) {
   return orders.map(order => toRentalRequestDto(order, detailsByOrder.get(String(order._id)) || []));
 }
 
+/**
+ * Tìm đơn yêu cầu thuê đã lưu theo mã khách hàng và khóa yêu cầu
+ */
 async function readCommittedRequest(customerId, requestKey, session = null) {
   const query = RentalOrder.findOne({ customerId, requestKey });
   if (session) query.session(session);
@@ -308,6 +338,9 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
 }
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-007 */
+/**
+ * Lấy danh sách yêu cầu thuê chờ duyệt hoặc tra cứu theo khóa của khách hàng
+ */
 export async function listRentalRequests({ customerId, requestKey, page = 1, limit = 20 } = {}) {
   if (!customerId || !mongoose.isValidObjectId(String(customerId))) {
     throw failure(401, 'ERR_UNAUTHORIZED', 'Vui lòng đăng nhập để xem yêu cầu thuê.');
@@ -330,6 +363,9 @@ export async function listRentalRequests({ customerId, requestKey, page = 1, lim
 }
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-007 */
+/**
+ * Lấy chi tiết một yêu cầu thuê của khách hàng kèm kiểm tra quyền sở hữu
+ */
 export async function getRentalRequestById({ orderId, customerId } = {}) {
   if (!customerId || !mongoose.isValidObjectId(String(customerId))) {
     throw failure(401, 'ERR_UNAUTHORIZED', 'Vui lòng đăng nhập để xem yêu cầu thuê.');
@@ -345,6 +381,9 @@ export async function getRentalRequestById({ orderId, customerId } = {}) {
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-034
  * @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-005
+ */
+/**
+ * Kiểm tra nhanh khả năng đáp ứng và gợi ý chi nhánh thay thế cho khách
  */
 export async function checkRentalRequest({ customerId, ...input }, deps = {}) {
   if (!customerId || !mongoose.isValidObjectId(String(customerId))) {

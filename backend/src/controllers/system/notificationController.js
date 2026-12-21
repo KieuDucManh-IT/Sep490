@@ -6,6 +6,9 @@ import {
   deleteNotification
 } from '../../services/system/notificationService.js';
 
+/**
+ * Lấy danh sách thông báo của người dùng kèm phân trang, lọc đã đọc và tổng chưa đọc
+ */
 export const getNotificationsHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;
@@ -27,6 +30,9 @@ export const getNotificationsHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy số lượng thông báo chưa đọc của người dùng đang đăng nhập
+ */
 export const getUnreadCountHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;
@@ -41,6 +47,9 @@ export const getUnreadCountHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Đánh dấu một thông báo cụ thể thuộc về người dùng là đã đọc
+ */
 export const markAsReadHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;
@@ -64,6 +73,9 @@ export const markAsReadHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Đánh dấu toàn bộ thông báo của người dùng đang đăng nhập là đã đọc
+ */
 export const markAllAsReadHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;
@@ -78,6 +90,9 @@ export const markAllAsReadHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Xóa một thông báo cụ thể thuộc quyền sở hữu của người dùng
+ */
 export const deleteNotificationHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;

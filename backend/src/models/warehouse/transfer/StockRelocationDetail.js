@@ -12,6 +12,9 @@ const stockRelocationDetailSchema = new mongoose.Schema({
     min: 0,
     default: null,
     validate: {
+      /**
+       * Kiểm tra số lượng xác nhận chuyển kệ phải để trống hoặc là số nguyên
+       */
       validator: (v) => v === null || v === undefined || Number.isInteger(v),
       message: 'Số lượng xác nhận phải là số nguyên.',
     },

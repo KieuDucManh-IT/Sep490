@@ -34,6 +34,9 @@ import {
 } from '../shipping/shipmentService.js';
 import { notifyCustomerOnShipmentStatusChange } from '../shipping/shipmentNotificationHelper.js';
 
+/**
+ * Chuẩn hóa thông tin tên, số điện thoại và địa chỉ của bên gửi hoặc nhận cho cổng shipper
+ */
 const sanitizePartyInfo = (party) => {
   if (!party) return null;
   return {
@@ -72,6 +75,9 @@ const assertParentOrderAllowsTransition = (order, orderType, shipmentType = 'out
   return parentStatus || null;
 };
 
+/**
+ * Tải đơn mua hoặc đơn thuê gốc và xác thực trạng thái còn cho phép shipper cập nhật vận đơn
+ */
 const loadParentOrderForShipper = async (orderType, orderId, shipmentType = 'outbound') => {
   const OrderModel = orderType === 'sale' ? SalesOrder : RentalOrder;
   const statusField = orderType === 'sale' ? 'orderStatus' : 'rentalStatus';

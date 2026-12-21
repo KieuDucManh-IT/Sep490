@@ -1,5 +1,8 @@
 export const currency = new Intl.NumberFormat('vi-VN');
 
+/**
+ * Kiểm tra sản phẩm có thuộc nhóm trang sức dựa trên tên và danh mục
+ */
 export const isJewelry = (item) => {
   if (!item) return false;
   const catNames = Array.isArray(item.categoryId)

@@ -72,6 +72,9 @@ const DURATION_OPTIONS = [
   { label: '7 ngày', days: 7 },
 ];
 
+/**
+ * Trang chi tiết sản phẩm hiển thị biến thể, lịch thuê, tồn kho theo chi nhánh, đánh giá và giỏ hàng
+ */
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -136,6 +139,9 @@ export default function ProductDetailPage() {
   const [selectedStarFilter, setSelectedStarFilter] = useState(0);
   const [isReviewsLoading, setIsReviewsLoading] = useState(false);
 
+  /**
+   * Tải danh sách và thống kê đánh giá sản phẩm theo bộ lọc số sao
+   */
   const fetchReviewsData = useCallback(async () => {
     const request = ++reviewRequestRef.current;
     setReviewsList([]);
@@ -168,6 +174,9 @@ export default function ProductDetailPage() {
   const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   useEffect(() => {
+    /**
+     * Cập nhật vị trí người dùng khi nhận sự kiện thay đổi vị trí từ hệ thống
+     */
     const onLocChange = () => setUserLoc(getUserLocation());
     window.addEventListener('userLocationChanged', onLocChange);
     return () => window.removeEventListener('userLocationChanged', onLocChange);
@@ -175,18 +184,27 @@ export default function ProductDetailPage() {
 
   // Hide mobile sticky bar when input/select is focused or virtual keyboard shrinks viewport
   useEffect(() => {
+    /**
+     * Kiểm tra phần tử DOM có phải ô nhập liệu biểu mẫu như input, textarea hoặc select
+     */
     const isFormEl = (el) => {
       if (!el || !el.tagName) return false;
       const tag = el.tagName.toUpperCase();
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     };
 
+    /**
+     * Đánh dấu bàn phím đang mở khi người dùng focus vào ô nhập liệu trên biểu mẫu
+     */
     const handleFocusIn = (e) => {
       if (isFormEl(e.target)) {
         setIsKeyboardOpen(true);
       }
     };
 
+    /**
+     * Tắt trạng thái bàn phím đang mở sau độ trễ ngắn nếu phần tử đang focus không còn là ô nhập liệu
+     */
     const handleFocusOut = () => {
       setTimeout(() => {
         if (!isFormEl(document.activeElement)) {
@@ -195,6 +213,9 @@ export default function ProductDetailPage() {
       }, 60);
     };
 
+    /**
+     * Nhận diện bàn phím ảo đang mở hoặc đóng dựa trên độ chênh lệch chiều cao khung nhìn
+     */
     const handleViewportResize = () => {
       if (window.visualViewport && window.innerHeight) {
         const diff = window.innerHeight - window.visualViewport.height;
@@ -222,6 +243,9 @@ export default function ProductDetailPage() {
   }, []);
 
   const toastTimerRef = useRef(null);
+  /**
+   * Hiển thị thông báo ngắn dạng toast và tự động ẩn sau 3 giây
+   */
   const showToast = (message) => {
     setToast(message);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -244,6 +268,9 @@ export default function ProductDetailPage() {
     setLoadedScheduleKey('');
     setAvailabilityError(null);
 
+    /**
+     * Tải thông tin chi tiết sản phẩm theo ID và chọn sẵn biến thể hợp lệ đầu tiên
+     */
     const loadProduct = async () => {
       try {
         let currentItem = null;
@@ -311,6 +338,9 @@ export default function ProductDetailPage() {
 
   // Toggle Favorite
   const isFavorited = product ? favorites.includes(product._id || product.productCode) : false;
+  /**
+   * Thêm hoặc xóa sản phẩm hiện tại khỏi danh sách yêu thích và hiển thị thông báo toast
+   */
   const toggleFavorite = async (e) => {
     e.preventDefault();
     if (!product) return;
@@ -403,6 +433,9 @@ export default function ProductDetailPage() {
 
     setAvailabilityError(null);
 
+    /**
+     * Làm mới dữ liệu tồn kho và lịch thuê của sản phẩm từ máy chủ khi trang hiển thị
+     */
     const refreshStock = async () => {
       if (
         cancelled ||
@@ -532,6 +565,9 @@ export default function ProductDetailPage() {
     return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }, [dueDate]);
 
+  /**
+   * Cập nhật ngày bắt đầu thuê và tự động tính lại ngày trả dựa theo số ngày thuê
+   */
   const handleStartDateChange = (newStart) => {
     if (isRental && newStart !== startDate) {
       setAvailabilityError(null);
@@ -546,6 +582,9 @@ export default function ProductDetailPage() {
     }
   };
 
+  /**
+   * Cập nhật ngày trả đồ và tính lại số ngày thuê tương ứng nếu khoảng ngày hợp lệ
+   */
   const handleDueDateChange = (newDue) => {
     if (isRental && newDue !== dueDate) {
       setAvailabilityError(null);
@@ -557,6 +596,9 @@ export default function ProductDetailPage() {
     }
   };
 
+  /**
+   * Cập nhật số ngày thuê được chọn và tính lại ngày trả dự kiến từ ngày bắt đầu
+   */
   const handleSelectDuration = (days) => {
     setRentalDuration(days);
     if (startDate) {
@@ -572,6 +614,9 @@ export default function ProductDetailPage() {
     }
   };
 
+  /**
+   * Đặt nhanh ngày bắt đầu thuê bằng ngày hiện tại cộng thêm số ngày chỉ định
+   */
   const setQuickStartDate = (daysAhead) => {
     const d = new Date();
     d.setDate(d.getDate() + daysAhead);
@@ -595,6 +640,9 @@ export default function ProductDetailPage() {
 
     if (rawBranches.length === 0) return [];
 
+    /**
+     * Suy luận tọa độ kinh độ và vĩ độ mặc định của chi nhánh dựa trên chuỗi địa chỉ và thành phố
+     */
     const resolveCoords = (address = '', city = '') => {
       const text = `${city} ${address}`.toLowerCase();
       if (
@@ -698,6 +746,9 @@ export default function ProductDetailPage() {
     setSelectedImgIndex(0);
   };
 
+  /**
+   * Cập nhật kích thước sản phẩm đang chọn và đưa chỉ số ảnh xem về ảnh đầu tiên
+   */
   const handleSelectSize = (sizeName) => {
     setSelectedSize(sizeName);
     setSelectedImgIndex(0);
@@ -792,6 +843,9 @@ export default function ProductDetailPage() {
     }
   };
 
+  /**
+   * Thêm sản phẩm đang chọn vào giỏ và chuyển ngay sang trang giỏ hàng nếu thành công
+   */
   const handleRentNow = () => {
     const success = handleAddToCart();
     if (success) {
@@ -799,6 +853,9 @@ export default function ProductDetailPage() {
     }
   };
 
+  /**
+   * Kiểm tra đăng nhập khách hàng, tạo hoặc mở hội thoại tư vấn với shop hoặc chi nhánh và điều hướng sang trang chat
+   */
   const handleChatWithShop = async () => {
     if (!user) {
       showToast('Vui lòng đăng nhập để nhắn tin tư vấn với Shop!');

@@ -76,6 +76,9 @@ const ERROR_STYLE = {
   lineHeight: 1.6,
 };
 
+/**
+ * Trích xuất và chuẩn hóa thông tin hồ sơ, số điện thoại và địa chỉ từ đối tượng người dùng
+ */
 function getProfile(user) {
   const information = user?.information?.[0] || {};
 
@@ -90,6 +93,9 @@ function getProfile(user) {
   };
 }
 
+/**
+ * Gửi yêu cầu HTTP GET tới API danh mục địa chỉ hành chính có hỗ trợ hủy tín hiệu
+ */
 async function fetchAddress(path, signal) {
   const response = await fetch(`${ADDRESS_API}${path}`, {
     signal,
@@ -102,6 +108,9 @@ async function fetchAddress(path, signal) {
   return response.json();
 }
 
+/**
+ * Trang hồ sơ người dùng quản lý thông tin cá nhân, ảnh đại diện, địa chỉ và đăng xuất
+ */
 export default function UserProfilePage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -184,6 +193,9 @@ export default function UserProfilePage() {
     const controller = new AbortController();
     let active = true;
 
+    /**
+     * Tải danh sách tỉnh thành phố từ API địa chỉ hành chính khi mở chế độ chỉnh sửa hồ sơ
+     */
     const loadProvinces = async () => {
       setLoadingProvinces(true);
       setProvinceError("");
@@ -244,6 +256,9 @@ export default function UserProfilePage() {
     const controller = new AbortController();
     let active = true;
 
+    /**
+     * Tải danh sách phường xã theo mã tỉnh thành đã chọn và lưu đệm kết quả trong bộ nhớ
+     */
     const loadWards = async () => {
       setLoadingWards(true);
 
@@ -283,6 +298,9 @@ export default function UserProfilePage() {
     };
   }, [isEditing, userInfo.provinceCode, addressRetry]);
 
+  /**
+   * Kiểm tra định dạng, dung lượng ảnh dưới 5 MB và tải lên ảnh đại diện mới cho người dùng
+   */
   const handleChooseAvatar = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -317,6 +335,9 @@ export default function UserProfilePage() {
     }
   };
 
+  /**
+   * Cập nhật giá trị biểu mẫu hồ sơ và xóa lựa chọn phường xã khi người dùng đổi tỉnh thành
+   */
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -330,6 +351,9 @@ export default function UserProfilePage() {
     setNotice("");
   };
 
+  /**
+   * Chuyển sang tab thông tin cá nhân, nạp lại dữ liệu người dùng và bật chế độ chỉnh sửa
+   */
   const handleOpenEdit = () => {
     if (accountActionRef.current) return;
 
@@ -341,6 +365,9 @@ export default function UserProfilePage() {
     setNotice("");
   };
 
+  /**
+   * Hủy chỉnh sửa hồ sơ và khôi phục dữ liệu biểu mẫu về thông tin người dùng hiện tại
+   */
   const handleCancelEdit = () => {
     if (accountActionRef.current) return;
 
@@ -350,6 +377,9 @@ export default function UserProfilePage() {
     setNotice("");
   };
 
+  /**
+   * Bật hoặc tắt chế độ chỉnh sửa thông tin hồ sơ người dùng
+   */
   const handleToggleEdit = () => {
     if (isEditing && profileTab === "information") {
       handleCancelEdit();
@@ -358,6 +388,9 @@ export default function UserProfilePage() {
     }
   };
 
+  /**
+   * Kiểm tra hợp lệ họ tên, số điện thoại, địa chỉ chi tiết và gửi yêu cầu cập nhật hồ sơ người dùng
+   */
   const handleSave = async (event) => {
     event.preventDefault();
 
@@ -452,6 +485,9 @@ export default function UserProfilePage() {
     }
   };
 
+  /**
+   * Thực hiện đăng xuất tài khoản hiện tại và điều hướng về trang đăng nhập
+   */
   const handleLogout = async () => {
     if (accountActionRef.current) return;
 
@@ -472,6 +508,9 @@ export default function UserProfilePage() {
     }
   };
 
+  /**
+   * Chuyển sang tab đổi mật khẩu và đặt lại thông báo cùng trạng thái chỉnh sửa hồ sơ.
+   */
   const handleOpenPassword = () => {
     if (accountActionRef.current) return;
 
@@ -482,6 +521,9 @@ export default function UserProfilePage() {
     setNotice("");
   };
 
+  /**
+   * Cập nhật dữ liệu biểu mẫu đổi mật khẩu và xóa thông báo lỗi tương ứng.
+   */
   const handlePasswordChange = (event) => {
     const { name, value } = event.target;
 
@@ -499,6 +541,9 @@ export default function UserProfilePage() {
     setPasswordSuccess("");
   };
 
+  /**
+   * Kiểm tra dữ liệu và gửi yêu cầu đổi mật khẩu tài khoản người dùng.
+   */
   const handleChangePassword = async (event) => {
     event.preventDefault();
 
@@ -513,6 +558,9 @@ export default function UserProfilePage() {
     } = passwordForm;
 
     const nextErrors = {};
+    /**
+     * Tính độ dài chuỗi tính theo byte UTF-8 để kiểm tra giới hạn mật khẩu.
+     */
     const byteLength = (value) =>
       new TextEncoder().encode(value).length;
 

@@ -3,6 +3,9 @@ import BranchSidebar from '../../components/BranchSidebar';
 import OwnerTopHeader from '../../components/OwnerTopHeader';
 import '../../styles/ShopDashboard.css';
 
+/**
+ * Trang quản lý tiếp nhận trả trang phục, kiểm định tình trạng và hoàn tiền cọc tại chi nhánh
+ */
 export default function BranchReturnsPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [returns, setReturns] = useState([
@@ -34,6 +37,9 @@ export default function BranchReturnsPage() {
     }
   ]);
 
+  /**
+   * Xác nhận hoàn tất trả hàng và cập nhật trạng thái hoàn tiền cọc cho đơn thuê
+   */
   const handleApproveReturn = (id) => {
     setReturns(prev => prev.map(ret => {
       if (ret.id === id) {

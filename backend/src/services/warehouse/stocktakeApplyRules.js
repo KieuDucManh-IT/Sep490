@@ -26,14 +26,29 @@ const STATUS_TEXT = {
   disposed: 'đã thanh lý',
   lost: 'mất',
 };
+/**
+ * Chuyển mã trạng thái món hàng sang nhãn tiếng Việt để hiển thị thông báo kiểm kê
+ */
 const statusText = (status) => STATUS_TEXT[status] || status || 'không rõ';
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
+/**
+ * So sánh hai định danh có trùng nhau sau khi chuẩn hóa sang chuỗi hay không
+ */
 const sameId = (left, right) => idOf(left) === idOf(right);
+/**
+ * Tạo kết quả bỏ qua dòng kiểm kê kèm lý do giải thích
+ */
 const skip = (reason) => ({ outcome: OUTCOMES.SKIPPED, skippedReason: reason });
 
 // Món giữ cho đơn khách thì kiểm kê không tự nhả, phải đổi món ở đơn trước
 const ORDER_HOLDS = Object.freeze(['sale', 'rental']);
+/**
+ * Kiểm tra món hàng có đang ở trạng thái giữ cho đơn bán hoặc đơn thuê hay không
+ */
 const heldForOrder = (item) => item.status === 'reserved' && ORDER_HOLDS.includes(item.heldBy?.type);
 const ORDER_HOLD_REASON = 'Món đang giữ cho đơn khách (bán / thuê); đổi món ở đơn trước rồi mới xử lý.';
 
@@ -89,6 +104,9 @@ const planPresent = ({ result, item, from, target }) => {
   return { ...base, outcome: OUTCOMES.RELOCATED, change: { storageId: target } };
 };
 
+/**
+ * Lập phương án xử lý ghi mất đối với món hàng không tìm thấy khi kiểm kê
+ */
 const planNotFound = (item, from) => {
   if (item.status === 'maintenance') {
     return skip('Món đang có phiếu giặt/sửa; hủy hoặc hoàn tất phiếu đó trước khi ghi mất.');
@@ -165,6 +183,9 @@ export const capacityDeltasOf = (plans) => {
   return rows;
 };
 
+/**
+ * Cộng dồn biến động sức chứa của kệ lên toàn bộ các vị trí cha trong phân cấp
+ */
 const addToChain = (totals, storageById, storageId, quantity) => {
   let current = storageId ? storageById.get(idOf(storageId)) : null;
   const visited = new Set();
@@ -237,6 +258,9 @@ const QUANTITIES = Object.freeze({
   relocate: [1, 0, 1],
 });
 
+/**
+ * Trả về ID dạng thô của bản ghi hoặc null nếu không có giá trị
+ */
 const nullableId = (value) => (value?._id ?? value) || null;
 
 // Tạo dòng điều chỉnh, không có gì phải sửa thì trả null

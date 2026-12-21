@@ -1,6 +1,9 @@
 import React from 'react';
 import { ROLE_LABELS, isShipperUser as defaultIsShipperUser } from './accountHelpers';
 
+/**
+ * Component hiển thị ngăn kéo bên phải xem chi tiết tài khoản và thao tác sửa, khóa hoặc đặt lại mật khẩu
+ */
 export default function AdminAccountDrawer({
   isOpen,
   onClose,

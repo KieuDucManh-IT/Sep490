@@ -17,6 +17,9 @@ export default function useStocktakePreview(form, onError) {
     setExcluded(new Set());
   }, [scopeKey]);
 
+  /**
+   * Gọi API xem trước danh sách hàng hóa theo phạm vi kiểm kê đã chọn
+   */
   const load = async () => {
     setLoading(true);
     try {
@@ -30,6 +33,9 @@ export default function useStocktakePreview(form, onError) {
     }
   };
 
+  /**
+   * Bật hoặc tắt trạng thái loại trừ một dòng hàng trong bảng xem trước kiểm kê
+   */
   const toggle = (key) => setExcluded((old) => {
     const next = new Set(old);
     if (next.has(key)) next.delete(key);
@@ -37,8 +43,14 @@ export default function useStocktakePreview(form, onError) {
     return next;
   });
 
+  /**
+   * Chọn hoặc bỏ chọn toàn bộ các dòng hàng trong danh sách xem trước kiểm kê
+   */
   const toggleAll = (checked) => setExcluded(checked ? new Set() : new Set((items || []).map((item) => item.key)));
 
+  /**
+   * Xóa danh sách xem trước và đặt lại tập các dòng đã loại trừ
+   */
   const clear = () => {
     setItems(null);
     setExcluded(new Set());

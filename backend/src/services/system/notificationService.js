@@ -17,6 +17,9 @@ export async function saveTransactionalNotifications(payloads, session) {
   return Notification.insertMany(deliverable, { session });
 }
 
+/**
+ * Phát thông báo mới qua Socket.IO tới phòng riêng của từng người nhận
+ */
 export function emitCommittedNotifications(notifications) {
   const io = getIO();
   for (const notification of notifications) {

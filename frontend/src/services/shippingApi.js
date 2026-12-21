@@ -66,6 +66,9 @@ export const getGHNNewProvincesApi = async () => {
   return await api.get('/shipping/master-data/provinces-new');
 };
 
+/**
+ * Lấy danh sách phường/xã mới của GHN theo mã tỉnh/thành
+ */
 export const getGHNNewWardsApi = async (provinceId) => {
   return await api.get(`/shipping/master-data/wards-new/${provinceId}`);
 };
@@ -94,6 +97,9 @@ export const getGHNWardsByProvinceApi = async (provinceId) => {
   return await api.get(`/shipping/master-data/wards-by-province/${provinceId}`);
 };
 
+/**
+ * Tra cứu hành trình vận đơn theo mã vận chuyển và tùy chọn làm mới
+ */
 export const trackShipmentApi = async (trackingCode, options = {}) => {
   const params = options?.force ? { force: 'true' } : {};
   return await api.get(`/shipping/track/${encodeURIComponent(trackingCode)}`, { params });

@@ -1,8 +1,17 @@
 // Các hàm gom số liệu cho báo cáo tồn kho, không đụng tới DB
 import { availableOf } from './balanceQueryService.js';
 
+/**
+ * Chuyển giá trị thành số hữu hạn không âm và mặc định về 0 nếu sai
+ */
 const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+/**
+ * Trích xuất chuỗi ID từ đối tượng chứa trường _id hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Tạo khóa duy nhất kết hợp locationId, storageId và variantId cho dòng báo cáo
+ */
 export const reportKey = (locationId, storageId, variantId) =>
   `${idOf(locationId)}:${storageId ? idOf(storageId) : 'none'}:${idOf(variantId)}`;
 export const EMPTY_SUMMARY = Object.freeze({
@@ -68,6 +77,9 @@ export const buildBalanceReportRows = ({
   storageById = new Map(),
 }) => {
   const rows = new Map();
+  /**
+   * Khởi tạo hoặc lấy dòng báo cáo tồn kho theo bộ ba kho, kệ và biến thể
+   */
   const ensureRow = (location, storageId, variant) => {
     const key = reportKey(location._id, storageId, variant._id);
     if (!rows.has(key)) {
@@ -102,6 +114,9 @@ export const buildBalanceReportRows = ({
     }
     return rows.get(key);
   };
+  /**
+   * Tra cứu biến thể và vị trí kho tương ứng cho dòng tồn hoặc hàng quá hạn
+   */
   const resolve = (row) => {
     const variant = variantById.get(idOf(row.variantId));
     const location = locationById.get(idOf(row.locationId));

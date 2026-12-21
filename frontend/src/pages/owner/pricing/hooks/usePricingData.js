@@ -138,31 +138,49 @@ export function usePricingData() {
     fetchProducts();
   }, [fetchProducts]);
 
+  /**
+   * Cập nhật từ khóa tìm kiếm bảng giá và đặt lại phân trang về trang đầu tiên
+   */
   const setSearch = useCallback((value) => {
     setSearchState(value);
     setPage(1);
   }, []);
 
+  /**
+   * Cập nhật danh mục sản phẩm được chọn trên bộ lọc giá và đưa về trang một
+   */
   const setSelectedCategory = useCallback((value) => {
     setSelectedCategoryState(value);
     setPage(1);
   }, []);
 
+  /**
+   * Cập nhật bộ lọc trạng thái thiết lập giá và đặt lại chỉ số trang về một
+   */
   const setPricingFilter = useCallback((value) => {
     setPricingFilterState(value);
     setPage(1);
   }, []);
 
+  /**
+   * Cập nhật bộ lọc loại hình thuê hoặc bán của sản phẩm và đưa về trang đầu
+   */
   const setTagFilter = useCallback((value) => {
     setTagFilterState(value);
     setPage(1);
   }, []);
 
+  /**
+   * Thay đổi số lượng dòng hiển thị mỗi trang bảng giá và đặt lại về trang một
+   */
   const setPageSize = useCallback((size) => {
     setPageSizeState(Number(size) || DEFAULT_PAGE_SIZE);
     setPage(1);
   }, []);
 
+  /**
+   * Khôi phục toàn bộ bộ lọc tìm kiếm, danh mục, giá và thẻ bảng giá về mặc định
+   */
   const resetFilters = useCallback(() => {
     setSearchState('');
     setSelectedCategoryState('ALL');

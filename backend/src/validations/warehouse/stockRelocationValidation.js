@@ -1,5 +1,8 @@
 // Kiểm dữ liệu phiếu di chuyển kệ.
 const invalid = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Kiểm tra giá trị có đúng định dạng MongoDB ObjectId 24 ký tự hex hay không
+ */
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value || ''));
 
 export const MAX_RELOCATION_LINES = 200;
@@ -59,6 +62,9 @@ export const validateCreateStockRelocation = (payload) => {
   return { assignedStaffId, operationType, items, note: String(payload.note || '').trim().slice(0, 1000) };
 };
 
+/**
+ * Kiểm tra và chuẩn hóa danh sách dòng hàng, số lượng thực chuyển và mã món khi hoàn tất chuyển kệ
+ */
 export const validateCompleteStockRelocation = (payload) => {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
     throw invalid('Dữ liệu xác nhận di chuyển không hợp lệ.');

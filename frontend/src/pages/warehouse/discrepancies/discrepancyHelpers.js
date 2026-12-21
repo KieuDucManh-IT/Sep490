@@ -1,6 +1,9 @@
 /** Hàm thuần cho màn chênh lệch điều chuyển: kiểm tra form kết luận và tạo dữ liệu gửi API. */
 import { codeAndName, idOf } from '../shared/slipHelpers';
 
+/**
+ * Trả về đối tượng giá trị khởi tạo rỗng cho form kết luận phiếu chênh lệch
+ */
 export const emptyResolveForm = () => ({
   outcome: 'found',
   quantity: '',
@@ -47,6 +50,9 @@ export function targetOptions(discrepancy, centralId) {
 /** Số lượng đang kết luận = số món đã chọn (mọi sản phẩm quản lý theo món). */
 export const resolveQuantity = (discrepancy, form) => form.itemIds.length;
 
+/**
+ * Kiểm tra số lượng món kết luận có nằm trong khoảng từ 1 đến số còn điều tra
+ */
 function quantityError(discrepancy, quantity) {
   if (quantity < 1) return 'Chọn ít nhất một món hàng.';
   const remaining = remainingQuantity(discrepancy);
@@ -54,6 +60,9 @@ function quantityError(discrepancy, quantity) {
   return '';
 }
 
+/**
+ * Kiểm tra tính hợp lệ của trường đích nhập lại hoặc bên chịu trách nhiệm theo kết luận
+ */
 function outcomeError(form, centralId) {
   if (form.outcome === 'found') {
     if (!form.target) return 'Chọn nơi nhập lại.';

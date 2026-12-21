@@ -29,8 +29,14 @@ const rentalCards = [...cards, ['deliveryToday', 'Cần giao hôm nay', Truck, '
 const saleCards = [...cards, ['ready', 'Sẵn sàng chuẩn bị', PackageCheck, 'blue'],
   ['receipt', 'Chờ nhận hàng', CalendarCheck, 'orange'], ['shipped', 'Đang giao hàng', Truck, 'blue']];
 const calendar = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+/**
+ * Định dạng mốc thời gian theo ngày tháng năm Việt Nam hoặc trả về dấu gạch ngang khi trống.
+ */
 const date = value => value && Number.isFinite(Date.parse(value)) ? calendar.format(new Date(value)) : '—';
 
+/**
+ * Tạo chuỗi mô tả cảnh báo vận hành chi tiết dựa trên loại cảnh báo và thời gian trễ của đơn.
+ */
 function warningText(row) {
   if (row.alert === 'reconcile' && !row.stock) return 'Còn bản ghi giữ hàng, cần đối soát';
   if (row.alert === 'missed') return `Quá kỳ thuê ${row.daysLate} ngày, chưa giao`;
@@ -44,12 +50,18 @@ function warningText(row) {
   return alerts[row.alert] || '—';
 }
 
+/**
+ * Xác định nhãn nút thao tác phù hợp theo loại cảnh báo hoặc giai đoạn xử lý đơn hàng.
+ */
 function action(row) {
   if (['missed', 'lateDelivery', 'reconcile'].includes(row?.alert)) return 'Kiểm tra';
   if (row?.alert === 'receipt') return 'Xem phiếu';
   return stages[row?.stage]?.[1] || 'Chi tiết';
 }
 
+/**
+ * Tạo mô tả tình trạng giữ hàng tại chi nhánh dựa trên dữ liệu tồn kho và giai đoạn đơn.
+ */
 function stockText(row) {
   const stock = row.stock;
   if (stock?.legacyHeld) return `Giữ theo lịch cũ: ${stock.legacyHeld} món · Cần đối soát`;
@@ -61,6 +73,9 @@ function stockText(row) {
   return 'Đã giữ đủ';
 }
 
+/**
+ * Component hiển thị các thẻ thống kê công việc và danh sách đơn khẩn cấp của chi nhánh.
+ */
 export function BranchOverview({ rental, worklist, activeTab, changeTab, openOrderDetail }) {
   const { counts, totals, urgent = [] } = worklist || {};
   return <section className="bm-work" aria-label="Công việc chi nhánh">
@@ -97,6 +112,9 @@ export function BranchOverview({ rental, worklist, activeTab, changeTab, openOrd
   </section>;
 }
 
+/**
+ * Component bộ lọc danh sách công việc đơn hàng theo khoảng ngày, cảnh báo và thứ tự sắp xếp.
+ */
 export function WorkFilters({ rental, filters, update }) {
   return <div className="bm-work__filters">
     <label>{rental ? 'Ngày giao / trả' : 'Ngày tạo'}
@@ -115,6 +133,9 @@ export function WorkFilters({ rental, filters, update }) {
   </div>;
 }
 
+/**
+ * Component hàng bảng hiển thị thông tin đơn hàng chi nhánh gồm giữ hàng, thanh toán và cảnh báo.
+ */
 export function BranchOrderRow({ order, rental, customerName, customerPhone, code, open }) {
   const row = order.work;
   const stock = row?.stock;

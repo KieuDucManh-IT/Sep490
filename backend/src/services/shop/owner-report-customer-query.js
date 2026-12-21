@@ -2,9 +2,15 @@ import mongoose from 'mongoose';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { SalesOrder } from '../../models/sale&rental/SalesOrder.js';
 import { calculateReturningRate } from './owner-report-presenter.js';
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu thống kê khách hàng không khả dụng
+ */
 const failure = () => Object.assign(new Error('Nguồn khách hàng không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Tạo các bước pipeline lọc đơn thuê hoặc đơn bán đã hoàn tất theo danh sách vị trí
+ */
 function completedSource(ids, channel) {
   const rental = channel === 'rental';
   return [{ $match: { locationId: { $in: ids }, [rental ? 'rentalStatus' : 'orderStatus']: rental ? 'returned' : 'completed' } },
@@ -12,15 +18,24 @@ function completedSource(ids, channel) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Tạo nhánh tổng hợp đếm số khách hàng duy nhất và khách quay lại trong một kỳ báo cáo
+ */
 function cohortFacet(start, period, common) {
   return [...common, { $match: { [period]: 1 } }, { $group: { _id: null, unique: { $sum: 1 },
     returning: { $sum: { $cond: [{ $lt: ['$firstAt', new Date(start)] }, 1, 0] } } } }];
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Xây dựng pipeline tổng hợp khách hàng mới, quay lại và lỗi thiếu dữ liệu từ đơn thuê và bán
+ */
 export function ownerCustomerPipeline(scope, window) {
   const ids = scope.locationIds.map((id) => new mongoose.Types.ObjectId(id));
   const valid = { $and: [{ $eq: [{ $type: '$customerId' }, 'objectId'] }, { $eq: [{ $type: '$completedAt' }, 'date'] }] };
+  /**
+   * Tạo biểu thức điều kiện MongoDB kiểm tra ngày hoàn tất nằm trong khoảng thời gian chỉ định
+   */
   const inPeriod = (start, end) => ({ $and: [{ $gte: ['$completedAt', new Date(start)] }, { $lt: ['$completedAt', new Date(end)] }] });
   const current = inPeriod(window.startAt, window.endAtExclusive), comparison = inPeriod(window.comparisonStartAt, window.comparisonEndAtExclusive);
   const common = [{ $match: { $expr: valid } }, { $group: { _id: '$customerId', firstAt: { $min: '$completedAt' },
@@ -34,6 +49,9 @@ export function ownerCustomerPipeline(scope, window) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Tính số khách mới, tỷ lệ khách quay lại và trạng thái khả dụng từ kết quả tổng hợp
+ */
 function metric(row, partial) {
   const unique = row?.unique ?? 0, returning = row?.returning ?? 0;
   if (![unique, returning].every((value) => Number.isSafeInteger(value) && value >= 0) || returning > unique) throw failure();
@@ -42,6 +60,9 @@ function metric(row, partial) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Chuyển đổi kết quả truy vấn khách hàng thành số liệu kỳ hiện tại và kỳ đối chiếu
+ */
 export function reduceOwnerCustomers(result, scope) {
   if (!result || !Array.isArray(result.gaps) || !Array.isArray(result.cohorts)) throw failure();
   const partial = result.gaps.some((row) => scope.locationById.has(String(row._id)) && row.count > 0);
@@ -51,6 +72,9 @@ export function reduceOwnerCustomers(result, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Truy vấn cơ sở dữ liệu để lấy thống kê khách hàng cho báo cáo hiệu suất chủ shop
+ */
 export async function queryOwnerCustomers({ scope, window }, { RentalModel = RentalOrder } = {}) {
   if (!scope.locationIds.length) return reduceOwnerCustomers({ gaps: [], cohorts: [] }, scope);
   const result = await RentalModel.aggregate(ownerCustomerPipeline(scope, window));

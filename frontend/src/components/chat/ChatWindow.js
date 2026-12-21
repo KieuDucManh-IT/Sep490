@@ -7,6 +7,9 @@ import ProductReferenceCard from './ProductReferenceCard';
 import chatApi from '../../services/chatApi';
 import socketService from '../../services/socket';
 
+/**
+ * Component cửa sổ chat hoàn chỉnh quản lý tải lịch sử tin nhắn, socket thời gian thực và gửi tin
+ */
 export default function ChatWindow({
   conversation,
   currentUserId,

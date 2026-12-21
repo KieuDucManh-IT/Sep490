@@ -5,6 +5,9 @@ import { Shop } from '../../../models/shop/Shop.js';
 import User from '../../../models/system/User.js';
 import { groupByField, pagedResult, searchRegex } from './pagination.js';
 
+/**
+ * Chuyển đổi tài liệu Mongoose thành đối tượng JavaScript thuần nếu có phương thức toObject
+ */
 const toPlain = (row) => (typeof row?.toObject === 'function' ? row.toObject() : row);
 
 // Thêm điều kiện mà không làm mất điều kiện đang có

@@ -67,6 +67,9 @@ const NOT_RETURN = { direction: { $ne: 'branch_to_central' } };
 const PICKER_ROLES = [ROLES.WAREHOUSE_STAFF, ROLES.WAREHOUSE_MANAGER, ROLES.ADMIN];
 const NOT_ASSIGNED_MESSAGE = 'Phiếu này chưa được giao cho bạn.';
 
+/**
+ * Nối thêm dòng ghi chú có nhãn vào nội dung ghi chú hiện tại của phiếu
+ */
 const appendNote = (current, label, note) => `${current || ''}\n${label}: ${note}`.trim();
 
 const transferPopulation = [
@@ -102,6 +105,9 @@ const findDetails = (transferIds) => StockTransferDetail.find({ transferId: { $i
   .populate('pickAllocations.storageId', 'code name')
   .populate('discrepancyId', 'discrepancyCode status quantityMissing quantityResolved');
 
+/**
+ * Lấy thông tin kho tổng duy nhất đang hoạt động phục vụ nghiệp vụ điều chuyển
+ */
 const centralWarehouse = () => getCentralWarehouse(null, {
   select: '_id code name',
   message: 'Hệ thống cần cấu hình đúng một kho tổng đang hoạt động trước khi điều chuyển hàng.',
@@ -119,6 +125,9 @@ const getBranchShops = async (user) => {
     .lean();
 };
 
+/**
+ * Lấy kho cửa hàng duy nhất đang hoạt động của một chi nhánh cụ thể
+ */
 const getShopInventoryLocation = async (shopId) => {
   const locations = await InventoryLocation.find({ shopId, type: 'store', status: 'active' })
     .select('_id shopId code name')
@@ -175,6 +184,9 @@ const ownedStoreLocation = async (locationId, user) => {
   return owned ? location : null;
 };
 
+/**
+ * Xác thực người dùng có quyền quản lý kho chi nhánh đang thao tác điều chuyển
+ */
 const assertBranchOwnsLocation = async (locationId, user) => {
   if (!isBranchManagerOrAdmin(user)) {
     throw appError('Bạn không có quyền tạo hoặc nhận yêu cầu điều chuyển.', 403);
@@ -203,6 +215,9 @@ const canAccessTransfer = async (transfer, user) => {
   await assertBranchOwnsLocation(transfer.toLocationId, user);
 };
 
+/**
+ * Kiểm tra nhân viên kho hiện tại có phải người được phân công xử lý phiếu điều chuyển
+ */
 const assertAssignedStaff = (transfer, user) => {
   if (isWarehouseStaff(user) && !isSameUser(transfer.assignedStaffId, user)) {
     throw appError(NOT_ASSIGNED_MESSAGE, 403);
@@ -280,6 +295,9 @@ const PARENT_CONDITIONS = [
   { direction: 'central_to_branch', parentTransferId: null, 'dispatch.status': { $ne: null } },
 ];
 const NOT_PARENT = { $nor: PARENT_CONDITIONS };
+/**
+ * Kiểm tra bản ghi điều chuyển có phải phiếu cha cần tính tiến độ tổng hợp hay không
+ */
 const isParentRow = (row) => row.direction === 'central_to_branch' && !row.parentTransferId
   && (!row.sourceOrderId || Boolean(row.dispatch?.status));
 
@@ -300,6 +318,9 @@ const branchLocationIds = async (user) => {
   return InventoryLocation.find({ shopId: { $in: shopIds }, type: 'store' }).distinct('_id');
 };
 
+/**
+ * Tạo bộ lọc phạm vi truy vấn phiếu điều chuyển phù hợp với vai trò người dùng
+ */
 const scopeFilterFor = async (user, query = {}) => {
   if (isWarehouseStaff(user)) return { filter: { assignedStaffId: user._id, ...NOT_BRANCH_TO_BRANCH } };
   if (isWarehouseManagerOrAdmin(user)) return { filter: { ...NOT_BRANCH_TO_BRANCH, ...NOT_PARENT } };
@@ -332,6 +353,9 @@ const withChildCodeSearch = async (searchFilter, search, locationIds) => {
 
 // Bộ lọc trạng thái riêng của tab Hàng về, tính theo phiếu cha
 const INCOMING_STATES = ['waiting_dispatch', 'processing', 'incoming_goods', 'completed', 'closed'];
+/**
+ * Xây dựng điều kiện lọc trạng thái cho tab hàng về của quản lý chi nhánh
+ */
 const incomingStateFilter = async (state, locationIds) => {
   if (!state) return null;
   if (!INCOMING_STATES.includes(state)) throw appError('Trạng thái lọc không hợp lệ.', 400);
@@ -368,6 +392,9 @@ const withParentProgress = async (result) => {
     .select('transferId quantityRequested quantityShipped quantityReceived quantityDamaged')
     .lean();
   const byTransfer = groupBy(details, (row) => String(row.transferId));
+  /**
+   * Tính tổng một trường số lượng từ danh sách chi tiết của một phiếu điều chuyển
+   */
   const sumOf = (id, pick) => (byTransfer.get(String(id)) || []).reduce((total, row) => total + pick(row), 0);
   const progress = new Map(parentIds.map((id) => [String(id), {
     requested: sumOf(id, (row) => row.quantityRequested || 0), shipped: 0, received: 0, incoming: 0,
@@ -403,6 +430,9 @@ export const listStockTransfers = async (user, query = {}) => {
   const result = await listSlips({
     Model: StockTransfer,
     filter: andFilter(filter, searchFilter),
+    /**
+     * Nạp các thông tin liên quan cho truy vấn danh sách phiếu điều chuyển
+     */
     decorate: (find) => find.populate(transferPopulation),
     paging: parsePaging(query),
     attachDetails: { findDetails, parentField: 'transferId' },
@@ -439,6 +469,9 @@ const pickRequestShop = (shops, branchId) => {
   return shop;
 };
 
+/**
+ * Kiểm tra toàn bộ biến thể điều chuyển đều tồn tại và thuộc sản phẩm đang kinh doanh
+ */
 const assertVariantsActive = (variants, expectedCount) => {
   const invalid = variants.length !== expectedCount
     || variants.some((variant) => !variant.productId || variant.productId.status !== 'active');
@@ -503,6 +536,9 @@ const rejectRequest = async (transfer, decision, user, session) => {
   await transfer.save({ session });
 };
 
+/**
+ * Tìm nhân viên kho đang hoạt động theo mã hoặc báo lỗi nếu không hợp lệ
+ */
 const loadActiveStaffOrThrow = async (staffId, session) => {
   const staff = await User.findOne({ _id: staffId, Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i })
     .session(session);
@@ -701,6 +737,9 @@ export const assignTransferStaff = async (transferId, payload, user) => {
 // Soạn được khi phiếu đã duyệt hoặc đang soạn (soạn lại)
 const PICKABLE_STATUSES = [TRANSFER_STATUS.APPROVED, TRANSFER_STATUS.PREPARING];
 
+/**
+ * Nhóm danh sách phần tử thành Map theo khóa tạo bởi hàm trích xuất
+ */
 const groupBy = (rows, keyOf) => rows.reduce((map, row) => {
   const key = keyOf(row);
   if (!map.has(key)) map.set(key, []);
@@ -750,9 +789,15 @@ export const getTransferPickShelves = async (transferId, detailId, user) => {
   })
     .select('_id itemCode serialNumber storageId status')
     .lean();
+  /**
+   * Chuyển đổi bản ghi món hàng sang dữ liệu hiển thị cho màn hình soạn hàng
+   */
   const toRow = (item) => ({
     _id: item._id, itemCode: item.itemCode, serialNumber: item.serialNumber, held: item.status === 'reserved',
   });
+  /**
+   * Sắp xếp hai món hàng theo mã cá thể theo thứ tự tự nhiên
+   */
   const byCode = (a, b) => compareStorageCode(a.itemCode, b.itemCode);
   if (fromStore) {
     return { ...base, shelves: items.length ? [{ storageId: null, code: '', name: '', items: items.map(toRow).sort(byCode) }] : [] };
@@ -930,6 +975,9 @@ const moveShippedItemsToInTransit = async ({ transfer, detail, allocation, stora
   return items.map((item) => item._id);
 };
 
+/**
+ * Xuất kho và chuyển sang trạng thái đang vận chuyển cho một dòng chi tiết điều chuyển
+ */
 const shipDetailLine = async ({ transfer, detail, user, session }) => {
   const allocations = detail.pickAllocations || [];
   const allocated = allocations.reduce((sum, allocation) => sum + allocation.quantity, 0);
@@ -1149,6 +1197,9 @@ const receiveIndividualItems = async ({ transfer, detail, line, previous, destin
   }
 };
 
+/**
+ * Kiểm tra, cập nhật số lượng nhận, hàng hỏng và trạng thái từng món khi chi nhánh nhận hàng
+ */
 const receiveDetailLine = async ({ transfer, detail, line, receipt, destination, user, session }) => {
   checkReceiptQuantities(line, detail);
   checkReceivedItemIds(line, detail);

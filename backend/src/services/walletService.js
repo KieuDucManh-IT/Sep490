@@ -35,6 +35,9 @@ const TOPUP_OPEN = [
   "review",
 ];
 
+/**
+ * Kiểm tra và chuyển giá trị số tiền từ nhà cung cấp thành số nguyên không âm
+ */
 function providerAmount(value) {
   if (
     typeof value !== "number" &&
@@ -50,6 +53,9 @@ function providerAmount(value) {
     : null;
 }
 
+/**
+ * Tạo bộ lọc truy vấn các giao dịch rút tiền đang chờ gửi đã quá hạn
+ */
 function expiredQueueFilter() {
   return {
     transactionType: "withdraw",
@@ -61,6 +67,9 @@ function expiredQueueFilter() {
   };
 }
 
+/**
+ * Đánh dấu giao dịch nạp ví chưa hoàn tất sang trạng thái đối soát kèm lỗi
+ */
 async function markTopupReview(transactionId, state, message) {
   await WalletTransaction.updateOne(
     {
@@ -80,6 +89,9 @@ async function markTopupReview(transactionId, state, message) {
   return WalletTransaction.findById(transactionId);
 }
 
+/**
+ * Thực thi callback trong transaction MongoDB với mức đọc snapshot và ghi majority
+ */
 export async function inTransaction(callback) {
   const session = await mongoose.startSession();
 
@@ -97,6 +109,9 @@ export async function inTransaction(callback) {
   }
 }
 
+/**
+ * Tìm hoặc tạo ví mới cho người dùng với số dư mã hóa bằng 0 an toàn
+ */
 export async function ensureWallet(userId) {
   let wallet = await Wallet.findOne({ userId });
 
@@ -123,6 +138,9 @@ export async function ensureWallet(userId) {
   }
 }
 
+/**
+ * Lấy ví người dùng và xác minh đã thiết lập mật khẩu cũng như đang hoạt động
+ */
 export async function readyWallet(userId) {
   const base = await ensureWallet(userId);
 
@@ -145,6 +163,9 @@ export async function readyWallet(userId) {
   return wallet;
 }
 
+/**
+ * Giải mã số dư tổng, số dư khóa và tính số dư khả dụng của ví
+ */
 export function readBalances(wallet) {
   if (!wallet) {
     throw new Error("Không tìm thấy Ví");
@@ -176,6 +197,9 @@ export function readBalances(wallet) {
   };
 }
 
+/**
+ * Chuyển đổi document giao dịch ví sang DTO trả về client có che số tài khoản
+ */
 export function transactionDTO(transaction) {
   return {
     id: String(transaction._id),
@@ -273,6 +297,9 @@ export async function changeFunds(
   await wallet.save({ session });
 }
 
+/**
+ * Đối soát giao dịch nạp ví từ payOS và cộng tiền vào ví trong transaction
+ */
 export async function syncTopup(transactionId) {
   const transaction = await WalletTransaction.findById(
     transactionId
@@ -498,6 +525,9 @@ export async function syncTopup(transactionId) {
   return WalletTransaction.findById(transactionId);
 }
 
+/**
+ * Hoàn tất giao dịch rút ví bằng cách trừ tiền hoặc mở khóa số dư trong transaction
+ */
 async function finishWithdrawal(
   transactionId,
   succeeded,
@@ -555,6 +585,9 @@ async function finishWithdrawal(
   });
 }
 
+/**
+ * Giải phóng số dư khóa cho tối đa 100 giao dịch rút tiền chờ gửi quá hạn
+ */
 export async function expireQueuedWithdrawals() {
   const guard = expiredQueueFilter();
 
@@ -580,6 +613,9 @@ export async function expireQueuedWithdrawals() {
   }
 }
 
+/**
+ * Gửi lệnh rút tiền đang chờ hoặc đối soát lệnh chi payOS để cập nhật ví
+ */
 export async function syncWithdrawal(
   transactionId,
   { throwOnError = false } = {}

@@ -2,6 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ITEM_STATUS_LABELS, labelOf } from '../../constants/warehouseLabels';
 
+/**
+ * Chuẩn hóa đối tượng món hàng hoặc giá trị thành chuỗi ID định danh
+ */
 const idOf = (item) => String(item?._id || item || '');
 
 /** Danh sách chọn món (TASK-016: lọc theo trạng thái món thay cho tình trạng). */

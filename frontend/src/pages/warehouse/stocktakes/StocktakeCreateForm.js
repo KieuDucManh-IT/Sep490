@@ -13,6 +13,9 @@ export default function StocktakeCreateForm({
   form, setForm, central, storages, products, variants, staff, busy, onSubmit, onCancel, preview,
 }) {
   const storagesOfLocation = storages.filter((storage) => idOf(storage.locationId) === idOf(form.locationId));
+  /**
+   * Cập nhật từng phần dữ liệu cho biểu mẫu tạo phiếu kiểm kê
+   */
   const update = (patch) => setForm((old) => ({ ...old, ...patch }));
 
   return (

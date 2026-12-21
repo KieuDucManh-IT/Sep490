@@ -1,7 +1,13 @@
 import { computeCalendarRentalDays, parseCalendarDate, formatLocalDateString } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { isActiveProduct, isActiveVariant } from '../masterdata/productPricing.js';
 
+/**
+ * Tạo đối tượng lỗi định giá kèm mã lỗi và mã trạng thái HTTP
+ */
 const invalid = (code, message, status = 400) => Object.assign(new Error(message), { code, status });
+/**
+ * Kiểm tra số tiền là số nguyên an toàn không âm trong giới hạn
+ */
 const assertSafeMoney = (value, label) => {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw invalid('ERR_INVALID_PRICE', `${label} vượt giới hạn số nguyên an toàn`);
@@ -10,6 +16,9 @@ const assertSafeMoney = (value, label) => {
 };
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-003 */
+/**
+ * Kiểm tra số lượng thuê là số nguyên an toàn lớn hơn không
+ */
 export function assertSafeQuantity(quantity) {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw invalid('ERR_INVALID_QUANTITY', 'Số lượng phải là số nguyên an toàn dương');
@@ -17,6 +26,9 @@ export function assertSafeQuantity(quantity) {
   return quantity;
 }
 
+/**
+ * Lấy giá trị định giá ưu tiên theo biến thể, sản phẩm hoặc mặc định
+ */
 function authoritativeValue(variantValue, productValue, fallback = 0) {
   const configured = variantValue !== undefined && variantValue !== null
     ? variantValue
@@ -27,6 +39,9 @@ function authoritativeValue(variantValue, productValue, fallback = 0) {
 }
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-001 */
+/**
+ * Xác thực sản phẩm cho thuê và trích xuất đơn giá thuê ngày cùng tiền cọc
+ */
 export function resolveRentalRequestPricing(product = {}, variant = {}) {
   if (!variant || !isActiveVariant(variant)) {
     throw invalid('ERR_ITEM_INACTIVE', 'Biến thể không tồn tại hoặc đã ngừng cung cấp', 422);
@@ -60,6 +75,9 @@ export function resolveRentalRequestPricing(product = {}, variant = {}) {
 }
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-001 */
+/**
+ * Tính phí thuê, tiền cọc và tổng dự tính cho một dòng yêu cầu thuê
+ */
 export function calculateRentalRequestPricing({ product, variant, quantity, startDate, dueDate }) {
   assertSafeQuantity(quantity);
   const start = parseCalendarDate(startDate);
@@ -91,6 +109,9 @@ export function calculateRentalRequestPricing({ product, variant, quantity, star
 }
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-001 */
+/**
+ * Tính tổng phí thuê, tổng tiền cọc và tổng thanh toán cho toàn bộ yêu cầu thuê
+ */
 export function calculateRentalRequestTotals(items, productByVariantId) {
   if (!Array.isArray(items) || items.length === 0) {
     throw invalid('ERR_VALIDATION_FAILED', 'Cần ít nhất một dòng yêu cầu thuê');
@@ -125,6 +146,9 @@ export function calculateRentalRequestTotals(items, productByVariantId) {
 export const priceRentalRequest = calculateRentalRequestPricing;
 
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-001 */
+/**
+ * Đối chiếu tổng tiền khách xác nhận với tổng giá hệ thống vừa tính lại
+ */
 export function validateRentalRequestPriceConfirmation(expectedTotalAmount, calculatedTotalAmount) {
   if (!Number.isSafeInteger(expectedTotalAmount) || expectedTotalAmount < 0) {
     throw invalid('ERR_VALIDATION_FAILED', 'Tổng đã xác nhận phải là số nguyên an toàn không âm');

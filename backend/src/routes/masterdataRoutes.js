@@ -10,6 +10,9 @@ const router = express.Router();
 const canRead = requireRoles('warehouse_manager', 'warehouse_staff', 'branch_manager', 'shop_owner', 'owner');
 const canWrite = requireRoles('warehouse_manager');
 router.use(authMiddleware);
+/**
+ * Đăng ký bộ route CRUD chuẩn kèm middleware phân quyền đọc và ghi cho tài nguyên
+ */
 const bindCrud = (path, controller) => {
   router.get(`/${path}`, canRead, controller.list);
   router.post(`/${path}`, canWrite, controller.create);

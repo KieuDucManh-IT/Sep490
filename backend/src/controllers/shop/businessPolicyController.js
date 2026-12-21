@@ -15,6 +15,9 @@ const toSlug = (value) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || `policy-${Date.now()}`;
 
+/**
+ * Kiểm tra giá trị truyền vào có phải đối tượng thuần khác null và không phải mảng
+ */
 const isPlainObject = (val) => val !== null && typeof val === 'object' && !Array.isArray(val);
 
 /**
@@ -69,6 +72,9 @@ function parsePolicyFields(raw, { requireTitle = false } = {}) {
   return { data };
 }
 
+/**
+ * Sinh mã định danh slug duy nhất cho chính sách bằng cách thêm hậu tố ngẫu nhiên khi bị trùng
+ */
 function makeUniqueSlug(baseSlug, reservedKeys) {
   if (!reservedKeys.has(baseSlug)) {
     reservedKeys.add(baseSlug);

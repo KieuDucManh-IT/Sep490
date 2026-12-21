@@ -47,8 +47,14 @@ const PROFANITY_TERMS = [
   'nigger',
 ];
 
+/**
+ * Escape các ký tự đặc biệt trong chuỗi trước khi ghép vào biểu thức chính quy
+ */
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Loại bỏ dấu thanh và ký tự tiếng Việt có dấu khỏi chuỗi để chuẩn hóa kiểm tra từ khóa
+ */
 const stripVietnameseDiacritics = (str) =>
   str
     .normalize('NFD')
@@ -56,6 +62,9 @@ const stripVietnameseDiacritics = (str) =>
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
 
+/**
+ * Tạo biểu thức chính quy khớp chính xác nguyên từ không phân biệt hoa thường hỗ trợ Unicode
+ */
 const buildWholeWordRegex = (term) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(term)}(?![\\p{L}\\p{N}])`, 'iu');
 
@@ -122,6 +131,9 @@ const REPEATED_CHAR_SPAM_REGEX = /(.)\1{29,}/u;
 // Ký tự ẩn (zero-width space, BOM, ...)
 const ZERO_WIDTH_REGEX = /[\u200B-\u200D\uFEFF]/g;
 
+/**
+ * Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra hợp lệ nội dung tin nhắn chat
+ */
 const createValidationError = (message) => {
   const err = new Error(message);
   err.status = 400;

@@ -3,7 +3,13 @@ import { Button, Modal } from 'react-bootstrap';
 import { STORAGE_TYPE_LABELS as typeLabel } from '../../../constants/warehouseLabels';
 import '../../../styles/WarehouseManager.css';
 
+/**
+ * Lấy chuỗi mã định danh từ đối tượng vị trí hoặc chuỗi đầu vào
+ */
 const idOf = (value) => (value && typeof value === 'object' ? value._id : value) || '';
+/**
+ * Chuyển giá trị sức chứa đầu vào thành số nguyên hợp lệ hoặc trả về không
+ */
 const capacityOf = (value) => Number.isInteger(Number(value)) && value !== null && value !== '' ? Number(value) : 0;
 
 /**
@@ -37,6 +43,9 @@ export default function StorageLocationCrudModal({ mode, record, parent, warehou
     ? `Tối thiểu ${minimumCapacity} cái để chứa các vị trí con.`
     : `Còn tối đa ${capacityLimit} cái; tối thiểu ${minimumCapacity} cái để chứa các vị trí con.`;
 
+  /**
+   * Kiểm tra mã vị trí, tổng hợp dữ liệu biểu mẫu và lưu vị trí lưu trữ
+   */
   const submit = async (event) => {
     event.preventDefault();
     setError('');

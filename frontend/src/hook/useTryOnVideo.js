@@ -3,6 +3,9 @@ import apiClient from "../services/api";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
+/**
+ * Hook quản lý ghi video thử đồ AI bằng MediaRecorder, lưu video lên Cloudinary và tải lịch sử video theo sản phẩm.
+ */
 export default function useTryOnVideo(productId) {
   const [status, setStatus] = useState("idle");
   const [notice, setNotice] = useState("");
@@ -15,6 +18,9 @@ export default function useTryOnVideo(productId) {
   const generationRef = useRef(0);
   const savingRef = useRef(false);
 
+  /**
+   * Dừng trình ghi hình đang chạy, tăng thế hệ phiên và đặt lại bản nháp cùng trạng thái ghi video về mặc định.
+   */
   const resetRecording = useCallback(() => {
     generationRef.current += 1;
 
@@ -31,6 +37,9 @@ export default function useTryOnVideo(productId) {
     setNotice("");
   }, []);
 
+  /**
+   * Tải lại danh sách video thử đồ đã lưu từ API theo productId hiện tại và cập nhật trạng thái lỗi nếu thất bại.
+   */
   const refreshVideos = useCallback(async () => {
     if (!productId) return;
 
@@ -80,6 +89,9 @@ export default function useTryOnVideo(productId) {
     };
   }, [productId, resetRecording, refreshVideos]);
 
+  /**
+   * Chuyển trạng thái sang đang hoàn tất và dừng MediaRecorder khi người dùng kết thúc phiên quay video.
+   */
   const finishRecording = useCallback(() => {
     const recorder = recorderRef.current;
 
@@ -89,6 +101,9 @@ export default function useTryOnVideo(productId) {
     }
   }, []);
 
+  /**
+   * Khởi tạo MediaRecorder chỉ ghi track hình ảnh từ luồng AI với giới hạn 20 MB và tự động dừng sau 30 giây.
+   */
   const startRecording = useCallback(
     (stream) => {
       if (recorderRef.current || !stream?.getVideoTracks().length) {
@@ -97,6 +112,9 @@ export default function useTryOnVideo(productId) {
 
       const generation = generationRef.current;
 
+      /**
+       * Kiểm tra hook còn gắn kết và đúng phiên ghi hiện tại trước khi cập nhật trạng thái sau bất đồng bộ.
+       */
       const isCurrent = () =>
         mountedRef.current &&
         generation === generationRef.current;
@@ -138,6 +156,9 @@ export default function useTryOnVideo(productId) {
         let failed = false;
         let timer;
 
+        /**
+         * Thu thập các đoạn dữ liệu video, kiểm tra ngưỡng dung lượng tối đa 20 MB và dừng ghi nếu vượt giới hạn.
+         */
         recorder.ondataavailable = (event) => {
           if (!event.data.size || failed) return;
 
@@ -158,6 +179,9 @@ export default function useTryOnVideo(productId) {
           chunks.push(event.data);
         };
 
+        /**
+         * Đánh dấu quá trình ghi thất bại và cập nhật thông báo lỗi khi MediaRecorder phát sinh sự cố.
+         */
         recorder.onerror = () => {
           failed = true;
 
@@ -167,6 +191,9 @@ export default function useTryOnVideo(productId) {
           }
         };
 
+        /**
+         * Gom các đoạn dữ liệu đã ghi thành Blob video nháp và chuyển trạng thái sang sẵn sàng lưu khi dừng quay.
+         */
         recorder.onstop = () => {
           clearTimeout(timer);
 
@@ -219,11 +246,17 @@ export default function useTryOnVideo(productId) {
     [productId]
   );
 
+  /**
+   * Đóng gói FormData chứa video nháp và tải lên API Cloudinary rồi cập nhật đầu danh sách video đã lưu.
+   */
   async function saveVideo() {
     if (!draft || savingRef.current || status !== "ready") return;
 
     const generation = generationRef.current;
 
+    /**
+     * Kiểm tra component còn tồn tại và phiên ghi chưa bị đặt lại trong lúc đang tải video lên máy chủ.
+     */
     const isCurrent = () =>
       mountedRef.current &&
       generation === generationRef.current;

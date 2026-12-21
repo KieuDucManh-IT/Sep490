@@ -19,11 +19,17 @@ const SALES_STATUS_LABELS = [
   { key: 'cancelled', label: 'Đã hủy' },
 ];
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng làm tròn kèm ký hiệu ₫
+ */
 function formatVnd(amount) {
   const num = Number(amount || 0);
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(num))} ₫`;
 }
 
+/**
+ * Component hiển thị tab doanh thu chi nhánh với biểu đồ cột dòng tiền và chi tiết nguồn thu thuê bán
+ */
 export default function BranchReportRevenueTab({
   revenueSeries = [],
   orderBreakdown = {},

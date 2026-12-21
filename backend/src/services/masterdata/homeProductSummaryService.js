@@ -9,6 +9,9 @@ import { enrichProductsWithInventory, loadCustomerInventoryLocations } from '../
 export const HOME_SUMMARY_TTL_MS = 30_000;
 const PRODUCT_FIELDS = '_id name productCode tag rentalPricePerDay rentalPricePer3Days salePrice image images rating reviewsCount restockRequestedAt';
 
+/**
+ * Kiểm tra và trích xuất tham số giới hạn số lượng hợp lệ từ 1 đến 10 cho API tóm tắt trang chủ
+ */
 export const parseHomeSummaryLimit = (query = {}) => {
   const supported = new Set(['view', 'limit', 'sort', 'page']);
   if (Object.keys(query).some(key => !supported.has(key)) ||
@@ -87,6 +90,9 @@ export const createHomeSummaryCache = ({ load = loadHomeProductSummary, now = Da
   const entries = new Map();
   const pending = new Map();
   return {
+    /**
+     * Lấy dữ liệu tóm tắt sản phẩm trang chủ từ cache theo limit hoặc gộp truy vấn đang thực thi
+     */
     async get(limit) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw new Error('Invalid summary limit');
       const cached = entries.get(limit);

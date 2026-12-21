@@ -9,6 +9,9 @@ export function parsePolicyContentBlocks(text) {
   const blocks = [];
   let currentList = [];
 
+  /**
+   * Đẩy nhóm mục danh sách hiện tại thành một khối list vào mảng kết quả chính sách
+   */
   const flushList = () => {
     if (currentList.length > 0) {
       blocks.push({ type: 'list', items: currentList });

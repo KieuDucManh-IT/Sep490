@@ -4,6 +4,9 @@ import Wardrobe from '../models/system/Wardrobe.js';
 import { Product } from '../models/masterdata/Product.js';
 import { isCustomerVisibleProduct } from './masterdata/productPricing.js';
 
+/**
+ * Giải mã JWT token tùy chọn để lấy thông tin người dùng nếu hợp lệ
+ */
 export async function resolveOptionalUserFromToken(token) {
   if (!token) return null;
   const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_jwt_secret');
@@ -12,6 +15,9 @@ export async function resolveOptionalUserFromToken(token) {
   return User.findById(userId).select('-password').lean();
 }
 
+/**
+ * Lấy danh sách trang phục trong tủ đồ theo userId hoặc guestId kèm ngày lưu
+ */
 export async function listWardrobeItems({ userId, guestId }) {
   const query = {};
   if (userId) {
@@ -38,6 +44,9 @@ export async function listWardrobeItems({ userId, guestId }) {
   }));
 }
 
+/**
+ * Kiểm tra sản phẩm, chống trùng ảnh thử đồ và lưu trang phục vào tủ đồ
+ */
 export async function saveWardrobeItem(payload, { userId, cookieGuestId }) {
   const {
     productId,
@@ -139,6 +148,9 @@ export async function saveWardrobeItem(payload, { userId, cookieGuestId }) {
   };
 }
 
+/**
+ * Xóa một trang phục khỏi tủ đồ theo ID và báo lỗi 404 nếu không thấy
+ */
 export async function deleteWardrobeItemById(id) {
   const item = await Wardrobe.findByIdAndDelete(id);
   if (!item) {

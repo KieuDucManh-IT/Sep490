@@ -1,6 +1,9 @@
 import apiClient from './api';
 
 export const productService = {
+  /**
+   * Gọi API lấy danh sách sản phẩm theo tham số lọc và phân trang
+   */
   getProducts: async (params = {}) => {
     try {
       const response = await apiClient.get('/products', { params });
@@ -11,6 +14,9 @@ export const productService = {
     }
   },
 
+  /**
+   * Gọi API lấy siêu dữ liệu phục vụ bộ lọc sản phẩm như danh mục và thuộc tính
+   */
   getFilterMeta: async () => {
     try {
       const response = await apiClient.get('/products/meta/filters');
@@ -21,6 +27,9 @@ export const productService = {
     }
   },
 
+  /**
+   * Gọi API lấy chi tiết sản phẩm theo mã định danh kèm tham số truy vấn nếu có
+   */
   getProductById: async (id, params = null) => {
     try {
       const hasParams = params && Object.values(params).some((v) => v !== undefined && v !== null && v !== '');

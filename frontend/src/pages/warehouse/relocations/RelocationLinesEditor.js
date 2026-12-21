@@ -9,8 +9,17 @@ import { addTargetLine, applyTargetToVariant } from './relocationHelpers';
  * các dòng cùng biến thể (gộp). Cả hai chỉ là cách điền dòng.
  */
 export default function RelocationLinesEditor({ lines, setLines, shelves }) {
+  /**
+   * Cập nhật thông tin thay đổi cho một dòng di chuyển hàng theo chỉ số
+   */
   const update = (index, patch) => setLines((old) => old.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+  /**
+   * Xóa một dòng di chuyển hàng khỏi danh sách theo vị trí chỉ số
+   */
   const remove = (index) => setLines((old) => old.filter((_, i) => i !== index));
+  /**
+   * Đếm số dòng di chuyển có cùng biến thể sản phẩm trong phiếu hiện tại
+   */
   const sameVariantCount = (line) => lines.filter((other) => other.variantId === line.variantId).length;
 
   if (!lines.length) {

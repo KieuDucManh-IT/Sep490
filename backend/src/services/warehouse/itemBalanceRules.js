@@ -31,14 +31,23 @@ export const bucketOf = (status) => {
   throw appError(`Trạng thái món hàng không hợp lệ: ${status}.`, 400);
 };
 
+/**
+ * Tạo khóa định danh dòng tồn kho từ mã kho, mã vị trí lưu trữ và mã biến thể
+ */
 export const balanceKey = ({ locationId, storageId, variantId }) =>
   `${idOf(locationId)}|${idOf(storageId)}|${idOf(variantId)}`;
 
+/**
+ * Khởi tạo đối tượng dòng biến động tồn kho với các bộ đếm số lượng ban đầu bằng 0
+ */
 const emptyLine = ({ locationId, storageId, variantId }) => ({
   locationId, storageId: storageId ?? null, variantId,
   inc: { quantityOnHand: 0, quantityReserved: 0, quantityUnavailable: 0, quantityRenting: 0 },
 });
 
+/**
+ * Cộng dồn lượng biến động vào đúng trường số lượng của dòng tồn kho tương ứng
+ */
 const addTo = (lines, ref, field, amount) => {
   if (!amount) return;
   const key = balanceKey(ref);
@@ -46,6 +55,9 @@ const addTo = (lines, ref, field, amount) => {
   lines.get(key).inc[field] += amount;
 };
 
+/**
+ * Phân bổ biến động tồn kho theo trạng thái món hàng vào các cột khả dụng, không khả dụng và đang thuê
+ */
 const addBucket = (lines, state, sign) => {
   const bucket = bucketOf(state.status);
   addTo(lines, state, 'quantityOnHand', sign * bucket.onHand);
@@ -54,6 +66,9 @@ const addBucket = (lines, state, sign) => {
   addTo(lines, { ...state, storageId: null }, 'quantityRenting', sign * bucket.renting);
 };
 
+/**
+ * Lọc bỏ các trường số lượng bằng 0 và các dòng biến động tồn kho rỗng
+ */
 const compactLines = (lines) => [...lines.values()]
   .map((line) => ({
     ...line,
@@ -114,6 +129,9 @@ export const mergeBalanceDeltas = (...groups) => {
 
 // Kiểm tra dòng tồn có hợp lý không, sai thì trả về câu báo lỗi
 export const checkBalanceInvariant = (row) => {
+  /**
+   * Đọc và chuẩn hóa giá trị số của một trường tồn kho từ dòng dữ liệu
+   */
   const value = (field) => Number(row?.[field] || 0);
   const negative = BALANCE_FIELDS.filter((field) => value(field) < 0);
   if (negative.length) {
@@ -216,7 +234,13 @@ export const diffBalances = (expectedByKey, actualRows, fields = [
     const expected = expectedByKey.get(key);
     const actual = actualByKey.get(key);
     const ref = expected || actual;
+    /**
+     * Lấy giá trị số của một trường tồn kho kỳ vọng khi đối soát chênh lệch
+     */
     const expectedValue = (field) => Number(expected?.[field] || 0);
+    /**
+     * Lấy giá trị số của một trường tồn kho thực tế khi đối soát chênh lệch
+     */
     const actualValue = (field) => Number(actual?.[field] || 0);
     const changed = fields.filter((field) => expectedValue(field) !== actualValue(field));
     for (const field of changed) {

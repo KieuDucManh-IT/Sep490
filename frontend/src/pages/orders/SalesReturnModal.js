@@ -9,7 +9,13 @@ import {
 } from './salesReturnRules';
 import '../../components/warehouse/stackedModal.css';
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng dữ liệu hoặc giá trị ID thô.
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Lấy mã hiển thị của món hàng theo mã sản phẩm, số sê-ri hoặc 6 ký tự cuối ID.
+ */
 const codeOf = (item) => item?.itemCode || item?.serialNumber || idOf(item).slice(-6);
 
 /** Một dòng đơn: số món trả (tự chọn món đầu danh sách), sửa món cụ thể, kết quả kiểm từng món (Đạt / Cần xử lý), ghi chú. */
@@ -114,6 +120,9 @@ export default function SalesReturnModal({ order, show, onHide, onCreated }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải song song danh sách món có thể trả và lịch sử phiếu trả của đơn bán.
+   */
   const load = useCallback(async () => {
     if (!orderId) return;
     setLoading(true);
@@ -138,6 +147,9 @@ export default function SalesReturnModal({ order, show, onHide, onCreated }) {
     load();
   }, [show, load]);
 
+  /**
+   * Kiểm tra dữ liệu biểu mẫu và gửi yêu cầu tạo phiếu trả hàng bán rồi tải lại lịch sử.
+   */
   const submit = async () => {
     const message = validateReturnForm(reason, lines);
     if (message) { setError(message); return; }

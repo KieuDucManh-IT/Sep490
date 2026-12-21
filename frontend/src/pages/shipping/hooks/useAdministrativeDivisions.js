@@ -141,6 +141,9 @@ export function useAdministrativeDivisions(enabled = true) {
     setDivisionsError('');
   }, []);
 
+  /**
+   * Tải lại danh sách tỉnh thành hoặc danh sách phường xã theo lần chọn gần nhất khi lỗi mạng
+   */
   const reloadDivisions = useCallback(() => {
     if (provinces.length === 0) {
       setReloadTick((prev) => prev + 1);

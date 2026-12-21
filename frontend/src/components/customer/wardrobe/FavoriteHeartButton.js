@@ -13,6 +13,9 @@ import { Heart } from 'lucide-react';
 import { useWishlistStore } from '../../../stores/useWishlistStore';
 import './WardrobeModals.css';
 
+/**
+ * Component nút trái tim hiển thị trạng thái yêu thích và đồng bộ thao tác thả tim vào tủ đồ cá nhân.
+ */
 export const FavoriteHeartButton = ({
   productId,
   product,
@@ -33,6 +36,9 @@ export const FavoriteHeartButton = ({
     lg: 24,
   };
 
+  /**
+   * Kích hoạt hiệu ứng thả tim và gọi store thêm hoặc bỏ sản phẩm khỏi danh sách yêu thích.
+   */
   const handleClick = useCallback(
     async (e) => {
       e.preventDefault();

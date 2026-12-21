@@ -44,6 +44,9 @@ export default function ProtectedRoute({ children, allowedRoles = [], allowAdmin
     );
   }
 
+  /**
+   * Chuẩn hóa tên vai trò người dùng về định dạng viết hoa thống nhất để kiểm tra phân quyền
+   */
   const normalizeRole = role => {
     const clean = String(role || '').trim().toUpperCase();
     if (clean === 'SHOPOWNER' || clean === 'SHOP-OWNER') return 'SHOP_OWNER';

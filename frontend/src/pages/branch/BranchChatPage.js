@@ -10,6 +10,9 @@ import socketService from '../../services/socket';
 import { MessageSquare } from 'lucide-react';
 import '../../styles/Chat.css';
 
+/**
+ * Trang tư vấn khách hàng cho quản lý chi nhánh hiển thị danh sách hội thoại, trạng thái trực tuyến và khung chat thời gian thực.
+ */
 export default function BranchChatPage() {
   const { conversationId: paramConvId } = useParams();
   const navigate = useNavigate();
@@ -68,6 +71,9 @@ export default function BranchChatPage() {
   useEffect(() => {
     const socket = socketService.getSocket();
 
+    /**
+     * Cập nhật danh sách mã người dùng đang trực tuyến khi nhận sự kiện thay đổi trạng thái từ socket.
+     */
     const handlePresence = ({ userId, isOnline }) => {
       setOnlineUserIds((prev) => {
         const strId = String(userId);
@@ -79,12 +85,18 @@ export default function BranchChatPage() {
       });
     };
 
+    /**
+     * Ghi đè danh sách id người dùng trực tuyến khi nhận danh sách tổng hợp qua Socket.IO.
+     */
     const handleOnlineList = ({ onlineUserIds: list }) => {
       if (Array.isArray(list)) {
         setOnlineUserIds(list.map((id) => String(id)));
       }
     };
 
+    /**
+     * Đưa hội thoại vừa có tin nhắn mới lên đầu danh sách, cập nhật số chưa đọc hoặc tải chi tiết nếu là hội thoại mới.
+     */
     const handleConversationUpdated = async ({ conversationId, lastMessage }) => {
       const existsInList = conversationsRef.current.some(
         (c) => String(c._id) === String(conversationId)
@@ -131,6 +143,9 @@ export default function BranchChatPage() {
       }
     };
 
+    /**
+     * Đặt lại số tin nhắn chưa đọc về không cho hội thoại chỉ định và phát sự kiện cập nhật huy hiệu.
+     */
     const handleUnreadUpdate = ({ conversationId }) => {
       if (!conversationId) return;
       setConversations((prev) =>
@@ -157,6 +172,9 @@ export default function BranchChatPage() {
     };
   }, []);
 
+  /**
+   * Chọn hội thoại đang xem, xóa bộ đếm tin chưa đọc cục bộ và cập nhật đường dẫn URL.
+   */
   const handleSelectConversation = (conv) => {
     setActiveConversation(conv);
     setConversations((prev) =>
@@ -167,11 +185,17 @@ export default function BranchChatPage() {
     navigate(`/branch/chat/${conv._id}`, { replace: true });
   };
 
+  /**
+   * Bỏ chọn hội thoại hiện tại trên màn hình nhỏ và điều hướng quay lại danh sách hội thoại chi nhánh.
+   */
   const handleBackToList = () => {
     setActiveConversation(null);
     navigate('/branch/chat', { replace: true });
   };
 
+  /**
+   * Cập nhật tin nhắn cuối cùng và đưa cuộc trò chuyện vừa gửi tin lên đầu danh sách hội thoại.
+   */
   const handleConversationUpdated = useCallback((convId, msg) => {
     setConversations((prev) => {
       const idx = prev.findIndex((c) => String(c._id) === String(convId));

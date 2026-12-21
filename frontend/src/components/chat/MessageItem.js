@@ -2,12 +2,18 @@ import React from 'react';
 import { Check, CheckCheck, AlertCircle } from 'lucide-react';
 import ProductReferenceCard from './ProductReferenceCard';
 
+/**
+ * Định dạng chuỗi thời gian thành giờ và phút theo chuẩn tiếng Việt.
+ */
 const formatTime = (dateStr) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 };
 
+/**
+ * Component hiển thị từng tin nhắn chat gồm văn bản, ảnh đính kèm, thẻ sản phẩm và trạng thái đã xem.
+ */
 export default function MessageItem({
   message,
   currentUserId,

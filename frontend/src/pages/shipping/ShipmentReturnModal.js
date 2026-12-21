@@ -79,6 +79,9 @@ export default function ShipmentReturnModal({
 }) {
   const isSale = orderType === 'sale';
 
+  /**
+   * Trích xuất định danh chuỗi của một dòng sản phẩm hoàn trả từ các trường id có sẵn
+   */
   const itemIdOf = (it) =>
     String(it._id || it.id || it.detailId || '');
 
@@ -163,6 +166,9 @@ export default function ShipmentReturnModal({
   const submittingRef = useRef(false);
   const addressInputRef = useRef(null);
 
+  /**
+   * Xóa thông báo lỗi đang hiển thị trong modal tạo vận đơn hoàn trả
+   */
   const clearError = () => {
     if (errorMsg) setErrorMsg('');
   };
@@ -1393,6 +1399,9 @@ export default function ShipmentReturnModal({
   );
 }
 
+/**
+ * Component bọc luồng xử lý hoàn trả đơn thuê hoặc đơn bán theo key đơn hàng
+ */
 export function RentalReturnWorkflow({
   show,
   orderId,
@@ -1413,6 +1422,9 @@ export function RentalReturnWorkflow({
   );
 }
 
+/**
+ * Hook tải dữ liệu bằng chứng trả hàng định kỳ và hỗ trợ tải video hoặc xử lý tác vụ
+ */
 function useRentalEvidence(
   orderId,
   orderType = 'rental'
@@ -1428,6 +1440,9 @@ function useRentalEvidence(
   const mounted = useRef(false);
   const generation = useRef(0);
 
+  /**
+   * Tải thông tin trả hàng mới nhất và giữ nguyên URL video đang phát tránh giật hình
+   */
   const load = useCallback(async () => {
     const current = ++generation.current;
 
@@ -1489,6 +1504,9 @@ function useRentalEvidence(
     };
   }, [load]);
 
+  /**
+   * Thực thi bất đồng bộ một thao tác trả hàng kèm khóa chống trùng và tải lại dữ liệu
+   */
   async function run(action) {
     if (busyRef.current) return;
 
@@ -1522,6 +1540,9 @@ function useRentalEvidence(
     }
   }
 
+  /**
+   * Kiểm tra định dạng MP4 hoặc WebM cùng dung lượng tối đa 50 MB trước khi tải video lên
+   */
   function upload(kind, file) {
     if (!file) return;
 
@@ -1549,6 +1570,9 @@ function useRentalEvidence(
   };
 }
 
+/**
+ * Component hiển thị trình phát và nút tải lên các video bằng chứng giao nhận hoặc trả hàng
+ */
 function EvidenceVideos({
   data,
   busy,
@@ -1658,6 +1682,9 @@ function EvidenceVideos({
   );
 }
 
+/**
+ * Component bọc phần quản lý video đóng gói và nhận hàng cho một đơn hàng cụ thể
+ */
 export function RentalDeliveryVideos({
   orderId,
   readOnly = false,
@@ -1688,6 +1715,9 @@ const DEFAULT_INSPECTION_DRAFT = {
   missingNote: '',
 };
 
+/**
+ * Tạo danh sách các vị trí hiện vật nghiệm thu đơn thuê theo trạng thái hỏng, mất hoặc nguyên vẹn
+ */
 function rentalInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
   const shipmentId = String(data?.shipment?._id || '');
   const damagedSet = new Set((draft?.damagedIds || []).map(String));
@@ -1759,6 +1789,9 @@ function rentalInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
   });
 }
 
+/**
+ * Xác định giới hạn mức bồi thường tối đa là 100 phần trăm hoặc tiền cọc từng hiện vật
+ */
 function rentalDamageLimit(slot) {
   if (slot.damageMode === 'percentage') return 100;
 
@@ -1769,6 +1802,9 @@ function rentalDamageLimit(slot) {
     : null;
 }
 
+/**
+ * Giới hạn giá trị nhập bồi thường nằm trong khoảng hợp lệ và làm tròn số nguyên cho tiền VND
+ */
 function boundBatchInputValue(raw, mode, limit) {
   if (raw === '') return '';
 
@@ -1787,6 +1823,9 @@ function boundBatchInputValue(raw, mode, limit) {
   return /[eE]/.test(raw) ? String(value) : raw;
 }
 
+/**
+ * Tính số tiền bồi thường cụ thể cho một vị trí hiện vật thuê theo phần trăm hoặc cố định
+ */
 function inspectionAmount(slot) {
   if (slot.inspectionResult === 'ok') return 0;
 
@@ -1828,6 +1867,9 @@ function inspectionAmount(slot) {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+/**
+ * Component khung chọn mã hiện vật theo nhóm lỗi cùng ghi chú và mức khấu trừ tương ứng
+ */
 function InspectionCategoryBox({
   title,
   entries,
@@ -2075,6 +2117,9 @@ function InspectionCategoryBox({
   );
 }
 
+/**
+ * Component giao diện nghiệm thu hàng loạt các hiện vật đơn thuê theo hai nhóm hỏng và mất
+ */
 function RentalBatchInspectionFields({
   data,
   slots,
@@ -2082,6 +2127,9 @@ function RentalBatchInspectionFields({
   busy,
   onChange,
 }) {
+  /**
+   * Định dạng số tiền sang chuỗi hiển thị kiểu Việt Nam kèm ký hiệu đồng trong khối nghiệm thu thuê
+   */
   const money = value =>
     Number(value || 0).toLocaleString('vi-VN') + 'đ';
 
@@ -2143,6 +2191,9 @@ function RentalBatchInspectionFields({
   const allHaveBasis =
     entries.length === 0 || entries.every(entry => entry.hasBasis);
 
+  /**
+   * Tính mức bồi thường cố định tối đa dựa trên tiền cọc nhỏ nhất trong nhóm hiện vật đã chọn
+   */
   const calcFixedLimit = ids => {
     if (!ids.length) return null;
     const deposits = ids
@@ -2180,6 +2231,9 @@ function RentalBatchInspectionFields({
       ? 100
       : calcFixedLimit(draft.missingIds);
 
+  /**
+   * Bật hoặc tắt lựa chọn một mã hiện vật vào nhóm hỏng hoặc mất mà không cho phép trùng nhóm
+   */
   const toggleIn = (field, otherField, itemId, checked) => {
     const current = new Set((draft[field] || []).map(String));
     const other = new Set((draft[otherField] || []).map(String));
@@ -2303,6 +2357,9 @@ function RentalBatchInspectionFields({
   );
 }
 
+/**
+ * Component hiển thị, gán và bàn giao mã hiện vật thực tế cho các dòng trang phục đơn thuê
+ */
 function RentalInventoryFields({
   orderId,
   data,
@@ -2326,6 +2383,9 @@ function RentalInventoryFields({
   const items = data.physicalItems || [];
   const batchDetails = data.items || [];
 
+  /**
+   * Lọc danh sách hiện vật vật lý thuộc về một dòng chi tiết đơn thuê cụ thể
+   */
   const itemsFor = detailId =>
     items.filter(
       item => String(item.detailId) === String(detailId)
@@ -2347,17 +2407,26 @@ function RentalInventoryFields({
     data.canSelectInventory !== false;
   const showSelectionForm = canEditSelection && (needsLink || needsHandover);
 
+  /**
+   * Lấy danh sách mã hiện vật đã gán cố định của dòng đơn thuê để khóa thao tác bỏ chọn
+   */
   const getLockedCodes = detailId =>
     itemsFor(detailId)
       .map(item => item.itemCode)
       .filter(Boolean);
 
+  /**
+   * Hợp nhất các mã hiện vật đã khóa và mã mới chọn không trùng lặp cho dòng đơn thuê
+   */
   const getSelected = detailId => {
     const locked = getLockedCodes(detailId);
     const chosen = selectedByDetail[detailId] || [];
     return [...new Set([...locked, ...chosen])];
   };
 
+  /**
+   * Cập nhật danh sách mã hiện vật mới chọn sau khi loại bỏ các mã đã khóa sẵn của dòng đơn thuê
+   */
   const setDetailCodes = (detailId, nextCodes) => {
     const locked = getLockedCodes(detailId);
     const lockedSet = new Set(locked);
@@ -2370,6 +2439,9 @@ function RentalInventoryFields({
     }));
   };
 
+  /**
+   * Thêm hoặc bỏ một mã hiện vật chưa khóa khỏi danh sách đang chọn của dòng đơn thuê
+   */
   const toggleCode = (detailId, code) => {
     if (getLockedCodes(detailId).includes(code)) return;
     const current = getSelected(detailId);
@@ -2380,6 +2452,9 @@ function RentalInventoryFields({
     }
   };
 
+  /**
+   * Gộp các mã hiện vật đang gán và mã khả dụng không trùng lặp cho một dòng đơn thuê
+   */
   const getPoolForDetail = detail => {
     const currentAssigned = itemsFor(detail.detailId)
       .map(item => ({ itemId: item.itemId, itemCode: item.itemCode }));
@@ -2395,6 +2470,9 @@ function RentalInventoryFields({
     return pool;
   };
 
+  /**
+   * Tự động chọn đủ hoặc cắt gọn số lượng mã hiện vật cho khớp với số lượng dòng đơn thuê
+   */
   const handleQuickSelect = detail => {
     const current = getSelected(detail.detailId);
     const locked = getLockedCodes(detail.detailId);
@@ -2416,11 +2494,17 @@ function RentalInventoryFields({
     setDetailCodes(detail.detailId, [...current, ...additions]);
   };
 
+  /**
+   * Chọn toàn bộ mã hiện vật khả dụng trong danh sách cho dòng chi tiết đơn thuê
+   */
   const handleSelectAllAvailable = detail => {
     const pool = getPoolForDetail(detail);
     setDetailCodes(detail.detailId, pool.map(item => item.itemCode));
   };
 
+  /**
+   * Bỏ chọn toàn bộ các mã hiện vật chưa bị khóa của một dòng chi tiết đơn thuê
+   */
   const handleClearDetail = detailId => {
     setDetailCodes(detailId, []);
   };
@@ -2689,6 +2773,9 @@ function RentalInventoryFields({
   );
 }
 
+/**
+ * Component tải và hiển thị phần gán hiện vật cùng video đóng gói nhận hàng của đơn hàng
+ */
 function RentalDeliveryVideosBody({
   orderId,
   readOnly,
@@ -2774,6 +2861,9 @@ function RentalDeliveryVideosBody({
     </section>
   );
 }
+/**
+ * Tạo danh sách vị trí hiện vật nghiệm thu đơn bán theo trạng thái cần xử lý hoặc nguyên vẹn
+ */
 function saleInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
   const damagedSet = new Set((draft?.damagedIds || []).map(String));
 
@@ -2823,6 +2913,9 @@ function saleInspectionSlots(data, draft = DEFAULT_INSPECTION_DRAFT) {
   });
 }
 
+/**
+ * Tính trước tiền khấu trừ hư hỏng cho từng hiện vật trả hàng mua dựa trên tiền hàng
+ */
 function salePreviewFee(slot) {
   const base = slot.candidate?.baseAmount;
 
@@ -2862,6 +2955,9 @@ function salePreviewFee(slot) {
     : null;
 }
 
+/**
+ * Component giao diện nghiệm thu hàng loạt sản phẩm hư hỏng cho yêu cầu trả hàng đơn bán
+ */
 function SalesInspectionFields({
   data,
   slots,
@@ -2869,6 +2965,9 @@ function SalesInspectionFields({
   busy,
   onChange,
 }) {
+  /**
+   * Định dạng số tiền sang chuỗi Việt Nam đồng trong khung nghiệm thu trả hàng đơn bán
+   */
   const money = value => Number(value || 0).toLocaleString('vi-VN') + 'đ';
   const damagedSet = new Set((draft?.damagedIds || []).map(String));
   const emptySet = new Set();
@@ -2908,6 +3007,9 @@ function SalesInspectionFields({
     ? damagedFees.reduce((sum, val) => sum + val, 0)
     : 0;
 
+  /**
+   * Tính mức khấu trừ cố định tối đa theo tiền hàng nhỏ nhất của các sản phẩm hỏng đã chọn
+   */
   const calcFixedLimit = () => {
     if (!draft.damagedIds.length) return null;
     const bases = draft.damagedIds
@@ -2977,6 +3079,9 @@ function SalesInspectionFields({
     </>
   );
 }
+/**
+ * Modal xử lý trọn vẹn quy trình trả hàng thuê hoặc bán gồm video, nghiệm thu và hoàn tiền
+ */
 function RentalReturnWorkflowBody({
   orderId,
   onClose,
@@ -3185,6 +3290,9 @@ function RentalReturnWorkflowBody({
     note: slot.note.trim(),
   }));
 
+  /**
+   * Cập nhật bản nháp kết quả nghiệm thu và bỏ tích xác nhận để người dùng kiểm tra lại
+   */
   function handleDraftChange(patch) {
     setInspectionDraft(previous => ({
       ...previous,
@@ -3214,6 +3322,9 @@ function RentalReturnWorkflowBody({
   const shipment = data?.shipment;
   const status = shipment?.shipmentStatus;
 
+  /**
+   * Định dạng thời gian sang chuỗi ngày giờ tiếng Việt hoặc trả về dấu gạch ngang nếu trống
+   */
   const date = value =>
     value
       ? new Date(value).toLocaleString('vi-VN')
@@ -3768,6 +3879,9 @@ function RentalReturnWorkflowBody({
   );
 }
 
+/**
+ * Component bọc luồng xử lý hoàn trả và nghiệm thu riêng cho đơn hàng bán
+ */
 export function SalesReturnWorkflow(props) {
   return (
     <RentalReturnWorkflow
@@ -3777,6 +3891,9 @@ export function SalesReturnWorkflow(props) {
   );
 }
 
+/**
+ * Component bọc phần quản lý video đóng gói và nhận hàng riêng cho đơn hàng bán
+ */
 export function SalesDeliveryVideos(props) {
   return (
     <RentalDeliveryVideos

@@ -4,6 +4,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { isValidCoordinate, buildGoogleMapsUrl } from '../../../../utils/geoUtils';
 
+/**
+ * Thoát các ký tự HTML đặc biệt nhằm tránh lỗi hiển thị và chèn mã khi tạo popup bản đồ.
+ */
 const escapeHtml = (val) =>
   String(val ?? '')
     .replace(/&/g, '&amp;')

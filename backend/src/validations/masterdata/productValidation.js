@@ -41,6 +41,9 @@ export const OWNER_ONLY_PRODUCT_FIELDS = ['rentalPricePerDay', 'salePrice', 'dep
 export const REMOVED_PRODUCT_FIELDS = ['trackingType'];
 const IGNORED_PRODUCT_FIELDS = [...OWNER_ONLY_PRODUCT_FIELDS, ...REMOVED_PRODUCT_FIELDS];
 
+/**
+ * Kiểm tra dữ liệu sản phẩm, loại bỏ trường chỉ chủ shop được sửa và chuẩn hóa danh sách loại sản phẩm
+ */
 export const validateProduct = (payload, current) => {
   const { categoryId, ...rawPayload } = payload || {};
   const productPayload = Object.fromEntries(Object.entries(rawPayload).filter(([key]) => !IGNORED_PRODUCT_FIELDS.includes(key)));

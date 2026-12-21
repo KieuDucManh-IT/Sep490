@@ -31,6 +31,9 @@ const UNRESOLVED_STATUSES = [DISCREPANCY_STATUS.OPEN, DISCREPANCY_STATUS.PARTIAL
 // Lọc các phiếu chưa kết luận xong
 const PENDING_FILTER = 'pending';
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID
+ */
 const idOf = (value) => String(value?._id || value || '');
 
 const population = [
@@ -103,6 +106,9 @@ const branchLocationIds = async (user) => {
   return InventoryLocation.find({ shopId: { $in: shopIds }, type: 'store' }).distinct('_id');
 };
 
+/**
+ * Kiểm tra quyền xem phiếu chênh lệch theo vai trò hoặc phạm vi chi nhánh quản lý
+ */
 const assertCanView = async (discrepancy, user) => {
   if (isWarehouseManagerOrAdmin(user)) return;
   if (!isBranchManager(user)) throw appError('Bạn không có quyền xem phiếu chênh lệch.', 403);
@@ -137,6 +143,9 @@ export const listDiscrepancies = async (user, query = {}) => {
   return listSlips({
     Model: StockDiscrepancy,
     filter,
+    /**
+     * Nạp thông tin tham chiếu và chuyển kết quả phiếu chênh lệch sang đối tượng thuần
+     */
     decorate: (find) => find.populate(population).lean(),
     paging: parsePaging(query),
   });
@@ -247,6 +256,9 @@ const resolveTarget = async (discrepancy, data, session) => {
   return { location: target, central: false };
 };
 
+/**
+ * Kiểm tra kệ kho tổng và các cấp cha còn đủ sức chứa trước khi nhập lại hàng
+ */
 const assertCentralShelfCapacity = async (location, storageId, quantity, session) => {
   const snapshot = await capacitySnapshot(location._id, session, null);
   const storage = snapshot.storageById.get(String(storageId));
@@ -276,6 +288,9 @@ const restoreFoundItems = async ({ itemIds, location, storageId, movementBase, s
   }
 };
 
+/**
+ * Nhập lại các món hàng tìm thấy vào kho tổng hoặc chi nhánh và bổ sung giữ hàng nếu cần
+ */
 const restockFoundGoods = async ({ discrepancy, data, picked, user, session }) => {
   const { location, central } = await resolveTarget(discrepancy, data, session);
   const storageId = central ? data.targetStorageId : null;

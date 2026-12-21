@@ -179,6 +179,9 @@ export const getProducts = async (req, res, next) => {
     const parsedMaxPrice = maxPrice ? Number(maxPrice) : null;
     if (parsedMinPrice !== null || parsedMaxPrice !== null) {
       const priceConditions = [];
+      /**
+       * Tạo điều kiện lọc MongoDB theo khoảng giá tối thiểu và tối đa cho trường chỉ định
+       */
       const makeRange = (field) => {
         const cond = {};
         if (parsedMinPrice !== null) cond.$gte = parsedMinPrice;
@@ -678,6 +681,9 @@ export const getProductById = async (req, res, next) => {
     });
     const colors = Array.from(colorsSet);
 
+    /**
+     * Tính mức giá dương nhỏ nhất của trường giá tương ứng trên các biến thể sản phẩm
+     */
     const minVariantPrice = (field) => {
       const values = variants.map((v) => resolveProductPricing(product, v)[field]).filter((n) => Number.isFinite(n) && n > 0);
       return values.length > 0 ? Math.min(...values) : 0;

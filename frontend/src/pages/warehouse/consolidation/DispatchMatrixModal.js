@@ -3,10 +3,22 @@ import { Alert, Modal } from 'react-bootstrap';
 
 // Khóa ô của cột nhập NCC
 export const SUPPLIER = 'supplier';
+/**
+ * Tạo khóa chuỗi duy nhất ghép từ mã biến thể và mã vị trí kho
+ */
 const keyOf = (variantId, locationId) => `${variantId}|${locationId}`;
+/**
+ * Kiểm tra đơn có phải là yêu cầu gom hàng cho đơn thuê hay không
+ */
 const isRentalRequest = order => order.orderType === 'rental'
   && (Boolean(order.consolidationRequestId) || order.canMarkNoSource === false);
+/**
+ * Kiểm tra ô nguồn tại kho có bị từ chối trong đợt điều phối lại đơn thuê không
+ */
 const isDeclined = (order, cell) => isRentalRequest(order) && order.redispatch && Boolean(cell.reason);
+/**
+ * Trả về số lượng khả dụng tại ô nguồn hoặc 0 nếu ô đã bị từ chối
+ */
 const capacity = (order, cell) => isDeclined(order, cell) ? 0 : cell.available;
 
 // Ô nhập điền sẵn theo gợi ý, yêu cầu bổ sung có thêm cột NCC
@@ -55,7 +67,13 @@ const checkValues = (matrix, values) => {
   };
 };
 
+/**
+ * Ghép tên sản phẩm, SKU, kích cỡ và màu sắc thành nhãn mô tả biến thể
+ */
 const variantLabel = (row) => [row.productName, row.sku, row.size, row.color].filter(Boolean).join(' · ');
+/**
+ * Trả về nhãn phân loại đơn điều phối như bổ sung chi nhánh, đơn mua hoặc đợt thuê
+ */
 export const dispatchLabel = order => {
   if (order.orderType === 'replenishment') return 'Bổ sung chi nhánh';
   if (order.orderType !== 'rental') return 'Đơn mua';
@@ -63,6 +81,9 @@ export const dispatchLabel = order => {
 };
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+/**
+ * Định dạng khoảng thời gian bắt đầu và trả hàng của đơn thuê theo giờ Việt Nam
+ */
 export const rentalPeriod = order => order.orderType === 'rental'
   ? [order.startDate, order.dueDate].filter(Boolean).map(date => dateFormat.format(new Date(date))).join(' – ')
   : '';
@@ -120,6 +141,9 @@ export default function DispatchMatrixModal({ matrix, busy, error, onConfirm, on
   const resultText = `Sẽ tạo ${check.transferCount} phiếu chuyển`
     + (check.supplierQuantity ? ` + phiếu nhập ${check.supplierQuantity} món` : '') + '.';
 
+  /**
+   * Render ô nhập số lượng lấy hàng cho cặp biến thể và vị trí trong ma trận điều phối
+   */
   const inputCell = (row, locationId, max, label, blocked = false) => {
     const key = keyOf(row.variantId, locationId);
     return <input

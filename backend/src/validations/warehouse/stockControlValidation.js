@@ -3,8 +3,17 @@
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 export const COUNT_RESULTS = Object.freeze(['ok', 'needs_service', 'not_found']);
 
+/**
+ * Tạo đối tượng lỗi HTTP 400 cho bước kiểm tra dữ liệu kiểm kê kho
+ */
 const invalid = (message) => Object.assign(new Error(message), { statusCode: 400 });
+/**
+ * Kiểm tra giá trị đầu vào kiểm kê có phải là object thuần không phải mảng hay không
+ */
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/**
+ * Kiểm tra danh sách ObjectId đầu vào và loại bỏ các mã trùng lặp trong phiếu kiểm kê
+ */
 const idList = (value, label) => {
   if (value == null) return [];
   if (!Array.isArray(value)) throw invalid(`${label} phải là một danh sách.`);
@@ -13,6 +22,9 @@ const idList = (value, label) => {
   return ids;
 };
 
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu tạo phiếu kiểm kê theo phạm vi, nhân viên và dòng hàng chọn
+ */
 export const validateCreateStocktakeInput = (payload) => {
   if (!isObject(payload)) throw invalid('Dữ liệu tạo phiếu kiểm kê không hợp lệ.');
   const locationId = String(payload.locationId || '');
@@ -77,6 +89,9 @@ export const parseStocktakeLines = (value) => {
   return [...seen.values()];
 };
 
+/**
+ * Kiểm tra dữ liệu ghi nhận kết quả kiểm đếm, kệ thực tế và danh sách món lạ phát hiện
+ */
 export const validateStocktakeCountInput = (payload) => {
   if (!isObject(payload)) throw invalid('Dữ liệu kiểm đếm không hợp lệ.');
   const items = payload.items == null ? [] : payload.items;
@@ -123,6 +138,9 @@ export const validateStocktakeCountInput = (payload) => {
   };
 };
 
+/**
+ * Kiểm tra và chuẩn hóa lý do hủy phiếu kiểm kê không rỗng và tối đa 500 ký tự
+ */
 export const validateCancelReason = (payload) => {
   const raw = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.reason : undefined;
   if (raw != null && typeof raw !== 'string') throw invalid('Lý do hủy phiếu không hợp lệ.');

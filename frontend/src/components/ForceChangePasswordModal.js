@@ -13,6 +13,9 @@ import { useAuth } from '../context/AuthContext';
 import { changePasswordApi } from '../services/authApi';
 import '../styles/ForceChangePasswordModal.css';
 
+/**
+ * Component hiển thị modal hoặc thanh nhắc bắt buộc đổi mật khẩu tạm thời khi đăng nhập
+ */
 export default function ForceChangePasswordModal() {
   const { user, refreshUser, logout } = useAuth();
 
@@ -34,6 +37,9 @@ export default function ForceChangePasswordModal() {
     return null;
   }
 
+  /**
+   * Kiểm tra hợp lệ mật khẩu mới, gọi API đổi mật khẩu và làm mới thông tin người dùng
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -73,6 +79,9 @@ export default function ForceChangePasswordModal() {
     }
   };
 
+  /**
+   * Thực hiện đăng xuất người dùng từ modal bắt buộc đổi mật khẩu
+   */
   const handleLogout = async () => {
     try {
       await logout();

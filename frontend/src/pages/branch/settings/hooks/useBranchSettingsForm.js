@@ -177,6 +177,9 @@ export function useBranchSettingsForm() {
   // Lắng nghe sự kiện chuyển chi nhánh từ Header/Sidebar ('vestora_branch_changed'),
   // bỏ qua nếu sự kiện do chính form này vừa phát ra, ngược lại gọi lại fetchAssignedBranch(branchId) để tải chi nhánh mới.
   useEffect(() => {
+    /**
+     * Tải lại thông tin chi nhánh được gán khi có sự kiện chuyển đổi chi nhánh từ giao diện ngoài
+     */
     const handleBranchChanged = (e) => {
       if (selfSyncingRef.current || e.detail?.source === 'branch_settings_form') return;
       fetchAssignedBranch(e.detail?.branchId);
@@ -565,6 +568,9 @@ export function useBranchSettingsForm() {
 
   // Không gọi API: bật cảnh báo xác nhận của trình duyệt khi người dùng đóng tab/tải lại trang lúc form vẫn còn thay đổi chưa lưu (isDirty).
   useEffect(() => {
+    /**
+     * Hiển thị cảnh báo trình duyệt trước khi rời trang nếu biểu mẫu cài đặt có thay đổi chưa lưu
+     */
     const handleBeforeUnload = (e) => {
       if (isDirty) {
         e.preventDefault();

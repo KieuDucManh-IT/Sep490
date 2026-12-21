@@ -9,8 +9,17 @@ import { holdPickedItems } from './transferHoldService.js';
 import { suggestIndividualPicks } from './pickSuggestionRules.js';
 import { appError } from './shared/errors.js';
 
+/**
+ * Chuyển đổi đối tượng bản ghi hoặc giá trị ID thành chuỗi định danh
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
+/**
+ * Kiểm tra phiếu điều chuyển có phải chiều chuyển giữa hai chi nhánh hay không
+ */
 const fromStore = (transfer) => transfer.direction === 'branch_to_branch';
+/**
+ * Tính tổng số lượng món hàng đã được phân bổ trên một dòng chi tiết điều chuyển
+ */
 const allocatedOf = (detail) => (detail.pickAllocations || []).reduce((sum, row) => sum + row.quantity, 0);
 
 // Kệ đang hoạt động của kho tổng, kèm mã để xếp thứ tự đi lấy
@@ -68,6 +77,9 @@ const mergeAllocations = (current, picks) => {
   return merged;
 };
 
+/**
+ * Lấy mã SKU của biến thể từ cơ sở dữ liệu hoặc trả về ID nếu thiếu
+ */
 const skuOf = async (variantId, session) => {
   const variant = await ProductVariant.findById(variantId).select('sku').session(session).lean();
   return variant?.sku || idOf(variantId);

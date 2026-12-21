@@ -38,6 +38,9 @@ import ShipmentReturnModal, {
   SalesReturnWorkflow,
 } from '../shipping/ShipmentReturnModal';
 
+/**
+ * Component modal hiển thị chi tiết đơn bán, thông tin khách hàng, vận đơn và chứng từ giao hàng.
+ */
 export default function SaleOrderDetailModal({
   isOpen,
   onClose,
@@ -55,6 +58,9 @@ export default function SaleOrderDetailModal({
   const [returnFlowOpen, setReturnFlowOpen] = useState(false);
   const [deliveryEvidence, setDeliveryEvidence] = useState(null);
 
+  /**
+   * Tải lại thông tin chi tiết đơn bán mới nhất và báo cập nhật cho danh sách đơn.
+   */
   const refetchOrder = () => {
     if (!orderId) return Promise.resolve();
     onAction('updated');
@@ -69,6 +75,9 @@ export default function SaleOrderDetailModal({
       });
   };
 
+  /**
+   * Gửi yêu cầu hủy vận đơn của đơn bán theo lý do và làm mới chi tiết đơn.
+   */
   const handleCancelShipment = async (shipmentId, reason) => {
     try {
       const res = await cancelShipmentApi(shipmentId, reason);
@@ -128,6 +137,9 @@ export default function SaleOrderDetailModal({
 
   const canPrepare = canPrepareOrder(order);
   const showEvidence = canPrepare || ['shipped', 'completed'].includes(order.orderStatus);
+  /**
+   * Kiểm tra trạng thái đơn bán hợp lệ trước khi kích hoạt thao tác in phiếu.
+   */
   const printOrder = () => printCheckedOrder({ order, orderId, load: getSaleOrderDetailApi, onAction, setDetailData, setError });
   const customer =
     order.customerId ||

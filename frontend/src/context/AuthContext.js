@@ -19,6 +19,9 @@ import { useWishlistStore } from "../stores/useWishlistStore";
 
 const TOKEN_STORAGE_KEY = "token";
 
+/**
+ * Lưu token xác thực đăng nhập vào localStorage một cách an toàn
+ */
 function persistAuthToken(token) {
   try {
     if (token) {
@@ -29,6 +32,9 @@ function persistAuthToken(token) {
   }
 }
 
+/**
+ * Xóa token xác thực khỏi localStorage khi đăng xuất hoặc hết phiên
+ */
 function clearAuthToken() {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -39,6 +45,9 @@ function clearAuthToken() {
 
 export const AuthContext = createContext(null);
 
+/**
+ * Đồng bộ và xóa cache chi nhánh cũ trong localStorage khi thay đổi phiên người dùng
+ */
 function syncBranchCacheSession(user) {
   const id = user?._id || user?.id;
   const role = String(user?.Role || user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -57,11 +66,17 @@ function syncBranchCacheSession(user) {
   }
 }
 
+/**
+ * Provider quản lý ngữ cảnh xác thực, phiên người dùng, đăng nhập và cập nhật hồ sơ
+ */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const sessionUserId = user?._id || user?.id || null;
+  /**
+   * Đồng bộ cache chi nhánh theo phiên và cập nhật trạng thái người dùng hiện tại
+   */
   const setSessionUser = useCallback((nextUser) => {
     syncBranchCacheSession(nextUser);
     setUser(nextUser);
@@ -185,6 +200,9 @@ export function AuthProvider({ children }) {
   );
 }
 
+/**
+ * Hook truy xuất ngữ cảnh xác thực người dùng từ AuthProvider
+ */
 export function useAuth() {
   const context = useContext(AuthContext);
 

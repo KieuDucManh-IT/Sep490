@@ -31,6 +31,9 @@ const createVestoraMarkerIcon = () => {
 const DEFAULT_CENTER = [21.028511, 105.854167];
 const DEFAULT_ZOOM = 15;
 
+/**
+ * Kiểm tra cặp tọa độ vĩ độ và kinh độ có phải số hợp lệ trong phạm vi địa lý không
+ */
 const isValidCoordPair = (lat, lng) =>
   !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 

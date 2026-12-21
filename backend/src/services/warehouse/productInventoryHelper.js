@@ -6,6 +6,9 @@ import { RENTAL_TURNAROUND_DAYS, computeRentalHoldOnHand } from './rentalSchedul
 import { formatLocalDateString, validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
 
+/**
+ * Định dạng địa chỉ hiển thị của kho từ địa chỉ trực tiếp hoặc thông tin chi nhánh
+ */
 export const formatLocationAddress = (loc) => {
   if (!loc) return '';
   if (loc.address && loc.address.trim()) {
@@ -21,6 +24,9 @@ export const formatLocationAddress = (loc) => {
 };
 
 
+/**
+ * Trích xuất chuỗi định danh từ đối tượng địa điểm hoặc giá trị ID
+ */
 const idOf = (value) => String(value?._id || value || '');
 /** TASK-011: nhận diện kho tổng chỉ theo `type` (bỏ đoán theo tên "kho tổng"/"kho trung tâm"). */
 export const isWarehouseLocation = (loc) => String(loc?.type || '').toLowerCase() === 'warehouse';
@@ -34,11 +40,20 @@ export const isActiveCustomerInventoryLocation = (loc) => {
   if (isWarehouseLocation(loc)) return true;
   return isActiveStoreLocation(loc);
 };
+/**
+ * Tải danh sách các kho chi nhánh đang hoạt động hợp lệ để hiển thị cho khách hàng
+ */
 export const loadCustomerStoreLocations = async () =>
   (await InventoryLocation.find({ type: 'store', status: 'active' }).populate('shopId').lean()).filter(isActiveStoreLocation);
+/**
+ * Tải danh sách kho tổng và kho chi nhánh đang hoạt động hợp lệ cho màn hình khách hàng
+ */
 export const loadCustomerInventoryLocations = async () =>
   (await InventoryLocation.find({ type: { $in: ['store', 'warehouse'] }, status: 'active', isDeleted: { $ne: true } })
     .populate('shopId').lean()).filter(isActiveCustomerInventoryLocation);
+/**
+ * Kiểm tra địa điểm tiếp nhận đơn có phải là kho chi nhánh đang hoạt động hợp lệ
+ */
 export const validateActiveStoreLocation = async (locationId, session = null) => {
   const query = locationId ? InventoryLocation.findById(locationId) : null;
   if (query && session) query.session(session);
@@ -162,6 +177,9 @@ const checkAvailability = async (variantId, locationId, requestedQty, session = 
   return { available, availableQty, code: available ? null : 'ERR_OUT_OF_STOCK',
     message: available ? 'Còn hàng khả dụng' : 'Chi nhánh chỉ còn ' + availableQty + ' sản phẩm khả dụng.' };
 };
+/**
+ * Kiểm tra số lượng khả dụng của biến thể cho thuê tại chi nhánh theo khoảng ngày chọn
+ */
 export const checkRentalAvailability = async (variantId, locationId, requestedQty = 1, startDate = null, dueDate = null, session = null) => {
   if (!startDate || !dueDate) {
     return checkAvailability(variantId, locationId, requestedQty, session);
@@ -193,4 +211,7 @@ export const checkRentalAvailability = async (variantId, locationId, requestedQt
       : `Chi nhánh chỉ còn ${availableQty} sản phẩm khả dụng trong khoảng ngày đã chọn.`,
   };
 };
+/**
+ * Kiểm tra số lượng tồn khả dụng để bán của biến thể tại một chi nhánh cụ thể
+ */
 export const checkSalesAvailability = (variantId, locationId, requestedQty = 1, session = null) => checkAvailability(variantId, locationId, requestedQty, session);

@@ -81,6 +81,9 @@ export const getNewProvinces = async () => {
   throw new Error(data?.message || 'Không thể tải danh sách Tỉnh/Thành mới từ GHN');
 };
 
+/**
+ * Tải toàn bộ danh sách phường xã mới từ API GHN v3 theo tỉnh thành kèm phân trang và cache
+ */
 export const getNewWards = async (provinceId) => {
   const pId = parsePositiveIntId(provinceId, 'Mã Tỉnh/Thành mới không hợp lệ.');
 
@@ -284,6 +287,9 @@ export const getWardsByProvince = async (provinceId) => {
 };
 
 const GHN_RATE_LIMIT_RULE = {
+  /**
+   * Nhận diện thông báo lỗi giới hạn tần suất hoặc đang xử lý từ API GHN
+   */
   match: (msg) => msg.includes('too many request') || msg.includes('is processing'),
   message: 'GHN đang xử lý yêu cầu cho đơn hàng này, vui lòng đợi 3-5 giây rồi thử lại.',
   // GHN đôi khi bọc lỗi "Too many request"/"is processing" trong HTTP 400; chuẩn hóa về 429 để UI kích hoạt cooldown
@@ -313,6 +319,9 @@ const GHN_GATEWAY_TIMEOUT_RULE = {
 };
 
 const GHN_TECHNICAL_FALLBACK_RULE = {
+  /**
+   * Nhận diện lỗi kỹ thuật nội bộ hoặc URL nhạy cảm rò rỉ trong thông báo lỗi GHN
+   */
   match: (msg, _code, rawMsg) =>
     msg.includes('lỗi gọi api:') ||
     msg.includes('rpc error') ||
@@ -331,6 +340,9 @@ const GHN_FEE_ERRORS = [
   GHN_RATE_LIMIT_RULE,
   GHN_GATEWAY_TIMEOUT_RULE,
   {
+    /**
+     * Nhận diện lỗi không tìm thấy hoặc không hợp lệ phường xã khi tính phí giao hàng GHN
+     */
     match: (msg, code) =>
       code === 'SEND_WARD_IS_INVALID' ||
       msg.includes('to ward not found') ||
@@ -347,24 +359,36 @@ const GHN_CREATE_ERRORS = [
   GHN_RATE_LIMIT_RULE,
   GHN_GATEWAY_TIMEOUT_RULE,
   {
+    /**
+     * Nhận diện lỗi xung đột địa chỉ người nhận khi tạo vận đơn trên GHN
+     */
     match: (msg, code) => code === 'TO_ADDRESS_CONFLICT' || msg.includes('to address conflict'),
     code: 'TO_ADDRESS_CONFLICT',
     message: 'Địa chỉ nhận hàng bị xung đột trên GHN (To address conflict): vui lòng kiểm tra lại "Số nhà, tên đường chi tiết" khớp với Phường/Xã đã chọn, hoặc thử gửi lại sau vài giây.',
     fallbackStatus: 400,
   },
   {
+    /**
+     * Nhận diện lỗi xung đột địa chỉ người gửi khi tạo vận đơn trên GHN
+     */
     match: (msg, code) => code === 'FROM_ADDRESS_CONFLICT' || msg.includes('from address conflict'),
     code: 'FROM_ADDRESS_CONFLICT',
     message: 'Địa chỉ lấy hàng bị xung đột trên GHN (From address conflict): vui lòng kiểm tra lại địa chỉ chi tiết và Phường/Xã lấy hàng, hoặc thử lại sau vài giây.',
     fallbackStatus: 400,
   },
   {
+    /**
+     * Nhận diện lỗi xung đột địa chỉ hoàn hàng khi tạo vận đơn trên GHN
+     */
     match: (msg, code) => code === 'RETURN_ADDRESS_CONFLICT' || msg.includes('return address conflict'),
     code: 'RETURN_ADDRESS_CONFLICT',
     message: 'Địa chỉ hoàn hàng bị xung đột trên GHN (Return address conflict): vui lòng kiểm tra lại địa chỉ cửa hàng nhận hoàn và Phường/Xã tương ứng.',
     fallbackStatus: 400,
   },
   {
+    /**
+     * Nhận diện lỗi phường xã mới của người gửi không tồn tại khi tạo vận đơn GHN
+     */
     match: (msg, code) =>
       code === 'SEND_WARD_IS_INVALID' || msg.includes('phường/xã người gửi mới không tồn tại'),
     code: 'SEND_WARD_IS_INVALID',
@@ -373,6 +397,9 @@ const GHN_CREATE_ERRORS = [
     fallbackStatus: 400,
   },
   {
+    /**
+     * Nhận diện lỗi phường xã mới của người nhận không tồn tại khi tạo vận đơn GHN
+     */
     match: (msg, code) =>
       code === 'RECEIVE_WARD_IS_INVALID' || msg.includes('phường/xã người nhận mới không tồn tại'),
     code: 'RECEIVE_WARD_IS_INVALID',
@@ -404,7 +431,13 @@ const mapGhnErrorByTable = (err, rules) => {
   });
 };
 
+/**
+ * Ánh xạ lỗi API tính cước GHN sang thông báo tiếng Việt thân thiện theo bảng quy tắc
+ */
 export const mapGhnFeeError = (err) => mapGhnErrorByTable(err, GHN_FEE_ERRORS);
+/**
+ * Ánh xạ lỗi API tạo vận đơn GHN sang thông báo tiếng Việt thân thiện theo bảng quy tắc
+ */
 export const mapGhnCreateError = (err) => mapGhnErrorByTable(err, GHN_CREATE_ERRORS);
 
 const NETWORK_ERROR_CODES = new Set([
@@ -420,10 +453,16 @@ const NETWORK_ERROR_CODES = new Set([
   'UND_ERR_SOCKET',
 ]);
 
+/**
+ * Kiểm tra hệ thống có đang cho phép dùng dữ liệu giả lập dự phòng ngoài môi trường production
+ */
 const isDemoFallbackAllowed = () =>
   process.env.NODE_ENV !== 'production' &&
   String(process.env.GHN_FALLBACK_MOCK || '').trim().toLowerCase() === 'true';
 
+/**
+ * Kiểm tra lỗi phát sinh có thuộc nhóm sự cố kết nối mạng hoặc ngắt socket hay không
+ */
 const isNetworkFailure = (err) => {
   const msg = String(err?.message || '').toLowerCase();
   const causeCode = String(err?.cause?.code || err?.code || '').toUpperCase();
@@ -435,6 +474,9 @@ const isNetworkFailure = (err) => {
   );
 };
 
+/**
+ * Xác định lỗi gọi GHN có phải do timeout, máy chủ GHN sập 5xx hoặc mất kết nối mạng
+ */
 const isGhnServerDownError = (err) => {
   if (!err) return false;
   // Không che lỗi xác thực (401/403) do sai token/cấu hình.
@@ -449,9 +491,15 @@ const isGhnServerDownError = (err) => {
   return !status && isNetworkFailure(err);
 };
 
+/**
+ * Ước tính cước vận chuyển dự phòng theo khối lượng kiện hàng khi chạy chế độ mô phỏng
+ */
 const estimateDemoFallbackFee = (weight) =>
   Math.max(42900, Math.ceil(Math.max(1, Number(weight) || 500) / 1000) * 42900);
 
+/**
+ * Tạo dữ liệu phản hồi vận đơn GHN mô phỏng dự phòng kèm mã đơn, cước và ngày giao dự kiến
+ */
 const buildDemoFallbackOrder = (weight) => {
   const expectedDate = new Date();
   expectedDate.setDate(expectedDate.getDate() + 2);
@@ -647,17 +695,29 @@ const HANOI_V3_TO_V2_FALLBACK = {
   'xã bất bạt': { districtId: 1803, wardHint: 'Xã Thuần Mỹ' },
 };
 
+/**
+ * Chuẩn hóa tên địa danh giữ nguyên dấu tiếng Việt, đổi dấu chấm thành khoảng trắng và cắt gọn
+ */
 const normKeepAccent = (str) =>
   String(str || '').toLowerCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
 
+/**
+ * Loại bỏ dấu tiếng Việt, tiền tố đơn vị hành chính và ký tự ngăn cách khỏi tên địa danh
+ */
 const stripAdminPrefix = (str) =>
   normGeoToken(str)
     .replace(/\./g, ' ')
     .replace(/^(phuong|xa|thi tran|quan|huyen|thi xa|thanh pho|tinh|tp)\s+/i, '')
     .replace(/[\s\-_,.]/g, '');
 
+/**
+ * Kiểm tra mã phường xã GHN v2 có thuộc dải 910 cũ đã ngừng sử dụng hay không
+ */
 const isDeprecatedGhnV2Ward = (ward) => /^910/.test(String(ward?.WardCode || ''));
 
+/**
+ * Kiểm tra lỗi GHN trả về có phải lỗi phường xã v3 không tồn tại để kích hoạt quy đổi v2
+ */
 const isV3WardInvalidError = (err) => {
   const code = String(err?.data?.code_message || '').toUpperCase();
   const msg = String(err?.message || '').toLowerCase();
@@ -776,6 +836,9 @@ export const createGHNOrder = async (orderPayload) => {
   if (!fromName) throw fail('Thiếu tên cửa hàng gửi hàng.', 400);
   if (!fromPhone) throw fail('Thiếu số điện thoại cửa hàng gửi hàng.', 400);
   if (!fromAddress) throw fail('Thiếu địa chỉ cửa hàng gửi hàng.', 400);
+  /**
+   * Kiểm tra tên phường xã bị thiếu hoặc chỉ là chuỗi chữ số trùng mã phường
+   */
   const isMissingOrNumericWardName = (wardName, wardCode) => {
     const trimmed = String(wardName || '').trim();
     return Boolean(!trimmed || (wardCode && trimmed === String(wardCode).trim() && /^\d+$/.test(trimmed)));

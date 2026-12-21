@@ -224,6 +224,9 @@ export function findBestAdminMatch(list, targetName) {
   const cleanTarget = cleanName(targetName);
   if (!cleanTarget) return null;
 
+  /**
+   * Kiểm tra tên chính thức hoặc tên mở rộng của đơn vị hành chính có khớp chính xác không
+   */
   const isExact = (item) => {
     if (cleanName(item?.name) === cleanTarget) return true;
     return (
@@ -231,11 +234,20 @@ export function findBestAdminMatch(list, targetName) {
       item.extension_names.some((ext) => cleanName(ext) === cleanTarget)
     );
   };
+  /**
+   * Thoát các ký tự đặc biệt trong chuỗi để sử dụng an toàn trong biểu thức chính quy
+   */
   const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /**
+   * Kiểm tra chuỗi đích có chứa từ khóa tìm kiếm như một từ độc lập hoàn toàn không
+   */
   const containsWholeTerm = (haystack, needle) =>
     haystack.includes(needle) &&
     new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(needle)}(?:$|[^a-z0-9])`).test(haystack);
 
+  /**
+   * Trả về độ dài từ khớp nguyên cụm giữa chuỗi ứng viên và chuỗi mục tiêu
+   */
   const getBoundaryMatchLength = (candidate, target) => {
     if (!candidate || !target) return 0;
     if (containsWholeTerm(target, candidate) || containsWholeTerm(candidate, target)) {

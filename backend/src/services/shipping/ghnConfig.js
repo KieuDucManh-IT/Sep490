@@ -25,9 +25,21 @@ export const getWebhookSecret = () => process.env.GHN_WEBHOOK_SECRET;
 
 // [UC-53] Gom getter cấu hình GHN động từ biến môi trường mỗi lần truy cập.
 export const ghnConfig = {
+  /**
+   * Getter trả về URL cổng API GHN hiện hành theo cấu hình môi trường
+   */
   get apiUrl() { return getApiUrl(); },
+  /**
+   * Getter đọc mã token xác thực API GHN từ biến môi trường
+   */
   get token() { return getToken(); },
+  /**
+   * Getter lấy mã cửa hàng GHN dạng số nguyên từ biến môi trường
+   */
   get shopId() { return parseInt(getShopId(), 10) || 0; },
+  /**
+   * Getter trả về chuỗi bí mật dùng xác thực webhook từ GHN
+   */
   get webhookSecret() { return getWebhookSecret(); },
 };
 

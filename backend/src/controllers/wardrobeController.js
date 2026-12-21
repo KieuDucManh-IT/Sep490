@@ -22,6 +22,9 @@ export async function optionalAuth(req, res, next) {
   next();
 }
 
+/**
+ * Lấy danh sách trang phục trong tủ đồ cá nhân theo người dùng hoặc mã khách
+ */
 export async function getWardrobe(req, res) {
   try {
     const formattedItems = await listWardrobeItems({
@@ -38,6 +41,9 @@ export async function getWardrobe(req, res) {
   }
 }
 
+/**
+ * Lưu trang phục vào tủ đồ cá nhân của người dùng hoặc khách và báo nếu đã tồn tại
+ */
 export async function createWardrobeItem(req, res) {
   try {
     const result = await saveWardrobeItem(req.body, {
@@ -63,6 +69,9 @@ export async function createWardrobeItem(req, res) {
   }
 }
 
+/**
+ * Xóa trang phục khỏi tủ đồ cá nhân theo mã định danh
+ */
 export async function deleteWardrobeItem(req, res) {
   try {
     await deleteWardrobeItemById(req.params.id);

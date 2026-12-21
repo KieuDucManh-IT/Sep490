@@ -20,6 +20,9 @@ import {
   summarizeReport,
 } from './inventoryReportRules.js';
 
+/**
+ * Tạo đối tượng lỗi đầu vào với mã trạng thái HTTP 400 cho báo cáo tồn kho
+ */
 const invalid = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const OPEN_RENTAL_STATUSES = ['renting', 'partially_returned', 'overdue'];
 
@@ -101,6 +104,9 @@ export const getInventoryReport = async ({
 const HIDDEN_ITEM_STATUSES = ['disposed', 'renting', 'in_transit', 'sold', 'lost'];
 const ITEM_STATUSES = ['available', 'reserved', 'unavailable', 'maintenance', ...HIDDEN_ITEM_STATUSES];
 
+/**
+ * Phân tách danh sách trạng thái món hàng và kiểm tra toàn bộ giá trị hợp lệ
+ */
 const parseStatuses = (value) => {
   const list = (Array.isArray(value) ? value : String(value || '').split(','))
     .map((row) => String(row).trim())
@@ -132,13 +138,16 @@ const attachSoldOrders = async (rows) => {
 
 // Mã phiếu / đơn đang giữ món reserved, để modal hiện "Giữ cho: <mã>"
 const HOLDER_SOURCES = {
-  sale: { model: () => SalesOrder, field: 'orderCode', label: 'Đơn bán' },
-  rental: { model: () => RentalOrder, field: 'orderCode', label: 'Đơn thuê' },
-  relocation: { model: () => StockRelocation, field: 'relocationCode', label: 'Phiếu chuyển kệ' },
-  transfer: { model: () => StockTransfer, field: 'transferCode', label: 'Phiếu điều chuyển' },
-  branch_return: { model: () => StockTransfer, field: 'transferCode', label: 'Phiếu trả về kho' },
+  sale: { /* Trả về Mongoose model SalesOrder để tra cứu mã đơn bán đang giữ hàng */ model: () => SalesOrder, field: 'orderCode', label: 'Đơn bán' },
+  rental: { /* Trả về Mongoose model RentalOrder để tra cứu mã đơn thuê đang giữ hàng */ model: () => RentalOrder, field: 'orderCode', label: 'Đơn thuê' },
+  relocation: { /* Trả về Mongoose model StockRelocation để tra cứu mã phiếu chuyển kệ đang giữ hàng */ model: () => StockRelocation, field: 'relocationCode', label: 'Phiếu chuyển kệ' },
+  transfer: { /* Trả về Mongoose model StockTransfer để tra cứu mã phiếu điều chuyển đang giữ hàng */ model: () => StockTransfer, field: 'transferCode', label: 'Phiếu điều chuyển' },
+  branch_return: { /* Trả về Mongoose model StockTransfer để tra cứu mã phiếu trả về kho đang giữ hàng */ model: () => StockTransfer, field: 'transferCode', label: 'Phiếu trả về kho' },
 };
 
+/**
+ * Bổ sung mã chứng từ và nhãn loại phiếu đang giữ vào danh sách món reserved
+ */
 const attachHolders = async (rows) => {
   const held = rows.filter((row) => row.status === 'reserved' && row.heldBy?.type);
   for (const [type, source] of Object.entries(HOLDER_SOURCES)) {

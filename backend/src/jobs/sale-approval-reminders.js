@@ -11,6 +11,9 @@ const milestones = [
 ];
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-003 */
+/**
+ * Kiểm tra thời gian chờ duyệt đơn mua để tạo và gửi thông báo nhắc nhở cho quản lý hoặc chủ shop
+ */
 export async function processSaleReminders(orderId, now = new Date()) {
   const saved = await inTransaction(async session => {
     const order = await SalesOrder.findOne({ _id: orderId, ...pending }).session(session).lean();
@@ -40,6 +43,9 @@ export async function processSaleReminders(orderId, now = new Date()) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-005 */
+/**
+ * Quét các đơn mua chờ duyệt quá 90 phút chưa nhắc hạn để kích hoạt gửi thông báo
+ */
 export async function runSaleReminders(now = new Date()) {
   const orders = SalesOrder.find({ ...pending, createdAt: { $lte: new Date(+now - 90 * 60000) },
     $or: milestones.map(m => ({ [m.field]: null })) }).select('_id createdAt').lean().cursor({ batchSize: 50 });

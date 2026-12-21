@@ -66,6 +66,9 @@ export const getAssignedBranchApi = async (branchId) => {
   return fetchJson(`/api/shops/assigned-branch${query}`);
 };
 
+/**
+ * Lấy báo cáo hiệu suất hoạt động của chi nhánh theo khoảng thời gian
+ */
 export const getBranchPerformanceReportApi = async (
   { branchId, timeRange = 'MONTH', startDate, endDate } = {},
   options = {}

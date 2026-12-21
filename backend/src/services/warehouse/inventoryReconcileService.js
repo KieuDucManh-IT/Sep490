@@ -28,7 +28,13 @@ const BASE_FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable'
 const COUNTED_HOLDERS = ['sale', 'relocation', 'transfer', 'branch_return'];
 // transfer là hàng chi nhánh giữ cho phiếu gom hàng của đơn, tính như đơn bán
 const ORDER_RESERVATION_TYPES = ['sale', 'rental', 'transfer'];
+/**
+ * Chuyển đổi mảng chuỗi ID sang mảng đối tượng mongoose.Types.ObjectId
+ */
 const toObjectIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
+/**
+ * Gắn phiên transaction MongoDB vào truy vấn Mongoose nếu có session truyền vào
+ */
 const withSession = (query, session) => (session ? query.session(session) : query);
 
 // Các cột số lượng cần so
@@ -266,6 +272,9 @@ export const computeExpectedIndividualBalances = async ({ variantIds, locationId
   return { variantIds: ids, expected, orphanReservedItemIds };
 };
 
+/**
+ * Bổ sung mã kho, mã kệ và mã SKU vào các dòng kết quả đối soát tồn
+ */
 const describeRows = async (rows, session) => {
   const locationIds = [...new Set(rows.map((row) => String(row.locationId)))];
   const storageIds = [...new Set(rows.map((row) => row.storageId && String(row.storageId)).filter(Boolean))];
@@ -281,6 +290,9 @@ const describeRows = async (rows, session) => {
       ? withSession(ProductVariant.find({ _id: { $in: variantIds } }).select('sku').lean(), session)
       : [],
   ]);
+  /**
+   * Tạo map ánh xạ từ ID sang trường mã tương ứng cho danh sách bản ghi
+   */
   const codeOf = (list, field) => new Map(list.map((row) => [String(row._id), row[field]]));
   const locationCode = codeOf(locations, 'code');
   const storageCode = codeOf(storages, 'code');
@@ -296,6 +308,9 @@ const describeRows = async (rows, session) => {
 // So tồn lưu với tồn tính lại, có fix thì sửa luôn
 // Mặc định chỉ đọc chứ không sửa
 export const reconcileIndividualBalances = async ({ fix = false, variantIds, locationIds } = {}) => {
+  /**
+   * Tính tồn kỳ vọng, đối chiếu chênh lệch với tồn lưu và sửa dữ liệu nếu chọn fix
+   */
   const run = async (session) => {
     const fields = balanceFieldsInUse();
     const {

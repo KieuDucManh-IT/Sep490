@@ -38,6 +38,9 @@ function approvedCards(summary) {
   ];
 }
 
+/**
+ * Component hiển thị các nút thao tác kiểm kê phù hợp theo trạng thái và vai trò
+ */
 function DetailActions({ stocktake, isManager, busy, actions }) {
   const status = stocktake.status;
   return (

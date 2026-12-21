@@ -25,6 +25,9 @@ import { useCartStore } from '../../stores/useCartStore';
 import '../../components/customer/wardrobe/WardrobeModals.css';
 import '../../styles/WardrobePage.css';
 
+/**
+ * Trang xem bộ sưu tập lookbook được chia sẻ công khai kèm chức năng sao chép và thêm vào giỏ
+ */
 export default function SharedLookbookPage() {
   const { shareCode } = useParams();
   const navigate = useNavigate();
@@ -38,12 +41,18 @@ export default function SharedLookbookPage() {
   const [isCloning, setIsCloning] = useState(false);
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
 
+  /**
+   * Hiển thị thông báo toast tạm thời và tự động ẩn sau 3,5 giây
+   */
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
   useEffect(() => {
+    /**
+     * Gọi API tải dữ liệu lookbook chia sẻ theo mã chia sẻ trên đường dẫn
+     */
     const fetchLookbook = async () => {
       if (!shareCode) return;
       setLoading(true);
@@ -61,6 +70,9 @@ export default function SharedLookbookPage() {
     fetchLookbook();
   }, [shareCode]);
 
+  /**
+   * Kiểm tra đăng nhập và sao chép bộ sưu tập được chia sẻ vào tủ đồ của người dùng
+   */
   const handleClone = async () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
     if (!token) {
@@ -82,6 +94,9 @@ export default function SharedLookbookPage() {
     }
   };
 
+  /**
+   * Thêm toàn bộ sản phẩm trong lookbook chia sẻ vào giỏ hàng và mở giỏ hàng
+   */
   const handleAddToCartAll = () => {
     if (!lookbookData?.items?.length) return;
     const res = (addCollectionToCart && addCollectionToCart(lookbookData.items, cartStore)) || {};
@@ -94,6 +109,9 @@ export default function SharedLookbookPage() {
     }
   };
 
+  /**
+   * Thêm một sản phẩm từ lookbook chia sẻ vào giỏ hàng và mở giỏ hàng
+   */
   const handleAddSingleToCart = (item) => {
     const res = (addCollectionToCart && addCollectionToCart([item], cartStore)) || {};
     const { addedCount = 0 } = res;

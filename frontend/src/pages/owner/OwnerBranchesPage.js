@@ -115,6 +115,9 @@ export default function OwnerBranchesPage() {
     setIsFormModalOpen(true);
   };
 
+  /**
+   * Xác nhận xóa chi nhánh theo ID, quản lý trạng thái đang xóa và đóng modal khi thành công.
+   */
   const handleConfirmDeleteBranch = async (branchId) => {
     if (!branchId) return;
     setDeletingBranch(true);
@@ -145,6 +148,9 @@ export default function OwnerBranchesPage() {
     setAssignError('');
   };
 
+  /**
+   * Kiểm tra lựa chọn quản lý, thực hiện bổ nhiệm cho chi nhánh và đóng modal khi hoàn tất.
+   */
   const handleConfirmAssignManager = async () => {
     if (!branchToAssign?._id) return;
     if (!selectedManagerId) {

@@ -189,6 +189,9 @@ export const getProvincesHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy danh sách tỉnh thành mới từ dịch vụ GHN và trả về JSON
+ */
 export const getNewProvincesHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getNewProvinces();
@@ -230,6 +233,9 @@ export const getWardsHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy danh sách phường xã mới theo mã tỉnh thành từ dịch vụ GHN
+ */
 export const getNewWardsHandler = async (req, res, next) => {
   try {
     const result = await ghnService.getNewWards(req.params.provinceId);
@@ -255,6 +261,9 @@ export const getWardsByProvinceHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Chuẩn hóa payload webhook từ GHN, xử lý cập nhật vận đơn và gửi thông báo cho khách
+ */
 export const ghnWebhookHandler = async (req, res, next) => {
   try {
     const secretKey =

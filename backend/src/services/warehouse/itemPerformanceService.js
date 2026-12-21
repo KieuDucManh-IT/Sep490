@@ -25,7 +25,13 @@ const ENDED_STATUSES = ['sold', 'disposed', 'lost'];
 const ENDING_MOVEMENTS = ['disposal', 'sale', 'adjustment'];
 const PAGE_LIMIT = 10;
 
+/**
+ * Chuyển đổi giá trị thời gian sang mili-giây để phục vụ tính toán hiệu suất thuê
+ */
 const time = (value) => (value == null ? null : new Date(value).getTime());
+/**
+ * Làm tròn số thực theo số chữ số thập phân chỉ định, giữ nguyên giá trị null
+ */
 const round = (value, digits) => (value == null ? null : Number(value.toFixed(digits)));
 
 // Chỉ quản lý kho và admin xem được vì có số tiền

@@ -33,6 +33,9 @@ const dispatchNoteOf = (status, consolidation, transfers) => {
   return `Chờ ${waiting.map((row) => sourceName(row.fromLocationId)).join(', ')} xác nhận.`;
 };
 
+/**
+ * Định dạng tên địa điểm nguồn cấp hàng kèm tiền tố Kho tổng hoặc Chi nhánh nếu chưa có.
+ */
 const sourceName = (location) => {
   if (!location) return '—';
   const kind = location.type === 'warehouse' ? 'Kho tổng' : 'Chi nhánh';
@@ -89,6 +92,9 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const hasItems = agreedQuantities.some(row => row.quantity > 0);
   const canConfirm = customerConfirmed && agreementNote.trim() && hasItems &&
     (!sale || Number.isSafeInteger(adjustment?.adjustedTotalAmount));
+  /**
+   * Lấy mã SKU hoặc tên hiển thị dự phòng của biến thể sản phẩm từ danh sách mặt hàng trong đơn.
+   */
   const variantName = (row, index) => {
     const item = items.find(it => String(it.variantId?._id || it.variantId) === row.variantId);
     return item?.variantId?.sku || item?.sku || ('Biến thể ' + (index + 1));
@@ -97,6 +103,9 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   // Khách chỉ thấy đang gom hàng, cửa hàng thấy thêm đang chờ ai
   const dispatchNote = role === 'CUSTOMER' ? '' : dispatchNoteOf(status, consolidation, transfers);
 
+  /**
+   * Gửi quyết định xử lý đơn thiếu hàng như giao một phần hoặc hủy đơn lên API và cập nhật trạng thái.
+   */
   const settle = async (decision) => {
     setBusy(true);
     setError('');

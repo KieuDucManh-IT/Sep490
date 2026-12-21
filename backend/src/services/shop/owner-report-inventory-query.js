@@ -5,12 +5,27 @@ import { createReportMetric } from './owner-report-presenter.js';
 
 const FIELDS = ['quantityOnHand', 'quantityReserved', 'quantityUnavailable', 'quantityRenting'];
 const COUNTERS = ['available', 'reserved', 'renting', 'unavailable', 'maintenance', 'inTransit'];
+/**
+ * Kiểm tra giá trị tồn kho là số nguyên an toàn không âm
+ */
 const safe = (value) => Number.isSafeInteger(value) && value >= 0;
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu snapshot tồn kho không khả dụng
+ */
 const failure = () => Object.assign(new Error('Nguồn snapshot tồn không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
+/**
+ * Tạo khóa định danh kết hợp giữa mã vị trí và mã biến thể sản phẩm
+ */
 const key = (location, variant) => `${location}:${variant}`;
+/**
+ * Khởi tạo bộ đếm tồn kho BigInt cho các trạng thái cùng tập trường thiếu và lỗi
+ */
 const bucket = () => ({ values: Object.fromEntries(COUNTERS.map((field) => [field, 0n])), missing: new Set(), known: 0, bad: 0 });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Xây dựng pipeline tổng hợp dữ liệu tồn kho theo từng món hoặc theo bảng cân đối số lượng
+ */
 export function ownerInventoryPipeline(scope, kind) {
   const ids = scope.locationIds.map((id) => new ProductVariant.base.Types.ObjectId(id));
   if (kind === 'items') {
@@ -37,6 +52,9 @@ export function ownerInventoryPipeline(scope, kind) {
 const LEFT_STOCK_STATUSES = ['sold', 'disposed', 'lost'];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Đếm số lượng từng trạng thái của món hàng trong kho và đánh dấu bản ghi lỗi
+ */
 function itemCounts(rows) {
   const counts = Object.fromEntries(['available', 'reserved', 'renting', 'maintenance', 'unavailable', 'in_transit'].map((field) => [field, 0]));
   let bad = false;
@@ -50,6 +68,9 @@ function itemCounts(rows) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Đối soát số liệu cân đối kho với từng món hàng theo kiểu theo dõi của sản phẩm
+ */
 function partition(balance, rows, trackingType) {
   const items = itemCounts(rows), physical = Object.values(items.counts).reduce((sum, value) => sum + value, 0);
   const validBalance = balance && FIELDS.every((field) => safe(balance[field])) && safe(balance.invalid) && safe(balance.known)
@@ -68,6 +89,9 @@ function partition(balance, rows, trackingType) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Cộng dồn các bộ đếm tồn kho của một phân vùng biến thể vào nhóm tổng hợp
+ */
 function add(target, part) {
   target.bad += part.bad ? 1 : 0; target.known += part.known ? 1 : 0;
   for (const field of COUNTERS) {
@@ -78,6 +102,9 @@ function add(target, part) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-006 */
+/**
+ * Định dạng nhóm bộ đếm tồn kho thành đối tượng số liệu kèm trạng thái khả dụng
+ */
 function presentBucket(target) {
   const availability = target.bad ? target.known ? 'PARTIAL' : 'UNAVAILABLE' : 'AVAILABLE';
   const result = { availability, ...(availability === 'AVAILABLE' ? {} : { reasonCode: 'INVENTORY_SOURCE_CONFLICT' }) };
@@ -91,9 +118,15 @@ function presentBucket(target) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-013 */
+/**
+ * Tổng hợp dữ liệu tồn kho theo chi nhánh, kho tổng và danh sách sản phẩm khả dụng
+ */
 export function reduceOwnerInventory(balances, items, variants, scope) {
   if (![balances, items, variants].every(Array.isArray)) throw failure();
   const grouped = new Map(), catalog = new Map(variants.map((variant) => [String(variant._id), variant.productId]));
+  /**
+   * Lấy hoặc khởi tạo bản ghi gom nhóm tồn kho theo cặp mã vị trí và biến thể
+   */
   const ensure = (locationId, variantId) => { const token = key(locationId, variantId); if (!grouped.has(token)) grouped.set(token, { locationId, variantId, rows: [] }); return grouped.get(token); };
   for (const balance of balances) if (scope.locationById.has(String(balance._id?.locationId))) ensure(String(balance._id.locationId), String(balance._id.variantId)).balance = balance;
   for (const item of items) if (scope.locationById.has(String(item._id?.locationId))) ensure(String(item._id.locationId), String(item._id.variantId)).rows.push(item);
@@ -114,6 +147,9 @@ export function reduceOwnerInventory(balances, items, variants, scope) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Truy vấn bảng cân đối, danh sách món tồn kho và biến thể để tổng hợp snapshot tồn
+ */
 export async function queryOwnerInventory({ scope }, { BalanceModel = InventoryBalance, ItemModel = InventoryItem, VariantModel = ProductVariant } = {}) {
   if (!scope.locationIds.length) return reduceOwnerInventory([], [], [], scope);
   const [balances, items] = await Promise.all([BalanceModel.aggregate(ownerInventoryPipeline(scope, 'balances')), ItemModel.aggregate(ownerInventoryPipeline(scope, 'items'))]);

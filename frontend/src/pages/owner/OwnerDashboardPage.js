@@ -16,11 +16,20 @@ const SHORTCUTS = [
   { to: '/owner/sale-orders', icon: ShoppingBag, label: 'Đơn mua', detail: 'Theo dõi đơn hàng & giao vận', number: '02' },
   { to: '/owner/branches', icon: Store, label: 'Chi nhánh', detail: 'Quản lý cửa hàng & đội ngũ', number: '03' },
 ];
+/**
+ * Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để phục vụ tìm kiếm chi nhánh.
+ */
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
+/**
+ * Định dạng dấu thời gian theo giờ phút và ngày tháng múi giờ Việt Nam.
+ */
 const stamp = (value) => value && Number.isFinite(Date.parse(value))
   ? new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value))
   : 'Chưa xác định';
 
+/**
+ * Component thẻ hiển thị một chỉ số tổng quan kèm trạng thái sẵn sàng và liên kết điều hướng.
+ */
 function MetricCard({ icon: Icon, title, value, note, availability = note?.availability, detail, to }) {
   return <Link to={to} className="od-metric">
     <div className="od-metric-top"><span className="od-icon"><Icon size={19} aria-hidden="true" /></span><ArrowUpRight size={16} aria-hidden="true" /></div>
@@ -30,6 +39,9 @@ function MetricCard({ icon: Icon, title, value, note, availability = note?.avail
   </Link>;
 }
 
+/**
+ * Component danh bạ chi nhánh có thanh tìm kiếm, lọc trạng thái và thống kê số đơn từng cơ sở.
+ */
 function BranchDirectory({ report }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('ALL');
@@ -64,6 +76,9 @@ function BranchDirectory({ report }) {
   </section>;
 }
 
+/**
+ * Component tổng hợp hiển thị toàn bộ thẻ chỉ số, cảnh báo vận hành và danh bạ chi nhánh.
+ */
 function OverviewData({ report, onReview }) {
   const branches = report.scope.branches;
   const orders = report.metrics?.orders;
@@ -98,6 +113,9 @@ function OverviewData({ report, onReview }) {
   </>;
 }
 
+/**
+ * Trang bảng điều khiển tổng quan của chủ cửa hàng với điều hướng thích ứng và báo cáo hiệu suất.
+ */
 export default function OwnerDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -107,6 +125,9 @@ export default function OwnerDashboardPage() {
   const menuButton = useRef(null);
   const navigation = useRef(null);
   const name = user?.fullName || user?.FullName || user?.name || 'Chủ cửa hàng';
+  /**
+   * Đóng menu điều hướng di động trên trang chủ cửa hàng và trả tiêu điểm về nút mở.
+   */
   const closeMenu = () => { setMobileOpen(false); menuButton.current?.focus(); };
 
   useEffect(() => {
@@ -114,6 +135,9 @@ export default function OwnerDashboardPage() {
     navigation.current?.querySelector('a, button')?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    /**
+     * Xử lý phím Escape để đóng menu và giữ vòng lặp tiêu điểm bàn phím Tab trong ngăn kéo.
+     */
     const onKeyDown = (event) => {
       if (event.key === 'Escape') { setMobileOpen(false); menuButton.current?.focus(); }
       if (event.key !== 'Tab') return;
@@ -128,6 +152,9 @@ export default function OwnerDashboardPage() {
 
   const validScope = state.data && typeof state.data.scope?.hasBranches === 'boolean' && Array.isArray(state.data.scope.branches)
     && state.data.scope.hasBranches === (state.data.scope.branches.length > 0);
+  /**
+   * Điều hướng chủ cửa hàng tới trang theo dõi đơn thuê để rà soát vận hành.
+   */
   const reviewOperations = () => navigate('/owner/rental-orders');
 
   return <div className="od-shell">

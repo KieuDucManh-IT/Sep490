@@ -16,15 +16,33 @@ import useShelfRemaining, { shelfIsFull, shelfOptionText } from '../shared/useSh
 import { PageHeader, StatusBadge, TableLoadingRows } from '../../../components/warehouse';
 
 
+/**
+ * Trích xuất chuỗi ID từ đối tượng bản ghi hoặc giá trị ID trực tiếp
+ */
 const idOf = (value) => String(value?._id || value || '');
+/**
+ * Tra cứu nhãn tiếng Việt từ bảng ánh xạ theo khóa hoặc trả về Không xác định
+ */
 const label = (map, key) => map[key] || 'Không xác định';
+/**
+ * Định dạng số tiền sang chuỗi tiếng Việt kèm đơn vị đ cho trang bảo trì
+ */
 const money = (value) => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
+/**
+ * Định dạng thời gian đầy đủ ngày giờ theo chuẩn tiếng Việt
+ */
 const dateTime = (value) => (value ? new Date(value).toLocaleString('vi-VN') : '');
+/**
+ * Chuyển đối tượng lỗi API thành thông báo lỗi phù hợp, ưu tiên thông báo quyền 403
+ */
 const errorText = (error) => {
   if (error?.status === 403) return error.message || 'Bạn không có quyền thực hiện thao tác này.';
   return error?.message || 'Không thể thực hiện thao tác.';
 };
 
+/**
+ * Component hiển thị tên sản phẩm, mã món, serial, SKU và biến thể của món hàng
+ */
 function ItemCell({ item }) {
   const variant = item?.variantId;
   const product = variant?.productId;
@@ -39,16 +57,25 @@ function ItemCell({ item }) {
   </div>;
 }
 
+/**
+ * Component hiển thị hộp cảnh báo lỗi màu đỏ bên trong các modal bảo trì
+ */
 function ModalError({ message }) {
   return message ? <div className="alert alert-danger mt-3 mb-0 py-2">{message}</div> : null;
 }
 
 /* --------- Modal tạo phiếu giặt/sửa --------- */
+/**
+ * Component hiển thị modal tạo phiếu giặt hoặc sửa chữa cho một món hàng
+ */
 function CreateMaintenanceModal({ item, staff, onHide, onDone }) {
   const [form, setForm] = useState({ maintenanceType: 'cleaning', issueDescription: '', assignedTo: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const valid = form.issueDescription.trim() && form.assignedTo;
+  /**
+   * Gửi yêu cầu tạo phiếu giặt hoặc sửa mới cho món hàng và xử lý lỗi 409
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (!valid) return;
@@ -93,11 +120,17 @@ function CreateMaintenanceModal({ item, staff, onHide, onDone }) {
 }
 
 /* --------- Modal đề xuất thanh lý --------- */
+/**
+ * Component hiển thị modal lập đề xuất thanh lý cho một món hàng trong kho
+ */
 function CreateDisposalModal({ item, onHide, onDone }) {
   const [form, setForm] = useState({ reason: '', method: 'discard', estimatedValue: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const valid = form.reason.trim() && (form.estimatedValue === '' || Number(form.estimatedValue) >= 0);
+  /**
+   * Gửi yêu cầu tạo đề xuất thanh lý món hàng lên API và xử lý lỗi 409
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (!valid) return;
@@ -139,6 +172,9 @@ function CreateDisposalModal({ item, onHide, onDone }) {
 }
 
 /* --------- Modal hoàn tất phiếu (WS) --------- */
+/**
+ * Component hiển thị modal ghi nhận kết quả hoàn tất giặt, sửa và xếp lại kệ
+ */
 function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
   const remaining = useShelfRemaining();
   const [form, setForm] = useState({ repairResult: '', targetStorageId: '', disposalMethod: '', repairDescription: '', cost: '' });
@@ -148,7 +184,13 @@ function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
   const valid = Boolean(form.repairResult) && costValid
     && (form.repairResult !== 'success' || form.targetStorageId)
     && (form.repairResult !== 'unrepairable' || (form.disposalMethod && form.repairDescription.trim()));
+  /**
+   * Tạo handler cập nhật giá trị trường biểu mẫu hoàn tất phiếu giặt hoặc sửa
+   */
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  /**
+   * Gửi kết quả hoàn tất giặt sửa, kệ xếp lại, chi phí và phương án thanh lý nếu có
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (!valid) return;
@@ -216,10 +258,16 @@ function CompleteMaintenanceModal({ record, shelves, onHide, onDone }) {
 }
 
 /* --------- Modal xác nhận đơn giản (bắt đầu / hủy phiếu) --------- */
+/**
+ * Component hiển thị modal xác nhận thao tác bắt đầu hoặc hủy phiếu kèm ô nhập lý do
+ */
 function ConfirmModal({ title, body, confirmText, variant = 'dark', withReason = false, onHide, onConfirm }) {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  /**
+   * Thực thi callback xác nhận kèm lý do đã nhập và xử lý lỗi trả về
+   */
   const submit = async (event) => {
     event.preventDefault();
     setSubmitting(true); setError('');
@@ -247,12 +295,18 @@ function ConfirmModal({ title, body, confirmText, variant = 'dark', withReason =
 }
 
 /* --------- Modal duyệt / từ chối thanh lý --------- */
+/**
+ * Component hiển thị modal duyệt hoặc từ chối đề xuất thanh lý món hàng
+ */
 function DecisionModal({ disposal, decision, onHide, onDone }) {
   const approve = decision === 'approve';
   const [form, setForm] = useState({ method: disposal.method, actualValue: '', decisionNote: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const valid = form.actualValue === '' || Number(form.actualValue) >= 0;
+  /**
+   * Gửi quyết định duyệt hoặc từ chối đề xuất thanh lý lên máy chủ
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (!valid) return;
@@ -299,6 +353,9 @@ function DecisionModal({ disposal, decision, onHide, onDone }) {
 }
 
 /* --------- Modal chi tiết phiếu --------- */
+/**
+ * Component hiển thị modal chi tiết phiếu giặt sửa và thông tin thanh lý
+ */
 function DetailModal({ record, onHide }) {
   const rows = [
     ['Loại xử lý', label(TYPE_LABELS, record.maintenanceType)],
@@ -328,6 +385,9 @@ function DetailModal({ record, onHide }) {
   </Modal>;
 }
 
+/**
+ * Trang quản lý danh sách món cần xử lý, phiếu giặt sửa và đề xuất thanh lý
+ */
 export default function WarehouseMaintenancePage({ mode = 'manager' }) {
   const manager = mode === 'manager';
   const [tab, setTab] = useState(manager ? 'candidates' : 'records');
@@ -343,6 +403,9 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [dialog, setDialog] = useState(null);
 
+  /**
+   * Tải danh sách phiếu giặt sửa, món cần xử lý, đề xuất thanh lý và kệ kho
+   */
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
@@ -389,16 +452,28 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
 
   const filteredRecords = useMemo(() => (statusFilter ? records.filter((row) => row.status === statusFilter) : records), [records, statusFilter]);
 
+  /**
+   * Bắt đầu thực hiện phiếu giặt sửa và tải lại dữ liệu trang
+   */
   const startRecord = async (record) => {
     await maintenanceService.start(record._id);
     done('Đã bắt đầu phiếu giặt/sửa.');
   };
+  /**
+   * Hủy phiếu giặt sửa kèm lý do để hoàn trả món hàng về trạng thái cũ
+   */
   const cancelRecord = async (record, reason) => {
     await maintenanceService.cancel(record._id, { reason });
     done('Đã hủy phiếu giặt/sửa. Món hàng quay về trạng thái trước đó.');
   };
 
+  /**
+   * Trả về các dòng hiệu ứng đang tải cho bảng dữ liệu bảo trì
+   */
   const loadingRow = (span) => <TableLoadingRows colSpan={span} />;
+  /**
+   * Trả về dòng thông báo trạng thái trống khi bảng bảo trì không có dữ liệu
+   */
   const emptyRow = (span, text) => <tr><td colSpan={span} className="wm-empty-state">{text}</td></tr>;
 
   const candidateTable = <>
@@ -470,6 +545,9 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
     </tbody>
   </table></div>;
 
+  /**
+   * Đóng hộp thoại thao tác bảo trì hoặc thanh lý đang mở
+   */
   const close = () => setDialog(null);
 
   return <WarehousePageLayout mode={mode}>

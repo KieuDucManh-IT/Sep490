@@ -6,6 +6,9 @@ export const MAX_PERIOD_DAYS = 366;
 // Ngày nghiệp vụ theo giờ Việt Nam
 const VN_OFFSET = '+07:00';
 
+/**
+ * Chuyển giá trị đầu vào sang chuỗi đã cắt khoảng trắng hai đầu hoặc chuỗi rỗng nếu null
+ */
 const text = (value) => (value == null ? '' : String(value).trim());
 
 // Ngày dạng YYYY-MM-DD → mốc 0 giờ (giờ Việt Nam); ngày không có thật như 2026-02-30 thì lỗi

@@ -9,6 +9,9 @@ const getApiBaseUrl = () => {
   return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
+/**
+ * Tạo header JSON kèm Bearer token từ localStorage cho các cuộc gọi API đơn mua
+ */
 const getAuthHeaders = () => {
   const headers = {
     'Content-Type': 'application/json',
@@ -76,9 +79,21 @@ export async function salesRequest(path = '', options = {}) {
   }
 }
 
+/**
+ * Gọi API lấy thông tin điều phối tồn kho và phương án xuất hàng của đơn mua
+ */
 export const getSalesFulfillment = id => salesRequest(`/${encodeURIComponent(id)}/fulfillment`);
+/**
+ * Gửi yêu cầu phê duyệt đơn mua kèm phương án phân bổ hoặc xác nhận xuất hàng
+ */
 export const approveSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
+/**
+ * Gửi yêu cầu từ chối xử lý đơn mua kèm lý do từ chối
+ */
 export const rejectSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/reject`, { method: 'POST', body });
+/**
+ * Gửi yêu cầu hủy đơn mua đã được phê duyệt trước đó
+ */
 export const cancelApprovedSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/cancel-approved`, { method: 'POST', body });
 
 /**
@@ -98,9 +113,18 @@ export async function getSalesOrderByRequestKey(requestKey) {
   return salesRequest(`/by-request-key?${new URLSearchParams({ requestKey })}`, { method: 'GET' });
 }
 
+/**
+ * Gọi API lấy danh sách chi nhánh khả dụng để thanh toán đơn mua
+ */
 export const getSaleCheckoutBranches = body => salesRequest('/branches', { method: 'POST', body });
+/**
+ * Gọi API xem trước thông tin và tổng tiền thanh toán đơn mua
+ */
 export const previewSaleCheckout = body => salesRequest('/preview', { method: 'POST', body });
 
+/**
+ * Lấy danh sách đơn mua của người dùng hiện tại kèm bộ lọc truy vấn
+ */
 export async function getMySalesOrders(queryParams = {}) {
   const searchParams = new URLSearchParams();
   Object.entries(queryParams).forEach(([key, value]) => {
@@ -123,6 +147,9 @@ export async function getSalesOrderById(orderId) {
   });
 }
 
+/**
+ * Gửi yêu cầu hủy đơn mua hàng kèm lý do hủy
+ */
 export async function cancelSalesOrder(orderId, cancelReason = '') {
   return salesRequest(`/${orderId}/cancel`, { method: 'POST', body: { cancelReason } });
 }
@@ -173,17 +200,29 @@ export async function createSalesReturn(orderId, payload) {
 
 /* ---------------- Luồng trả hàng mua có video (main2) ---------------- */
 
+/**
+ * Lấy thông tin tiến trình trả hàng của đơn mua theo mã đơn
+ */
 export const getSalesReturnFlow = id =>
   apiClient.get(`/sales-orders/${id}/return-flow`);
 
+/**
+ * Gửi yêu cầu trả hàng cho đơn mua kèm lý do
+ */
 export const requestSalesReturn = (id, reason = '') =>
   apiClient.post('/sales-orders/' + id + '/return/request', {
     reason,
   });
 
+/**
+ * Gán danh sách sản phẩm tồn kho thực tế cho đơn mua hàng
+ */
 export const linkSalesInventory = (id, assignments) =>
   apiClient.post(`/sales-orders/${id}/inventory`, { assignments });
 
+/**
+ * Xác nhận hoàn tất quy trình trả hàng của đơn mua
+ */
 export const completeSalesReturn = (id, payload = {}) =>
   apiClient.post(
     `/sales-orders/${id}/return/complete`,
@@ -193,6 +232,9 @@ export const completeSalesReturn = (id, payload = {}) =>
     }
   );
 
+/**
+ * Tải lên video bằng chứng cho đơn mua hàng theo loại quy trình
+ */
 export const uploadSalesEvidence = (id, kind, file) => {
   const form = new FormData();
   form.append('video', file);

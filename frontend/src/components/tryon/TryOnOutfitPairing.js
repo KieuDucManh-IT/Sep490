@@ -1,6 +1,9 @@
 import React from 'react';
 import { Sparkles, X } from 'lucide-react';
 
+/**
+ * Component hiển thị gợi ý phối trang phục, phụ kiện, tùy chọn cắt ảnh và nút bắt đầu ghép đồ AI
+ */
 const TryOnOutfitPairing = ({
   pairedGarment,
   setPairedGarment,

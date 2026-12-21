@@ -7,6 +7,9 @@ import * as controller from "../controllers/walletController.js";
 
 const router = express.Router();
 
+/**
+ * Bọc handler route ví bất đồng bộ và chuyển ngoại lệ sang middleware xử lý lỗi
+ */
 export const asyncRoute = (handler) => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
 
@@ -39,6 +42,9 @@ router.use(
   rateLimit({
     windowMs: 60000,
     limit: 60,
+    /**
+     * Tạo khóa giới hạn tần suất thao tác ví điện tử dựa trên ID người dùng
+     */
     keyGenerator: (req) => String(req.user._id),
     standardHeaders: "draft-7",
     legacyHeaders: false,

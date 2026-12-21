@@ -3,6 +3,9 @@ import inventoryInsightService from '../../../services/warehouse/inventoryInsigh
 
 // Sức chứa còn lại của một nút, null là không đặt sức chứa tối đa (không giới hạn)
 const leftOf = (node) => (node.maxCapacity == null ? null : Math.max(0, node.maxCapacity - (node.used || 0)));
+/**
+ * Tính sức chứa còn lại nhỏ nhất giữa vị trí cha và vị trí con
+ */
 const minLeft = (a, b) => (a == null ? b : b == null ? a : Math.min(a, b));
 
 // Duyệt cây Khu → Dãy → Kệ: chỗ trống của kệ bị giới hạn bởi cả dãy và khu chứa nó

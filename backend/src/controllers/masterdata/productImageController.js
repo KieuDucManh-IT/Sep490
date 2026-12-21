@@ -7,12 +7,18 @@ import { appError } from '../../services/warehouse/shared/errors.js';
 const receiveFile = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PRODUCT_IMAGE_MB * 1024 * 1024, files: 1 },
+  /**
+   * Kiểm tra định dạng tệp tải lên của Multer chỉ cho phép ảnh JPG, PNG hoặc WEBP
+   */
   fileFilter(req, file, callback) {
     if (PRODUCT_IMAGE_MIME_TYPES.includes(file.mimetype)) callback(null, true);
     else callback(appError('Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.'));
   },
 }).single('file');
 
+/**
+ * Chuyển đổi lỗi tải ảnh sản phẩm sang thông báo tiếng Việt thân thiện với người dùng
+ */
 const uploadMessage = (error) => {
   if (error.statusCode) return error.message;
   if (error.code === 'LIMIT_FILE_SIZE') return `Ảnh sản phẩm không được vượt quá ${MAX_PRODUCT_IMAGE_MB} MB.`;

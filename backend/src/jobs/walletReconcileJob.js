@@ -49,10 +49,16 @@ export function nextReconcileDelayMs(transaction, result, now = Date.now()) {
   return HOUR_MS;
 }
 
+/**
+ * Khởi chạy cặp tác vụ nền đối soát giao dịch ví với payOS và giải phóng lệnh rút tiền quá hạn
+ */
 export function startWalletReconcileJob() {
   let running = false;
   let expiring = false;
 
+  /**
+   * Chạy tác vụ giải phóng tiền tạm giữ cho các lệnh rút tiền xếp hàng bị quá hạn
+   */
   async function expire() {
     if (expiring) return;
     expiring = true;
@@ -68,6 +74,9 @@ export function startWalletReconcileJob() {
     }
   }
 
+  /**
+   * Nhận tối đa 5 giao dịch ví đến hạn để đồng bộ payOS và cập nhật lịch đối soát tiếp theo
+   */
   async function worker() {
     for (let i = 0; i < 5; i += 1) {
       const lease = new Date(Date.now() + 60000);
@@ -124,6 +133,9 @@ export function startWalletReconcileJob() {
     }
   }
 
+  /**
+   * Đánh dấu hết hạn các lệnh rút tiền quá hạn OTP và chạy song song hai luồng đối soát payOS
+   */
   async function run() {
     if (running) return;
     running = true;

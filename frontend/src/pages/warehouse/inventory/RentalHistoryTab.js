@@ -24,6 +24,9 @@ function useRentalTab(itemId, active) {
       alive = false;
     };
   }, [itemId, active, period, page]);
+  /**
+   * Cập nhật kỳ thống kê lịch sử thuê mới và đưa số trang về 1
+   */
   const choosePeriod = (value) => {
     setPage(1);
     setPeriod(value);
@@ -38,7 +41,13 @@ function PeriodBar({ range, period, onChange }) {
   const text = range.isLifetime
     ? `Cả đời món (từ ${dateText(range.from)})`
     : `Từ ${dateText(range.from)} đến ${dateText(new Date(new Date(range.to).getTime() - 1))}`;
+  /**
+   * Tạo handler cập nhật ngày bắt đầu hoặc ngày kết thúc trong bộ lọc kỳ thuê
+   */
   const setDay = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
+  /**
+   * Áp dụng khoảng ngày đã chọn cho bộ lọc kỳ thống kê và đóng khung chọn ngày
+   */
   const apply = () => {
     if (!draft.from || !draft.to) return;
     onChange({ from: draft.from, to: draft.to });
@@ -88,6 +97,9 @@ function MetricGrid({ metrics, label }) {
   );
 }
 
+/**
+ * Component hiển thị bảng lịch sử các đơn thuê, tiền thuê, phí hư hỏng và kết quả kiểm
+ */
 function RentalTable({ entries }) {
   return (
     <div className="wm-table-wrap">

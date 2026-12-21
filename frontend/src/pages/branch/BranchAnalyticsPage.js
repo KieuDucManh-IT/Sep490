@@ -25,6 +25,9 @@ const ISSUE_TYPE_LABELS = {
   FAILED_SHIPMENT: 'Giao vận thất bại',
 };
 
+/**
+ * Định dạng chuỗi ngày ISO sang ngày tháng năm theo chuẩn tiếng Việt hoặc trả về dấu gạch ngang nếu không hợp lệ.
+ */
 function formatDateVi(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -36,6 +39,9 @@ function formatDateVi(iso) {
   });
 }
 
+/**
+ * Định dạng thời gian ISO thành chuỗi giờ phút và ngày tháng ngắn gọn dạng HH:mm dd/MM.
+ */
 function formatDateTimeVi(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -47,6 +53,9 @@ function formatDateTimeVi(iso) {
   return `${hh}:${mm} ${dd}/${mo}`;
 }
 
+/**
+ * Chuyển đổi đối tượng Date sang chuỗi YYYY-MM-DD theo múi giờ cục bộ cho ô nhập ngày.
+ */
 function getLocalDateInputValue(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -54,6 +63,9 @@ function getLocalDateInputValue(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Chuẩn hóa giá trị ô CSV, chống công thức độc hại và thoát dấu ngoặc kép an toàn.
+ */
 function escapeCsvCell(value) {
   if (value === null || value === undefined) return '""';
   let str = String(value);
@@ -63,8 +75,14 @@ function escapeCsvCell(value) {
   return `"${str.replace(/"/g, '""')}"`;
 }
 
+/**
+ * Tổng hợp KPI, doanh thu theo kỳ, top sản phẩm, lịch trả đồ và sự cố chi nhánh thành nội dung CSV.
+ */
 function buildCsvContent(report) {
   const rows = [];
+  /**
+   * Chuyển đổi các ô thành chuỗi CSV đã thoát ký tự và thêm một dòng mới vào mảng kết quả.
+   */
   const pushRow = (...cells) => rows.push(cells.map(escapeCsvCell).join(','));
 
   pushRow('BÁO CÁO HIỆU SUẤT & VẬN HÀNH CHI NHÁNH - VESTORA');
@@ -136,6 +154,9 @@ function buildCsvContent(report) {
   return `${String.fromCharCode(0xfeff)}${rows.join('\r\n')}`;
 }
 
+/**
+ * Trang báo cáo hiệu suất và vận hành chi nhánh hỗ trợ lọc thời gian, đồng bộ chi nhánh, xuất CSV và in PDF.
+ */
 export default function BranchAnalyticsPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState('OPERATIONS');
@@ -166,6 +187,9 @@ export default function BranchAnalyticsPage() {
   const abortRef = useRef(null);
   const hasLoadedOnceRef = useRef(false);
 
+  /**
+   * Hiển thị thông báo toast trạng thái trong trang báo cáo chi nhánh và tự động tắt sau 4,5 giây.
+   */
   const showToast = useCallback((message, type = 'info') => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -185,11 +209,17 @@ export default function BranchAnalyticsPage() {
 
   // Đồng bộ khi Branch Manager chuyển chi nhánh trên OwnerTopHeader
   useEffect(() => {
+    /**
+     * Cập nhật mã chi nhánh đang chọn khi nhận sự kiện chuyển chi nhánh từ thanh tiêu đề.
+     */
     const handleBranchChanged = (e) => {
       const nextId = e.detail?.branchId || e.detail?.branch?._id || '';
       setActiveBranchId(String(nextId || ''));
     };
 
+    /**
+     * Đồng bộ activeBranchId khi khóa vestora_active_branch_id trong localStorage thay đổi từ tab khác.
+     */
     const handleStorage = (e) => {
       if (e.key === 'vestora_active_branch_id') {
         setActiveBranchId(e.newValue || '');
@@ -204,6 +234,9 @@ export default function BranchAnalyticsPage() {
     };
   }, []);
 
+  /**
+   * Gọi API lấy báo cáo hiệu suất chi nhánh theo khoảng thời gian, hủy request cũ đang chờ nếu có thay đổi.
+   */
   const fetchReport = useCallback(
     async ({ isManualRefresh = false } = {}) => {
       if (timeRange === 'CUSTOM' && (!appliedCustomRange.startDate || !appliedCustomRange.endDate)) {
@@ -261,6 +294,9 @@ export default function BranchAnalyticsPage() {
     fetchReport();
   }, [fetchReport]);
 
+  /**
+   * Chọn mốc thời gian báo cáo định sẵn hoặc áp dụng khoảng ngày tùy chọn nếu hợp lệ.
+   */
   const handleSelectPreset = (presetKey) => {
     if (presetKey === 'CUSTOM') {
       setTimeRange('CUSTOM');
@@ -272,6 +308,9 @@ export default function BranchAnalyticsPage() {
     setTimeRange(presetKey);
   };
 
+  /**
+   * Kiểm tra tính hợp lệ của ngày bắt đầu và kết thúc tùy chọn rồi kích hoạt tải lại báo cáo.
+   */
   const handleApplyCustomRange = (e) => {
     e.preventDefault();
     if (!customStartInput || !customEndInput) {
@@ -286,6 +325,9 @@ export default function BranchAnalyticsPage() {
     setAppliedCustomRange({ startDate: customStartInput, endDate: customEndInput });
   };
 
+  /**
+   * Tạo tệp CSV từ dữ liệu báo cáo hiệu suất chi nhánh hiện tại và kích hoạt tải xuống trình duyệt.
+   */
   const handleExportCsv = () => {
     if (!report || !report.hasAssignment) {
       showToast('Chưa có dữ liệu báo cáo để xuất CSV.', 'warning');
@@ -313,6 +355,9 @@ export default function BranchAnalyticsPage() {
     }
   };
 
+  /**
+   * Kiểm tra dữ liệu báo cáo chi nhánh và mở hộp thoại in hoặc lưu PDF của trình duyệt.
+   */
   const handlePrintPdf = () => {
     if (!report || !report.hasAssignment) {
       showToast('Chưa có dữ liệu báo cáo để in hoặc lưu PDF.', 'warning');

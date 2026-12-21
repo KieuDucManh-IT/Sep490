@@ -725,9 +725,15 @@ export const stripInternalReasonTags = (text) => {
   return GENERIC_SIMULATED_REASONS.has(stripped.toLowerCase()) ? '' : stripped;
 };
 
+/**
+ * Kiểm tra model Mongoose đã sẵn sàng kết nối hoặc đã được mock để truy vấn an toàn
+ */
 const canQueryModel = (Model, method = 'findById') =>
   Boolean(Model?.db?.readyState === 1 || mongoose.connection?.readyState === 1 || Model?.[method] !== mongoose.Model?.[method]);
 
+/**
+ * Chuyển đổi giá trị sang mã shop GHN số nguyên dương hợp lệ hoặc trả về undefined
+ */
 const toValidGhnShopId = (val) => {
   const n = Number(val);
   return Number.isInteger(n) && n > 0 ? n : undefined;

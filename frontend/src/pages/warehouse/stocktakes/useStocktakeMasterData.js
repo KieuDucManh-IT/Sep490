@@ -5,7 +5,13 @@ import productVariantService from '../../../services/masterdata/productVariantSe
 import productService from '../../../services/masterdata/productService';
 import stocktakeService from '../../../services/warehouse/stocktakeService';
 
+/**
+ * Kiểm tra bản ghi danh mục có đang ở trạng thái hoạt động và chưa bị xóa
+ */
 const isActive = (row) => row.status === 'active' && row.isDeleted !== true;
+/**
+ * Kiểm tra cả biến thể và sản phẩm cha đều đang hoạt động và chưa bị xóa
+ */
 const isActiveVariant = (variant) => isActive(variant)
   && variant.productId?.status === 'active'
   && variant.productId?.isDeleted !== true;
@@ -20,6 +26,9 @@ export default function useStocktakeMasterData(isManager) {
 
   useEffect(() => {
     let active = true;
+    /**
+     * Tải đồng thời dữ liệu kho tổng, vị trí kệ, sản phẩm, biến thể và nhân viên kiểm kê
+     */
     const load = async () => {
       const [locations, storages, variants, products, staff] = await Promise.all([
         inventoryLocationService.list(),

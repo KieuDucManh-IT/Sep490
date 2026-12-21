@@ -3,6 +3,9 @@ import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 const FIELDS = [['unique', 'Khách hoàn tất đơn'], ['new', 'Khách mới'], ['returning', 'Khách quay lại'], ['returningRate', 'Tỷ lệ quay lại']];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-016 */
+/**
+ * Component hiển thị thống kê khách hàng mới, khách quay lại và tỷ lệ giữ chân
+ */
 export default function OwnerReportCustomers({ report }) {
   const customers = report.metrics?.customers, availability = customers?.availability || report.metricAvailability?.customers?.availability;
   return <section aria-label="Khách hàng theo kỳ" className="owner-report-section"><h2>Khách hàng theo kỳ</h2>

@@ -60,15 +60,24 @@ export default function BranchFormModal({
     e.target.value = '';
   };
 
+  /**
+   * Chặn hành vi mặc định và bật trạng thái kéo thả ảnh banner chi nhánh
+   */
   const handleDragOver = (e) => {
     e.preventDefault();
     setIsDraggingBanner(true);
   };
 
+  /**
+   * Tắt trạng thái đang kéo ảnh banner khi con trỏ rời khỏi vùng thả
+   */
   const handleDragLeave = () => {
     setIsDraggingBanner(false);
   };
 
+  /**
+   * Nhận tệp ảnh từ thao tác thả vào vùng banner và gọi hàm tải ảnh lên
+   */
   const handleDropBanner = (e) => {
     e.preventDefault();
     setIsDraggingBanner(false);

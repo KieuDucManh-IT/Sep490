@@ -17,7 +17,13 @@ import {
 function AmountField({ discrepancy, form, setForm, remaining }) {
   const candidates = useMemo(() => unresolvedItems(discrepancy), [discrepancy]);
   const [editing, setEditing] = useState(false);
+  /**
+   * Cập nhật danh sách mã món được chọn theo số lượng nhập vào trong form kết luận
+   */
   const setCount = (value) => setForm((old) => ({ ...old, itemIds: fillItemIds(old.itemIds, candidates, Number(value)) }));
+  /**
+   * Thêm hoặc bỏ chọn một mã món cụ thể trong danh sách món kết luận chênh lệch
+   */
   const toggle = (itemId, checked) => setForm((old) => ({
     ...old,
     itemIds: checked ? [...old.itemIds, itemId] : old.itemIds.filter((id) => id !== itemId),
@@ -46,6 +52,9 @@ function AmountField({ discrepancy, form, setForm, remaining }) {
     </Form.Group>
   );
 }
+/**
+ * Component hiển thị trường chọn nơi nhập lại và kệ kho tổng khi tìm thấy hàng
+ */
 function FoundFields({ form, setForm, options, shelves }) {
   return (
     <>
@@ -75,6 +84,9 @@ function FoundFields({ form, setForm, options, shelves }) {
   );
 }
 
+/**
+ * Component hiển thị trường chọn bên chịu trách nhiệm khi kết luận mất hàng
+ */
 function LostFields({ form, setForm }) {
   return (
     <Form.Group className="mb-3" controlId="discrepancy-responsible">
@@ -92,6 +104,9 @@ function LostFields({ form, setForm }) {
   );
 }
 
+/**
+ * Khởi tạo giá trị mặc định cho form kết luận chênh lệch dựa theo kho nhận
+ */
 function initialForm(discrepancy, centralId) {
   const originalIsCentral = idOf(discrepancy.toLocationId) === centralId;
   return { ...emptyResolveForm(), target: originalIsCentral ? 'central' : '' };
@@ -108,6 +123,9 @@ export default function ResolveDiscrepancyModal({ discrepancy, centralId, shelve
   const remaining = remainingQuantity(discrepancy);
   const validationMessage = validateResolveForm(discrepancy, form, centralId);
 
+  /**
+   * Kiểm tra hợp lệ, gửi kết luận chênh lệch và tải lại dữ liệu khi gặp lỗi 409
+   */
   const submit = async (event) => {
     event.preventDefault();
     if (validationMessage) {

@@ -16,12 +16,21 @@ export default function InventoryPickerModal({ inventory, onHide, onAdd }) {
   const visible = available.slice((page - 1) * PICKER_PAGE_SIZE, page * PICKER_PAGE_SIZE);
   const allVisibleChosen = visible.length > 0 && visible.every((row) => chosen.includes(row.key));
 
+  /**
+   * Bật hoặc tắt trạng thái chọn của một dòng tồn kho trong modal
+   */
   const toggleRow = (key) => setChosen((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
+  /**
+   * Chọn hoặc bỏ chọn toàn bộ các dòng tồn kho đang hiển thị trên trang hiện tại
+   */
   const toggleVisible = () => setChosen((keys) => {
     if (allVisibleChosen) return keys.filter((key) => !visible.some((row) => row.key === key));
     return [...new Set([...keys, ...visible.map((row) => row.key)])];
   });
 
+  /**
+   * Lọc các dòng tồn kho đã chọn để gửi về biểu mẫu khi xác nhận thêm
+   */
   const add = () => onAdd(inventory.filter((row) => chosen.includes(row.key)));
 
   return (

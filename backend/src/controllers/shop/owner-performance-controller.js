@@ -11,12 +11,18 @@ const ERRORS = {
 };
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Khởi tạo và gắn ngữ cảnh yêu cầu bất biến gồm mã request và thời gian trên Symbol nội bộ
+ */
 function requestContext(req) {
   if (!req[CONTEXT]) req[CONTEXT] = Object.freeze({ request_id: randomUUID(), timestamp: new Date().toISOString() });
   return req[CONTEXT];
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-017 */
+/**
+ * Ánh xạ mã lỗi báo cáo chủ shop sang HTTP status chuẩn và trả JSON kèm ngữ cảnh request
+ */
 function sendError(req, res, failure) {
   if (res.headersSent) return;
   const code = Object.hasOwn(ERRORS, failure?.code || '') ? failure.code : 'ERR_OWNER_REPORT_SOURCE';
@@ -33,7 +39,7 @@ function sendError(req, res, failure) {
 export function createOwnerPerformanceAuthentication({ authenticate = authMiddleware } = {}) {
   return async function ownerPerformanceAuthentication(req, res, next) {
     requestContext(req);
-    const facade = { status(status) { return { json() {
+    const facade = { /* Giả lập phương thức res.status trên facade để chuyển mã lỗi xác thực sang lỗi báo cáo chủ shop */ status(status) { return { /* Giả lập phương thức res.json trên facade để gửi phản hồi lỗi chuẩn hóa cho báo cáo chủ shop */ json() {
       const code = status === 401 ? 'ERR_UNAUTHENTICATED' : status === 403 ? 'ERR_OWNER_REPORT_FORBIDDEN' : 'ERR_OWNER_REPORT_SOURCE';
       return sendError(req, res, { code });
     } }; } };

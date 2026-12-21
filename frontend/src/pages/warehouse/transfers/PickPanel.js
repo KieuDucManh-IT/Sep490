@@ -6,6 +6,9 @@ import { idOf, itemCodeOf } from './transferHelpers';
 import { VariantCell } from '../../../components/warehouse';
 
 const STORE_KEY = 'store';
+/**
+ * Trả về khóa định danh của kệ hoặc khóa mặc định khi lấy hàng tại cửa hàng
+ */
 const keyOfStorage = (storageId) => (storageId ? idOf(storageId) : STORE_KEY);
 
 // Lựa chọn ban đầu là các món đang giữ cho phiếu (gán lúc điều phối hoặc đã chọn trước đó)
@@ -61,11 +64,17 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
   const canShipPartial = Boolean(transfer.sourceOrderId);
   const lines = (transfer.items || []).filter((line) => Number(line.quantityApproved) > 0);
 
+  /**
+   * Đếm số món hàng đã được tích chọn cho một dòng trong phiếu soạn hàng
+   */
   const countOf = (lineId) => Object.keys(selected[lineId] || {}).length;
   const allFull = lines.length > 0 && lines.every((line) => countOf(line._id) === Number(line.quantityApproved));
   const anySelected = lines.some((line) => countOf(line._id) > 0);
   const canConfirm = partial ? anySelected && reason.trim().length > 0 : allFull;
 
+  /**
+   * Gọi API lấy danh sách các kệ có hàng khả dụng cho một dòng điều chuyển
+   */
   const loadShelves = async (lineId) => {
     setShelves((old) => ({ ...old, [lineId]: { loading: true, rows: old[lineId]?.rows || [] } }));
     try {
@@ -80,6 +89,9 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
     }
   };
 
+  /**
+   * Mở rộng hoặc thu gọn danh sách kệ lấy hàng của một dòng và tự tải nếu chưa có
+   */
   const toggleLine = async (lineId) => {
     setHint('');
     if (openLine === lineId) { setOpenLine(''); return; }
@@ -90,6 +102,9 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
     if (fromStore && rows.length) setOpenShelf(keyOfStorage(rows[0].storageId));
   };
 
+  /**
+   * Tích hoặc bỏ tích chọn từng mã món hàng cụ thể theo giới hạn số lượng duyệt
+   */
   const toggleItem = (line, shelf, item, checked) => {
     setHint('');
     const lineId = line._id;
@@ -117,6 +132,9 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
     if (openLine) await loadShelves(openLine);
   };
 
+  /**
+   * Gửi danh sách món đã soạn hoặc xuất thiếu kèm lý do và xử lý xung đột 409
+   */
   const confirm = async () => {
     setHint('');
     const items = lines
@@ -138,6 +156,9 @@ export default function PickPanel({ transfer, fromStore = false, busy, onAction,
     if (ok) onDone?.();
   };
 
+  /**
+   * Hiển thị danh sách kệ hoặc nhóm cửa hàng cùng các mã món để nhân viên tích chọn
+   */
   const renderShelves = (line) => {
     const state = shelves[line._id];
     if (!state || state.loading) return <small>Đang tải kệ có hàng...</small>;

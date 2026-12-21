@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { v2 as cloudinary } from 'cloudinary';
 
+/**
+ * Nạp thông số từ biến môi trường để cấu hình và trả về đối tượng Cloudinary
+ */
 export const configureCloudinary = () => {
   const cloud_name = process.env.CLOUDINARY_CLOUD_NAME;
   const api_key = process.env.CLOUDINARY_API_KEY;

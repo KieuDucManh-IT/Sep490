@@ -21,6 +21,9 @@ import chatApi from '../services/chatApi';
 import socketService from '../services/socket';
 import '../styles/ShopDashboard.css';
 
+/**
+ * Component hiển thị thanh điều hướng bên cho cổng quản lý chi nhánh cùng số tin nhắn chưa đọc
+ */
 export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle: externalOnToggle }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -37,6 +40,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
 
   const isCollapsed = externalCollapsed !== undefined ? externalCollapsed : internalCollapsed;
 
+  /**
+   * Chuyển đổi trạng thái thu gọn hoặc mở rộng thanh bên chi nhánh và lưu vào localStorage
+   */
   const handleToggle = useCallback(() => {
     if (externalOnToggle) {
       externalOnToggle();
@@ -91,11 +97,17 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
       })
       .catch(() => {});
 
+    /**
+     * Cập nhật thông tin chi nhánh đang quản lý khi nhận sự kiện thay đổi chi nhánh
+     */
     const handleBranchChanged = (e) => {
       if (e.detail && 'branch' in e.detail) {
         setAssignedBranch(e.detail.branch || null);
       }
     };
+    /**
+     * Đồng bộ lại thông tin chi nhánh từ bộ nhớ đệm localStorage khi có thay đổi giữa các tab
+     */
     const handleStorage = () => {
       try {
         const cached = localStorage.getItem('vestora_branch_cache');
@@ -115,6 +127,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
 
   const [unreadChatCount, setUnreadChatCount] = useState(0);
 
+  /**
+   * Gọi API lấy tổng số tin nhắn chat chưa đọc của tài khoản quản lý chi nhánh
+   */
   const fetchUnreadCount = useCallback(async () => {
     if (!user) return;
     try {
@@ -131,6 +146,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
   useEffect(() => {
     if (!user) return;
     const socket = socketService.getSocket();
+    /**
+     * Kích hoạt tải lại số tin nhắn chưa đọc khi có cập nhật hội thoại qua socket hoặc sự kiện
+     */
     const handleUpdate = () => fetchUnreadCount();
 
     socket.on('conversation:updated', handleUpdate);
@@ -149,6 +167,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
     };
   }, [user, fetchUnreadCount]);
 
+  /**
+   * Xóa bộ nhớ đệm chi nhánh, đăng xuất tài khoản quản lý và chuyển về trang đăng nhập
+   */
   const handleLogout = useCallback(async () => {
     try {
       localStorage.removeItem('vestora_active_branch_id');
@@ -166,6 +187,9 @@ export default function BranchSidebar({ isCollapsed: externalCollapsed, onToggle
     }
   }, [logout, navigate]);
 
+  /**
+   * Kiểm tra đường dẫn hiện tại có khớp hoặc thuộc nhánh con của mục menu chi nhánh hay không
+   */
   const isActive = useCallback(
     (path) => {
       if (location.pathname === path) return true;

@@ -46,9 +46,15 @@ export const STOCKTAKE_STATUS = {
 
 const STAFF_NOT_ASSIGNED_MESSAGE = 'Phiếu kiểm kê này chưa được giao cho bạn.';
 
+/**
+ * Kiểm tra vị trí lưu trữ có nằm trong phạm vi kệ được chọn của phiếu kiểm kê
+ */
 const isStorageInScope = (storageId, scopedStorageIds) =>
   !scopedStorageIds || scopedStorageIds.has(String(storageId || ''));
 
+/**
+ * Kiểm tra phiếu kiểm kê có giới hạn phạm vi theo sản phẩm hoặc biến thể hay không
+ */
 const hasProductScopeOf = (stocktake) => stocktake.productIds?.length || stocktake.variantIds?.length;
 
 // Lấy các vị trí cần kiểm, chọn khu thì kiểm luôn dãy và kệ bên trong
@@ -101,6 +107,9 @@ const findStocktakeDetails = (stocktakeIds) => StocktakeDetail.find({ stocktakeI
   .populate('foundStorageId', 'code name type')
   .populate('storageAtStart', 'code name type');
 
+/**
+ * Kiểm tra nhân viên kho có đúng là người được giao thực hiện phiếu kiểm kê
+ */
 const assertStaffAssigned = (stocktake, user) => {
   const assignedId = stocktake.assignedStaffId?._id || stocktake.assignedStaffId || '';
   if (isWarehouseStaff(user) && String(assignedId) !== String(user._id)) {
@@ -247,6 +256,9 @@ export const listStocktakes = async (user, query = {}) => {
   return listSlips({
     Model: Stocktake,
     filter: andFilter(filter, searchFilter),
+    /**
+     * Nạp thông tin liên kết cho truy vấn danh sách phiếu kiểm kê
+     */
     decorate: (find) => find.populate(stocktakePopulation),
     paging: parsePaging(query),
     attachDetails: { findDetails: findStocktakeDetails, parentField: 'stocktakeId' },
@@ -325,6 +337,9 @@ const selectStocktakeRows = async (scope, session) => {
   return filterRowsByLines(rows, scope.selectedLines);
 };
 
+/**
+ * Tạo khóa sắp xếp danh sách xem trước kiểm kê theo mã kệ, tên sản phẩm và SKU
+ */
 const previewSortKey = (item) =>
   `${item.storage?.code || '~'}|${item.variant?.productId?.name || ''}|${item.variant?.sku || ''}`;
 
@@ -380,6 +395,9 @@ export const startStocktake = async (stocktakeId, user) => {
   return getStocktake(stocktakeId, user);
 };
 
+/**
+ * Kiểm tra quyền thực hiện kiểm đếm trên phiếu kiểm kê theo vai trò và người được giao
+ */
 const assertCanCount = (stocktake, user, noPermissionMessage) => {
   if (isWarehouseStaff(user) && String(stocktake.assignedStaffId || '') !== String(user._id)) {
     throw appError(STAFF_NOT_ASSIGNED_MESSAGE, 403);
@@ -436,6 +454,9 @@ const assertVariantInScope = (stocktake, variant, variantId) => {
   }
 };
 
+/**
+ * Xác định kết quả kiểm đếm hợp lệ cho món hàng lạ phát sinh khi kiểm kê
+ */
 const extraResult = (entry) => (entry.countedResult === 'needs_service' ? 'needs_service' : 'ok');
 
 // Món lạ đã có mã, có dòng rồi thì cập nhật, chưa có thì thêm dòng
@@ -621,6 +642,9 @@ export const approveStocktake = async (stocktakeId, user) => {
       const itemIds = details.map((detail) => detail.itemId).filter(Boolean);
       const items = await InventoryItem.find({ _id: { $in: itemIds } }).session(session).lean();
       const itemById = new Map(items.map((item) => [String(item._id), item]));
+      /**
+       * Tra cứu đối tượng món hàng tương ứng với một dòng chi tiết kiểm kê
+       */
       const itemOf = (detail) => (detail.itemId ? itemById.get(String(detail.itemId)) || null : null);
       const context = { locationId: stocktake.locationId };
       const plans = details.map((detail) => planStocktakeLine(detail, itemOf(detail), context));

@@ -24,6 +24,9 @@ const fields = [
   },
 ];
 
+/**
+ * Trang đăng ký tài khoản khách hàng kèm kiểm tra dữ liệu đầu vào và modal xác minh mã OTP qua email.
+ */
 export default function RegisterPage() {
   const navigate = useNavigate();
 
@@ -48,6 +51,9 @@ export default function RegisterPage() {
   const pendingForm = useRef(null);
   const requestInFlight = useRef(false);
 
+  /**
+   * Cập nhật dữ liệu biểu mẫu đăng ký theo từng trường hoặc checkbox và xóa lỗi xác thực liên quan.
+   */
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
 
@@ -64,6 +70,9 @@ export default function RegisterPage() {
     }));
   };
 
+  /**
+   * Gọi API yêu cầu gửi OTP đăng ký, lưu thông tin challenge và hiển thị thông báo hiệu lực 5 phút.
+   */
   const sendOtp = async (payload) => {
     const result = await requestRegisterOtp(payload);
 
@@ -78,6 +87,9 @@ export default function RegisterPage() {
     );
   };
 
+  /**
+   * Kiểm tra hợp lệ họ tên, email, mật khẩu mạnh và điều khoản rồi gửi yêu cầu cấp OTP mở hộp xác minh.
+   */
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -180,6 +192,9 @@ export default function RegisterPage() {
     }
   };
 
+  /**
+   * Kiểm tra mã OTP 6 chữ số và gọi API xác nhận đăng ký để hoàn tất tạo tài khoản mới.
+   */
   const handleVerifyOtp = async (otp) => {
     if (requestInFlight.current || !challenge || registered) return;
 
@@ -220,6 +235,9 @@ export default function RegisterPage() {
     }
   };
 
+  /**
+   * Gửi lại mã OTP đăng ký bằng dữ liệu biểu mẫu đang lưu tạm trong RAM và cập nhật thông báo mới.
+   */
   const handleResendOtp = async () => {
     if (
       requestInFlight.current ||
@@ -250,6 +268,9 @@ export default function RegisterPage() {
     }
   };
 
+  /**
+   * Đóng modal nhập OTP, xóa dữ liệu tạm và chuyển về trang đăng nhập nếu tài khoản đã tạo thành công.
+   */
   const closeOtp = () => {
     if (requestInFlight.current) return;
 
@@ -263,6 +284,9 @@ export default function RegisterPage() {
     }
   };
 
+  /**
+   * Render ô nhập mật khẩu hoặc xác nhận mật khẩu kèm nút bật tắt hiển thị ký tự và thông báo lỗi.
+   */
   const renderPasswordField = (name, label, visible, setVisible) => (
     <div className="register-field">
       <label htmlFor={name} className="register-label">

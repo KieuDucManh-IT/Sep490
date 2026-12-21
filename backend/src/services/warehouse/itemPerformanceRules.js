@@ -22,12 +22,24 @@ export const ITEM_LABELS = Object.freeze({
 // Trạng thái RentalOrderItem cho biết món đã thật sự giao khách
 export const RENTED_ITEM_STATUSES = Object.freeze(['handed_over', 'returned', 'damaged', 'missing']);
 
+/**
+ * Chuyển đổi giá trị ngày giờ sang mốc thời gian mili-giây hoặc trả về null
+ */
 const time = (value) => (value == null ? null : new Date(value).getTime());
+/**
+ * Trích xuất chuỗi định danh từ đối tượng bản ghi hoặc giá trị ID đầu vào
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
+/**
+ * Kiểm tra mốc thời gian có nằm trong khoảng thời gian nửa mở của kỳ thống kê
+ */
 const inRange = (value, range) => {
   const at = time(value);
   return at != null && at >= range.from && at < range.to;
 };
+/**
+ * Tính tỷ lệ giữa phần tử và tổng thể, trả về null nếu mẫu số bằng 0
+ */
 const ratio = (part, whole) => (whole > 0 ? part / whole : null);
 
 // Số ngày của [start, end) nằm trong kỳ [from, to), không âm

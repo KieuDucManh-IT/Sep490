@@ -8,6 +8,9 @@ import registerChatHandlers from './chatHandler.js';
 export const userConnections = new Map();
 
 let ioInstance = null;
+/**
+ * Trả về instance Socket.IO server đang hoạt động của hệ thống
+ */
 export const getIO = () => ioInstance;
 
 /**
@@ -48,9 +51,15 @@ function extractCandidateTokens(socket) {
   return tokens;
 }
 
+/**
+ * Khởi tạo máy chủ Socket.IO với xác thực JWT, quản lý trạng thái online và đăng ký sự kiện chat
+ */
 export function initSocket(httpServer, allowedOrigins) {
   const io = new Server(httpServer, {
     cors: {
+      /**
+       * Kiểm tra nguồn gốc yêu cầu CORS khi khởi tạo kết nối Socket.IO
+       */
       origin: function (origin, callback) {
         if (!origin) return callback(null, true);
         if (allowedOrigins.includes(origin)) return callback(null, true);

@@ -56,18 +56,27 @@ const ORDER_FILTERS = [
   { key: 'SALE', label: 'Bán' },
 ];
 
+/**
+ * Định dạng giờ mở cửa chi nhánh từ chuỗi hoặc cặp open - close thành văn bản hiển thị.
+ */
 const formatOpeningHours = (hours) => {
   if (!hours) return '';
   if (typeof hours === 'string') return hours;
   return hours.open && hours.close ? `${hours.open} - ${hours.close}` : '';
 };
 
+/**
+ * Chuyển đổi số giờ còn lại của đơn thuê thành nhãn thời gian còn lại hoặc quá hạn theo ngày hoặc giờ.
+ */
 const formatCountdown = (item) => {
   const hours = Math.abs(Number(item.hoursRemaining || 0));
   const label = hours >= 24 ? `${Math.ceil(hours / 24)} ngày` : `${Math.max(1, hours)} giờ`;
   return item.isOverdue ? `Quá hạn ${label}` : `Còn ${label}`;
 };
 
+/**
+ * Trang tổng quan chi nhánh hiển thị KPI doanh thu, đơn thuê bán, cơ cấu tồn kho, hàng chờ xử lý và đơn hàng gần đây.
+ */
 export default function BranchDashboardPage() {
   const { user } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -87,6 +96,9 @@ export default function BranchDashboardPage() {
   const userRole = String(user?.Role || user?.role || '').trim().toUpperCase();
   const isBranchManagerRole = userRole === 'BRANCH_MANAGER';
 
+  /**
+   * Gọi API tải dữ liệu tổng quan chi nhánh, xử lý xóa activeBranchId nếu gặp lỗi phân quyền 403 hoặc 404.
+   */
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     if (silent) setRefreshing(true);
     else setLoading(true);
@@ -116,6 +128,9 @@ export default function BranchDashboardPage() {
   }, [loadDashboard]);
 
   useEffect(() => {
+    /**
+     * Cập nhật activeBranchId khi người dùng chuyển chi nhánh từ sự kiện tùy chỉnh hoặc localStorage.
+     */
     const onBranchChanged = (e) => {
       setActiveBranchId(e?.detail?.branchId || localStorage.getItem('vestora_active_branch_id') || '');
     };
@@ -123,6 +138,9 @@ export default function BranchDashboardPage() {
     return () => window.removeEventListener('vestora_branch_changed', onBranchChanged);
   }, []);
 
+  /**
+   * Tải lại dữ liệu tổng quan chi nhánh ở chế độ làm mới nền không hiện trạng thái loading toàn trang.
+   */
   const refresh = useCallback(() => loadDashboard({ silent: true }), [loadDashboard]);
 
   const filteredOrders = useMemo(() => {
@@ -147,6 +165,9 @@ export default function BranchDashboardPage() {
   const maxBucketTotal = Math.max(1, ...revenueSeries.map((b) => Number(b.totalRevenue || 0)));
   // totalUnits từ API đã gồm sẵn sàng + đang thuê + bảo trì + giữ chỗ
   const stockDenom = Math.max(1, stock.totalUnits || 0);
+  /**
+   * Tính tỷ lệ phần trăm làm tròn của một nhóm hàng tồn kho trên tổng số lượng đơn vị.
+   */
   const pctOf = (value) => Math.round(((value || 0) / stockDenom) * 100);
   const availPct = pctOf(stock.available);
   const rentingPct = pctOf(stock.rented);
@@ -209,6 +230,9 @@ export default function BranchDashboardPage() {
 
   const shortLocation = [branch?.ward, branch?.city].filter(Boolean).join(', ') || branch?.address || '';
   const hoursText = formatOpeningHours(branch?.openingHours);
+  /**
+   * Mở modal chi tiết đơn hàng bán hoặc đơn thuê tương ứng khi nhấn vào một đơn trong danh sách.
+   */
   const openOrderModal = (order) => order?._id && setActiveOrderModal({ type: order.orderType === 'sale' ? 'sale' : 'rental', order });
 
   return (

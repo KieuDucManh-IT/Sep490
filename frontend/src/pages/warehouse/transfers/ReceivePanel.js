@@ -34,8 +34,14 @@ const toReceiptLine = (line, entry = {}) => {
 export default function ReceivePanel({ transfer, busy, onAction, cancelButton }) {
   const [receipt, setReceipt] = useState(() => initialReceipt(transfer));
   const [pickerLineId, setPickerLineId] = useState('');
+  /**
+   * Cập nhật kết quả kiểm nhận từng món cho một dòng phiếu điều chuyển
+   */
   const setEntry = (lineId, entry) => setReceipt((old) => ({ ...old, [lineId]: entry }));
 
+  /**
+   * Gửi kết quả nhận hàng một phần hoặc hoàn tất và phát sự kiện cập nhật chênh lệch
+   */
   const confirm = async (complete) => {
     const items = (transfer.items || []).map((line) => toReceiptLine(line, receipt[line._id]));
     const message = complete ? 'Đã xác nhận hoàn tất nhận hàng.' : 'Đã ghi nhận số hàng nhận đợt này.';
@@ -44,6 +50,9 @@ export default function ReceivePanel({ transfer, busy, onAction, cancelButton })
     if (ok) window.dispatchEvent(new CustomEvent(DISCREPANCY_CHANGED_EVENT));
   };
 
+  /**
+   * Hiển thị tóm tắt số món đạt, cần xử lý, mất và nút mở modal đánh dấu món
+   */
   const renderReceived = (line) => {
     const counts = receiptCounts(receipt[line._id], (line.itemIds || []).length);
     return <div>

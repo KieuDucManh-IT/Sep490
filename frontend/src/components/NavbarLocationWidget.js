@@ -12,6 +12,9 @@ import { getUserLocation, setUserLocation, detectBrowserLocation } from '../util
 import { PROVINCE_DEFAULT_COORDS } from '../pages/owner/branches/utils/branchConstants';
 import { reverseGeocodeApi } from '../services/shopApi';
 
+/**
+ * Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để phục vụ tìm kiếm tỉnh thành
+ */
 const normalizeViText = (str = '') =>
   String(str)
     .trim()
@@ -24,6 +27,9 @@ const ALL_PROVINCES = Object.keys(PROVINCE_DEFAULT_COORDS)
   .filter((name) => !name.startsWith('Thành phố ') && name !== 'Huế')
   .sort((a, b) => a.localeCompare(b, 'vi'));
 
+/**
+ * Component hiển thị nút và hộp chọn vị trí tỉnh thành hoặc định vị GPS trên thanh điều hướng
+ */
 export default function NavbarLocationWidget() {
   const [currentLocation, setCurrentLocation] = useState(getUserLocation);
   const [isOpen, setIsOpen] = useState(false);
@@ -37,6 +43,9 @@ export default function NavbarLocationWidget() {
   // Tự động đọc lại vị trí mới và cập nhật giao diện mỗi khi vị trí người dùng thay đổi; đồng thời hủy lắng nghe khi component biến mất (unmount) để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     mountedRef.current = true;
+    /**
+     * Làm mới thông tin vị trí hiện tại và tắt trạng thái đang định vị khi nhận sự kiện đổi vị trí
+     */
     const handleUpdate = () => {
       gpsSeqRef.current += 1;
       setLocating(false);
@@ -52,6 +61,9 @@ export default function NavbarLocationWidget() {
 
   // Tự động đóng hộp thoại/menu chọn vị trí (setIsOpen(false)) khi người dùng click chuột ra bên ngoài vùng của nó.
   useEffect(() => {
+    /**
+     * Đóng hộp thoại chọn vị trí trên thanh điều hướng khi người dùng nhấn chuột ra ngoài
+     */
     const handleClickOutside = (e) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target)) {
         setIsOpen(false);

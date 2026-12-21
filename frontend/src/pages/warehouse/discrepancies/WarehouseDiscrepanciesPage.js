@@ -39,6 +39,9 @@ function useCentralShelves() {
  * chủ kho kết luận tìm thấy (nhập lại kho) hoặc mất (ghi bên chịu trách nhiệm).
  */
 export default function WarehouseDiscrepanciesPage() {
+  /**
+   * Gọi API lấy danh sách phiếu chênh lệch tồn kho theo tham số phân trang và bộ lọc
+   */
   const fetchPage = useCallback((params) => stockDiscrepancyService.list(params), []);
   const list = usePagedList(fetchPage, { initialStatus: 'pending' });
   const { centralId, shelves, error: centralError } = useCentralShelves();
@@ -47,6 +50,9 @@ export default function WarehouseDiscrepanciesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  /**
+   * Tải chi tiết một phiếu chênh lệch theo mã để hiển thị trên giao diện
+   */
   const openDetail = async (id) => {
     setError('');
     try {
@@ -56,6 +62,9 @@ export default function WarehouseDiscrepanciesPage() {
     }
   };
 
+  /**
+   * Gửi kết luận xử lý phiếu chênh lệch, đóng modal và tải lại danh sách
+   */
   const submitResolve = async (payload) => {
     const updated = await stockDiscrepancyService.resolve(selected._id, payload);
     setSelected(updated);
@@ -64,6 +73,9 @@ export default function WarehouseDiscrepanciesPage() {
     await list.reload();
   };
 
+  /**
+   * Tải lại danh sách và chi tiết phiếu chênh lệch sau khi xảy ra xung đột cập nhật
+   */
   const reloadAfterConflict = async () => {
     await list.reload();
     const fresh = await stockDiscrepancyService.get(selected._id).catch(() => null);

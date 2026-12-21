@@ -6,11 +6,17 @@
  */
 import apiClient from './api';
 
+/**
+ * Chuẩn hóa địa chỉ URL gốc của backend kết thúc bằng /api từ biến môi trường
+ */
 const getApiBaseUrl = () => {
   const raw = (process.env.REACT_APP_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '');
   return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
+/**
+ * Tạo header JSON kèm Bearer token từ localStorage cho API trả đồ và khiếu nại thuê
+ */
 const getAuthHeaders = () => {
   const headers = {
     'Content-Type': 'application/json',
@@ -143,12 +149,21 @@ export async function getDisputeById(disputeId) {
   return returnDisputeRequest(`/rental-disputes/${disputeId}`, { method: 'GET' });
 }
 
+/**
+ * Gọi API lấy thông tin quy trình và trạng thái trả đồ của một đơn thuê
+ */
 export const getRentalReturnFlow = id =>
   apiClient.get(`/rental-returns/orders/${id}/flow`);
 
+/**
+ * Gửi yêu cầu khách hàng khởi tạo quy trình trả đồ cho đơn thuê
+ */
 export const requestRentalReturn = id =>
   apiClient.post(`/rental-returns/orders/${id}/request`, {});
 
+/**
+ * Gửi xác nhận hoàn tất nghiệm thu trả đồ đơn thuê kèm dữ liệu quyết toán
+ */
 export const completeRentalReturn = (
   id,
   payload = {}
@@ -161,6 +176,9 @@ export const completeRentalReturn = (
     }
   );
 
+/**
+ * Tải tệp video bằng chứng giao nhận hoặc kiểm tra trả đồ đơn thuê qua FormData
+ */
 export const uploadRentalEvidence = (id, kind, file) => {
   const form = new FormData();
   form.append('video', file);
@@ -171,6 +189,9 @@ export const uploadRentalEvidence = (id, kind, file) => {
   );
 };
 
+/**
+ * Gửi danh sách gán mã sản phẩm vật lý thực tế cho đơn thuê trước khi bàn giao
+ */
 export const linkRentalInventory = (id, assignments) =>
   apiClient.post(
     `/rental-returns/orders/${id}/physical-items`,

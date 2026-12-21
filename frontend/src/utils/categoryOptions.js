@@ -3,6 +3,9 @@
 // Id dạng chuỗi của loại, nhận cả object đã populate lẫn id thô
 export const categoryIdOf = (value) => String(value?._id || value || '');
 
+/**
+ * Kiểm tra danh mục sản phẩm có đang hoạt động và chưa bị xóa mềm
+ */
 const isActive = (category) => category?.status === 'active' && category?.isDeleted !== true;
 
 // Lựa chọn cho ô "Loại sản phẩm": mọi loại đang hoạt động, nhãn là tên, sắp theo tên

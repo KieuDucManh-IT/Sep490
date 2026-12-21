@@ -136,6 +136,9 @@ const VALID_SIMULATED_TRANSITIONS = {
 
 const TERMINAL_STATUSES = new Set(['delivered', 'cancelled']);
 
+/**
+ * Kiểm tra tính hợp lệ của bước chuyển trạng thái vận đơn mô phỏng và chặn sửa trạng thái cuối
+ */
 export const assertValidSimulatedTransition = (currentStatus, nextStatus) => {
   if (TERMINAL_STATUSES.has(currentStatus)) {
     const err = new Error(

@@ -3,8 +3,17 @@ import { EmptyState, Pagination } from '../../../components/warehouse';
 
 const PAGE_LIMIT = 20;
 
+/**
+ * Ghép chuỗi thông tin SKU, kích cỡ và màu sắc của biến thể để hiển thị
+ */
 const variantLabel = (variant) => [variant?.sku, variant?.size, variant?.color].filter(Boolean).join(' · ') || '—';
+/**
+ * Định dạng chuỗi hiển thị số lượng tồn sổ hiện có của dòng hàng
+ */
 const systemLabel = (item) => `${item.systemQuantity} món`;
+/**
+ * Lấy mã hoặc tên vị trí kệ hiển thị cho dòng hàng trong bảng xem trước
+ */
 const storageLabel = (item) => {
   if (!item.storageId) return 'Không có kệ';
   return item.storage?.code || item.storage?.name || 'Vị trí không xác định';

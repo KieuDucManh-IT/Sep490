@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { currency } from './stylistUtils';
 
+/**
+ * Component hiển thị thẻ sản phẩm gợi ý kèm nút thử đồ AI trong widget stylist
+ */
 export default function StylistWidgetProductCard({ product, onClose }) {
   if (!product) return null;
 

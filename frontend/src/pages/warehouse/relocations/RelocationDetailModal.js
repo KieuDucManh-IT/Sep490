@@ -17,6 +17,9 @@ function ConfirmCell({ line, value }) {
     </td>
   );
 }
+/**
+ * Trả về số lượng đã xác nhận của dòng di chuyển hoặc dấu gạch ngang nếu chưa có
+ */
 function confirmedText(line) {
   if (line.confirmedQuantity == null) return '—';
   return line.confirmedQuantity;

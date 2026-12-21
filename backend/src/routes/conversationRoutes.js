@@ -12,6 +12,9 @@ const chatImageUpload = multer({
     fileSize: 5 * 1024 * 1024,
     files: 5,
   },
+  /**
+   * Lọc file ảnh đính kèm trong tin nhắn chat, chỉ chấp nhận JPG, PNG hoặc WEBP
+   */
   fileFilter(req, file, cb) {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.mimetype)) {

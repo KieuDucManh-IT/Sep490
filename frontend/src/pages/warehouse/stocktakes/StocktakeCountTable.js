@@ -7,6 +7,9 @@ import { idOf } from '../shared/slipHelpers';
 import { groupLinesByStorage, isMovedLine, isUnusualLine, lineResult } from './stocktakeHelpers';
 import { VariantCell } from '../../../components/warehouse';
 
+/**
+ * Component hiển thị ô thông tin mã hàng, serial và biến thể trong bảng kiểm kê
+ */
 function LineName({ line }) {
   return (
     <td>

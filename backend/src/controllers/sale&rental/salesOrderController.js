@@ -6,6 +6,9 @@
 import * as salesOrderService from '../../services/sale&rental/salesOrderService.js';
 import { cancelSalesOrderSchema } from '../../validations/sale&rental/salesOrderValidation.js';
 
+/**
+ * Xác thực khách hàng, kiểm tra dữ liệu đầu vào và hủy đơn mua của chính chủ
+ */
 export const cancelOrder = async (req, res, next) => {
   try {
     if (!req.user) return res.status(401).json({ success: false, message: 'Bạn cần đăng nhập để hủy đơn mua.' });
@@ -23,11 +26,17 @@ export const cancelOrder = async (req, res, next) => {
   }
 };
 
+/**
+ * Chuẩn hóa tên vai trò người dùng về chữ thường và bỏ khoảng trắng hoặc dấu nối
+ */
 const normalizedRole = (user) => String(user?.role || user?.Role || '')
   .trim()
   .toLowerCase()
   .replace(/[\s_-]/g, '');
 
+/**
+ * Kiểm tra phiên đăng nhập và vai trò khách hàng cho các thao tác đơn mua
+ */
 const ensureCustomer = (req, res) => {
   if (!req.user) {
     res.status(401).json({
@@ -48,6 +57,9 @@ const ensureCustomer = (req, res) => {
   return true;
 };
 
+/**
+ * Tạo đơn mua hàng cho khách và hỗ trợ trả lại đơn cũ nếu trùng khóa idempotency
+ */
 export const createOrder = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
@@ -97,6 +109,9 @@ export const createOrder = async (req, res, next) => {
   }
 };
 
+/**
+ * Bọc thao tác đọc thông tin thanh toán đơn mua kèm kiểm tra khách hàng và tắt cache
+ */
 const checkoutRead = operation => async (req, res, next) => {
   try {
     if (!ensureCustomer(req, res)) return;
@@ -112,6 +127,9 @@ const checkoutRead = operation => async (req, res, next) => {
 export const checkoutBranches = checkoutRead(salesOrderService.getSaleCheckoutBranches);
 export const previewCheckout = checkoutRead(salesOrderService.previewSaleCheckout);
 
+/**
+ * Truy xuất đơn mua theo khóa yêu cầu idempotency của khách hàng và không lưu bộ nhớ đệm
+ */
 export const getByRequestKey = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
@@ -125,6 +143,9 @@ export const getByRequestKey = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy danh sách đơn mua có phân trang và lọc trạng thái cho khách hàng hiện tại
+ */
 export const getMyOrders = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
@@ -162,6 +183,9 @@ export const getMyOrders = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy thông tin chi tiết một đơn mua thuộc về khách hàng đang đăng nhập
+ */
 export const getOrderById = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
@@ -185,26 +209,41 @@ export const getOrderById = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy thông tin kiểm tra tồn kho và điều phối xử lý cho đơn mua hàng
+ */
 export const getSalesFulfillment = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.getSalesFulfillment(req.params.id, req.user) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
+/**
+ * Phê duyệt đơn mua hàng dựa trên thông tin xác nhận và người dùng thực hiện
+ */
 export const approveSalesOrder = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.approveSalesOrder(req.params.id, { ...req.body, user: req.user }) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
+/**
+ * Hủy bỏ đơn mua hàng đã được phê duyệt trước đó kèm lý do hủy
+ */
 export const cancelApprovedSalesOrder = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.cancelApprovedSalesOrder(req.params.id, { reason: req.body?.reason, user: req.user }) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
+/**
+ * Từ chối đơn mua hàng kèm lý do và dấu vân tay đánh giá tồn kho
+ */
 export const rejectSalesOrder = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.rejectSalesOrder(req.params.id, { reason: req.body?.reason, assessmentFingerprint: req.body?.assessmentFingerprint, user: req.user }) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 
+/**
+ * Lấy danh sách đơn mua theo chi nhánh kèm bộ lọc trạng thái, thanh toán, từ khóa và phân trang
+ */
 export const getBranchOrders = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
@@ -242,6 +281,9 @@ export const getBranchOrders = async (req, res, next) => {
   }
 };
 
+/**
+ * Cập nhật trạng thái xử lý của đơn mua hàng kèm ghi chú nhân viên
+ */
 export const updateOrderStatus = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {

@@ -47,6 +47,9 @@ function PageFrame({ isBranch, mode, children }) {
   );
 }
 
+/**
+ * Component hiển thị bảng danh sách các phiếu trả hàng từ chi nhánh về kho tổng
+ */
 function ReturnListTable({ rows, loading, emptyTitle, onOpen }) {
   return (
     <>
@@ -101,6 +104,9 @@ export default function WarehouseBranchReturnsPage({ mode = 'branch' }) {
   const reloadList = list.reload;
   useEffect(() => {
     if (!role.isBranch) return undefined;
+    /**
+     * Đóng form tạo và chi tiết phiếu đang mở rồi tải lại danh sách khi chi nhánh thay đổi
+     */
     const onBranchChanged = () => {
       setShowCreate(false);
       setSelected(null);
@@ -111,6 +117,9 @@ export default function WarehouseBranchReturnsPage({ mode = 'branch' }) {
     return () => window.removeEventListener('vestora_branch_changed', onBranchChanged);
   }, [role.isBranch, setSelected, reloadList]);
 
+  /**
+   * Kiểm tra dữ liệu các dòng trả hàng và gửi yêu cầu tạo phiếu trả hàng chi nhánh về kho tổng
+   */
   const create = async () => {
     const message = validateCreateLines(returns.branchId, lines);
     if (message) {
@@ -124,6 +133,9 @@ export default function WarehouseBranchReturnsPage({ mode = 'branch' }) {
     setLines([]);
   };
 
+  /**
+   * Kiểm tra nhân viên được phân công và gửi quyết định duyệt hoặc từ chối phiếu trả hàng
+   */
   const decideRequest = (decision) => {
     if (decision === 'approve' && !form.assignedStaffId) {
       returns.setError('Chọn nhân viên kho phụ trách nhận hàng.');
@@ -136,38 +148,74 @@ export default function WarehouseBranchReturnsPage({ mode = 'branch' }) {
     return act(() => branchReturnService.decide(selected._id, payload), message);
   };
 
+  /**
+   * Gửi quyết định duyệt hoặc yêu cầu kiểm nhận lại kết quả nhận hàng trả từ chi nhánh
+   */
   const decideReceipt = (decision, message) => act(
     () => branchReturnService.decideReceipt(selected._id, { decision }),
     message,
   );
 
   const actions = {
+    /**
+     * Kích hoạt thao tác duyệt phiếu yêu cầu trả hàng từ chi nhánh về kho tổng
+     */
     approveRequest: () => decideRequest('approve'),
+    /**
+     * Mở hộp thoại xác nhận từ chối phiếu yêu cầu trả hàng của chi nhánh
+     */
     rejectRequest: () => setConfirm('rejectRequest'),
+    /**
+     * Gửi xác nhận chi nhánh đã xuất gửi hàng trả về kho tổng cho phiếu đang chọn
+     */
     dispatch: () => act(() => branchReturnService.dispatch(selected._id), 'Đã xác nhận gửi hàng về kho tổng.'),
+    /**
+     * Mở hộp thoại xác nhận hủy phiếu trả hàng chi nhánh
+     */
     cancel: () => setConfirm('cancel'),
+    /**
+     * Gửi kết quả kiểm nhận số lượng hàng thực nhận, hư hỏng hoặc mất lên quản lý kho duyệt
+     */
     submitReceipt: () => act(
       () => branchReturnService.receive(selected._id, { items: buildReceiptItems(selected, form.receipt) }),
       'Đã gửi kết quả nhận hàng để quản lý kho duyệt.',
     ),
+    /**
+     * Gửi quyết định từ chối kết quả kiểm nhận và yêu cầu kiểm nhận lại phiếu trả hàng
+     */
     rejectReceipt: () => decideReceipt('reject', 'Đã yêu cầu kiểm nhận lại.'),
+    /**
+     * Gửi quyết định phê duyệt kết quả kiểm nhận hàng trả về tại kho tổng
+     */
     approveReceipt: () => decideReceipt('approve', 'Đã duyệt kết quả nhận hàng.'),
+    /**
+     * Gửi yêu cầu xếp các món hàng trả đã duyệt vào các kệ tại kho tổng
+     */
     submitPutaway: () => act(
       () => branchReturnService.putaway(selected._id, { items: buildPutawayItems(selected, form.allocations) }),
       'Đã xếp hàng trả vào kho tổng.',
     ),
   };
 
+  /**
+   * Thực thi thao tác đã xác nhận và đóng hộp thoại xác nhận hiện tại
+   */
   const runConfirmed = async (action) => {
     await action();
     setConfirm('');
   };
 
+  /**
+   * Xóa thông báo lỗi, bỏ chọn phiếu hiện tại và mở modal tạo phiếu trả hàng
+   */
   const openCreate = () => {
     returns.setError('');
     setSelected(null);
     setShowCreate(true);
   };
+  /**
+   * Xóa thông báo lỗi và đóng modal tạo phiếu trả hàng về kho tổng
+   */
   const closeCreate = () => {
     returns.setError('');
     setShowCreate(false);

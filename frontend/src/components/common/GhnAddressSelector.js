@@ -5,6 +5,9 @@ import {
   getGHNNewWardsApi,
 } from '../../services/shippingApi';
 
+/**
+ * Chuẩn hóa chuỗi tiếng Việt bằng cách bỏ dấu, đổi chữ đ và chuyển về chữ thường.
+ */
 export function normalizeVietnamese(str) {
   if (!str) return '';
   return String(str)
@@ -66,6 +69,9 @@ function AutocompleteField({
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
+    /**
+     * Đóng danh sách gợi ý địa chỉ khi nhấn ra ngoài và khôi phục nhãn tùy chọn đang chọn.
+     */
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false);
@@ -89,6 +95,9 @@ function AutocompleteField({
     }
   }, [highlightedIndex]);
 
+  /**
+   * Mở danh sách gợi ý địa chỉ khi ô nhập liệu được focus và không bị vô hiệu hóa.
+   */
   const handleFocus = () => {
     if (!disabled && !loading) {
       setIsOpen(true);
@@ -96,6 +105,9 @@ function AutocompleteField({
     }
   };
 
+  /**
+   * Cập nhật từ khóa tìm kiếm địa chỉ, mở dropdown và xóa lựa chọn nếu ô nhập bị làm trống.
+   */
   const handleInputChange = (e) => {
     setSearchTerm(e.target.value);
     setIsOpen(true);
@@ -106,6 +118,9 @@ function AutocompleteField({
     }
   };
 
+  /**
+   * Chọn một tùy chọn địa chỉ, cập nhật nhãn hiển thị và đóng danh sách gợi ý.
+   */
   const handleSelectOption = (opt) => {
     onSelect(opt);
     setSearchTerm(opt.label);
@@ -113,6 +128,9 @@ function AutocompleteField({
     setHighlightedIndex(-1);
   };
 
+  /**
+   * Xóa giá trị địa chỉ đang chọn, mở lại danh sách gợi ý và đưa con trỏ về ô nhập.
+   */
   const handleClear = (e) => {
     e.stopPropagation();
     setSearchTerm('');
@@ -122,6 +140,9 @@ function AutocompleteField({
     inputRef?.current?.focus();
   };
 
+  /**
+   * Xử lý điều hướng phím mũi tên, Enter để chọn và Escape để đóng danh sách gợi ý địa chỉ.
+   */
   const handleKeyDown = (e) => {
     if (disabled || loading) return;
 
@@ -436,6 +457,9 @@ export default function GhnAddressSelector({
     [wards]
   );
 
+  /**
+   * Gửi dữ liệu tỉnh thành và phường xã đã chọn theo chuẩn GHN v3 ra component cha.
+   */
   const handleWardSelect = useCallback(
     (opt) => {
       onChange?.({

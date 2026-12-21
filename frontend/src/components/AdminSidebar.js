@@ -4,12 +4,18 @@ import { useAuth } from '../context/AuthContext';
 import '../styles/AdminDashboard.css';
 import '../styles/AdminShops.css';
 
+/**
+ * Component hiển thị thanh điều hướng bên cho trang quản trị hệ thống và vận hành
+ */
 export default function AdminSidebar({ isCollapsed, onToggle }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
   const isOps = location.pathname.startsWith('/ops');
 
+  /**
+   * Xử lý đăng xuất tài khoản quản trị từ sidebar và chuyển hướng về trang đăng nhập
+   */
   const handleLogout = async () => {
     try {
       await logout();
@@ -20,6 +26,9 @@ export default function AdminSidebar({ isCollapsed, onToggle }) {
     }
   };
 
+  /**
+   * Kiểm tra đường dẫn hiện tại để xác định trạng thái đang chọn cho mục menu quản trị
+   */
   const isActive = (path) => {
     if (path.includes('/shops')) {
       return (

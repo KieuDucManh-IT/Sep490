@@ -5,12 +5,27 @@ import { buildOwnerReportBuckets } from './owner-report-time-window.js';
 import { createReportMetric, sumIntegerVnd } from './owner-report-presenter.js';
 
 const STATES = { rental: [...OPERATIONAL_STATUSES, REQUEST_STATUS], sales: ['draft', 'awaiting_stock', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled'] };
+/**
+ * Tạo lỗi hệ thống HTTP 500 khi nguồn dữ liệu báo cáo đơn hàng không khả dụng
+ */
 const sourceError = () => Object.assign(new Error('Nguồn báo cáo đơn không khả dụng.'), { statusCode: 500, code: 'ERR_OWNER_REPORT_SOURCE' });
+/**
+ * Kiểm tra giá trị đếm hoặc tiền đơn hàng là số nguyên an toàn không âm
+ */
 const safe = (value) => Number.isSafeInteger(value) && value >= 0;
+/**
+ * Khởi tạo bộ đếm BigInt rỗng cho số lượng, giá trị đơn hàng và các lỗi dữ liệu
+ */
 const emptyCell = () => ({ count: 0n, value: 0n, known: 0n, bad: 0n, dates: 0n, unknown: 0n });
+/**
+ * Khởi tạo cấu trúc tổng hợp đơn thuê, đơn bán và bộ đếm theo từng trạng thái đơn
+ */
 const emptySummary = () => ({ rental: emptyCell(), sales: emptyCell(), statuses: Object.fromEntries(Object.entries(STATES).map(([channel, states]) => [channel, Object.fromEntries(states.map((state) => [state, 0n]))])) });
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-007 */
+/**
+ * Xây dựng pipeline tổng hợp số đơn, giá trị đơn hàng và lỗi dữ liệu theo kỳ báo cáo
+ */
 export function ownerOrderPipeline(scope, window, channel) {
   const field = channel === 'rental' ? 'rentalFee' : 'totalAmount';
   const state = channel === 'rental' ? 'rentalStatus' : 'orderStatus';
@@ -32,6 +47,9 @@ export function ownerOrderPipeline(scope, window, channel) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-007 */
+/**
+ * Cập nhật bộ đếm trạng thái, số lượng và giá trị đơn hợp lệ từ dòng kết quả truy vấn
+ */
 function addRow(summary, row, channel) {
   if (!safe(row.count)) throw sourceError();
   const count = BigInt(row.count);
@@ -47,6 +65,9 @@ function addRow(summary, row, channel) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Tính chỉ số số đơn hoặc giá trị đơn kèm trạng thái khả dụng và nguyên nhân thiếu dữ liệu
+ */
 function cellMetric(cell, money) {
   const missing = cell.dates + cell.unknown + (money ? cell.bad : 0n);
   const known = money ? cell.known : cell.count;
@@ -56,6 +77,9 @@ function cellMetric(cell, money) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-010 */
+/**
+ * Cộng gộp chỉ số kênh thuê và kênh bán thành tổng chung kèm trạng thái khả dụng
+ */
 function combine(rental, sales) {
   const values = [rental.value, sales.value].filter((value) => value !== null);
   const metric = values.length ? sumIntegerVnd(values) : createReportMetric(null);
@@ -64,6 +88,9 @@ function combine(rental, sales) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-007 */
+/**
+ * Định dạng dữ liệu tổng hợp đơn hàng thành chỉ số giá trị, số đơn và phân bổ trạng thái
+ */
 function presentSummary(summary) {
   const metrics = {}, metricAvailability = {};
   for (const [key, money] of [['orderValue', true], ['orders', false]]) {
@@ -78,6 +105,9 @@ function presentSummary(summary) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-003 */
+/**
+ * Tổng hợp kết quả truy vấn đơn thuê và bán theo kỳ, chi nhánh và chuỗi thời gian
+ */
 export function reduceOwnerOrderAggregates(results, scope, window) {
   const periods = { current: emptySummary(), comparison: emptySummary() };
   const branch = new Map(scope.shops.map((shop) => [shop.shopId, { current: emptySummary(), comparison: emptySummary() }]));

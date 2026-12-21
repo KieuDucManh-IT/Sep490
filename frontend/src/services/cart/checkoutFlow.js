@@ -13,27 +13,63 @@ const ATTEMPT_KEY = 'vestora_checkout_pending_v1';
 const invalidatedRequestKeys = new Set();
 const inMemoryAttempts = new Map();
 const inFlightAttempts = new Set();
+/**
+ * Kiểm tra chuỗi đầu vào có khớp định dạng MongoDB ObjectId 24 ký tự hex hay không
+ */
 const isObjectId = value => /^[a-fA-F0-9]{24}$/.test(String(value || '').trim());
+/**
+ * Kiểm tra giá trị có phải số nguyên an toàn không âm trong luồng thanh toán
+ */
 const isSafeNonNegativeInt = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/**
+ * Sinh mã khóa yêu cầu duy nhất bằng crypto.randomUUID hoặc chuỗi dự phòng theo thời gian
+ */
 const createRequestKey = () => window.crypto?.randomUUID?.() || `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+/**
+ * Sao chép sâu dữ liệu đối tượng bằng cách tuần tự hóa và giải mã JSON
+ */
 const cloneValue = value => JSON.parse(JSON.stringify(value));
+/**
+ * Đóng băng đệ quy toàn bộ thuộc tính của đối tượng để ngăn chỉnh sửa ngoài ý muốn
+ */
 const freezeValue = value => {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
   Object.values(value).forEach(freezeValue);
   return Object.freeze(value);
 };
+/**
+ * Đọc danh sách phiên gửi thanh toán đang chờ từ localStorage và trả về cờ unknown nếu lỗi phân tích
+ */
 const readAttempts = () => {
   try { const value = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || '[]'); return Array.isArray(value) ? value : value ? [value] : []; }
   catch { return { unknown: true }; }
 };
+/**
+ * Lưu danh sách phiên gửi thanh toán vào localStorage hoặc xóa khóa khi danh sách rỗng
+ */
 const writeAttempts = attempts => {
   try { if (attempts.length) localStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempts)); else localStorage.removeItem(ATTEMPT_KEY); return true; }
   catch { return false; }
 };
+/**
+ * Trích xuất mã lỗi chuẩn hóa từ đối tượng lỗi trả về sau khi gọi API
+ */
 const extractErrorCode = error => error?.data?.error_code || error?.data?.code || error?.code || null;
+/**
+ * Kiểm tra lỗi phản hồi có phải xung đột 409 do giá sản phẩm đã thay đổi hay không
+ */
 const isPriceChangedError = error => Number(error?.status) === 409 && extractErrorCode(error) === ERR_PRICE_CHANGED;
+/**
+ * Xác định nhóm đơn hàng thanh toán có thuộc loại đơn thuê hay không
+ */
 const isRentalGroup = group => group?.orderType === ORDER_TYPES.RENTAL || (Array.isArray(group?.items) && group.items.length > 0 && group.items.every(item => item.orderType === ORDER_TYPES.RENTAL));
+/**
+ * Kiểm tra nhóm đơn thuê có mang trường tổng tiền dự kiến để gửi yêu cầu thuê hay không
+ */
 const isRentalRequestGroup = group => isRentalGroup(group) && group.expectedTotalAmount !== undefined;
+/**
+ * Xác định lỗi API có chắc chắn chưa ghi dữ liệu xuống máy chủ để cho phép xóa phiên chờ hay không
+ */
 const isDefiniteNoWriteError = (error, group) => {
   const status = Number(error?.status), code = extractErrorCode(error);
   if (error?.data?.noWrite === true || isPriceChangedError(error)) return true;
@@ -44,6 +80,9 @@ const isDefiniteNoWriteError = (error, group) => {
     (status === 503 && code === 'ERR_ASSESSMENT_UNAVAILABLE');
 };
 
+/**
+ * Đóng gói payload tạo yêu cầu thuê gồm khóa định danh, tổng tiền dự kiến, chi nhánh và danh sách món thuê
+ */
 export const buildRequestPayload = (group, requestKey) => ({
   requestKey,
   expectedTotalAmount: group.expectedTotalAmount,
@@ -56,11 +95,17 @@ export const buildRequestPayload = (group, requestKey) => ({
   ...(group.shippingAddress ? { shippingAddress: cloneValue(group.shippingAddress) } : {}),
   ...(group.note ? { note: group.note } : {}),
 });
+/**
+ * Đóng gói payload tạo đơn mua gồm khóa yêu cầu, chi nhánh, phương thức thanh toán và sản phẩm
+ */
 export const buildSalePayload = (group, requestKey = group.requestKey) => ({
   requestKey, locationId: group.locationId, expectedTotalAmount: group.expectedTotalAmount,
   paymentMethod: group.paymentMethod, shippingAddress: group.shippingAddress, waitConsent: group.waitConsent,
   note: group.note, items: group.items.map(({ variantId, quantity, note }) => ({ variantId, quantity, note })),
 });
+/**
+ * Tạo lại payload chuẩn theo loại đơn mua hoặc đơn thuê để đối chiếu khi thử lại
+ */
 const retryPayloadForAttempt = (group, key) => group.orderType === ORDER_TYPES.SALE
   ? buildSalePayload(group, key) : buildRequestPayload(group, key);
 
@@ -90,12 +135,18 @@ export function groupCheckoutItems(items, includeDates = true, options = {}) {
   return [...groups.values()];
 }
 
+/**
+ * Chuyển đổi các nhóm đơn thuê thành cấu trúc ngày và biến thể phục vụ đánh giá khả dụng
+ */
 export function rentalAssessmentGroups(groups) {
   return groups.map(({ startDate, dueDate, items }) => ({
     startDate, dueDate, items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
   }));
 }
 
+/**
+ * Gọi API xác thực giỏ hàng để lấy báo giá mới, kiểm tra khả dụng và phát hiện thay đổi giá
+ */
 export async function quoteCheckout(items, options = {}) {
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return { rows: [], valid: true, errors: [], changed: false, summary: null };
@@ -134,6 +185,9 @@ export async function quoteCheckout(items, options = {}) {
   return { rows, valid: !errors.length && summary?.grandTotal !== null, errors, changed: rows.some(row => row.priceChanged), summary };
 }
 
+/**
+ * Chuyển chuỗi ngày dạng YYYY-MM-DD sang định dạng hiển thị DD/MM/YYYY
+ */
 const formatDay = (value) => {
   const [year, month, day] = String(value || '').slice(0, 10).split('-');
   return day ? `${day}/${month}/${year}` : String(value || '');
@@ -165,22 +219,37 @@ export async function previewCheckoutGroups(groups, orderType) {
   return result;
 }
 
+/**
+ * Tạo chuỗi dấu vân tay JSON của giỏ hàng và xác nhận để phát hiện thay đổi trước khi đặt đơn
+ */
 export const checkoutFingerprint = (items, extra = {}) => JSON.stringify({ items: (items || []).map(item => [item.cartItemId, item.variantId, item.quantity, item.orderType === ORDER_TYPES.RENTAL ? (extra.locationId || null) : (item.selectedBranch?.locationId || null), item.startDate, item.dueDate, item.salePrice, item.rentalPricePerDay, item.depositAmount]), expectedTotalAmount: extra.expectedTotalAmount ?? null, paymentConfirmed: extra.paymentConfirmed === true, deliveryRiskAccepted: extra.deliveryRiskAccepted === true });
+/**
+ * Tìm phiên thanh toán đang chờ xử lý trong bộ nhớ tạm khớp với danh sách sản phẩm hiện tại
+ */
 export function pendingCheckout(items) {
   const attempts = readAttempts();
   if (attempts?.unknown) return attempts;
   return attempts.find(attempt => attempt.cartItemIds?.some(id => items.some(item => matchesCartItemId(item, id)))) || null;
 }
+/**
+ * Xóa lịch sử phiên thanh toán đang chờ khỏi localStorage và dọn bộ nhớ tạm cho các sản phẩm đã chọn
+ */
 export function acknowledgeCheckoutHistory(items) {
   const attempts = readAttempts();
   if (attempts?.unknown) return;
   writeAttempts(attempts.filter(attempt => !attempt.cartItemIds?.some(id => items.some(item => item.cartItemId === id))));
   for (const [key] of inMemoryAttempts) if (!attempts.some(attempt => (attempt.attemptId || attempt.requestKey) === key)) inMemoryAttempts.delete(key);
 }
+/**
+ * Xác thực tổng tiền thuê mới sau báo giá và tạo bản sao nhóm đơn với requestKey mới
+ */
 export function confirmUpdatedRentalTotal(group, amount) {
   if (!isSafeNonNegativeInt(amount)) return { ok: false, errorCode: 'ERR_UNSAFE_TOTAL', errorMessage: 'Tổng tiền mới không hợp lệ hoặc vượt giới hạn an toàn.' };
   return { ok: true, errorCode: null, errorMessage: null, group: { ...cloneValue(group), expectedTotalAmount: amount, requestKey: createRequestKey() } };
 }
+/**
+ * Tạo đối tượng lỗi 409 kèm thông tin chênh lệch giá để buộc người dùng lấy báo giá và xác nhận lại
+ */
 const createPriceChangedError = (error, group) => {
   const result = new Error(error?.message || 'Giá đã thay đổi. Vui lòng lấy báo giá mới và xác nhận lại.');
   result.status = 409; result.code = ERR_PRICE_CHANGED; result.data = error?.data; result.priceChanged = true; result.requiresRequote = true; result.requiresConfirmation = true; result.autoSubmit = false;
@@ -188,6 +257,9 @@ const createPriceChangedError = (error, group) => {
   return result;
 };
 
+/**
+ * Gửi từng nhóm đơn thanh toán với cơ chế khóa payload, lưu phiên khôi phục và xử lý lỗi chưa rõ kết quả
+ */
 export async function submitCheckoutGroups(groups, createOrder, onCreated, options = {}) {
   const allItems = groups.flatMap(group => group.items || []), pending = pendingCheckout(allItems);
   if (pending) {
@@ -208,6 +280,9 @@ export async function submitCheckoutGroups(groups, createOrder, onCreated, optio
     if (!existingMem) inMemoryAttempts.set(attemptId, { group: frozenGroup, payload: freezeValue(cloneValue(frozenPayload)), ownerId: options.ownerId });
     const groupToSend = inMemoryAttempts.get(attemptId);
     const attempt = { attemptId, requestKey, orderType: group.orderType, locationId: groupToSend.group.locationId || null, startDate: groupToSend.group.startDate || null, dueDate: groupToSend.group.dueDate || null, expectedTotalAmount: isRentalRequestGroup(groupToSend.group) ? groupToSend.group.expectedTotalAmount : null, cartItemIds: groupToSend.group.items.map(item => item.cartItemId), quantities: groupToSend.group.items.map(item => ({ cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate })), startedAt: new Date().toISOString() };
+    /**
+     * Xóa bản ghi phiên thanh toán hiện tại khỏi localStorage và bộ nhớ tạm sau khi xử lý xong
+     */
     const clearAttempt = () => {
       const rows = readAttempts();
       if (!rows.unknown) writeAttempts(rows.filter(row => row.attemptId !== attemptId && row.requestKey !== requestKey));
@@ -258,6 +333,9 @@ export async function recoverPendingCheckout(items, lookup, onCreated) {
   return order;
 }
 
+/**
+ * Thử gửi lại nhóm đơn thanh toán đang treo bằng payload đóng băng và kiểm tra đúng tài khoản sở hữu
+ */
 export async function retryPendingGroup(items, createOrder, onCreated, options = {}) {
   const marker = pendingCheckout(items);
   if (!marker || marker.unknown) { const error = new Error(uncertainMessage); error.uncertain = true; throw error; }
@@ -267,4 +345,4 @@ export async function retryPendingGroup(items, createOrder, onCreated, options =
   return submitCheckoutGroups([{ ...attempt.group, attemptId: marker.attemptId || marker.requestKey, requestKey: attempt.group.requestKey }], createOrder, onCreated, { ...options, retryPending: true });
 }
 
-export const __checkoutFlowTestUtils = { clearForTests: () => { invalidatedRequestKeys.clear(); inMemoryAttempts.clear(); inFlightAttempts.clear(); } };
+export const __checkoutFlowTestUtils = { /* Xóa sạch tập khóa vô hiệu, phiên bộ nhớ tạm và phiên đang gửi phục vụ kiểm thử đơn vị */ clearForTests: () => { invalidatedRequestKeys.clear(); inMemoryAttempts.clear(); inFlightAttempts.clear(); } };

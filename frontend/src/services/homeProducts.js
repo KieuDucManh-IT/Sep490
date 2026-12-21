@@ -2,6 +2,9 @@ import productService from './productService';
 
 export const HOME_PRODUCTS_TTL_MS = 30_000;
 
+/**
+ * Tạo tài nguyên cache dữ liệu sản phẩm trang chủ có hỗ trợ dữ liệu cũ tạm thời và gộp request trùng
+ */
 export const createHomeProductsResource = ({
   load = () => productService.getProducts({ view: 'summary', limit: 10, sort: 'newest' }),
   now = Date.now,
@@ -12,6 +15,9 @@ export const createHomeProductsResource = ({
   return {
     // Keep stale data briefly for navigation while a fresh request runs.
     peek: () => cached && now() < expiresAt + 60_000 ? cached : null,
+    /**
+     * Trả về dữ liệu sản phẩm trang chủ từ cache còn hạn hoặc tải mới từ máy chủ với TTL giới hạn
+     */
     get() {
       if (cached && now() < expiresAt) return Promise.resolve(cached);
       if (pending) return pending;
@@ -30,6 +36,9 @@ export const createHomeProductsResource = ({
 
 export const homeProductsResource = createHomeProductsResource();
 
+/**
+ * Chuyển đổi danh sách sản phẩm thô từ API thành dữ liệu thẻ hiển thị trên trang chủ
+ */
 export const toHomeProductCards = (products = []) => products.map(product => {
   const tag = String(product.tag || '').toLowerCase();
   const isRental = tag === 'rental' || tag === 'both' || (!tag && Number(product.rentalPricePerDay) > 0);

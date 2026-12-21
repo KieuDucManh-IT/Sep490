@@ -28,6 +28,9 @@ export const STAFF_ROLES = [
   'warehouse_staff'
 ];
 
+/**
+ * Kiểm tra tính hợp lệ của vai trò nhân viên và chặn gán quyền admin hoặc khách hàng
+ */
 export const validateStaffRole = (role) => {
   if (!role || typeof role !== 'string' || !role.trim()) {
     return { isValid: false, message: 'Vui lòng chọn vai trò nhân viên' };

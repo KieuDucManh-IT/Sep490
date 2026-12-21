@@ -13,10 +13,22 @@ const OPEN_RELOCATION_STATUSES = ['assigned', 'in_progress'];
 const PICKING_STATUSES = ['approved', 'preparing'];
 const OPEN_RETURN_STATUSES = ['requested', 'approved'];
 
+/**
+ * So sánh hai ID hoặc document có _id xem có trùng nhau hay không
+ */
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
+/**
+ * Nối thêm dòng ghi chú mới vào ghi chú hiện tại và bỏ qua chuỗi rỗng
+ */
 const appendNote = (note, line) => [note, line].filter(Boolean).join('\n');
+/**
+ * Lọc bỏ giá trị rỗng và chuyển danh sách ID người dùng sang dạng chuỗi
+ */
 const usersOf = (...ids) => ids.filter(Boolean).map(String);
 
+/**
+ * Tạo lỗi xung đột 409 khi món hàng đang giữ không tìm thấy phiếu giữ
+ */
 const notFound = (item) => appError(
   `Món ${item.itemCode} đang giữ nhưng không tìm thấy phiếu kho đang giữ; báo quản lý kho đối soát tồn.`,
   409,
@@ -92,6 +104,9 @@ const releaseFromTransfer = async (item, slipCode, session) => {
   };
   return {
     release,
+    /**
+     * Mở lại trạng thái giữ hàng cho biến thể sau khi bỏ món khỏi phiếu chuyển kho
+     */
     afterMove: async () => {
       release.holdReopened = await reopenPickedHold({ transfer, variantId: detail.variantId }, session);
     },

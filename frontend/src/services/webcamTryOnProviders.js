@@ -137,6 +137,9 @@ export async function connectDecartWebcam({
 
   return {
     provider: "decart",
+    /**
+     * Ngắt kết nối phiên thử đồ trực tiếp qua webcam của nhà cung cấp Decart
+     */
     disconnect: () => {
       try {
         return rt.disconnect();
@@ -167,6 +170,9 @@ export async function connectIkawnWebcam({
     initialSession?.id || initialSession?.session_id || null;
 
   const mirror = createMirrorClient({
+    /**
+     * Cung cấp phiên kết nối iKawn Mirror từ cache hoặc khởi tạo phiên mới từ backend
+     */
     sessionProvider: async ({ capability, queue }) => {
       if (pendingInitialSession) {
         const cached = pendingInitialSession;
@@ -188,9 +194,15 @@ export async function connectIkawnWebcam({
         sessionPayload?.id || sessionPayload?.session_id || activeSessionId;
       return sessionPayload;
     },
+    /**
+     * Chuyển tiếp sự kiện lỗi từ iKawn Mirror SDK về callback xử lý lỗi
+     */
     onError: (error) => {
       onError?.(error);
     },
+    /**
+     * Chuyển tiếp thông tin giai đoạn kết nối iKawn Mirror về callback theo dõi
+     */
     onStage: (stageInfo) => {
       onStage?.(stageInfo);
     },
@@ -207,7 +219,13 @@ export async function connectIkawnWebcam({
   return {
     provider: "ikawn",
     sessionId: activeSessionId,
+    /**
+     * Cập nhật ảnh trang phục tham chiếu trong phiên thử đồ iKawn đang hoạt động
+     */
     updateGarment: (nextGarmentBlob) => live?.set?.({ referenceImage: nextGarmentBlob }),
+    /**
+     * Ngắt kết nối luồng iKawn Mirror và gửi yêu cầu đóng phiên về backend
+     */
     disconnect: async () => {
       try {
         await live?.disconnect?.();

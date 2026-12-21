@@ -1,6 +1,9 @@
 import React from 'react';
 import { X } from 'lucide-react';
 
+/**
+ * Component hiển thị modal chỉnh sửa thông tin cá nhân, ảnh đại diện và vai trò của tài khoản
+ */
 export default function AdminEditAccountModal({
   isOpen,
   onClose,

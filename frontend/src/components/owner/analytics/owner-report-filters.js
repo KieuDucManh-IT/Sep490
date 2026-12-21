@@ -2,6 +2,9 @@ import React from 'react';
 const PRESETS = [['TODAY', 'Hôm nay'], ['WEEK', 'Tuần này'], ['MONTH', 'Tháng này'], ['QUARTER', 'Quý này'], ['YEAR', 'Năm nay'], ['CUSTOM', 'Tùy chọn']];
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-004 */
+/**
+ * Component hiển thị bộ lọc chọn kỳ báo cáo hoặc khoảng ngày tùy chọn
+ */
 export default function OwnerReportFilters({ filters, onChange, disabled = false }) {
   return <fieldset className="owner-report-filters" disabled={disabled}>
     <legend>Kỳ báo cáo</legend>

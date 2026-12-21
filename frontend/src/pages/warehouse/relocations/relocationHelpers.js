@@ -8,6 +8,9 @@ import { idOf } from '../shared/slipHelpers';
 export const PICKER_PAGE_SIZE = 10;
 
 let lineSeq = 0;
+/**
+ * Tạo khóa định danh tạm thời tăng dần cho từng dòng di chuyển hàng mới
+ */
 const nextKey = () => {
   lineSeq += 1;
   return `line-${lineSeq}`;
@@ -67,6 +70,9 @@ export function applyTargetToVariant(lines, index) {
   });
 }
 
+/**
+ * Kiểm tra giá trị đầu vào có phải là số nguyên dương lớn hơn không
+ */
 const isPositiveInteger = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
 
 /** Kiểm tra form trước khi tạo phiếu; trả message lỗi đầu tiên hoặc ''. */

@@ -5,6 +5,9 @@ import { enrichProductsWithInventory, loadCustomerInventoryLocations } from '../
 import { groupImagesByProduct, visibleImageRecords, pickRepresentativeImage } from './productImageHelper.js';
 
 const CARD_FIELDS = '_id name productCode sku tag brand condition sizes rentalPricePerDay rentalPricePer3Days salePrice image images rating reviewsCount restockRequestedAt isOutOfStock';
+/**
+ * Truy vấn danh sách ảnh sản phẩm theo tập ID sản phẩm phục vụ hiển thị danh mục
+ */
 const readImages = (ids) => ids.length ? ProductImage.find({ productId: { $in: ids } })
   .select('productId color imageUrl isPrimary displayOrder createdAt').lean() : Promise.resolve([]);
 

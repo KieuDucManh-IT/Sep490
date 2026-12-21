@@ -5,6 +5,9 @@
  */
 import { idOf } from '../shared/slipHelpers';
 
+/**
+ * Khởi tạo đối tượng dữ liệu mặc định rỗng cho biểu mẫu tạo phiếu kiểm kê
+ */
 export const emptyCreateForm = (locationId = '') => ({
   locationId,
   scopeType: 'custom',
@@ -31,6 +34,9 @@ export const selectedPreviewLines = (items, excludedKeys) => items
 /** Món lạ: mã gặp trên kệ (có trong hệ thống → dùng món đó; chưa có → chọn biến thể để tạo món mới). */
 export const emptyNewItem = (storageId = '') => ({ itemCode: '', variantId: '', storageId, serialNumber: '', countedResult: 'ok' });
 
+/**
+ * Kiểm tra phiếu kiểm kê có áp dụng phạm vi toàn bộ kho tổng hay không
+ */
 const isWholeWarehouse = (row) => {
   if (row.scopeType === 'full') return true;
   const noStorage = !row.storageIds?.length;
@@ -83,6 +89,9 @@ export function countSummary(lines, results) {
 
 /** Mã kệ dùng để nhóm / sắp xếp dòng kiểm kê. */
 const storageCodeOf = (line) => line.storageId?.code || '';
+/**
+ * Lấy mã món hàng từ thông tin sản phẩm gốc hoặc mã kiểm đếm trên dòng
+ */
 const codeOfLine = (line) => line.itemId?.itemCode || line.countedItemCode || '';
 
 /**

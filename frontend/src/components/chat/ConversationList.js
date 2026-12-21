@@ -2,6 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { Search, MessageSquare, X } from 'lucide-react';
 import ConversationItem from './ConversationItem';
 
+/**
+ * Component hiển thị danh sách hội thoại kèm ô tìm kiếm lọc theo tên cửa hàng, khách hàng hoặc nội dung
+ */
 export default function ConversationList({
   conversations = [],
   activeId,

@@ -4,6 +4,9 @@ import "../styles/AuthLayout.css";
 const BRAND_IMAGE =
   `${process.env.PUBLIC_URL || ""}/images/auth/auth-1.jpg`;
 
+/**
+ * Component bố cục hai cột cho các trang xác thực với hình ảnh thương hiệu và biểu mẫu
+ */
 const AuthLayout = ({
   children,
   badgeText = "ATELIER PRIVÉ PROTECTION",

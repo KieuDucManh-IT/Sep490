@@ -25,6 +25,9 @@ export const describeMovement = (row) => {
   return incoming ? { from: null, to: place } : { from: place, to: null };
 };
 
+/**
+ * Kiểm tra hai bản ghi biến động kho có cùng referenceId và referenceType hay không
+ */
 const sameRef = (left, right) => String(left.referenceId || '') === String(right.referenceId || '')
   && String(left.referenceType || '') === String(right.referenceType || '');
 
@@ -85,6 +88,9 @@ export const capacityPercent = (used, maxCapacity) => {
   return Math.round(((Math.max(0, Number(used) || 0) / max) * 100) * 10) / 10;
 };
 
+/**
+ * Tạo node sức chứa gồm số đang dùng, tỷ lệ và trạng thái cho vị trí lưu trữ
+ */
 const capacityNode = (storage, usedById) => {
   const used = usedById.get(String(storage._id)) || 0;
   const maxCapacity = storage.maxCapacity ?? null;
@@ -120,6 +126,9 @@ export const buildCapacityTree = (storages, usedById) => {
     if (parent && !isAncestor(parentOf, node._id, parentId)) parent.children.push(node);
     else roots.push(node);
   }
+  /**
+   * Sắp xếp đệ quy cây vị trí lưu trữ theo mã code chuẩn tiếng Việt có số
+   */
   const sortTree = (list) => {
     list.sort((left, right) => left.code.localeCompare(right.code, 'vi', { numeric: true }));
     list.forEach((node) => sortTree(node.children));

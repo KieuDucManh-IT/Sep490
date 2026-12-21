@@ -82,11 +82,17 @@ export const formatDateOnly = (dateStr) => {
  */
 export const formatPeriod = (start, due) => {
   if (!start && !due) return 'Chưa ấn định';
+  /**
+   * Định dạng ngày bắt đầu theo ngày và tháng Việt Nam hoặc trả về dấu gạch ngang.
+   */
   const formatSingle = (val) => {
     if (!val) return '—';
     const d = new Date(val);
     return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
   };
+  /**
+   * Định dạng ngày kết thúc đầy đủ ngày tháng năm theo chuẩn Việt Nam.
+   */
   const formatEnd = (val) => {
     if (!val) return '—';
     const d = new Date(val);
@@ -95,18 +101,27 @@ export const formatPeriod = (start, due) => {
   return `${formatSingle(start)} → ${formatEnd(due)}`;
 };
 
+/**
+ * Cắt ngắn chuỗi văn bản vượt quá độ dài tối đa và nối thêm dấu ba chấm.
+ */
 export const truncateText = (val, maxLength = 24) => {
   const text = String(val ?? '');
   if (!text || text.length <= maxLength) return text;
   return `${text.slice(0, maxLength).trimEnd()}...`;
 };
 
+/**
+ * Kiểm tra đơn hàng đã được duyệt, sẵn sàng bàn giao và không bị trì hoãn khóa hàng để chuẩn bị.
+ */
 export function canPrepareOrder(order) {
   return order.approvalDecision === 'accepted' && order.fulfillmentPhase === 'ready_for_handover'
     && order.fulfillment?.lockPhase !== 'deferred' && order.canPrepare !== false
     && ['confirmed', 'processing'].includes(order.orderStatus || order.rentalStatus);
 }
 
+/**
+ * Xác minh lại trạng thái mới nhất của đơn từ máy chủ trước khi cho phép in phiếu.
+ */
 export async function printCheckedOrder({ order, orderId, load, onAction, setDetailData, setError }) {
   const status = order.orderStatus || order.rentalStatus;
   if (['shipped', 'ready_to_ship', 'renting', 'overdue', 'partially_returned', 'returned', 'completed'].includes(status)) {
@@ -128,6 +143,9 @@ export async function printCheckedOrder({ order, orderId, load, onAction, setDet
   }
 }
 
+/**
+ * Trả về nhãn giai đoạn xử lý đơn mua hiển thị cho khách hàng theo trạng thái hoàn tất.
+ */
 export function customerSalePhase(order) {
   const status = order.customerStatus?.id || order.orderStatus;
   if (status === 'cancelled') return 'Đã hủy';
@@ -138,6 +156,9 @@ export function customerSalePhase(order) {
   return null;
 }
 
+/**
+ * Tạo chuỗi mô tả phương thức thanh toán kết hợp trạng thái thu tiền của đơn bán.
+ */
 export function customerSalePayment(order) {
   const method = { wallet: 'Ví Vestora', cod: 'COD', bank_transfer: 'Chuyển khoản', cash: 'Tiền mặt' }[order.paymentMethod]
     || 'Thanh toán';

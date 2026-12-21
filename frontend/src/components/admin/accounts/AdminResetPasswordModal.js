@@ -1,6 +1,9 @@
 import React from 'react';
 import { X, Send, Loader2, Key } from 'lucide-react';
 
+/**
+ * Component hiển thị modal khởi tạo mật khẩu mới và gửi email bắt buộc người dùng đổi mật khẩu
+ */
 export default function AdminResetPasswordModal({
   isOpen,
   onClose,

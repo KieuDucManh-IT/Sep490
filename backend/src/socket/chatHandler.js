@@ -1,6 +1,9 @@
 import * as conversationService from '../services/conversationService.js';
 import Conversation from '../models/chat/Conversation.js';
 
+/**
+ * Đăng ký các sự kiện Socket.IO cho phòng chat, gửi nhận, đánh dấu đọc và đang nhập tin nhắn
+ */
 export default function registerChatHandlers(io, socket) {
   const userId = String(socket.user._id);
   const userName = socket.user.FullName || socket.user.fullName || 'Người dùng';

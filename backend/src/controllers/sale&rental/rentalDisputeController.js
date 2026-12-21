@@ -7,6 +7,9 @@
 import * as rentalDisputeService from '../../services/sale&rental/rentalDisputeService.js';
 import { RentalDispute } from '../../models/sale&rental/RentalDispute.js';
 
+/**
+ * Tạo khiếu nại đổi trả đơn thuê kèm lý do, mô tả và ảnh bằng chứng của khách
+ */
 export const createClaim = async (req, res, next) => {
   const service = req?.deps?.rentalDisputeService || rentalDisputeService;
   try {
@@ -37,6 +40,9 @@ export const createClaim = async (req, res, next) => {
   }
 };
 
+/**
+ * Ghi nhận phản hồi phê duyệt hoặc từ chối khiếu nại đổi trả từ nhân viên CSKH
+ */
 export const respondClaim = async (req, res, next) => {
   const service = req?.deps?.rentalDisputeService || rentalDisputeService;
   try {
@@ -66,6 +72,9 @@ export const respondClaim = async (req, res, next) => {
   }
 };
 
+/**
+ * Xác nhận kho đã nhận hàng hoàn trả kèm mã vận đơn của khiếu nại đơn thuê
+ */
 export const confirmReceived = async (req, res, next) => {
   const service = req?.deps?.rentalDisputeService || rentalDisputeService;
   try {
@@ -93,6 +102,9 @@ export const confirmReceived = async (req, res, next) => {
   }
 };
 
+/**
+ * Hoàn tất kiểm tra chất lượng hàng khiếu nại và chốt phương thức hoàn tiền cho khách
+ */
 export const completeKCS = async (req, res, next) => {
   const service = req?.deps?.rentalDisputeService || rentalDisputeService;
   try {
@@ -123,6 +135,9 @@ export const completeKCS = async (req, res, next) => {
   }
 };
 
+/**
+ * Lấy thông tin chi tiết khiếu nại đơn thuê kèm dữ liệu đơn hàng và khách hàng
+ */
 export const getDisputeById = async (req, res, next) => {
   try {
     const { id } = req.params;

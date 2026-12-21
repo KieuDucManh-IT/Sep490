@@ -5,6 +5,9 @@ import Footer from '../../components/Footer';
 import productService from '../../services/productService';
 import '../../styles/Favorites.css';
 
+/**
+ * Trang hiển thị danh sách sản phẩm yêu thích được lưu trong bộ nhớ cục bộ của người dùng
+ */
 export default function FavoritesPage() {
   const navigate = useNavigate();
   const [favoriteIds, setFavoriteIds] = useState(() => {
@@ -31,6 +34,9 @@ export default function FavoritesPage() {
     let isMounted = true;
     setLoading(true);
 
+    /**
+     * Tải danh sách sản phẩm từ API và lọc ra các sản phẩm khớp với danh sách yêu thích đã lưu
+     */
     const loadFavorites = async () => {
       try {
         const res = await productService.getProducts({ limit: 50 });

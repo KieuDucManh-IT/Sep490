@@ -48,7 +48,13 @@ const LISTABLE_STATUSES = Object.values(RETURN_STATUS);
 const RETURN_DIRECTION = { direction: 'branch_to_central' };
 const NOT_ASSIGNED_MESSAGE = 'Phiếu này chưa được giao cho bạn.';
 
+/**
+ * Kiểm tra giá trị có phải đối tượng thuần khác null và không phải mảng
+ */
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/**
+ * Kiểm tra giá trị là số nguyên đạt ngưỡng tối thiểu và báo lỗi nếu sai
+ */
 const integer = (value, label, min = 0) => {
   const number = Number(value);
   if (!Number.isInteger(number) || number < min) {
@@ -56,6 +62,9 @@ const integer = (value, label, min = 0) => {
   }
   return number;
 };
+/**
+ * Nối thêm một dòng ghi chú kèm nhãn vào cuối ghi chú hiện tại
+ */
 const appendNote = (current, label, note) => `${current || ''}\n${label}: ${String(note).trim()}`.trim();
 
 const population = [
@@ -103,6 +112,9 @@ const branchLocationFor = async (branchId, user) => {
   return locations[0];
 };
 
+/**
+ * Kiểm tra quyền xem phiếu trả hàng cho kho tổng, nhân viên hoặc quản lý chi nhánh
+ */
 const assertBranchAccess = async (transfer, user) => {
   if (isWarehouseManagerOrAdmin(user)) return;
   if (isWarehouseStaff(user) && isSameUser(transfer.assignedStaffId, user)) return;
@@ -118,6 +130,9 @@ const assertBranchAccess = async (transfer, user) => {
   if (!owned) throw appError('Phiếu không thuộc chi nhánh bạn quản lý.', 403);
 };
 
+/**
+ * Xác minh nhân viên kho chỉ thao tác trên phiếu trả hàng được phân công cho mình
+ */
 const assertAssignedStaff = (transfer, user) => {
   if (isWarehouseStaff(user) && !isSameUser(transfer.assignedStaffId, user)) {
     throw appError(NOT_ASSIGNED_MESSAGE, 403);
@@ -166,6 +181,9 @@ export const listBranchReturns = async (user, query = {}) => {
   return listSlips({
     Model: StockTransfer,
     filter: andFilter(filter, searchFilter),
+    /**
+     * Nạp các trường tham chiếu liên quan cho truy vấn danh sách phiếu trả hàng chi nhánh
+     */
     decorate: (find) => find.populate(population),
     paging: parsePaging(query),
     attachDetails: { findDetails, parentField: 'transferId' },
@@ -189,6 +207,9 @@ export const listBranchReturnStaff = () => User.find({
 // Tạo phiếu
 
 const assertVariantsActive = (variants, expectedCount) => {
+  /**
+   * Kiểm tra biến thể thiếu sản phẩm cha, ngừng kinh doanh hoặc đã bị xóa
+   */
   const inactive = (variant) =>
     !variant.productId || variant.productId.status !== 'active' || variant.productId.isDeleted;
   if (variants.length !== expectedCount || variants.some(inactive)) {
@@ -325,6 +346,9 @@ const rejectReturn = async (transfer, payload, user, session) => {
   await transfer.save({ session });
 };
 
+/**
+ * Tìm nhân viên kho tổng đang hoạt động theo ID và báo lỗi nếu không hợp lệ
+ */
 const loadReturnStaffOrThrow = async (staffId, session) => {
   if (!mongoose.isValidObjectId(staffId)) throw appError('Chọn nhân viên kho tổng phụ trách nhận hàng.');
   const staff = await User.findOne({ _id: staffId, Role: WAREHOUSE_STAFF_ROLE_PATTERN, Status: /^active$/i })
@@ -590,6 +614,9 @@ const readReceivedItemIds = (line, detail, quantityReceived, quantityDamaged) =>
   return { receivedIds, damagedIds };
 };
 
+/**
+ * Kiểm tra số lượng nhận, hàng hỏng và lưu danh sách món nhận cho dòng phiếu trả
+ */
 const recordReceiptLine = async ({ detail, line, session }) => {
   const quantityReceived = integer(line.quantityReceived, 'Số lượng nhận');
   const quantityDamaged = integer(line.quantityDamaged || 0, 'Số lượng hỏng');
@@ -751,6 +778,9 @@ const assertPutawayCapacity = (snapshot, storageAdds) => {
   }
 };
 
+/**
+ * Tạo dữ liệu biến động nhập chuyển kho cho dòng phiếu trả hàng về kho tổng
+ */
 const transferInMovement = (transfer, detail, user, extra) => ({
   variantId: detail.variantId,
   locationId: transfer.toLocationId,

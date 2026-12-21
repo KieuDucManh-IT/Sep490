@@ -15,9 +15,15 @@ const MAX_CATALOG_ITEMS = Number(process.env.STYLIST_MAX_CATALOG || 300);
 let cache = null; // { catalog, byId, catalogText, time }
 let loadingPromise = null;
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam kèm hậu tố đồng
+ */
 const fmtVnd = (n) => (n ? `${new Intl.NumberFormat('vi-VN').format(n)}đ` : null);
 
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', 'FREE', 'FREESIZE'];
+/**
+ * Sắp xếp danh sách kích cỡ trang phục theo thứ tự chuẩn ưu tiên trước so sánh tự nhiên
+ */
 const sortSizes = (sizes) =>
   [...sizes].sort((a, b) => {
     const ia = SIZE_ORDER.indexOf(String(a).toUpperCase());
@@ -28,11 +34,17 @@ const sortSizes = (sizes) =>
     return String(a).localeCompare(String(b), 'vi', { numeric: true });
   });
 
+/**
+ * Tìm giá trị số dương nhỏ nhất trong mảng số hoặc trả về không nếu không có
+ */
 const minPositive = (arr) => {
   const nums = arr.filter((n) => typeof n === 'number' && n > 0);
   return nums.length ? Math.min(...nums) : 0;
 };
 
+/**
+ * Tải danh sách sản phẩm hiển thị cho khách kèm ảnh, biến thể và định dạng văn bản catalog AI
+ */
 async function loadCatalog() {
   // Catalog AI chỉ gồm sản phẩm khách nhìn thấy: đang bán và đã định giá (TASK-008).
   const rawProducts = await Product.find(customerVisibleProductFilter())
@@ -142,6 +154,9 @@ async function loadCatalog() {
   };
 }
 
+/**
+ * Trả về dữ liệu catalog sản phẩm từ bộ nhớ đệm hoặc tải mới khi hết hạn
+ */
 async function getCatalog() {
   if (cache && Date.now() - cache.time < CACHE_TTL) return cache;
   if (!loadingPromise) {
@@ -166,6 +181,9 @@ async function getCatalog() {
 // ---------------------------------------------------------------------------
 // System prompt
 // ---------------------------------------------------------------------------
+/**
+ * Xây dựng chuỗi chỉ dẫn hệ thống cho AI stylist kèm chính sách cửa hàng và danh mục sản phẩm
+ */
 function buildSystemText(catalogText) {
   return `# VAI TRÒ & ĐỊNH VỊ THƯƠNG HIỆU
 
@@ -296,6 +314,9 @@ ${catalogText || '(Hiện chưa có sản phẩm nào trong Catalog)'}
 // ---------------------------------------------------------------------------
 // Parse JSON từ Gemini (chịu được markdown / chữ thừa)
 // ---------------------------------------------------------------------------
+/**
+ * Phân tích chuỗi JSON phản hồi từ Gemini và trích xuất đối tượng JSON kể cả khi có chữ thừa
+ */
 function parseModelJson(text) {
   try {
     return JSON.parse(text);
@@ -316,6 +337,9 @@ function parseModelJson(text) {
 // ---------------------------------------------------------------------------
 // Controller
 // ---------------------------------------------------------------------------
+/**
+ * Tiếp nhận câu hỏi tư vấn thời trang, gọi mô hình Gemini dự phòng tuần tự và trả gợi ý sản phẩm
+ */
 export const chatWithStylist = async (req, res) => {
   let message;
   try {
@@ -419,6 +443,9 @@ export const chatWithStylist = async (req, res) => {
       throw new Error('Gemini không phản hồi nội dung.');
     }
 
+    /**
+     * Loại bỏ ký tự đánh dấu Markdown in đậm, tiêu đề và khoảng trắng thừa trong câu trả lời AI
+     */
     const cleanReply = (text) => {
       if (typeof text !== 'string') return '';
       return text

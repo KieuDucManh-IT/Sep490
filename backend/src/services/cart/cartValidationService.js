@@ -6,7 +6,13 @@ import { isActiveStoreLocation, formatLocationAddress } from '../warehouse/produ
 import { resolveProductPricing, isActiveProduct, isActiveVariant } from '../masterdata/productPricing.js';
 import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
+/**
+ * Trích xuất chuỗi ID chuẩn hóa từ đối tượng chứa _id hoặc giá trị định danh
+ */
 const idOf = (v) => String(v?._id || v || '');
+/**
+ * Kiểm tra giá trị có phải số nguyên an toàn không âm hay không
+ */
 const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 /** Read-only quote; no reservations or business data writes.
@@ -31,6 +37,9 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
   const protection = saleItems.length
     ? await loadCommittedRentalProtection({ locationIds: activeLocations.map(loc => loc._id), variantIds: ids })
     : new Map();
+  /**
+   * Tính tồn kho có thể bán của biến thể tại chi nhánh sau khi trừ phần giữ chỗ đơn thuê
+   */
   const stock = (vid, lid) => sellableQuantity(
     sumAvailable(balances.filter(row => idOf(row.variantId) === vid && idOf(row.locationId) === lid)),
     protection, vid, lid,
@@ -52,6 +61,9 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
     const variant = variants.find(v => idOf(v) === String(it.variantId));
     const product = variant?.productId;
     const errors = []; const warnings = [];
+    /**
+     * Thêm một mã lỗi và thông điệp chi tiết vào danh sách lỗi của dòng sản phẩm trong giỏ
+     */
     const addItemError = (code, message) => errors.push({ code, message });
     const isRental = it.orderType === 'rental';
     const total = isRental ? it.quantity : (saleTotals.get(String(it.variantId)) || it.quantity);
@@ -125,6 +137,9 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
     summary.saleSubtotal = null;
     summary.grandTotal = null;
   }
+  /**
+   * Làm phẳng danh sách lỗi hoặc cảnh báo từ các dòng giỏ hàng kèm thông tin định danh dòng
+   */
   const flatten = (key) => resultItems.flatMap(it => it[key].map(e => ({ ...e, cartItemId: it.cartItemId, variantId: it.variantId, orderType: it.orderType })));
   return { valid: !summaryOverflow && resultItems.every(it => it.valid), hasPriceChanges: resultItems.some(it => it.priceChanged), checkedAt: new Date().toISOString(), location, items: resultItems, summary, errors: flatten('errors'), warnings: flatten('warnings') };
 };

@@ -12,7 +12,13 @@ import { emptyNewItem } from './stocktakeHelpers';
  * @param {object[]} props.shelves kệ thuộc kho đang kiểm
  */
 export default function StocktakeNewItems({ newItems, setNewItems, variants, shelves }) {
+  /**
+   * Cập nhật dữ liệu của một dòng món lạ phát hiện trên kệ theo chỉ số
+   */
   const updateRow = (index, patch) => setNewItems((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  /**
+   * Xóa một dòng món lạ khỏi danh sách nhập kiểm kê theo chỉ số
+   */
   const removeRow = (index) => setNewItems((rows) => rows.filter((_, i) => i !== index));
 
   return (

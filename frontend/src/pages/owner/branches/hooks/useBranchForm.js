@@ -41,6 +41,9 @@ export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, set
   const pendingReconcileRef = useRef(false);
   const blobUrlsRef = useRef({ avatar: null, banner: null });
 
+  /**
+   * Thu hồi URL blob xem trước ảnh đang lưu theo loại để giải phóng bộ nhớ
+   */
   const revokeBlobUrl = useCallback((type) => {
     const activeUrl = blobUrlsRef.current[type];
     if (activeUrl) {
@@ -359,6 +362,9 @@ export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, set
 
     setIsLocating(true);
 
+    /**
+     * Lưu tọa độ GPS lấy từ thiết bị và giải mã địa chỉ thành tỉnh thành tương ứng
+     */
     const onPositionSuccess = async (pos) => {
       try {
         const lat = pos.coords.latitude;
@@ -386,6 +392,9 @@ export function useBranchForm({ provinces, wards = [], fetchWardsByProvince, set
       }
     };
 
+    /**
+     * Thử lấy lại vị trí qua mạng khi GPS lỗi hoặc gán tọa độ mặc định theo tỉnh thành
+     */
     const onPositionError = (err) => {
       // Nếu không phải bị từ chối quyền (code !== 1), thử lại với độ chính xác WiFi mạng (cho PC/Laptop)
       if (err.code !== 1) {

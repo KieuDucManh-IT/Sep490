@@ -10,6 +10,9 @@ const getApiBaseUrl = () => {
   return raw.endsWith('/api') ? raw : `${raw}/api`;
 };
 
+/**
+ * Tạo header JSON kèm Bearer token từ localStorage cho các cuộc gọi API đơn thuê
+ */
 const getAuthHeaders = () => {
   const headers = {
     'Content-Type': 'application/json',

@@ -70,6 +70,9 @@ export default function VariantQuantityPicker({
   const stock = useStock(stockResolver, variantIds);
   const inSlip = useMemo(() => quantityByVariant(existingLines), [existingLines]);
 
+  /**
+   * Tính số lượng tối đa còn có thể thêm cho biến thể dựa theo tồn kho và phiếu
+   */
   const maxFor = (variantId) => {
     if (!maxByStock || !stock.map.has(variantId)) return null;
     return Math.max(0, stock.map.get(variantId) - (inSlip.get(variantId) || 0));
@@ -80,7 +83,13 @@ export default function VariantQuantityPicker({
   const blockedByStock = maxByStock && (stock.loading || Boolean(stock.error));
   const canAdd = !disabled && picked.length > 0 && !hasError && !blockedByStock;
 
+  /**
+   * Cập nhật sản phẩm đang chọn và đặt lại bảng số lượng biến thể đã nhập
+   */
   const chooseProduct = (value) => { setProductId(value || ''); setQuantities({}); };
+  /**
+   * Thêm các biến thể đã nhập số lượng hợp lệ vào phiếu và xóa trắng ô nhập
+   */
   const add = () => {
     if (!canAdd) return;
     onAdd(picked);

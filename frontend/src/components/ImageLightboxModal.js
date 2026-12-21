@@ -15,6 +15,9 @@ export default function ImageLightboxModal({
   imageUrl,
   title = 'Xem Ảnh Kích Thước Thật',
 }) {
+  /**
+   * Gọi callback đóng hộp thoại phóng to ảnh theo prop onHide hoặc onClose được truyền vào
+   */
   const handleClose = useCallback(() => {
     if (typeof onHide === 'function') {
       onHide();
@@ -28,6 +31,9 @@ export default function ImageLightboxModal({
   const actualTitle = (typeof imageUrl === 'object' && imageUrl !== null && imageUrl.title) ? imageUrl.title : title;
   const isVisible = show !== undefined ? Boolean(show) : Boolean(actualUrl);
 
+  /**
+   * Đóng hộp thoại phóng to ảnh khi người dùng nhấn phím Escape lúc modal đang hiển thị
+   */
   const handleKeyDown = useCallback(
     (e) => {
       if (isVisible && e.key === 'Escape') {

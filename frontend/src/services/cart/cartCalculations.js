@@ -29,6 +29,9 @@ export function parseDateOnly(dateInput) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
 }
 
+/**
+ * Định dạng đối tượng Date thành chuỗi ngày địa phương theo chuẩn YYYY-MM-DD
+ */
 export function formatLocalDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -110,8 +113,17 @@ export function validateRentalDates(startDate, dueDate) {
   };
 }
 
+/**
+ * Kiểm tra giá trị có phải số nguyên an toàn không âm hay không
+ */
 const isSafeNonNegativeInteger = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/**
+ * Đóng gói kết quả tính toán hợp lệ kèm cờ thành công và không có mã lỗi
+ */
 const calculationSuccess = (values) => ({ ...values, ok: true, errorCode: null, errorMessage: null });
+/**
+ * Trả về đối tượng lỗi tính toán với các trường tiền bị đặt về null và mã lỗi tương ứng
+ */
 const calculationFailure = (fields, errorCode, errorMessage) => ({
   ...Object.fromEntries(fields.map((field) => [field, null])),
   ok: false,
@@ -120,11 +132,23 @@ const calculationFailure = (fields, errorCode, errorMessage) => ({
 });
 const lineFields = ['lineRentalFee', 'lineDeposit', 'lineTotal'];
 const subtotalFields = ['rentalFeeSubtotal', 'depositSubtotal', 'saleSubtotal', 'grandTotal', 'totalItemCount'];
+/**
+ * Tạo kết quả lỗi số lượng sản phẩm không hợp lệ cho danh sách trường tính toán
+ */
 const invalidQuantity = (fields) => calculationFailure(fields, CART_ERROR_CODES.ERR_INVALID_QUANTITY, CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_QUANTITY]);
+/**
+ * Tạo kết quả lỗi giá hoặc số tiền không hợp lệ cho danh sách trường tính toán
+ */
 const invalidAmount = (fields) => calculationFailure(fields, 'ERR_INVALID_AMOUNT', 'Giá hoặc số tiền không hợp lệ.');
+/**
+ * Tạo kết quả lỗi khi tổng tiền vượt quá giới hạn số nguyên an toàn
+ */
 const unsafeTotal = (fields) => calculationFailure(fields, 'ERR_UNSAFE_TOTAL', 'Tổng tiền vượt giới hạn an toàn.');
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-004 */
+/**
+ * Tính tổng tiền thuê và tiền cọc cho một dòng sản phẩm thuê kèm kiểm tra tính hợp lệ
+ */
 export function calculateRentalLineTotals(rentalPricePerDay = 0, depositAmount = 0, rentalDays = 1, quantity = 1) {
   if (!isSafeNonNegativeInteger(quantity) || quantity < 1) return invalidQuantity(lineFields);
   if (!isSafeNonNegativeInteger(rentalDays) || rentalDays < MIN_RENTAL_DAYS || rentalDays > MAX_RENTAL_DAYS) {
@@ -140,6 +164,9 @@ export function calculateRentalLineTotals(rentalPricePerDay = 0, depositAmount =
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-002 */
+/**
+ * Tính tổng thành tiền cho một dòng sản phẩm mua kèm kiểm tra số lượng và giá an toàn
+ */
 export function calculateSaleLineTotals(salePrice = 0, quantity = 1) {
   if (!isSafeNonNegativeInteger(quantity) || quantity < 1) return invalidQuantity(lineFields);
   if (!isSafeNonNegativeInteger(salePrice)) return invalidAmount(lineFields);
@@ -149,6 +176,9 @@ export function calculateSaleLineTotals(salePrice = 0, quantity = 1) {
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-012 */
+/**
+ * Tính tổng tiền thuê, tiền cọc, tiền mua, tổng cộng và tổng số lượng sản phẩm trong giỏ hàng
+ */
 export function calculateCartSubtotals(items = []) {
   if (!Array.isArray(items)) return invalidQuantity(subtotalFields);
   const totals = { rentalFeeSubtotal: 0, depositSubtotal: 0, saleSubtotal: 0, grandTotal: 0, totalItemCount: 0 };
@@ -174,6 +204,9 @@ export function calculateCartSubtotals(items = []) {
 }
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-012 */
+/**
+ * Định dạng số nguyên không âm thành chuỗi tiền tệ Việt Nam đồng kèm hậu tố đ
+ */
 export function formatCurrencyVND(amount = 0) {
   if (amount === null) return 'Không hợp lệ';
   const numericAmount = typeof amount === 'number'

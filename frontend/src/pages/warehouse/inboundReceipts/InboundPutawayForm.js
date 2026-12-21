@@ -20,6 +20,9 @@ const remainingFor = (remaining, formUsed, ownShelfId, ownQuantity) => {
   return next;
 };
 
+/**
+ * Component hiển thị một dòng chọn kệ và số lượng món cần xếp lên kệ
+ */
 function AllocationRow({ allocation, shelves, usedIds, remaining, formUsed, canRemove, onChange, onRemove }) {
   const choices = shelves.filter((shelf) => !usedIds.includes(shelf._id) || shelf._id === allocation.storageId);
   const left = remainingFor(remaining, formUsed, allocation.storageId, Number(allocation.quantity) || 0);
@@ -67,9 +70,18 @@ function AllocatedBadge({ allocated, total }) {
 function AllocationList({ title, total, allocations, shelves, remaining, formUsed, onChange }) {
   const allocated = sumAllocated(allocations);
   const usedIds = allocations.map((allocation) => allocation.storageId).filter(Boolean);
+  /**
+   * Cập nhật mã kệ hoặc số lượng tại một dòng phân bổ xếp hàng
+   */
   const update = (index, key, value) => onChange(allocations
     .map((allocation, j) => (j === index ? { ...allocation, [key]: value } : allocation)));
+  /**
+   * Thêm một dòng phân bổ kệ mới với số lượng mặc định bằng phần còn thiếu
+   */
   const add = () => onChange([...allocations, { storageId: '', quantity: Math.max(1, total - allocated) }]);
+  /**
+   * Xóa một dòng phân bổ kệ khỏi danh sách phân bổ của dòng hàng
+   */
   const remove = (index) => onChange(allocations.filter((_, j) => j !== index));
   return (
     <div className="wm-allocation-list">
@@ -115,9 +127,15 @@ export default function InboundPutawayForm({ receipt, shelves, onPutaway, onBack
     }
   }
 
+  /**
+   * Cập nhật mảng phân bổ hàng tốt hoặc hàng hỏng cho một dòng phiếu nhập
+   */
   const setLineField = (lineIndex, key, value) => setLines((old) => old
     .map((line, i) => (i === lineIndex ? { ...line, [key]: value } : line)));
 
+  /**
+   * Kiểm tra phân bổ kệ hợp lệ và gửi yêu cầu xếp hàng lên kệ cho phiếu nhập
+   */
   const submit = async (event) => {
     event.preventDefault();
     const message = validatePutaway(lines);

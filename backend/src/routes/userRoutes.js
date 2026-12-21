@@ -12,6 +12,9 @@ import { authMiddleware, requireExactRole } from '../middlewares/errorMiddleware
 
 const router = express.Router();
 
+/**
+ * Cho phép quản trị viên xem mọi người dùng hoặc quản lý kho lọc danh sách nhân viên kho
+ */
 const allowAdminOrWarehouseList = (req, res, next) => {
   const role = String(req.user?.Role || req.user?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');
   const queryRole = String(req.query?.role || '').trim().toLowerCase().replace(/[\s_-]/g, '');

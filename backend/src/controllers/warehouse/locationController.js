@@ -24,6 +24,9 @@ export const inventoryLocationController = {
       return sendError(error, res, next);
     }
   },
+  /**
+   * Lấy cấu hình thông tin của kho tổng
+   */
   central: asyncHandler(async (_req, res) => {
     const data = await getCentralWarehouseSettings();
     ok(res, data);

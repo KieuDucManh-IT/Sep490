@@ -2,6 +2,9 @@ import React from 'react';
 import { AvailabilityNote, ReportValue } from './owner-report-kpis';
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Component hiển thị bảng xếp hạng top 5 sản phẩm theo số lượng, số đơn và giá trị
+ */
 function ProductRanking({ rows, title, note }) {
   const availability = note?.availability;
   return <div className="owner-report-product-ranking"><h3>{title}</h3><AvailabilityNote note={note} />{Array.isArray(rows) && rows.some((row) => row.availability === 'PARTIAL') && <p>*: Dữ liệu một phần.</p>}{availability === 'UNAVAILABLE' || !Array.isArray(rows) ? <p>Chưa có dữ liệu</p> : !rows.length ? <p>Không có sản phẩm phù hợp trong kỳ.</p> :
@@ -14,6 +17,9 @@ function ProductRanking({ rows, title, note }) {
 }
 
 /** @ears .sdd/features/shop-owner-analytics/SPEC.md#REQ-SOA-014 */
+/**
+ * Component hiển thị báo cáo hiệu quả sản phẩm bán chạy, thuê nhiều và chậm luân chuyển
+ */
 export default function OwnerReportProducts({ report }) {
   const slow = report.slowMovingProducts, status = report.metricAvailability?.slowMovingProducts?.availability;
   return <section aria-label="Hiệu quả sản phẩm" className="owner-report-section"><h2>Hiệu quả sản phẩm</h2>

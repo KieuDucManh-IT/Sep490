@@ -21,6 +21,9 @@ import CartSummary from '../../components/customer/cart/CartSummary';
 import ConfirmRemoveModal from '../../components/customer/cart/ConfirmRemoveModal';
 import '../../styles/Cart.css';
 
+/**
+ * Trang giỏ hàng hiển thị sản phẩm thuê hoặc mua kèm modal xác nhận xóa và khôi phục dữ liệu lỗi
+ */
 export default function CartPage() {
   const { items, totalItemCount, clearCart, cartError, storageError, hasCorruptStorage, confirmResetCorruptStorage } = useCartStore();
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
@@ -31,6 +34,9 @@ export default function CartPage() {
   const rentalItems = (items || []).filter((it) => it.orderType === ORDER_TYPES.RENTAL);
   const saleItems = (items || []).filter((it) => it.orderType === ORDER_TYPES.SALE);
 
+  /**
+   * Xác nhận làm trống toàn bộ giỏ hàng và đóng modal hoặc hiển thị thông báo lỗi
+   */
   const handleConfirmClear = () => {
     const result = clearCart();
     if (result?.success === false) {
@@ -41,6 +47,9 @@ export default function CartPage() {
     setIsClearModalOpen(false);
   };
 
+  /**
+   * Xác nhận đặt lại dữ liệu giỏ hàng bị hỏng trong bộ nhớ cục bộ và đóng modal
+   */
   const handleConfirmReset = () => {
     const result = confirmResetCorruptStorage();
     if (result?.success === false) {

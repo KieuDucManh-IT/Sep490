@@ -6,7 +6,13 @@ export const RETURNABLE_ITEM_STATUSES = Object.freeze(['available', 'unavailable
 export const MAX_NEEDS_SERVICE_REASON = 500;
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
+/**
+ * Kiểm tra giá trị đầu vào có khớp định dạng chuỗi MongoDB ObjectId hợp lệ hay không
+ */
 const isObjectId = (value) => OBJECT_ID.test(String(value ?? ''));
+/**
+ * Trích xuất chuỗi ID chuẩn hóa từ đối tượng có _id hoặc giá trị ID gốc
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
 
 // Đọc danh sách hàng gửi lên, không cho trùng biến thể hay trùng món

@@ -67,6 +67,9 @@ export const listStockAdjustments = async (query = {}) => {
   return listSlips({
     Model: StockAdjustment,
     filter: andFilter(filter, searchFilter),
+    /**
+     * Nạp thông tin liên kết cho truy vấn danh sách phiếu điều chỉnh tồn kho
+     */
     decorate: (find) => find.populate(adjustmentPopulation),
     paging: parsePaging(query),
     attachDetails: { findDetails: findAdjustmentDetails, parentField: 'adjustmentId' },
@@ -209,6 +212,9 @@ const loadLineItem = async (adjustment, detail, session) => {
 // Nếu món đang bị phiếu khác giữ thì trả về thông tin để báo cho người phụ trách
 const applyAdjustmentLine = async ({ adjustment, detail, user, session }) => {
   const action = actionOfLine(detail);
+  /**
+   * Ghi nhận lịch sử biến động tồn kho phát sinh từ một dòng phiếu điều chỉnh
+   */
   const movement = (extra) => recordStockMovement({
     variantId: detail.variantId, locationId: adjustment.locationId, referenceType: 'stock_adjustment',
     referenceId: adjustment._id, createdBy: user._id, ...extra,

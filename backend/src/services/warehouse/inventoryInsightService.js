@@ -53,6 +53,9 @@ const referenceCodes = async (rows) => {
   return codes;
 };
 
+/**
+ * Tải chi tiết món hàng theo ID kèm biến thể, vị trí và đơn đã bán nếu có
+ */
 const loadItem = async (itemId) => {
   if (!mongoose.isValidObjectId(itemId)) throw appError('Mã hàng không hợp lệ.');
   const item = await InventoryItem.findById(itemId)
@@ -79,6 +82,9 @@ const loadItem = async (itemId) => {
   return item;
 };
 
+/**
+ * Lấy lịch sử biến động kho phân trang của món hàng, ghép cặp và gắn mã phiếu
+ */
 const movementHistory = async (item, paging) => {
   const filter = { itemId: item._id };
   const [rows, total, earliest] = await Promise.all([

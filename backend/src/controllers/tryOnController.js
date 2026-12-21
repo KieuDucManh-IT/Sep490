@@ -7,11 +7,17 @@ import {
   getWebcamProviderStatus,
 } from '../services/tryOnService.js';
 
+/**
+ * Lấy trạng thái các nhà cung cấp dịch vụ thử đồ AI qua webcam và tắt bộ nhớ đệm
+ */
 export function getWebcamProviders(_req, res) {
   res.set('Cache-Control', 'no-store');
   return res.json(getWebcamProviderStatus());
 }
 
+/**
+ * Khởi tạo phiên thử đồ AI webcam với nhà cung cấp ưu tiên và hỗ trợ khóa idempotency
+ */
 export async function createWebcamSession(req, res) {
   res.set('Cache-Control', 'no-store');
   try {
@@ -43,6 +49,9 @@ export async function createWebcamSession(req, res) {
   }
 }
 
+/**
+ * Đóng phiên thử đồ AI webcam của nhà cung cấp iKawn theo mã phiên
+ */
 export async function closeIkawnWebcamSession(req, res) {
   res.set('Cache-Control', 'no-store');
   try {
@@ -55,6 +64,9 @@ export async function closeIkawnWebcamSession(req, res) {
   }
 }
 
+/**
+ * Cấp phát token phiên thử đồ ảo Decart cho client và ẩn khóa API khỏi thông báo lỗi
+ */
 export async function issueDecartToken(req, res) {
   res.set('Cache-Control', 'no-store');
   try {
@@ -82,6 +94,9 @@ export async function issueDecartToken(req, res) {
   }
 }
 
+/**
+ * Trả về danh sách người mẫu có sẵn phục vụ tính năng thử đồ ảo
+ */
 export function getSampleModels(req, res) {
   return res.json({
     success: true,
@@ -89,6 +104,9 @@ export function getSampleModels(req, res) {
   });
 }
 
+/**
+ * Xử lý yêu cầu ghép trang phục bằng AI từ ảnh tải lên và trả về kết quả
+ */
 export async function generatePhotoTryOn(req, res) {
   try {
     const data = await executePhotoTryOn({

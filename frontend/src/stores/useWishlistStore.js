@@ -20,9 +20,15 @@
 import { create } from 'zustand';
 import * as wishlistService from '../services/customer/wishlistService';
 
+/**
+ * Store Zustand quản lý danh sách yêu thích, bộ sưu tập và đồng bộ phiên người dùng
+ */
 export const useWishlistStore = create((set, get) => ({
   // undefined means cookie-session restoration has not finished yet.
   sessionUserId: undefined,
+  /**
+   * Cập nhật phiên người dùng cho wishlist và tải lại hoặc đồng bộ dữ liệu yêu thích
+   */
   setSession: async (userId) => {
     if (get().sessionUserId === userId) return;
     set({

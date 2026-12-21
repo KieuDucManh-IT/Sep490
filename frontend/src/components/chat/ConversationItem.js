@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Định dạng thời gian tin nhắn cuối sang giờ phút nếu trong ngày hoặc ngày tháng nếu khác ngày
+ */
 const formatTimeOrDate = (dateStr) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -14,6 +17,9 @@ const formatTimeOrDate = (dateStr) => {
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 };
 
+/**
+ * Component hiển thị một dòng hội thoại với ảnh đại diện, trạng thái online, tin nhắn cuối và số chưa đọc
+ */
 export default function ConversationItem({
   conversation,
   isActive,

@@ -8,6 +8,9 @@ import {
   verifyForgotPasswordOtpApi,
 } from "../../services/authApi";
 
+/**
+ * Trang quên mật khẩu cho phép nhập email nhận mã OTP và xác thực OTP để chuyển sang đặt lại mật khẩu.
+ */
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
 
@@ -33,6 +36,9 @@ export default function ForgotPasswordPage() {
     setNotice(result.message);
   };
 
+  /**
+   * Kiểm tra định dạng email hoặc mã OTP 6 chữ số rồi gửi yêu cầu cấp OTP hoặc xác thực chuyển sang trang đặt lại mật khẩu.
+   */
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -86,6 +92,9 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  /**
+   * Gọi lại API gửi mã OTP khôi phục mật khẩu và hiển thị thông báo lỗi nếu thất bại.
+   */
   const handleResendOtp = async () => {
     if (submitting) return;
 
@@ -102,6 +111,9 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  /**
+   * Đưa quy trình quên mật khẩu quay lại bước nhập email và xóa mã OTP, challengeId cùng thông báo cũ.
+   */
   const handleChangeEmail = () => {
     setStep("email");
     setOtp("");

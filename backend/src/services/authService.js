@@ -16,12 +16,18 @@ const OTP_LIFETIME = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const googleClient = new OAuth2Client();
 
+/**
+ * Khởi tạo và ném lỗi kèm mã trạng thái HTTP trong dịch vụ xác thực
+ */
 function fail(status, message) {
   const error = new Error(message);
   error.status = status;
   throw error;
 }
 
+/**
+ * Chuẩn hóa email về chữ thường, cắt khoảng trắng và kiểm tra định dạng hợp lệ
+ */
 function normalizeEmail(value) {
   if (typeof value !== "string") {
     fail(400, "Vui lòng nhập email");
@@ -39,6 +45,9 @@ function normalizeEmail(value) {
   return email;
 }
 
+/**
+ * Băm mã OTP kèm mã phiên bằng HMAC-SHA256 để lưu trữ và đối chiếu an toàn
+ */
 function hashOtp(challengeId, otp) {
   return crypto
     .createHmac("sha256", otpSecret)
@@ -46,6 +55,9 @@ function hashOtp(challengeId, otp) {
     .digest("hex");
 }
 
+/**
+ * Khóa tạm thời email đang đăng ký nhằm ngăn xử lý trùng lặp đồng thời
+ */
 function lockEmail(email) {
   if (processingEmails.has(email)) {
     fail(409, "Yêu cầu trước đang xử lý. Vui lòng chờ hoàn tất");
@@ -64,6 +76,9 @@ const cleanupTimer = setInterval(() => {
 
 cleanupTimer.unref();
 
+/**
+ * Ánh xạ tài liệu người dùng sang dữ liệu công khai an toàn, loại bỏ trường nhạy cảm
+ */
 export function toPublicUser(user) {
   return {
     id: user._id.toString(),
@@ -78,6 +93,9 @@ export function toPublicUser(user) {
   };
 }
 
+/**
+ * Xác thực thông tin đăng nhập bằng email, mật khẩu, kiểm tra trạng thái hoạt động và cấp JWT
+ */
 export async function login(data = {}) {
   const email = normalizeEmail(data?.email);
   const password = data?.password;
@@ -123,6 +141,9 @@ export async function login(data = {}) {
   };
 }
 
+/**
+ * Kiểm tra dữ liệu đăng ký, băm mật khẩu tạm thời và gửi mã OTP xác thực qua email
+ */
 export async function register(data = {}) {
   const email = normalizeEmail(data?.email);
 
@@ -203,6 +224,9 @@ export async function register(data = {}) {
   }
 }
 
+/**
+ * Đối chiếu mã OTP đăng ký, lưu tài khoản khách hàng mới vào MongoDB và gửi thông báo quản trị
+ */
 export async function verifyRegisterOtp(data = {}) {
   const email = normalizeEmail(data?.email);
 
@@ -311,6 +335,9 @@ export async function verifyRegisterOtp(data = {}) {
   }
 }
 
+/**
+ * Xác thực Google ID token, liên kết hoặc tạo mới tài khoản khách hàng và cấp JWT
+ */
 export async function loginGoogle(data = {}) {
   if (
     typeof data?.credential !== "string" ||
@@ -494,6 +521,9 @@ const RESET_MAX_ATTEMPTS = 5;
 const passwordResetSecret = crypto.randomBytes(32);
 const profileProvinceCache = new Map();
 
+/**
+ * Băm giá trị OTP hoặc token đặt lại mật khẩu bằng HMAC-SHA256
+ */
 function hashResetValue(value) {
   return crypto
     .createHmac("sha256", passwordResetSecret)
@@ -501,6 +531,9 @@ function hashResetValue(value) {
     .digest("hex");
 }
 
+/**
+ * Khóa tạm thời email đang yêu cầu đặt lại mật khẩu để tránh xử lý song song
+ */
 function lockPasswordReset(email) {
   if (passwordResetLocks.has(email)) {
     fail(409, "Yêu cầu trước đang xử lý. Vui lòng chờ");
@@ -765,6 +798,9 @@ export async function resetPassword(data = {}) {
   }
 }
 
+/**
+ * Kiểm tra mật khẩu hiện tại của tài khoản nội bộ và cập nhật mật khẩu mới an toàn
+ */
 export async function changePassword(userId, data = {}) {
   const {
     currentPassword,
@@ -865,6 +901,9 @@ export async function changePassword(userId, data = {}) {
   };
 }
 
+/**
+ * Kiểm tra biến môi trường cấu hình Cloudinary trước khi xử lý tải ảnh đại diện
+ */
 function ensureCloudinaryConfigured() {
   const cfg = cloudinary.config();
   if (!cfg.cloud_name || !cfg.api_key || !cfg.api_secret) {
@@ -872,6 +911,9 @@ function ensureCloudinaryConfigured() {
   }
 }
 
+/**
+ * Xóa ảnh đại diện vừa tải lên Cloudinary khi quá trình lưu dữ liệu vào MongoDB thất bại
+ */
 async function cleanupAvatar(publicId) {
   if (!publicId) return;
 
@@ -890,6 +932,9 @@ async function cleanupAvatar(publicId) {
   }
 }
 
+/**
+ * Xử lý cắt xoay ảnh đại diện bằng Sharp, tải lên Cloudinary và cập nhật vào hồ sơ người dùng
+ */
 export async function updateAvatar(userId, file) {
   if (!file?.buffer || file.buffer.length === 0) {
     fail(400, "Vui lòng chọn ảnh đại diện");
@@ -1003,6 +1048,9 @@ export async function updateAvatar(userId, file) {
   };
 }
 
+/**
+ * Tra cứu danh mục tỉnh thành và phường xã từ API hành chính kèm bộ nhớ đệm 24 giờ
+ */
 async function getProfileProvince(provinceCode) {
   const cached = profileProvinceCache.get(provinceCode);
 
@@ -1058,6 +1106,9 @@ async function getProfileProvince(provinceCode) {
   return province;
 }
 
+/**
+ * Kiểm tra họ tên, số điện thoại, đối chiếu địa chỉ hành chính và cập nhật hồ sơ người dùng
+ */
 export async function updateProfile(userId, data = {}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     fail(400, "Thông tin hồ sơ không hợp lệ");

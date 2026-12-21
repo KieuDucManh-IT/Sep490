@@ -7,11 +7,23 @@ const RENTAL_STATES = [
   ['confirmed', 'Chờ bàn giao'], ['renting', 'Đang thuê'], ['overdue', 'Quá hạn'],
   ['partially_returned', 'Trả một phần'], ['returned', 'Đã trả'], ['cancelled', 'Đã hủy'], ['draft', 'Nháp'],
 ];
+/**
+ * Kiểm tra giá trị chỉ số có phải số nguyên hợp lệ và khả dụng để hiển thị
+ */
 const known = (value, availability) => Number.isSafeInteger(value) && value >= 0 && availability !== 'UNAVAILABLE';
+/**
+ * Lấy ghi chú mức độ sẵn có của chỉ số tiền tệ theo trường và kênh
+ */
 const moneyNote = (report, field, channel) => report.metricAvailability?.[`${field}.${channel}`] || report.metricAvailability?.[field];
+/**
+ * Xác định trạng thái sẵn có dữ liệu của chỉ số theo trường và kênh
+ */
 const availabilityOf = (report, field, channel) => report.metricAvailability?.[`${field}.${channel}`]?.availability
   || report.metrics?.[field]?.availability || report.metricAvailability?.[field]?.availability;
 
+/**
+ * Component hiển thị thẻ chỉ số KPI cho tổng quan hoạt động cho thuê
+ */
 function RentalKpi({ icon: Icon, title, value, money, note, availability, detail, emphasis }) {
   return <article className={`od-rental-kpi ${emphasis ? 'is-emphasized' : ''}`} aria-label={title}>
     <div className="od-rental-kpi-heading"><span className="od-icon"><Icon size={19} aria-hidden="true" /></span><h3>{title}</h3></div>
@@ -20,6 +32,9 @@ function RentalKpi({ icon: Icon, title, value, money, note, availability, detail
   </article>;
 }
 
+/**
+ * Component hiển thị biểu đồ cột và bảng số liệu diễn biến đơn thuê theo kỳ
+ */
 function RentalTrend({ report }) {
   const [field, setField] = useState('orderValue');
   const money = field === 'orderValue';
@@ -62,6 +77,9 @@ function RentalTrend({ report }) {
   </section>;
 }
 
+/**
+ * Component hiển thị tổng quan đơn thuê, dòng tiền và trạng thái đơn toàn chuỗi
+ */
 export default function OwnerRentalOverview({ report }) {
   const metrics = report.metrics || {};
   const rentalAvailability = availabilityOf(report, 'orders', 'rental');

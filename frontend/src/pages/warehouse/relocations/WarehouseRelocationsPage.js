@@ -31,6 +31,9 @@ function useRelocationMasterData(isManager) {
   useEffect(() => {
     if (!isManager) return undefined;
     let active = true;
+    /**
+     * Tải danh sách kệ hoạt động, nhân viên kho và tồn kho theo kệ của kho tổng
+     */
     const load = async () => {
       const [locations, storages, staff] = await Promise.all([
         inventoryLocationService.list(),
@@ -64,6 +67,9 @@ function useRelocationMasterData(isManager) {
   return { ...data, reload };
 }
 
+/**
+ * Component hiển thị bảng danh sách phiếu di chuyển hàng giữa các kệ trong kho
+ */
 function RelocationTable({ list, onOpen }) {
   return (
     <div className="wm-table-wrap">
@@ -109,14 +115,23 @@ function useCreateForm(onCreated) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  /**
+   * Xóa thông báo lỗi cũ và mở modal tạo phiếu di chuyển hàng mới
+   */
   const open = () => {
     setError('');
     setShow(true);
   };
+  /**
+   * Thêm các dòng tồn kho đã chọn vào phiếu di chuyển và đóng modal chọn hàng
+   */
   const addGoods = (rows) => {
     setLines((old) => addInventoryRows(old, rows));
     setShowPicker(false);
   };
+  /**
+   * Kiểm tra hợp lệ các dòng di chuyển và gửi yêu cầu tạo phiếu lên máy chủ
+   */
   const submit = async (event) => {
     event.preventDefault();
     setError('');
@@ -143,7 +158,7 @@ function useCreateForm(onCreated) {
     }
   };
   return {
-    show, showPicker, setShowPicker, lines, setLines, assigned, setAssigned, error, busy, open, close: () => setShow(false),
+    show, showPicker, setShowPicker, lines, setLines, assigned, setAssigned, error, busy, open, /* Đóng modal tạo phiếu di chuyển hàng giữa các kệ */ close: () => setShow(false),
     addGoods, submit,
   };
 }
@@ -157,6 +172,9 @@ export default function WarehouseRelocationsPage({ mode = 'manager' }) {
   const isManager = mode === 'manager';
   const isStaff = mode === 'staff';
   const master = useRelocationMasterData(isManager);
+  /**
+   * Gọi API lấy danh sách phiếu di chuyển hàng có phân trang theo bộ lọc
+   */
   const fetchPage = useCallback((params) => stockRelocationService.listPage(params), []);
   const list = usePagedList(fetchPage);
   const [selected, setSelected] = useState(null);
@@ -171,6 +189,9 @@ export default function WarehouseRelocationsPage({ mode = 'manager' }) {
     await list.reload();
   });
 
+  /**
+   * Tải chi tiết phiếu di chuyển theo mã định danh và mở modal xem xử lý
+   */
   const openDetail = async (id) => {
     setError('');
     setDetailError('');
@@ -202,11 +223,20 @@ export default function WarehouseRelocationsPage({ mode = 'manager' }) {
     }
   };
 
+  /**
+   * Gọi thao tác bắt đầu thực hiện phiếu di chuyển hàng đang mở
+   */
   const start = () => runAction(() => stockRelocationService.start(selected._id), 'Đã bắt đầu thực hiện phiếu.');
+  /**
+   * Gửi danh sách xác nhận thực tế để hoàn tất phiếu di chuyển hàng
+   */
   const complete = (confirmations) => runAction(
     () => stockRelocationService.complete(selected._id, buildCompletePayload(selected, confirmations)),
     'Đã hoàn tất di chuyển hàng.',
   );
+  /**
+   * Xác nhận hủy phiếu di chuyển để nhả hàng đang giữ và làm mới danh sách
+   */
   const confirmCancel = async () => {
     try {
       await stockRelocationService.cancel(selected._id);

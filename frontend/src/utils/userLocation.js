@@ -10,6 +10,9 @@ export const DEFAULT_USER_LOCATION = {
   isExactGps: false,
 };
 
+/**
+ * Chuyển đổi và kiểm tra giá trị tọa độ địa lý nằm trong khoảng hợp lệ
+ */
 const toFiniteCoord = (val, min, max) => {
   if (typeof val === 'number') return Number.isFinite(val) && val >= min && val <= max ? val : null;
   if (typeof val === 'string' && val.trim() !== '') {

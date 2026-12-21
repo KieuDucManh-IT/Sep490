@@ -47,6 +47,9 @@ import {
 const EPOCH = new Date(0);
 const TOPUP_TTL_MS = 15 * 60 * 1000;
 
+/**
+ * Tìm giao dịch nạp tiền đang chờ xử lý và chưa hết hạn của ví
+ */
 function findActiveTopup(walletId, session = null) {
   const now = new Date();
 
@@ -71,12 +74,18 @@ function findActiveTopup(walletId, session = null) {
     .session(session);
 }
 
+/**
+ * Kiểm tra mã giao dịch có đúng định dạng ObjectId 24 ký tự hex hay không
+ */
 function requireId(id) {
   if (!/^[a-f0-9]{24}$/i.test(String(id))) {
     fail(400, "Mã giao dịch không hợp lệ");
   }
 }
 
+/**
+ * Xác thực mã giao dịch và truy vấn giao dịch thuộc quyền sở hữu của người dùng hiện tại
+ */
 async function ownedTransaction(req) {
   requireId(req.params.id);
 
@@ -90,6 +99,9 @@ async function ownedTransaction(req) {
   return transaction;
 }
 
+/**
+ * Kiểm tra mã OTP 6 chữ số và tăng lượt thử hợp lệ một cách nguyên tử
+ */
 async function reserveOtpAttempt(model, filter, context, otp) {
   if (!/^\d{6}$/.test(String(otp))) {
     fail(400, "OTP phải gồm 6 chữ số");
@@ -117,6 +129,9 @@ async function reserveOtpAttempt(model, filter, context, otp) {
   return document;
 }
 
+/**
+ * Xác thực mật khẩu ví, giới hạn tần suất thử và khóa tạm thời nếu nhập sai quá 5 lần
+ */
 async function verifyPassword(walletId, password) {
   if (
     typeof password !== "string" ||
@@ -179,6 +194,9 @@ async function verifyPassword(walletId, password) {
   );
 }
 
+/**
+ * Lấy thông tin số dư ví, trạng thái thiết lập mật khẩu và giao dịch nạp tiền đang mở
+ */
 export async function getWallet(req, res) {
   const base = await ensureWallet(req.user._id);
 
@@ -207,6 +225,9 @@ export async function getWallet(req, res) {
   });
 }
 
+/**
+ * Tạo và gửi mã OTP qua email để thiết lập mật khẩu ví lần đầu
+ */
 export async function sendSetupOtp(req, res) {
   const wallet = await ensureWallet(req.user._id);
   const otp = newOTP();
@@ -255,6 +276,9 @@ export async function sendSetupOtp(req, res) {
   });
 }
 
+/**
+ * Xác thực OTP và lưu mật khẩu bảo mật lần đầu cho ví người dùng
+ */
 export async function setupPassword(req, res) {
   const { password, confirmPassword, otp } = req.body;
 
@@ -297,6 +321,9 @@ export async function setupPassword(req, res) {
   res.json({ message: "Thiết lập mật khẩu Ví thành công" });
 }
 
+/**
+ * Giải mã snapshot và đối chiếu phiếu trả đồ để tính chi tiết hoàn cọc, phí trễ và bồi thường
+ */
 async function rentalSettlementBreakdown(transaction) {
   const prefix =
     `rental-return:${transaction.referenceId}:`;
@@ -421,6 +448,9 @@ async function rentalSettlementBreakdown(transaction) {
   }
 }
 
+/**
+ * Lấy lịch sử giao dịch ví có phân trang, lọc theo loại, trạng thái và kèm chi tiết quyết toán cọc thuê
+ */
 export async function getTransactions(req, res) {
   await readyWallet(req.user._id);
 
@@ -487,6 +517,9 @@ export async function getTransactions(req, res) {
   });
 }
 
+/**
+ * Tạo hoặc tái sử dụng yêu cầu nạp tiền ví và gọi payOS sinh mã QR thanh toán
+ */
 export async function createTopup(req, res) {
   const amount = validateAmount(req.body.amount);
   const wallet = await readyWallet(req.user._id);
@@ -643,6 +676,9 @@ export async function createTopup(req, res) {
   });
 }
 
+/**
+ * Kiểm tra thông tin ngân hàng, mật khẩu ví, số dư khả dụng và gửi OTP xác nhận rút tiền
+ */
 export async function sendWithdrawOtp(req, res) {
   const amount = validateAmount(req.body.amount);
 
@@ -752,6 +788,9 @@ export async function sendWithdrawOtp(req, res) {
   });
 }
 
+/**
+ * Xác thực OTP rút tiền, tạm khóa số tiền tương ứng trong ví và chuyển sang hàng đợi chi trả
+ */
 export async function confirmWithdraw(req, res) {
   const { transactionId, otp } = req.body;
 
@@ -816,6 +855,9 @@ export async function confirmWithdraw(req, res) {
   });
 }
 
+/**
+ * Đồng bộ trạng thái giao dịch nạp hoặc rút tiền với payOS có giới hạn giãn cách 10 giây
+ */
 export async function syncTransaction(req, res) {
   await readyWallet(req.user._id);
   const transaction = await ownedTransaction(req);
@@ -882,6 +924,9 @@ export async function syncTransaction(req, res) {
     message,
   });
 }
+/**
+ * Tìm giao dịch nạp tiền theo mã đơn payOS và đồng bộ kết quả sau khi người dùng quay lại
+ */
 export async function syncReturnedTopup(req, res) {
   await readyWallet(req.user._id);
 
@@ -904,6 +949,9 @@ export async function syncReturnedTopup(req, res) {
   return syncTransaction(req, res);
 }
 
+/**
+ * Xác thực chữ ký webhook từ payOS và đối soát giao dịch nạp tiền trước khi cộng số dư
+ */
 export async function payosWebhook(req, res) {
   let verified;
 

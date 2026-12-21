@@ -6,6 +6,9 @@ const MINUTE = 60000;
 const VN_OFFSET = 7 * 60 * MINUTE;
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-015 */
+/**
+ * Tính số phút làm việc thực tế trong khung giờ hành chính giữa hai mốc thời gian
+ */
 export function workingMinutesBetween(start, end = new Date()) {
   const from = new Date(start).getTime() + VN_OFFSET;
   const to = new Date(end).getTime() + VN_OFFSET;
@@ -19,10 +22,16 @@ export function workingMinutesBetween(start, end = new Date()) {
   return milliseconds / MINUTE;
 }
 
+/**
+ * Tính số ngày theo lịch từ hôm nay đến ngày bắt đầu thuê
+ */
 export const calendarDaysFromToday = (startDate, now = new Date()) =>
   toCalendarDayIndex(startDate) - Math.floor((new Date(now).getTime() + VN_OFFSET) / DAY);
 
 /** @ears docs/rental-fulfillment/requirements.md#REQ-RF-033 */
+/**
+ * Tính mốc thời gian hạn chót phải khóa hàng trước ngày bắt đầu thuê
+ */
 export function rentalLockDeadline(startDate, lockDaysBefore = Number(process.env.RENTAL_LOCK_DAYS_BEFORE || 5)) {
   if (!Number.isSafeInteger(lockDaysBefore) || lockDaysBefore < 0) throw new RangeError('Invalid lockDaysBefore');
   // Rental dates can be stored as instants or supplied as calendar-only strings.
@@ -34,6 +43,9 @@ export function rentalLockDeadline(startDate, lockDaysBefore = Number(process.en
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
+/**
+ * Đánh giá số lượng khả dụng trong kỳ thuê và các đơn trả sát hạn liên quan
+ */
 export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate, now = new Date() }) {
   const calendarBookings = bookings.map(booking => ({ ...booking, turnaroundDays: 0 }));
   const available = computePeriodAvailability({ pool, bookings: calendarBookings, startDate, dueDate, turnaroundDays: 0, now });
@@ -54,6 +66,9 @@ export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012 */
+/**
+ * Tạo mã băm SHA-256 đại diện cho kết quả đánh giá khả năng đáp ứng đơn thuê
+ */
 export function fulfillmentAssessmentFingerprint(assessment) {
   const rows = (assessment?.lines || []).map(line => [
     String(line.variantId), line.quantity, line.branchAvailable, line.systemAvailable,
@@ -65,6 +80,9 @@ export function fulfillmentAssessmentFingerprint(assessment) {
   })).digest('hex');
 }
 
+/**
+ * Kiểm tra xác nhận chấp nhận rủi ro khi đơn phụ thuộc lịch trả đơn khác
+ */
 export function validateApproval({ dependencies, riskAccepted }) {
   if (dependencies.length && riskAccepted !== true) {
     throw Object.assign(new Error('Cần xác nhận đã đọc cảnh báo phụ thuộc lịch thuê.'), { status: 422, code: 'ERR_BUFFER_RISK_REQUIRED' });
@@ -72,6 +90,9 @@ export function validateApproval({ dependencies, riskAccepted }) {
 }
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-013 */
+/**
+ * Tổng hợp số tiền phí thuê và tiền cọc đã thu để hoàn trả cho khách
+ */
 export function paidRequestRefund(transactions) {
   let rental = 0;
   let deposit = 0;

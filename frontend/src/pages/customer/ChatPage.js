@@ -9,6 +9,9 @@ import socketService from '../../services/socket';
 import { MessageSquare } from 'lucide-react';
 import '../../styles/Chat.css';
 
+/**
+ * Trang trò chuyện trực tuyến quản lý danh sách hội thoại, tin nhắn và trạng thái trực tuyến của người dùng
+ */
 export default function ChatPage() {
   const { conversationId: paramConvId } = useParams();
   const navigate = useNavigate();
@@ -69,6 +72,9 @@ export default function ChatPage() {
   useEffect(() => {
     const socket = socketService.getSocket();
 
+    /**
+     * Cập nhật danh sách ID người dùng đang trực tuyến khi nhận sự kiện thay đổi trạng thái
+     */
     const handlePresence = ({ userId, isOnline }) => {
       setOnlineUserIds((prev) => {
         const strId = String(userId);
@@ -80,12 +86,18 @@ export default function ChatPage() {
       });
     };
 
+    /**
+     * Đồng bộ toàn bộ danh sách ID người dùng đang trực tuyến nhận từ Socket.IO
+     */
     const handleOnlineList = ({ onlineUserIds: list }) => {
       if (Array.isArray(list)) {
         setOnlineUserIds(list.map((id) => String(id)));
       }
     };
 
+    /**
+     * Cập nhật tin nhắn cuối, số chưa đọc và đẩy hội thoại lên đầu danh sách khi có sự kiện socket
+     */
     const handleConversationUpdated = async ({ conversationId, lastMessage }) => {
       const existsInList = conversationsRef.current.some(
         (c) => String(c._id) === String(conversationId)
@@ -132,6 +144,9 @@ export default function ChatPage() {
       }
     };
 
+    /**
+     * Đặt lại số tin nhắn chưa đọc của hội thoại về không và phát sự kiện đồng bộ toàn cục
+     */
     const handleUnreadUpdate = ({ conversationId }) => {
       if (!conversationId) return;
       setConversations((prev) =>
@@ -158,6 +173,9 @@ export default function ChatPage() {
     };
   }, []);
 
+  /**
+   * Chọn hội thoại đang xem, xóa số tin chưa đọc và điều hướng tới đường dẫn chi tiết hội thoại
+   */
   const handleSelectConversation = (conv) => {
     setActiveConversation(conv);
     setConversations((prev) =>
@@ -168,11 +186,17 @@ export default function ChatPage() {
     navigate(`/chat/${conv._id}`, { replace: true });
   };
 
+  /**
+   * Đóng hội thoại hiện tại và quay lại giao diện danh sách trò chuyện
+   */
   const handleBackToList = () => {
     setActiveConversation(null);
     navigate('/chat', { replace: true });
   };
 
+  /**
+   * Cập nhật tin nhắn mới nhất của hội thoại hiện tại và đưa lên đầu danh sách sau khi gửi tin
+   */
   const handleConversationUpdated = useCallback((convId, msg) => {
     setConversations((prev) => {
       const idx = prev.findIndex((c) => String(c._id) === String(convId));

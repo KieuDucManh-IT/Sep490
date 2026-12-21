@@ -41,13 +41,25 @@ export default function WarehouseTransfersPage({ mode = 'branch' }) {
   const [showCreate, setShowCreate] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
 
+  /**
+   * Xóa thông báo cũ, đóng chi tiết phiếu hiện tại và mở modal tạo yêu cầu bổ sung
+   */
   const openCreate = () => { transfers.clearMessages(); transfers.closeTransfer(); setShowCreate(true); };
+  /**
+   * Đóng modal tạo yêu cầu bổ sung hàng và xóa thông báo lỗi hiện tại
+   */
   const closeCreate = () => { setShowCreate(false); transfers.setError(''); };
+  /**
+   * Đóng modal tạo mới, xóa thông báo cũ và mở chi tiết phiếu điều chuyển được chọn
+   */
   const openRow = (id) => {
     setShowCreate(false);
     transfers.clearMessages();
     transfers.openTransfer(id).catch((openError) => transfers.setError(openError.message));
   };
+  /**
+   * Thực hiện hủy phiếu điều chuyển kèm lý do và đóng modal xác nhận
+   */
   const confirmCancel = async (reason) => {
     await transfers.cancelTransfer(reason);
     setShowCancel(false);

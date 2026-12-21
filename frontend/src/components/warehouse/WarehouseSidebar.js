@@ -98,6 +98,9 @@ const STAFF_NAV_GROUPS = [
   },
 ];
 
+/**
+ * Đọc trạng thái thu gọn của thanh điều hướng kho từ localStorage
+ */
 function readCollapsed() {
   try {
     return localStorage.getItem(COLLAPSED_KEY) === 'true';
@@ -106,6 +109,9 @@ function readCollapsed() {
   }
 }
 
+/**
+ * Lưu trạng thái thu gọn của thanh điều hướng kho vào localStorage
+ */
 function saveCollapsed(value) {
   try {
     localStorage.setItem(COLLAPSED_KEY, String(value));
@@ -149,11 +155,17 @@ function useSidebarCount(enabled, loader, eventName, initial, scope) {
   useEffect(() => {
     if (!enabled) return undefined;
     let latest = 0;
+    /**
+     * Gọi hàm tải số lượng thông báo thanh bên và cập nhật nếu là yêu cầu mới nhất
+     */
     const refresh = async (force) => {
       const request = ++latest;
       const count = await loader(force, scope);
       if (request === latest) setResult({ scope, count });
     };
+    /**
+     * Kích hoạt tải lại số lượng bộ đếm trên sidebar khi nhận sự kiện thay đổi
+     */
     const handleChanged = () => refresh(true);
 
     refresh(false);
@@ -167,6 +179,9 @@ function useSidebarCount(enabled, loader, eventName, initial, scope) {
   return enabled && result.scope === scope ? result.count : null;
 }
 
+/**
+ * Định dạng số đếm hiển thị trên badge sidebar và rút gọn thành 99+ nếu vượt ngưỡng
+ */
 function formatCount(count) {
   if (count > 99) return '99+';
   return String(count);
@@ -198,6 +213,9 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
   }, [user, roleLabel]);
   const userInitial = userName.charAt(0).toUpperCase();
 
+  /**
+   * Đảo trạng thái thu gọn hoặc mở rộng sidebar kho và lưu vào localStorage
+   */
   const handleToggle = useCallback(() => {
     setIsCollapsed((previous) => {
       const next = !previous;
@@ -206,6 +224,9 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
     });
   }, []);
 
+  /**
+   * Thực hiện đăng xuất tài khoản và điều hướng về trang đăng nhập
+   */
   const handleLogout = useCallback(async () => {
     try {
       await logout();
@@ -214,11 +235,17 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
     }
   }, [logout, navigate]);
 
+  /**
+   * Kiểm tra đường dẫn mục điều hướng có khớp hoặc là tiền tố của URL hiện tại
+   */
   const isActive = (path) => {
     if (location.pathname === path) return true;
     return location.pathname.startsWith(`${path}/`);
   };
 
+  /**
+   * Hiển thị huy hiệu số lượng phiếu chờ xử lý hoặc chấm tròn khi sidebar thu gọn
+   */
   const renderCount = (path) => {
     const counts = {
       [DISCREPANCY_PATH]: [openDiscrepancies, 'phiếu đang mở'],
@@ -230,6 +257,9 @@ export default function WarehouseSidebar({ mode = 'manager' }) {
     return <span className="wh-sidebar-count" aria-label={`${count} ${unit}`}>{formatCount(count)}</span>;
   };
 
+  /**
+   * Hiển thị từng mục liên kết điều hướng trong sidebar kho kèm quyền và số đếm
+   */
   const renderItem = (item) => {
     if (item.path === DISPATCH_PATH && !canDispatch) return null;
     const active = isActive(item.path);

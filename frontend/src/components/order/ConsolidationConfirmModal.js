@@ -11,6 +11,9 @@ const buttonBase = {
   cursor: 'pointer',
 };
 
+/**
+ * Component modal xác nhận đơn mua hoặc hỏi khách hàng đồng ý chờ gom hàng từ kho và chi nhánh khác.
+ */
 export default function ConsolidationConfirmModal({ isOpen, isRental, busy, onConfirm, onClose, branchName, waitLevel, amount }) {
   if (!isRental && waitLevel) {
     const waiting = waitLevel !== 'none';

@@ -2,11 +2,17 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, X, Tag } from 'lucide-react';
 
+/**
+ * Định dạng số tiền sang chuỗi tiền tệ Việt Nam Đồng kèm hậu tố đ.
+ */
 const formatVND = (num) => {
   if (!num) return '0 đ';
   return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
 };
 
+/**
+ * Component hiển thị thẻ tham chiếu sản phẩm dạng banner ghim trên khung chat hoặc trong bong bóng tin nhắn.
+ */
 export default function ProductReferenceCard({
   product,
   variant = 'default',

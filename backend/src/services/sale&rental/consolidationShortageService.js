@@ -20,9 +20,15 @@ import { salePaymentBalance } from './sale-payment-ledger.js';
 import { cancelSalesOrderAfterApproval } from './salesCancellationService.js';
 import { isBranchManager, isWarehouseManagerOrAdmin } from '../warehouse/shared/roles.js';
 
+/**
+ * Tạo đối tượng lỗi kèm mã trạng thái HTTP và mã lỗi nghiệp vụ cho dịch vụ xử lý thiếu hàng gom đơn
+ */
 const fail = (status, message, code) => Object.assign(new Error(
   message,
 ), { status, statusCode: status, code });
+/**
+ * Chuẩn hóa định danh đối tượng hoặc chuỗi thành giá trị chuỗi ID
+ */
 const idOf = (value) => String(value?._id ?? value ?? '');
 
 const TYPES = {
@@ -58,6 +64,9 @@ const assertDeliveryManager = async (order, user, session) => {
 };
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-007 */
+/**
+ * Lấy thông tin gom hàng, phần thiếu và đề xuất điều chỉnh giá cho đơn hàng
+ */
 export async function getOrderConsolidation({ orderType, orderId, user }) {
   const config = Object.hasOwn(TYPES, orderType) && TYPES[orderType];
   if (!config) throw fail(400, 'Loại đơn không hợp lệ.', 'INVALID_INPUT');
@@ -164,6 +173,9 @@ export function shortageOffer(order, details, short) {
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-007 */
+/**
+ * Điều chỉnh đơn bán giao một phần, cắt giảm số lượng thiếu và hoàn tiền ví
+ */
 async function settleSalePartial(order, rows, offer, gross, session) {
   if (order.approvalDecision !== 'accepted' || order.cancelledAt || order.outboundCreationPending ||
       await OrderShipment.exists({ orderId: order._id, orderType: 'sale', shipmentType: 'outbound' }).session(session)) {
@@ -234,6 +246,9 @@ const cancelRentalByStore = async (order, session) => {
   return refund;
 };
 
+/**
+ * Kiểm tra và chuẩn hóa danh sách số lượng biến thể khách đồng ý nhận một phần
+ */
 const normalizeConsentQuantities = (rows) => {
   if (!Array.isArray(rows) || !rows.length) throw fail(422, 'Cần ghi nhận số lượng khách đã đồng ý.', 'ERR_CUSTOMER_CONSENT_REQUIRED');
   const result = new Map();

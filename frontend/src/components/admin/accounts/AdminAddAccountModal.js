@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Component hiển thị modal biểu mẫu tạo tài khoản người dùng mới và phân quyền trong trang quản trị
+ */
 export default function AdminAddAccountModal({
   isOpen,
   onClose,

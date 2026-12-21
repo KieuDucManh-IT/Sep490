@@ -27,6 +27,9 @@ export default function usePagedList(fetchPage, { initialStatus = '', initialLim
   const [error, setError] = useState('');
   const requestId = useRef(0);
 
+  /**
+   * Tải lại danh sách phân trang từ API và bỏ qua kết quả của yêu cầu cũ
+   */
   const reload = useCallback(async () => {
     if (!enabled) return;
     requestId.current += 1;
@@ -66,8 +69,17 @@ export default function usePagedList(fetchPage, { initialStatus = '', initialLim
     if (!loading && query.page > lastPage) setQuery((old) => ({ ...old, page: lastPage }));
   }, [list.total, query.limit, query.page, loading]);
 
+  /**
+   * Cập nhật số trang hiện tại trong truy vấn danh sách phân trang
+   */
   const setPage = useCallback((page) => setQuery((old) => ({ ...old, page })), []);
+  /**
+   * Thay đổi số dòng mỗi trang và đặt lại trang hiện tại về trang đầu
+   */
   const setLimit = useCallback((limit) => setQuery((old) => ({ ...old, limit, page: 1 })), []);
+  /**
+   * Thay đổi bộ lọc trạng thái và đặt lại trang hiện tại về trang đầu
+   */
   const setStatus = useCallback((status) => setQuery((old) => ({ ...old, status, page: 1 })), []);
 
   return {

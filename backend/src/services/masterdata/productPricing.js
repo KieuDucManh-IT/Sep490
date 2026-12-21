@@ -1,18 +1,30 @@
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028 */
+/**
+ * Trích xuất giá bán, giá thuê mỗi ngày và tiền cọc ưu tiên từ biến thể rồi đến sản phẩm gốc
+ */
 export const resolveProductPricing = (product = {}, variant = {}) => ({
   salePrice: Number(variant.attributes?.salePrice ?? variant.attributes?.price ?? product.salePrice ?? product.price ?? 0),
   rentalPricePerDay: Number(variant.attributes?.rentalPricePerDay ?? product.rentalPricePerDay ?? 0),
   deposit: Number(variant.attributes?.deposit ?? product.deposit ?? 0),
 });
 
+/**
+ * Kiểm tra sản phẩm chưa bị xóa mềm và không ở trạng thái ngừng bán
+ */
 export const isActiveProduct = (product) => Boolean(product && product.isDeleted !== true &&
   !['inactive', 'discontinued'].includes(String(product.status || '').toLowerCase()));
 
+/**
+ * Kiểm tra biến thể sản phẩm chưa bị xóa mềm và không ở trạng thái ngừng hoạt động
+ */
 export const isActiveVariant = (variant) => Boolean(variant && variant.isDeleted !== true &&
   String(variant.status || '').toLowerCase() !== 'inactive');
 
 // TASK-008 — Sản phẩm chỉ hiện cho khách sau khi Shop Owner định giá.
 const positive = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
+/**
+ * Kiểm tra giá trị có thể chuyển thành số hữu hạn không âm hay không
+ */
 const nonNegative = (value) => Number.isFinite(Number(value)) && Number(value) >= 0;
 
 /**
@@ -36,8 +48,14 @@ export const missingRequiredPrices = (product = {}) => {
   return missing;
 };
 
+/**
+ * Kiểm tra sản phẩm đã thiết lập đủ các mức giá bắt buộc theo loại giao dịch hay chưa
+ */
 export const hasRequiredPrices = (product) => Boolean(product) && missingRequiredPrices(product).length === 0;
 
+/**
+ * Kiểm tra sản phẩm đủ điều kiện hiển thị cho khách hàng gồm đang hoạt động, đã định giá và còn hàng
+ */
 export const isCustomerVisibleProduct = (product) => isActiveProduct(product) && product.isSetPrice === true && product.isOutOfStock !== true;
 
 /**

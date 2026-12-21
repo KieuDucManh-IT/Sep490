@@ -8,6 +8,9 @@ import { idOf } from '../shared/slipHelpers';
 import { acceptedQuantity, splitNeedsService } from './branchReturnHelpers';
 import { PutawayCell, ReceiptCell } from './ReturnLineCells';
 
+/**
+ * Component hiển thị danh sách chọn nhân viên kho phụ trách nhận hàng trả từ chi nhánh
+ */
 function StaffAssign({ staff, value, onChange }) {
   return (
     <label className="wm-staff-assign">
@@ -32,6 +35,9 @@ function LineName({ line }) {
   );
 }
 
+/**
+ * Component hiển thị bảng chi tiết từng dòng sản phẩm trả hàng kèm ô kiểm nhận và xếp kệ
+ */
 function ReturnLinesTable({ transfer, role, form }) {
   const status = transfer.status;
   const receiving = role.isStaff && status === 'shipped';
@@ -83,6 +89,9 @@ function ReturnLinesTable({ transfer, role, form }) {
   );
 }
 
+/**
+ * Component hiển thị các nút thao tác duyệt, gửi, hủy, nhận hàng và xếp kệ theo vai trò và trạng thái
+ */
 function DetailActions({ transfer, role, busy, actions }) {
   const status = transfer.status;
   const hasAccepted = transfer.items.some((line) => acceptedQuantity(line) > 0);

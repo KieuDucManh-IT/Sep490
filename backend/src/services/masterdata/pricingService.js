@@ -8,6 +8,7 @@ import { representativeUrlByProduct } from './productImageHelper.js';
 import { appError as fail } from '../warehouse/shared/errors.js';
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
+export const MAX_SALE_PRICE = 500_000_000;
 
 // [UC-14] Service nghiệp vụ cập nhật giá bán, giá thuê/ngày và tiền cọc (hàm updateProductPricing được gọi từ pricingController.updateProductPricing).
 export const pricingService = {
@@ -31,8 +32,20 @@ export const pricingService = {
     const numericDeposit = Number(deposit ?? 0);
 
     if (!Number.isFinite(numericSalePrice) || numericSalePrice < 0) throw fail('Giá trị trang phục / giá bán phải là số không âm.');
+    if (!Number.isSafeInteger(numericSalePrice)) throw fail('Giá trị trang phục / giá bán phải là số nguyên (VND).');
+    if (numericSalePrice > MAX_SALE_PRICE) {
+      throw fail(`Giá trị trang phục / giá bán không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`);
+    }
     if (!Number.isFinite(numericRentalPrice) || numericRentalPrice < 0) throw fail('Giá thuê mỗi ngày phải là số không âm.');
+    if (!Number.isSafeInteger(numericRentalPrice)) throw fail('Giá thuê mỗi ngày phải là số nguyên (VND).');
+    if (numericRentalPrice > MAX_SALE_PRICE) {
+      throw fail(`Giá thuê mỗi ngày không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`);
+    }
     if (!Number.isFinite(numericDeposit) || numericDeposit < 0) throw fail('Tiền cọc bảo đảm phải là số không âm.');
+    if (!Number.isSafeInteger(numericDeposit)) throw fail('Tiền cọc bảo đảm phải là số nguyên (VND).');
+    if (numericDeposit > MAX_SALE_PRICE) {
+      throw fail(`Tiền cọc bảo đảm không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`);
+    }
 
     // [UC-14] Ràng buộc an toàn tài chính: nếu đã có giá trị trang phục (> 0) thì tiền cọc không được vượt quá 100% giá trị đó.
     if (numericSalePrice > 0 && numericDeposit > numericSalePrice) {

@@ -568,109 +568,90 @@ export default function RentalOrdersHistoryPage() {
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          className="rental-order-card__view-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRentalOrder(o);
-                          }}
-                        >
-                          <span>Xem Chi Tiết</span>
-                          <ChevronRight size={15} />
-                        </button>
-
-                        {/* UC-41: Đánh giá trang phục đơn thuê — chỉ khi chưa đánh giá hết; đã đánh giá thì hiển thị kết quả */}
-                        {['renting', 'returned', 'partially_returned'].includes(o.rentalStatus) && (() => {
-                          const existingReviews = orderReviewsMap[String(o._id)] || [];
-                          const unreviewedItems = getUnreviewedOrderItems(o, existingReviews);
-                          if (existingReviews.length > 0 && unreviewedItems.length === 0) {
-                            const latestRev = existingReviews[0];
-                            return (
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedRentalOrder(o);
-                                }}
-                                style={{
-                                  padding: '6px 10px',
-                                  borderRadius: '7px',
-                                  border: '1px solid #fde68a',
-                                  background: '#fffbeb',
-                                  color: '#92400e',
-                                  fontSize: '11.5px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  maxWidth: '280px',
-                                  cursor: 'pointer',
-                                }}
-                                title="Bấm xem chi tiết đánh giá"
-                              >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                                  {[1, 2, 3, 4, 5].map((s) => (
-                                    <Star
-                                      key={s}
-                                      size={11}
-                                      fill={latestRev.rating >= s ? '#f59e0b' : 'transparent'}
-                                      color="#f59e0b"
-                                    />
-                                  ))}
-                                </span>
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {latestRev.comment}
-                                </span>
-                              </div>
-                            );
-                          }
-                          return (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openReviewModal(o, 'rental');
-                              }}
-                              style={{
-                                padding: '7px 12px',
-                                borderRadius: '7px',
-                                border: '1px solid #c59b27',
-                                background: '#fffdf5',
-                                color: '#b45309',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                              }}
-                              title="Đánh giá chất lượng trang phục sau khi nhận hoặc trả đồ"
-                            >
-                              <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                              <span>Đánh giá</span>
-                            </button>
-                          );
-                        })()}
-
-                        {/* UC-41: Nút khiếu nại — chỉ hiển thị khi đơn đang ở trạng thái renting */}
-                        {o.rentalStatus === 'renting' && (
+                        <div className="rental-order-card__actions">
                           <button
                             type="button"
+                            className="rental-order-card__view-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setDisputeOrder(o);
+                              setSelectedRentalOrder(o);
                             }}
-                            style={{
-                              padding: '7px 12px', borderRadius: '7px',
-                              border: '1px solid #dc2626', background: '#fff',
-                              color: '#dc2626', fontSize: '11.5px', fontWeight: 600,
-                              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
-                            }}
-                            title="Báo cáo vấn đề với đơn thuê này (trong 24h kể từ nhận hàng)"
                           >
-                            <AlertCircle size={12} />
-                            Khiếu nại
+                            <span>Xem Chi Tiết</span>
+                            <ChevronRight size={15} />
                           </button>
-                        )}
+
+                          {/* UC-41: Đánh giá trang phục đơn thuê — chỉ khi chưa đánh giá hết; đã đánh giá thì hiển thị kết quả */}
+                          {['renting', 'returned', 'partially_returned'].includes(o.rentalStatus) && (() => {
+                            const existingReviews = orderReviewsMap[String(o._id)] || [];
+                            const unreviewedItems = getUnreviewedOrderItems(o, existingReviews);
+                            if (existingReviews.length > 0 && unreviewedItems.length === 0) {
+                              const latestRev = existingReviews[0];
+                              return (
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedRentalOrder(o);
+                                  }}
+                                  style={{
+                                    padding: '6px 10px',
+                                    borderRadius: '7px',
+                                    border: '1px solid #fde68a',
+                                    background: '#fffbeb',
+                                    color: '#92400e',
+                                    fontSize: '11.5px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    maxWidth: '280px',
+                                    cursor: 'pointer',
+                                  }}
+                                  title="Bấm xem chi tiết đánh giá"
+                                >
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                                    {[1, 2, 3, 4, 5].map((s) => (
+                                      <Star
+                                        key={s}
+                                        size={11}
+                                        fill={latestRev.rating >= s ? '#f59e0b' : 'transparent'}
+                                        color="#f59e0b"
+                                      />
+                                    ))}
+                                  </span>
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {latestRev.comment}
+                                  </span>
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openReviewModal(o, 'rental');
+                                }}
+                                style={{
+                                  padding: '7px 12px',
+                                  borderRadius: '7px',
+                                  border: '1px solid #c59b27',
+                                  background: '#fffdf5',
+                                  color: '#b45309',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                }}
+                                title="Đánh giá chất lượng trang phục sau khi nhận hoặc trả đồ"
+                              >
+                                <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                                <span>Đánh giá</span>
+                              </button>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </div>
                   );

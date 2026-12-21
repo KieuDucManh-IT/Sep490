@@ -32,6 +32,7 @@ async function request(path = '', { method = 'GET', body } = {}) {
   } finally { clearTimeout(timeout); }
 }
 
+// Cả hai thao tác đều dùng POST nhưng /check chỉ đánh giá; tạo yêu cầu mới là bước ghi đơn và xử lý ví.
 export const createRentalRequestApi = payload => request('', { method: 'POST', body: payload });
 export const checkRentalRequestApi = payload => request('/check', { method: 'POST', body: payload });
 export const getRentalRequestByKeyApi = requestKey => request(`?${new URLSearchParams({ requestKey })}`);

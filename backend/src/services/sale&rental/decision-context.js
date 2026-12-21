@@ -17,7 +17,7 @@ const pair = (order, variant) => `${id(order)}:${id(variant)}`;
 const add = (map, key, quantity) => map.set(key, (map.get(key) || 0) + quantity);
 const pending = order => (order.rentalStatus || order.orderStatus) === 'requested';
 
-// Match variants before loading any orders. A duplicate detail is demand, not a second competitor.
+// Gộp các dòng cùng biến thể của một đơn để tính đúng nhu cầu mà không đếm đơn cạnh tranh nhiều lần.
 async function competingLines(order, variants, rental, session) {
   const Model = rental ? RentalOrder : SalesOrder;
   const Detail = rental ? RentalOrderDetail : SalesOrderDetail;
@@ -61,7 +61,7 @@ async function inboundFor(candidates, variants, session) {
   return inbound;
 }
 
-// These are alternative sources, not transfers or holds. Never expose another shop's identity.
+// Nguồn có thể huy động chưa phải hàng đã chuyển. Chỉ tổng hợp số lượng, không lộ tên chi nhánh khác.
 function externalCapacity(sources, destination) {
   const totals = { stores: 0, warehouse: 0 };
   for (const source of sources) {
@@ -112,7 +112,7 @@ export async function buildDecisionContext({ order, assessment, session = null }
   }
   const deferred = Boolean(order.rentalStatus && (pending(order) ? new Date() < rentalLockDeadline(order.startDate)
     : order.fulfillment?.lockPhase === 'deferred'));
-  // Individual barcodes can still be available when quantities are already reserved.
+  // Mã hiện vật chưa gán vẫn có thể nằm trong lượng đã giữ. Không dùng số mã trống thay cho tồn khả dụng.
   const balances = await getBalances({ locationIds: [order.locationId], variantIds: variants, storageIds: [null] }, session);
   const byStock = new Map(balances.map(row => [id(row.variantId), {
     onHand: row.quantityOnHand, reserved: row.quantityReserved, unavailable: row.quantityUnavailable, free: availableOf(row),
@@ -122,6 +122,7 @@ export async function buildDecisionContext({ order, assessment, session = null }
     const variantId = id(line.variantId);
     const alreadyHeld = line.lockedQuantity ?? line.heldAtBranch ?? 0;
     const before = line.remainingStock?.branch ?? line.branchAvailable;
+    // Mô phỏng phần sẽ giữ nếu duyệt ngay. Đơn xa hạn chỉ tăng cam kết, chưa trừ vào hàng trống tại chỗ.
     const take = pending(order) && !deferred ? Math.min(before, line.quantity) : 0;
     const missing = Math.max(0, line.quantity - alreadyHeld - take);
     const inboundQuantity = line.outstandingInbound || 0;
@@ -178,7 +179,7 @@ export async function buildDecisionContext({ order, assessment, session = null }
     sameBranchOrders: [...local.values()], otherBranchAggregate: [...remote.values()].sort((a,b) => a.variantId.localeCompare(b.variantId)), warnings };
 }
 
-/** The view timestamp does not invalidate another tab. Only decision inputs are versioned.
+/** Chỉ thay mã đánh giá khi dữ liệu ra quyết định thay đổi. Mở xem ở tab khác không làm bản cũ hết hiệu lực.
  * @ears docs/rental-fulfillment/requirements.md#REQ-RF-039 */
 export async function decisionSnapshot(order, assessment, stockFingerprint, session = null) {
   const context = await buildDecisionContext({ order, assessment, session });

@@ -52,6 +52,7 @@ export const createOrder = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
     if (!ensureCustomer(req, res)) return;
+    // Chủ đơn là người đăng nhập. Khách gửi tổng đã xác nhận, còn đơn giá từng dòng do dịch vụ tính lại.
     const customerId = req.user._id;
     const {
       requestKey,

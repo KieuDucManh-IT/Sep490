@@ -11,6 +11,7 @@ export function workingMinutesBetween(start, end = new Date()) {
   const to = new Date(end).getTime() + VN_OFFSET;
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return 0;
   let milliseconds = 0;
+  // Chỉ cộng phần thời gian chờ nằm trong các ca làm việc theo giờ Việt Nam, bỏ khoảng nghỉ giữa hai ca.
   for (let day = Math.floor(from / DAY) * DAY; day < to; day += DAY) {
     for (const [open, close] of [[8, 12], [13, 17]]) {
       milliseconds += Math.max(0, Math.min(to, day + close * 60 * MINUTE) - Math.max(from, day + open * 60 * MINUTE));
@@ -35,6 +36,7 @@ export function rentalLockDeadline(startDate, lockDaysBefore = Number(process.en
 
 /** @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010 */
 export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate, now = new Date() }) {
+  // Ở bước BM đánh giá, lịch sát nhau là rủi ro cần xác nhận, không tự động trừ thêm ngày đệm.
   const calendarBookings = bookings.map(booking => ({ ...booking, turnaroundDays: 0 }));
   const available = computePeriodAvailability({ pool, bookings: calendarBookings, startDate, dueDate, turnaroundDays: 0, now });
   const start = toCalendarDayIndex(startDate);
@@ -42,7 +44,7 @@ export function assessPeriod({ pool, bookings = [], quantity, startDate, dueDate
     const gap = start - toCalendarDayIndex(booking.dueDate);
     return gap > 0 && gap < 5;
   });
-  // Only warn when the requested quantity actually needs units from a preceding rental.
+  // Chỉ cảnh báo phụ thuộc đơn trước nếu không đủ bộ khác để đáp ứng số lượng đang xét.
   let needed = Math.max(0, quantity - Math.max(0, available - preceding.reduce((sum, booking) => sum + booking.quantity, 0)));
   const dependencies = [];
   for (const booking of preceding.sort((a, b) => new Date(b.dueDate) - new Date(a.dueDate))) {

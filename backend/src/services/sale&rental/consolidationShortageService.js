@@ -273,6 +273,7 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
         if (customerConfirmed !== true || typeof agreementNote !== 'string' || !agreementNote.trim() || agreementNote.trim().length > 500) {
           throw fail(422, 'Cần xác nhận đã liên hệ khách và ghi chú thỏa thuận giao phần đang có.', 'ERR_CUSTOMER_CONSENT_REQUIRED');
         }
+        // Tính lại phần có thể giao trong giao dịch. Nếu khác thỏa thuận đã ghi nhận, BM phải hỏi lại khách.
         const agreed = normalizeConsentQuantities(agreedQuantities);
         const { short } = await shortageOfOrder(order, session);
         const details = await config.Detail.find({ [config.parentField]: order._id }).sort({ _id: 1 }).session(session);
@@ -298,6 +299,7 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
       }
       order.consolidation.shortage = false;
       if (decision === 'partial') {
+        // Giảm nhu cầu không tự động làm đơn đủ hàng. Kiểm tra lại lượng giữ theo số lượng vừa thống nhất.
         const ready = await refreshOrderReadiness(order, session);
         if (orderType === 'sale' && !ready) throw fail(409, 'Lượng giữ đã thay đổi. Vui lòng kiểm tra lại.', 'ERR_SHORTAGE_CHANGED');
       }

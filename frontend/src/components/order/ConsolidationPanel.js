@@ -74,6 +74,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
 
   // Phiếu cha NCC của đơn không phải phiếu chuyển hàng, hiện riêng ở dòng "Chờ hàng NCC"
   const allTransfers = data?.transfers || [];
+  // Tách phần đang chờ nhà cung cấp khỏi phiếu chuyển thực tế để không cộng cả phiếu cha lẫn phiếu con.
   const transfers = allTransfers.filter((row) => !(row.dispatch?.status && !row.parentTransferId));
   const supplierWaiting = data?.supplierWaiting || [];
   const supplierQuantity = supplierWaiting.reduce((total, row) => total + (row.quantity || 0), 0);
@@ -81,6 +82,7 @@ export default function ConsolidationPanel({ orderType, orderId, status, require
   const consolidation = data?.consolidation || {};
   const waitingDecision = status === 'awaiting_stock' && consolidation.shortage;
   const adjustment = data?.adjustment;
+  // Gửi đúng số khách đã đồng ý nhận theo từng biến thể để máy chủ phát hiện thay đổi trong lúc xác nhận.
   const agreedQuantities = adjustment?.agreedQuantities || (data?.items || []).map(item => ({
     variantId: String(item.variantId?._id || item.variantId),
     originalQuantity: Number(item.quantity || 0),

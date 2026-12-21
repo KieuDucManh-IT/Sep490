@@ -25,6 +25,7 @@ function RequestWaitTime({ createdAt }) {
   return minutes ? `Đã chờ ${minutes} phút. ` : 'Đã chờ dưới 1 phút. ';
 }
 
+// Bảng quyết định dùng chung cho BM. Đơn mua và thuê dùng API riêng vì điều kiện chấp nhận và cách gom khác nhau.
 export default function OrderFulfillmentPanel({ order, items = [], readOnly = false, onUpdated, onWait, sale = false }) {
   const [data, setData] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -50,6 +51,7 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
     let active = true;
     setLoading(true);
     setError('');
+    // Mỗi lần tải đánh giá mới, BM phải xác nhận lại cảnh báo theo dữ liệu vừa xem.
     setRiskAccepted(false);
     setCustomerConsent(false);
     setConfirmAction('');
@@ -100,6 +102,7 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
       else if (confirmAction === 'send') {
         if (data?.fulfillment?.lockPhase) {
           const key = `rental-consolidation:${order._id}`;
+          // Giữ mã đợt gom qua lần mất phản hồi. Chỉ bỏ mã sau khi máy chủ xác nhận đã nhận yêu cầu.
           const requestKey = sessionStorage.getItem(key) || crypto.randomUUID();
           sessionStorage.setItem(key, requestKey);
           await sendConsolidationRequestApi(order._id, requestKey);
@@ -115,6 +118,7 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
       setConfirmAction('');
       setNotice({ id: 'decision', type: 'error', message: err.status === 409
         ? err.message + ' Hãy xem lại đánh giá mới trước khi quyết định.' : err.message });
+      // Có xung đột thì tải lại cả đơn và đánh giá, không tự gửi lại quyết định cũ.
       if (err.status === 409) {
         await onUpdated?.();
         setVersion(value => value + 1);
@@ -126,10 +130,12 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
   const deadlineOrder = Boolean(fulfillment?.lockPhase);
   const willDefer = !sale && pending && (data?.decisionContext?.deferred ?? (new Date(data?.lockDeadline) > new Date()));
   const availabilityState = fulfillment?.autoLockShortfall || !assessment?.systemEnough ? 'shortage' : assessment.branchEnough ? 'ready' : 'collect';
+  // Đơn mua thiếu hàng được đưa vào hàng đợi khi duyệt; chỉ đơn thuê có thao tác gửi yêu cầu gom riêng.
   const awaitingSend = !sale && (deadlineOrder ? ['confirmed', 'awaiting_stock'].includes(status)
     && assessment?.lines.some(line => line.collectQuantity > 0)
     && !fulfillment.consolidationRequests?.some(row => row.requestStatus === 'requested')
     : status === 'awaiting_stock' && fulfillment?.approvedAt && !fulfillment?.requestStatus);
+  // Mua thiếu nguồn cần khách đồng ý chờ bổ sung. Với thuê, BM xác nhận rủi ro phụ thuộc lần trả trước.
   const needsConsent = sale && !assessment?.systemEnough && data?.waitConsent !== 'replenishment';
   const mayApprove = !!assessment && !!assessmentFingerprint && (!needsConsent || customerConsent) && (!data.dependencies?.length || riskAccepted);
   const label = (line, index) => {

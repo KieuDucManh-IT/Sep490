@@ -19,7 +19,7 @@ const groupedQuantities = async (model, pairs, filters, quantity, session) => {
 };
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021
- * Read-only Balance-shaped snapshots, not persisted balances or authorization to reserve stock. */
+ * Dữ liệu ước tính từ hiện vật chỉ để hiển thị, không ghi sổ hoặc dùng thay điều kiện giữ hàng. */
 const fallbackRows = async (missing, session) => {
   const pairs = missing.map(row => ({
     variantId: new mongoose.Types.ObjectId(idOf(row.variantId)),
@@ -40,8 +40,8 @@ const fallbackRows = async (missing, session) => {
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-025
- * Callers resolve active store/variant scope first. Balance existence, including zero, wins per pair.
- * Keep the supplied transaction session on all reads; final atomic reservation remains Balance-only. */
+ * Nơi gọi chọn phạm vi địa điểm và biến thể. Chỉ đếm hiện vật cho cặp chưa có sổ tồn, không thay số 0.
+ * Dùng cùng phiên đọc nếu đang trong giao dịch. Khi giữ thật vẫn phải cập nhật được sổ tồn. */
 export const getCustomerStock = async ({ locationIds = [], variantIds = [] } = {}, session = null) => {
   if (!locationIds.length || !variantIds.length) return [];
   const locations = uniqueIds(locationIds), variants = uniqueIds(variantIds);

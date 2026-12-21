@@ -29,8 +29,8 @@ export const toCalendarDayIndex = (value) => {
 };
 
 /**
- * Compute effective inclusive blocked day interval [startDay, endDay] for a rental booking,
- * including KCS/cleaning turnaround buffer after dueDate and overdue extension while in-flight.
+ * Khoảng chiếm dụng tính cả ngày bắt đầu và kết thúc. Sau ngày trả có thể còn thời gian xử lý.
+ * Nếu khách quá hạn và chưa trả, không coi món đang thuê là đã trống theo lịch cũ.
  */
 export const effectiveBookingInterval = (
   booking,
@@ -65,8 +65,8 @@ export const effectiveBookingInterval = (
 export const intervalsOverlap = (a, b) => Boolean(a && b && a.startDay <= b.endDay && b.startDay <= a.endDay);
 
 /**
- * Sweep-line maximum concurrent quantity across a list of intervals,
- * optionally restricted to days inside `windowRange` = { startDay, endDay }.
+ * Tính số bộ cần nhiều nhất cùng lúc, không cộng tất cả đơn trong kỳ.
+ * Ví dụ: hai đơn mỗi đơn 3 bộ, lịch không giao nhau thì chỉ cần 3 bộ, không phải 6.
  */
 export const maxConcurrentQuantity = (intervals = [], windowRange = null) => {
   const events = [];
@@ -80,10 +80,11 @@ export const maxConcurrentQuantity = (intervals = [], windowRange = null) => {
       end = Math.min(end, windowRange.endDay);
     }
     events.push({ day: start, delta: interval.quantity });
+    // Chỉ giải phóng từ ngày kế tiếp vì ngày cuối vẫn thuộc khoảng chiếm dụng.
     events.push({ day: end + 1, delta: -interval.quantity });
   }
   if (!events.length) return 0;
-  // Process exits (-delta) before entries (+delta) at the same day coordinate.
+  // Cùng mốc ngày, trừ lượng đã hết hạn trước khi cộng lượng bắt đầu để tránh tạo đỉnh nhu cầu giả.
   events.sort((a, b) => (a.day - b.day) || (a.delta - b.delta));
   let current = 0;
   let peak = 0;
@@ -131,11 +132,11 @@ export const peakConcurrentDemand = (
 };
 
 /**
- * Compute how many units of currently on-hand stock at a branch must remain held in
- * `InventoryBalance.quantityReserved` for confirmed rental orders:
- *   holdOnHand = max(0, peakTotalRental - rentingCount)
- * Capped at `maxOnHandAvailable` (`onHand - unavailable - nonRentalReserved`) so the balance invariant
- * `onHand >= reserved + unavailable` is preserved even if an item returns damaged/lost.
+ * Tính lượng thuê phải giữ trong tồn tại chỗ. Cam kết chưa đến hạn chỉ chiếm lịch.
+ * Hàng khóa thực tế tính từng bộ; phần giữ theo lịch cũ chỉ tính đỉnh nhu cầu chưa được hàng đang thuê đáp ứng.
+ * Không trừ lại phần đang thuê thuộc nhóm đã khóa thực tế vào nhu cầu của lịch cũ.
+ * Giới hạn theo lượng còn dùng được sau khi trừ hàng không khả dụng và phần giữ ngoài thuê,
+ * kể cả khi hàng vừa nhận bị hỏng hoặc thiếu.
  */
 export const computeRentalHoldOnHand = ({
   bookings = [],
@@ -153,7 +154,7 @@ export const computeRentalHoldOnHand = ({
     else if (booking.isInFlight) physicalRenting += booking.quantity;
     else physical += booking.quantity;
   }
-  // Each locked unit is already on hand. Only legacy schedule holds share a peak.
+  // Chỉ các lượt giữ theo lịch mới có thể dùng chung một bộ ở hai kỳ không trùng nhau.
   const peak = schedule.some(booking => !booking.isInFlight)
     ? peakConcurrentDemand(schedule, { turnaroundDays, now }) : 0;
   const scheduleRenting = Math.max(0, Number(rentingCount) - physicalRenting);

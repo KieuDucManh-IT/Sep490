@@ -98,6 +98,7 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {},
     if (manager) {
       const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId').session(session).lean();
       if (String(location?.shopId?.managerId) !== String(user._id)) throw fail(403, 'FORBIDDEN', 'Bạn không có quyền xử lý đơn mua này.');
+      // Từ chối là quyết định trên đơn còn chờ. Hủy sau duyệt là thao tác khác vì đơn có thể đã giữ hàng.
       if (managerCancel) {
         if (order.approvalDecision !== 'accepted' || !['awaiting_stock', 'confirmed', 'processing'].includes(order.orderStatus)) {
           throw fail(409, 'ORDER_CHANGED', 'Đơn không còn ở trạng thái được phép hủy sau duyệt.');
@@ -132,7 +133,7 @@ export async function cancelSalesOrder({ orderId, user, cancelReason, deps = {},
       cancelledBy: user._id,
       ...(wallet ? { paymentStatus: 'refunded', refundedAmount: order.paidAmount } : {}),
     };
-    // This write conflicts with both another cancellation and the shipment creation claim.
+    // Chỉ một thao tác được quyền chốt: nếu đơn đã đổi hoặc đang tạo vận đơn, không nhả hàng theo dữ liệu cũ.
     const claim = await SalesOrder.updateOne({
       _id: order._id, customerId: manager ? order.customerId : user._id, orderStatus: order.orderStatus,
       ...(managerReject && { approvalDecision: 'pending' }),

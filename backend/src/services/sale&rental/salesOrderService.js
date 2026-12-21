@@ -626,6 +626,7 @@ async function readSaleAttempt(customerId, requestKey, fingerprint, session = nu
   const order = await SalesOrder.findOne({ customerId, requestKey })
     .select('+requestFingerprint').session(session).lean();
   if (!order) return null;
+  // Một mã gửi chỉ đại diện cho một nội dung đặt mua của khách. Không dùng đơn cũ để trả lời giỏ đã sửa.
   if (fingerprint && order.requestFingerprint !== fingerprint) {
     throw new ServiceError(409, 'Mã yêu cầu đã dùng cho nội dung khác.', 'ERR_IDEMPOTENCY_CONFLICT');
   }
@@ -668,6 +669,7 @@ async function writeSale(input, payload, pricing, fields, session) {
   const { customerId, deps = {} } = input;
   const { paymentMethod, shippingAddress, note } = payload;
   const orderId = new mongoose.Types.ObjectId();
+  // Đơn ví ghi giao dịch trừ tiền cùng lúc tạo đơn; COD chưa thu nên số tiền đã trả ban đầu bằng 0.
   const paid = paymentMethod === 'wallet';
   const paymentRefId = paid ? await debitSale(customerId, orderId, pricing.totalAmount, session, deps) : null;
   const [order] = await SalesOrder.create([{
@@ -715,6 +717,7 @@ export async function createSalesOrder(input) {
   const fingerprint = salesRequestFingerprint(payload);
   const read = session => readSaleAttempt(customerId, requestKey, fingerprint, session);
   const submit = async session => {
+    // Nếu đã tạo đơn, trả lại kết quả trước khi kiểm tra giá và nguồn hàng có thể đã thay đổi.
     const existing = await read(session);
     if (existing) return existing;
     const pricing = await calculateSalesOrderPrice(normalizeSaleItems(payload.items), session);
@@ -723,6 +726,7 @@ export async function createSalesOrder(input) {
     }
     const { branch, level, assessment: saleAssessment } = await resolveSaleCheckout(payload, session);
     const availabilityFingerprint = saleAssessmentFingerprint({ locationId: branch.locationId, plan: saleAssessment.plan, stock: saleAssessment.stock });
+    // Đặt mua trực tuyến chỉ tạo đơn chờ duyệt. Lượng hàng tại chi nhánh được giữ khi BM chấp nhận.
     const { order, items } = await writeSale({ customerId, deps: input.deps }, payload, pricing, {
       requestKey, requestFingerprint: fingerprint, locationId: branch.locationId,
       availabilityFingerprint, orderStatus: 'requested', approvalDecision: 'pending', fulfillmentPhase: 'assessment_pending',
@@ -748,6 +752,7 @@ export async function createSalesOrder(input) {
       : String(error.message).includes('customerId_1_requestKey_1'));
     const unknown = error.hasErrorLabel?.('UnknownTransactionCommitResult');
     if (!duplicate && !unknown && !error.status) throw error;
+    // Nếu mất phản hồi khi ghi hoặc có hai lần gửi cùng mã, tra đơn đã lưu trước khi báo khách thử lại.
     const winner = await read(null);
     if (winner) return winner;
     if (unknown || duplicate) throw new ServiceError(503, 'Chưa xác định kết quả. Tra lại cùng mã yêu cầu.', 'ERR_REQUEST_RETRY');
@@ -757,7 +762,7 @@ export async function createSalesOrder(input) {
   return { order: result.order, items: result.items, replayed: result.replayed };
 }
 
-// Existing staff/POS checkout is not a customer approval request.
+// Luồng bán tại quầy giữ hàng ngay khi tạo, khác với đơn trực tuyến phải qua bước duyệt.
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
 export async function createLegacySalesOrder(input) {
   const payload = validateSaleInput(legacySalesOrderSchema, input);
@@ -1069,6 +1074,7 @@ export async function getSalesFulfillment(orderId, user) {
     const systemAvailable = Object.values(row).reduce((sum, value) => sum + value, 0);
     const heldAtBranch = held?.heldAtBranch || 0;
     const outstandingInbound = inbound.get(String(variantId)) || 0;
+    // Sau duyệt, tính thiếu từ lượng đã giữ cho chính đơn này. Hàng đang về chỉ làm giảm số cần gom thêm.
     const branchMissing = held?.branchMissing ?? Math.max(0, quantity - branchAvailable);
     return { variantId: String(variantId), quantity, branchAvailable, systemAvailable, heldAtBranch, outstandingInbound,
       branchMissing, collectQuantity: Math.max(0, branchMissing - outstandingInbound),
@@ -1122,6 +1128,7 @@ export async function approveSalesOrder(orderId, { assessmentFingerprint, user, 
     }
     if (order.approvalDecision !== 'pending' || order.orderStatus !== 'requested') throw new ServiceError(409, 'Đơn mua không còn chờ duyệt.', 'ERR_REQUEST_STATE');
     const details = await SalesOrderDetail.find({ salesOrderId: order._id }).select('variantId quantity').session(session).lean();
+    // Đánh giá lại trong giao dịch duyệt. Nếu khác dữ liệu BM đã xem, dừng trước khi tăng lượng giữ.
     const assessment = await assessSaleStock({ locationId: order.locationId, items: details }, session);
     const { fingerprint: currentFingerprint } = await saleDecisionSnapshot(order, assessment, session);
     if (assessmentFingerprint !== currentFingerprint) throw new ServiceError(409, 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại.', 'ERR_ASSESSMENT_STALE');
@@ -1146,6 +1153,7 @@ export async function approveSalesOrder(orderId, { assessmentFingerprint, user, 
     order.orderStatus = 'awaiting_stock';
     order.consolidation.shortage = false;
     if (!await refreshOrderReadiness(order, session, now)) {
+      // Đơn mua thiếu hàng tự vào hàng đợi của Kho khi duyệt. Chỉ yêu cầu phần chưa giữ tại chi nhánh.
       const local = new Map(assessment.localLines.map(line => [String(line.variantId), line.quantity]));
       order.consolidation.needed = assessment.plan.lines.map(({ variantId, quantity }) => ({
         variantId, quantity: quantity - (local.get(String(variantId)) || 0),

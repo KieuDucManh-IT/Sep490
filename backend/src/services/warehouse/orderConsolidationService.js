@@ -1,6 +1,6 @@
 import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/rental-commitment-protection.js';
 // Gom hàng cho đơn mua, đơn thuê online khi chi nhánh giao không đủ tồn
-// Lúc đặt đơn: lập kế hoạch gợi ý và giữ hàng theo id đơn, chưa tạo phiếu, chờ quản lý kho điều phối
+// Đơn trực tuyến chờ duyệt chưa giữ hàng. Đơn theo luồng cũ có thể đã giữ theo mã đơn trước khi lập phiếu.
 // Đơn đã duyệt xét lượng giữ tại đích; phiếu còn mở không thay thế điều kiện sẵn sàng.
 // Chỉ nối kết quả qua quy tắc đáp ứng đơn, không gọi luồng điều chuyển.
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
@@ -127,6 +127,7 @@ export const loadSystemStock = async ({
     }
     stock[variantId] = row;
   }
+  // Chi nhánh giao đã được kiểm ở deliveryAvailable. Chỉ trừ thêm cam kết thuê ở các nơi cấp hàng khác.
   if (protectSaleSources) {
     const sourceIds = locations.map(place => place.locationId).filter(key => key !== deliveryId);
     const protection = await loadCommittedRentalProtection({ locationIds: sourceIds, variantIds }, session);
@@ -470,6 +471,7 @@ export const reconcileReceiptHolds = async (transfer, details, receipt, session)
   if (!order || idOf(order.locationId) !== idOf(transfer.toLocationId)) return;
   if (order.approvalDecision === 'accepted') {
     if (!activeApproval(order)) return;
+    // Khi sửa biên nhận, phần giữ từ chính phiếu này không được vượt lượng đạt mới của từng biến thể.
     const rows = new Map(receipt.items.map(line => [line.detailId, line]));
     const usable = new Map();
     for (const detail of details) {
@@ -491,6 +493,7 @@ export const reconcileReceiptHolds = async (transfer, details, receipt, session)
       const pair = { locationId: order.locationId, variantId: hold.variantId };
       await releaseReserved({ locationId: order.locationId, reservedByVariant: new Map([[key, release]]) }, session);
       if (order.fulfillment?.lockPhase) {
+        // Đơn thuê khóa theo hạn vẫn còn nhu cầu sau khi nhả hàng không đạt, nên chuyển phần đó về cam kết.
         await InventoryReservation.create([{ ...pair, orderId: order._id, orderType: 'rental', quantity: release,
           startDate: order.startDate, dueDate: order.dueDate, status: 'committed', turnaroundDays: 0 }], { session });
       }
@@ -532,6 +535,7 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
     // Cùng ghi đơn với thao tác hủy khi thay đổi lượng giữ từng phần.
     let addedHold = false;
     const quantities = new Map();
+    // Số nhận là lũy kế. Trừ hàng hỏng rồi trừ lượng đã giữ từ cùng phiếu để không cộng hai lần khi nhận từng phần.
     for (const line of details) addTo(quantities, line.variantId, Math.max(0, line.quantityReceived - line.quantityDamaged));
     const held = await InventoryReservation.find({ orderId: order._id, locationId: order.locationId,
       orderType: order.rentalStatus ? 'rental' : 'sale', sourceTransferId: transfer._id, status: 'active' }).session(session).lean();
@@ -541,6 +545,7 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
     } else {
       const { lines } = await readCoverage(order, session);
       for (const line of lines) {
+        // Chỉ giữ tới mức đơn còn thiếu. Hàng mua còn phải chừa phần được bảo vệ cho khách thuê.
         let quantity = Math.min(line.quantity - line.heldAtBranch, quantities.get(line.variantId) || 0);
         if (quantity > 0 && order.orderStatus) {
           const stock = await checkSalesAvailability(line.variantId, order.locationId, quantity, session);
@@ -556,6 +561,7 @@ export const onOrderTransferCompleted = async ({ transfer, details, session }) =
     const outcome = await evaluateOrderProgress(order, transfer.sourceOrderType, session);
     if (addedHold) order.increment();
     if (addedHold || order.isModified()) await order.save({ session });
+    // Nếu đơn đã sẵn sàng từ lần nhận trước, không phát lại thông báo vừa đủ hàng.
     return { order, outcome: wasReady && outcome === 'ready' ? 'waiting' : outcome };
   }
   // Giữ luồng cũ: chỉ xử lý mua ngoài quy trình duyệt khi chốt phiếu.
@@ -606,6 +612,7 @@ const immediateRentalShortage = async (order, session) => {
 export const evaluateOrderProgress = async (order, orderType, session) => {
   if (order.approvalDecision === 'accepted') {
     if (!activeApproval(order)) return 'waiting';
+    // Ưu tiên lượng đạt đang giữ tại đích. Phiếu còn mở không ngăn đơn đã đủ, phiếu đã đóng cũng không chứng minh đủ hàng.
     if (await refreshOrderReadiness(order, session)) return 'ready';
     if (order.fulfillment?.lockPhase || order.consolidation.dispatchStatus === 'pending') return 'waiting';
     if ((await orderInbound(order, session, orderType)).open) return 'waiting';

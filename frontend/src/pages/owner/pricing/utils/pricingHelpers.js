@@ -30,10 +30,22 @@ export const clampPercent = (value, max = 100) => {
 };
 
 const TAG_LABELS = { rental: 'cho thuê', sale: 'bán', both: 'vừa thuê vừa bán' };
+export const MAX_SALE_PRICE = 500_000_000;
+
+/**
+ * [UC-14] Kẹp số tiền VND về số nguyên trong khoảng [0, max] (mặc định MAX_SALE_PRICE).
+ * Trả về '' nếu rỗng.
+ */
+export const clampVndAmount = (value, max = MAX_SALE_PRICE) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.min(max, Math.max(0, Math.trunc(num)));
+};
 
 /**
  * [UC-14] Kiểm tra hợp lệ dữ liệu form bảng giá trước khi gọi PATCH /api/products/:id/pricing.
- * Khớp quy tắc Backend: số không âm, tiền cọc <= 100% giá bán khi salePrice > 0, và đủ giá theo tag.
+ * Khớp quy tắc Backend: các mức tiền là số nguyên không âm <= MAX_SALE_PRICE, tiền cọc <= 100% giá bán khi salePrice > 0, và đủ giá theo tag.
  */
 export const validatePricingSubmission = ({ tag = '', salePrice = 0, rentalPricePerDay = 0, deposit = 0 } = {}) => {
   const normalizedTag = String(tag || '').trim().toLowerCase();
@@ -45,11 +57,38 @@ export const validatePricingSubmission = ({ tag = '', salePrice = 0, rentalPrice
   if (!Number.isFinite(sale) || sale < 0) {
     return { valid: false, error: 'Vui lòng nhập giá trị trang phục hợp lệ (không âm).' };
   }
+  if (!Number.isSafeInteger(sale)) {
+    return { valid: false, error: 'Giá trị trang phục / giá bán phải là số nguyên (VND).' };
+  }
+  if (sale > MAX_SALE_PRICE) {
+    return {
+      valid: false,
+      error: `Giá trị trang phục / giá bán không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`,
+    };
+  }
   if (!Number.isFinite(rent) || rent < 0) {
     return { valid: false, error: 'Vui lòng nhập giá thuê mỗi ngày hợp lệ (không âm).' };
   }
+  if (!Number.isSafeInteger(rent)) {
+    return { valid: false, error: 'Giá thuê mỗi ngày phải là số nguyên (VND).' };
+  }
+  if (rent > MAX_SALE_PRICE) {
+    return {
+      valid: false,
+      error: `Giá thuê mỗi ngày không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`,
+    };
+  }
   if (!Number.isFinite(dep) || dep < 0) {
     return { valid: false, error: 'Vui lòng nhập tiền cọc hợp lệ (không âm).' };
+  }
+  if (!Number.isSafeInteger(dep)) {
+    return { valid: false, error: 'Tiền cọc bảo đảm phải là số nguyên (VND).' };
+  }
+  if (dep > MAX_SALE_PRICE) {
+    return {
+      valid: false,
+      error: `Tiền cọc bảo đảm không được vượt quá ${MAX_SALE_PRICE.toLocaleString('vi-VN')} VND.`,
+    };
   }
   if (sale > 0 && dep > sale) {
     return {

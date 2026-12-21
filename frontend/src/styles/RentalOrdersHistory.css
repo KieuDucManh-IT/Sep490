@@ -317,6 +317,10 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .rental-order-card__actions {
+    justify-content: flex-start;
+  }
 }
 
 /* --- Category Switcher Tabs --- */
@@ -408,6 +412,8 @@
 .rental-order-card__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
 }
 

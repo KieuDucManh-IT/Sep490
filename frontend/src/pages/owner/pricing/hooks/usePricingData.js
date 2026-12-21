@@ -4,6 +4,7 @@ import {
   calculateRentalPrice,
   calculateDeposit,
   clampPercent,
+  clampVndAmount,
   validatePricingSubmission,
   matchesProductTagFilter,
   computePricingKpis,
@@ -329,11 +330,11 @@ export function usePricingData() {
 
   /**
    * [UC-14] Xử lý khi Owner thay đổi Giá trị trang phục / Giá bán trong modal:
-   * - Đảm bảo giá trị không âm và tự động tính lại đồng thời cả Giá thuê/ngày và Tiền cọc theo % đang chọn.
+   * - Kẹp giá trị về số nguyên trong khoảng [0, MAX_SALE_PRICE] và tự động tính lại đồng thời
+   *   Giá thuê/ngày và Tiền cọc theo % đang chọn.
    */
   const handleSalePriceChange = useCallback((val) => {
-    const parsed = val === '' ? '' : Number(val);
-    const newPrice = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+    const newPrice = clampVndAmount(val);
     setEditForm((prev) => {
       const isSaleOnly = String(editingItem?.tag || '').trim().toLowerCase() === 'sale';
       if (isSaleOnly) {
@@ -391,8 +392,7 @@ export function usePricingData() {
    * [UC-14] Nhập tay trực tiếp Giá thuê mỗi ngày (VND) khi sản phẩm thuần thuê có salePrice = 0.
    */
   const handleManualRentalPriceChange = useCallback((val) => {
-    const parsed = val === '' ? '' : Number(val);
-    const nextRent = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+    const nextRent = clampVndAmount(val);
     setEditForm((prev) => ({
       ...prev,
       rentalPricePerDay: nextRent,
@@ -403,8 +403,7 @@ export function usePricingData() {
    * [UC-14] Nhập tay trực tiếp Tiền cọc (VND) khi sản phẩm thuần thuê có salePrice = 0.
    */
   const handleManualDepositChange = useCallback((val) => {
-    const parsed = val === '' ? '' : Number(val);
-    const nextDeposit = parsed === '' ? '' : (Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+    const nextDeposit = clampVndAmount(val);
     setEditForm((prev) => ({
       ...prev,
       deposit: nextDeposit,

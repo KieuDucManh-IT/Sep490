@@ -11,11 +11,80 @@ import {
   Tag,
   Sparkles,
 } from 'lucide-react';
-import { fmtCurrency, requiredPriceText, getProductTagMeta } from '../utils/pricingHelpers';
+import {
+  fmtCurrency,
+  requiredPriceText,
+  getProductTagMeta,
+  clampPercent,
+  clampVndAmount,
+  MAX_SALE_PRICE,
+} from '../utils/pricingHelpers';
 
 // [UC-14] Các mốc tỷ lệ % gợi ý nhanh cho Giá thuê/ngày và Tiền cọc dựa trên Giá trị trang phục.
 const RENTAL_PRESETS = [5, 8, 10, 15];
 const DEPOSIT_PRESETS = [30, 50, 70, 100];
+const BLOCKED_VND_KEYS = ['.', ',', '-', '+', 'e', 'E'];
+const BLOCKED_PERCENT_KEYS = ['-', '+', 'e', 'E'];
+
+const preventKeys = (blocked) => (e) => {
+  if (!e.ctrlKey && !e.metaKey && blocked.includes(e.key)) {
+    e.preventDefault();
+  }
+};
+const preventInvalidVndKey = preventKeys(BLOCKED_VND_KEYS);
+const preventInvalidPercentKey = preventKeys(BLOCKED_PERCENT_KEYS);
+
+const handleVndInputChange = (e, onChange) => {
+  if (!onChange) return;
+  const raw = e.target.value;
+  if (raw === '') {
+    onChange('');
+    return;
+  }
+  const clamped = clampVndAmount(raw);
+  const clampedStr = String(clamped);
+  if (raw !== clampedStr) {
+    e.target.value = clampedStr;
+  }
+  onChange(clamped);
+};
+
+// Xử lý dán chuỗi tiền Việt (vd "500.000", "5.000.000", "1,500,000 VND") để tránh bị hiểu thành 500 hoặc bị xóa trắng.
+const handleVndPaste = (e, onChange) => {
+  if (!onChange) return;
+  const text = (e.clipboardData?.getData('text') || '').trim();
+  if (!text) return;
+  const stripped = text.replace(/\s*(vnd|vnđ|đ)\s*$/i, '').trim();
+  if (/^\d{1,3}([.,\s]\d{3})+$/.test(stripped) || /^\d+$/.test(stripped)) {
+    e.preventDefault();
+    const clamped = clampVndAmount(stripped.replace(/[.,\s]/g, ''));
+    e.currentTarget.value = String(clamped);
+    onChange(clamped);
+    return;
+  }
+  if (/^[+-]?\d+(\.\d+)?$/.test(stripped)) {
+    e.preventDefault();
+    const clamped = clampVndAmount(stripped);
+    e.currentTarget.value = String(clamped);
+    onChange(clamped);
+    return;
+  }
+  e.preventDefault();
+};
+
+const handlePercentInputChange = (e, onChange) => {
+  const raw = e.target.value;
+  if (raw === '') {
+    onChange('');
+    return;
+  }
+  const clamped = clampPercent(raw, 100);
+  const nextStr = clamped === '' ? '' : String(clamped);
+  if (clamped === '' || Number(raw) !== Number(nextStr)) {
+    e.target.value = nextStr;
+  }
+  onChange(clamped);
+};
 
 /**
  * [UC-14] Hộp thoại cấu hình Giá bán / Giá thuê theo ngày & Tiền cọc cho từng mẫu trang phục (Shop Owner).
@@ -52,7 +121,7 @@ function PricingEditModal({
 
   const tagKey = String(editingItem.tag || '').trim().toLowerCase();
   const isSaleOnly = tagKey === 'sale';
-  const isManualAmountMode = !isSaleOnly && Number(editForm.salePrice || 0) <= 0;
+  const isManualAmountMode = !isSaleOnly && Number(editForm.salePrice || 0) === 0;
 
   return (
     <Modal
@@ -125,7 +194,7 @@ function PricingEditModal({
             </div>
           </div>
         ) : (
-          <form id="pricing-edit-form" onSubmit={onSave} noValidate={false}>
+          <form id="pricing-edit-form" onSubmit={onSave} noValidate>
             <div className="modal-section-card mb-3">
               <div className="modal-section-header">
                 <span className="modal-section-title">
@@ -156,10 +225,13 @@ function PricingEditModal({
                     id="input-sale-price"
                     type="number"
                     min="0"
+                    max={MAX_SALE_PRICE}
                     step="1000"
                     inputMode="numeric"
                     value={editForm.salePrice}
-                    onChange={(e) => onSalePriceChange(e.target.value)}
+                    onKeyDown={preventInvalidVndKey}
+                    onPaste={(e) => handleVndPaste(e, onSalePriceChange)}
+                    onChange={(e) => handleVndInputChange(e, onSalePriceChange)}
                     placeholder={
                       tagKey === 'rental'
                         ? 'Nhập giá trị trang phục (hoặc để 0 để nhập tay giá thuê & cọc)...'
@@ -171,7 +243,7 @@ function PricingEditModal({
                   <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
                 </div>
                 <div id="sale-price-hint" className="pricing-input-hint">
-                  Định giá hiện tại: <strong>{fmtCurrency(editForm.salePrice)}</strong>{' '}
+                  Định giá hiện tại: <strong>{fmtCurrency(editForm.salePrice)}</strong> (Tối đa {fmtCurrency(MAX_SALE_PRICE)}){' '}
                   {isSaleOnly
                     ? '(Sản phẩm chỉ bán, không áp dụng giá thuê và tiền cọc).'
                     : isManualAmountMode
@@ -211,10 +283,13 @@ function PricingEditModal({
                           id="input-rental-price"
                           type="number"
                           min="0"
+                          max={MAX_SALE_PRICE}
                           step="1"
                           inputMode="numeric"
                           value={editForm.rentalPricePerDay}
-                          onChange={(e) => onManualRentalPriceChange && onManualRentalPriceChange(e.target.value)}
+                          onKeyDown={preventInvalidVndKey}
+                          onPaste={(e) => handleVndPaste(e, onManualRentalPriceChange)}
+                          onChange={(e) => handleVndInputChange(e, onManualRentalPriceChange)}
                           placeholder="Nhập giá thuê mỗi ngày (VND)..."
                           className="pricing-input-control"
                           aria-label="Giá thuê mỗi ngày (nhập tay VND)"
@@ -222,7 +297,7 @@ function PricingEditModal({
                         <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
                       </div>
                       <div className="pricing-input-hint">
-                        Khách hàng thanh toán <strong>{fmtCurrency(editForm.rentalPricePerDay)}</strong> / ngày thuê thực tế.
+                        Khách hàng thanh toán <strong>{fmtCurrency(editForm.rentalPricePerDay)}</strong> / ngày thuê thực tế (tối đa {fmtCurrency(MAX_SALE_PRICE)}).
                       </div>
                     </div>
                   ) : (
@@ -253,9 +328,10 @@ function PricingEditModal({
                             type="number"
                             min="0"
                             max="100"
-                            inputMode="numeric"
+                            inputMode="decimal"
                             value={editForm.rentalPercent}
-                            onChange={(e) => onRentalPercentChange(e.target.value)}
+                            onKeyDown={preventInvalidPercentKey}
+                            onChange={(e) => handlePercentInputChange(e, onRentalPercentChange)}
                             placeholder="10"
                             aria-label="Tỷ lệ % giá thuê theo ngày"
                             className="pricing-percent-input"
@@ -324,10 +400,13 @@ function PricingEditModal({
                           id="input-deposit-amount"
                           type="number"
                           min="0"
+                          max={MAX_SALE_PRICE}
                           step="1"
                           inputMode="numeric"
                           value={editForm.deposit}
-                          onChange={(e) => onManualDepositChange && onManualDepositChange(e.target.value)}
+                          onKeyDown={preventInvalidVndKey}
+                          onPaste={(e) => handleVndPaste(e, onManualDepositChange)}
+                          onChange={(e) => handleVndInputChange(e, onManualDepositChange)}
                           placeholder="Nhập tiền cọc bảo đảm (>= 0 VND)..."
                           className="pricing-input-control"
                           aria-label="Tiền cọc bảo đảm (nhập tay VND)"
@@ -335,7 +414,7 @@ function PricingEditModal({
                         <span className="pricing-currency-suffix" aria-hidden="true">VND</span>
                       </div>
                       <div className="pricing-input-hint">
-                        Tiền cọc hiện tại: <strong>{fmtCurrency(editForm.deposit)}</strong> (cho phép ≥ 0 VND khi sản phẩm thuần thuê chưa đặt giá bán).
+                        Tiền cọc hiện tại: <strong>{fmtCurrency(editForm.deposit)}</strong> (cho phép ≥ 0 và tối đa {fmtCurrency(MAX_SALE_PRICE)} khi sản phẩm thuần thuê chưa đặt giá bán).
                       </div>
                     </div>
                   ) : (
@@ -366,9 +445,10 @@ function PricingEditModal({
                             type="number"
                             min="0"
                             max="100"
-                            inputMode="numeric"
+                            inputMode="decimal"
                             value={editForm.depositPercent}
-                            onChange={(e) => onDepositPercentChange(e.target.value)}
+                            onKeyDown={preventInvalidPercentKey}
+                            onChange={(e) => handlePercentInputChange(e, onDepositPercentChange)}
                             placeholder="50"
                             aria-label="Tỷ lệ % tiền cọc tùy chỉnh"
                             className="pricing-percent-input"

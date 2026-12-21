@@ -5,6 +5,7 @@ import {
   createBatchOrderReviews,
   getProductReviews,
   getOrderReviews,
+  getMyOrderReviews,
   checkProductReviewEligibility,
   replyToReview,
 } from '../controllers/reviewController.js';
@@ -17,6 +18,7 @@ router.get('/product/:productId', getProductReviews);
 // Protected: Customer actions
 router.post('/', authMiddleware, createOrderReview);
 router.post('/batch', authMiddleware, createBatchOrderReviews);
+router.get('/my-orders', authMiddleware, getMyOrderReviews);
 router.get('/order/:orderId', authMiddleware, getOrderReviews);
 router.get('/check-eligibility/:productId', authMiddleware, checkProductReviewEligibility);
 

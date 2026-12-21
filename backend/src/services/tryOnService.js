@@ -7,6 +7,79 @@ import ProductImage from '../models/masterdata/ProductImages.js';
 import { pickRepresentativeImage, imageUrlForColor } from './masterdata/productImageHelper.js';
 import { isCustomerVisibleProduct } from './masterdata/productPricing.js';
 
+const SILHOUETTE_LENGTH_DICT = [
+  [/maxi|chạm gót|cham got|dài thướt tha|floor-length|dạ hội|da hoi|evening gown|gown/, 'floor-length'],
+  [/midi|qua gối|qua goi|dáng dài|dang dai|đầm dài|dam dai|váy dài|vay dai/, 'midi-length'],
+  [/ngắn|ngan|mini|dáng lửng|dang lung|cropped|croptop/, 'short mini length'],
+  [/xòe|xoe|chữ a|chu a|a-line|công chúa|cong chua/, 'flared A-line silhouette'],
+  [/ôm|om|body|bút chì|but chi|pencil|fitted/, 'fitted silhouette'],
+  [/suông|suong|oversize|rộng|rong|babydoll|loose/, 'relaxed loose silhouette'],
+  [/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/, 'sharp pleated'],
+  [/xẻ tà|xe ta|slit/, 'side slit'],
+  [/cạp cao|cap cao|high-waisted/, 'high-waisted'],
+  [/ống rộng|ong rong|ống suông|ong suong|culottes|wide-leg/, 'wide-leg'],
+];
+
+const DETAILS_DICT = [
+  [/cổ vuông|co vuong|square neck/, 'square neckline'],
+  [/cổ chữ v|co chu v|\bcổ v\b|\bv-neck/, 'V-neckline'],
+  [/cổ tròn|co tron|crew neck/, 'round neckline'],
+  [/cổ trụ|co tru|cổ tàu|co tau|mandarin collar/, 'mandarin collar'],
+  [/cổ đức|co duc|cổ sơ mi|shirt collar/, 'pointed shirt collar'],
+  [/cổ yếm|co yem|halter/, 'halter neckline'],
+  [/trễ vai|tre vai|off-shoulder/, 'off-shoulder'],
+  [/hai dây|hai day|spaghetti strap/, 'spaghetti straps'],
+  [/cúp ngực|cup nguc|strapless/, 'strapless sweetheart neckline'],
+  [/tay dài|tay dai|dài tay|dai tay|long sleeve/, 'long sleeves'],
+  [/tay lỡ|tay lo|three-quarter/, 'three-quarter sleeves'],
+  [/tay ngắn|tay ngan|cộc tay|coc tay|short sleeve/, 'short sleeves'],
+  [/tay bồng|tay bong|tay phồng|tay phong|puff sleeve/, 'puff sleeves'],
+  [/sát nách|sat nach|không tay|khong tay|sleeveless/, 'sleeveless'],
+  [/cúc ngọc|đính cúc|dinh cuc|button/, 'buttoned front'],
+  [/thắt eo|that eo|chiết eo|chiet eo|belted|cinched/, 'cinched waist'],
+  [/nơ|bow/, 'bow detail'],
+  [/bèo nhún|beo nhun|ruffle/, 'ruffle trim'],
+];
+
+const MATERIAL_DICT = [
+  [/nhung|velvet/, 'velvet fabric'],
+  [/lụa|lua|satin|silk/, 'silk satin fabric'],
+  [/ren|lace/, 'lace fabric'],
+  [/tweed|dạ|da\b/, 'tweed wool fabric'],
+  [/voan|chiffon/, 'sheer chiffon fabric'],
+  [/linen|đũi|dui/, 'linen fabric'],
+  [/cotton|thun/, 'soft cotton fabric'],
+  [/jean|jeans|denim|bò/, 'denim fabric'],
+  [/kaki|khaki|twill/, 'structured twill khaki fabric'],
+  [/len|dệt kim|det kim|knit/, 'knitted fabric'],
+  [/da\b|leather/, 'leather fabric'],
+];
+
+const PATTERN_DICT = [
+  [/hoa nhí|hoa văn|hoa van|floral/, 'floral print'],
+  [/kẻ sọc|ke soc|sọc|striped/, 'striped pattern'],
+  [/caro|plaid|checkered/, 'plaid checkered pattern'],
+  [/chấm bi|cham bi|polka/, 'polka dot pattern'],
+  [/trơn|tron|solid/, 'solid color'],
+];
+
+const COLOR_DICT = [
+  [/trắng|white/, 'white'],
+  [/đen|black/, 'black'],
+  [/be|beige|kem|cream/, 'beige cream'],
+  [/xanh navy|navy/, 'navy blue'],
+  [/xanh rêu|olive|xanh lá|green/, 'green'],
+  [/xanh|blue/, 'blue'],
+  [/đỏ đô|rượu vang|burgundy|wine/, 'burgundy'],
+  [/đỏ|red/, 'red'],
+  [/hồng|pink/, 'pink'],
+  [/vàng|gold|yellow/, 'gold yellow'],
+  [/nâu|brown/, 'brown'],
+  [/tím|purple/, 'purple'],
+  [/xám|ghi|grey|gray/, 'grey'],
+];
+
+
 let replicateClient = null;
 
 // Bộ nhớ đệm lưu ảnh trang phục đã bóc tách để tránh gọi lại Replicate nhiều lần
@@ -106,9 +179,17 @@ export function detectGarmentSubType(rawName = '', categoryStr = '') {
   }
 
   // Kiểm tra Đầm/Váy liền trước khi bắt "combo/set" (vd: "Combo đầm dạ hội" vẫn là đầm)
+  // if (
+  //   !/chân váy|chan vay/.test(combined) &&
+  //   /đầm|dam|váy liền|vay lien|váy ngắn|vay ngan|váy mini|vay mini|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
+  //     combined
+  //   )
+  // ) {
+  //   return 'full_dress';
+  // }
   if (
     !/chân váy|chan vay/.test(combined) &&
-    /đầm|dam|váy liền|vay lien|váy ngắn|vay ngan|váy mini|vay mini|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
+    /đầm|dam|váy liền|vay lien|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
       combined
     )
   ) {
@@ -167,77 +248,6 @@ function buildProductPromptSource(product, selectedColor = '', existingDescripti
   return combined;
 }
 
-const SILHOUETTE_LENGTH_DICT = [
-  [/maxi|chạm gót|cham got|dài thướt tha|floor-length|dạ hội|da hoi|evening gown|gown/, 'floor-length'],
-  [/midi|qua gối|qua goi|dáng dài|dang dai|đầm dài|dam dai|váy dài|vay dai/, 'midi-length'],
-  [/ngắn|ngan|mini|dáng lửng|dang lung|cropped|croptop/, 'short mini length'],
-  [/xòe|xoe|chữ a|chu a|a-line|công chúa|cong chua/, 'flared A-line silhouette'],
-  [/ôm|om|body|bút chì|but chi|pencil|fitted/, 'fitted silhouette'],
-  [/suông|suong|oversize|rộng|rong|babydoll|loose/, 'relaxed loose silhouette'],
-  [/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/, 'sharp pleated'],
-  [/xẻ tà|xe ta|slit/, 'side slit'],
-  [/cạp cao|cap cao|high-waisted/, 'high-waisted'],
-  [/ống rộng|ong rong|ống suông|ong suong|culottes|wide-leg/, 'wide-leg'],
-];
-
-const DETAILS_DICT = [
-  [/cổ vuông|co vuong|square neck/, 'square neckline'],
-  [/cổ chữ v|co chu v|\bcổ v\b|\bv-neck/, 'V-neckline'],
-  [/cổ tròn|co tron|crew neck/, 'round neckline'],
-  [/cổ trụ|co tru|cổ tàu|co tau|mandarin collar/, 'mandarin collar'],
-  [/cổ đức|co duc|cổ sơ mi|shirt collar/, 'pointed shirt collar'],
-  [/cổ yếm|co yem|halter/, 'halter neckline'],
-  [/trễ vai|tre vai|off-shoulder/, 'off-shoulder'],
-  [/hai dây|hai day|spaghetti strap/, 'spaghetti straps'],
-  [/cúp ngực|cup nguc|strapless/, 'strapless sweetheart neckline'],
-  [/tay dài|tay dai|dài tay|dai tay|long sleeve/, 'long sleeves'],
-  [/tay lỡ|tay lo|three-quarter/, 'three-quarter sleeves'],
-  [/tay ngắn|tay ngan|cộc tay|coc tay|short sleeve/, 'short sleeves'],
-  [/tay bồng|tay bong|tay phồng|tay phong|puff sleeve/, 'puff sleeves'],
-  [/sát nách|sat nach|không tay|khong tay|sleeveless/, 'sleeveless'],
-  [/cúc ngọc|đính cúc|dinh cuc|button/, 'buttoned front'],
-  [/thắt eo|that eo|chiết eo|chiet eo|belted|cinched/, 'cinched waist'],
-  [/nơ|bow/, 'bow detail'],
-  [/bèo nhún|beo nhun|ruffle/, 'ruffle trim'],
-];
-
-const MATERIAL_DICT = [
-  [/nhung|velvet/, 'velvet fabric'],
-  [/lụa|lua|satin|silk/, 'silk satin fabric'],
-  [/ren|lace/, 'lace fabric'],
-  [/tweed|dạ|da\b/, 'tweed wool fabric'],
-  [/voan|chiffon/, 'sheer chiffon fabric'],
-  [/linen|đũi|dui/, 'linen fabric'],
-  [/cotton|thun/, 'soft cotton fabric'],
-  [/jean|jeans|denim|bò/, 'denim fabric'],
-  [/kaki|khaki|twill/, 'structured twill khaki fabric'],
-  [/len|dệt kim|det kim|knit/, 'knitted fabric'],
-  [/da\b|leather/, 'leather fabric'],
-];
-
-const PATTERN_DICT = [
-  [/hoa nhí|hoa văn|hoa van|floral/, 'floral print'],
-  [/kẻ sọc|ke soc|sọc|striped/, 'striped pattern'],
-  [/caro|plaid|checkered/, 'plaid checkered pattern'],
-  [/chấm bi|cham bi|polka/, 'polka dot pattern'],
-  [/trơn|tron|solid/, 'solid color'],
-];
-
-const COLOR_DICT = [
-  [/trắng|white/, 'white'],
-  [/đen|black/, 'black'],
-  [/be|beige|kem|cream/, 'beige cream'],
-  [/xanh navy|navy/, 'navy blue'],
-  [/xanh rêu|olive|xanh lá|green/, 'green'],
-  [/xanh|blue/, 'blue'],
-  [/đỏ đô|rượu vang|burgundy|wine/, 'burgundy'],
-  [/đỏ|red/, 'red'],
-  [/hồng|pink/, 'pink'],
-  [/vàng|gold|yellow/, 'gold yellow'],
-  [/nâu|brown/, 'brown'],
-  [/tím|purple/, 'purple'],
-  [/xám|ghi|grey|gray/, 'grey'],
-];
 
 /**
  * Bộ từ điển 4 trục chuyển đổi mô tả sản phẩm sang prompt tiếng Anh chuẩn thời trang:

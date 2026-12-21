@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import stockDiscrepancyService from '../services/warehouse/stockDiscrepancyService';
-import { ItemCodeGroup } from './warehouse/ItemCodeGroups';
+import stockDiscrepancyService from '../../services/warehouse/stockDiscrepancyService';
+import { ItemCodeGroup } from './ItemCodeGroups';
 
 import {
   DISCREPANCY_OUTCOME_LABELS,
@@ -12,8 +12,8 @@ import {
   TRANSFER_DIRECTION_LABELS,
   formatVariantName,
   labelOf,
-} from '../constants/warehouseLabels';
-import '../styles/WarehouseShared.css';
+} from '../../constants/warehouseLabels';
+import '../../styles/WarehouseShared.css';
 
 // Giữ tên export cũ để các trang đang import (điều chuyển, trả hàng, chênh lệch) không phải đổi.
 export const discrepancyStatusLabels = DISCREPANCY_STATUS_LABELS;

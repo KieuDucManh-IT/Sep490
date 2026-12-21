@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import productVariantService from '../services/masterdata/productVariantService';
-import { TableLoadingRows } from './warehouse';
-import '../styles/WarehouseManager.css';
+import productVariantService from '../../services/masterdata/productVariantService';
+import TableLoadingRows from './TableLoadingRows';
+import '../../styles/WarehouseManager.css';
 
 const idOf = (value) => String(value?._id || value || '');
 const skuPart = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from 'react-bootstrap';
-import { StockDiscrepancyBadge } from '../../../components/StockDiscrepancyDetail';
+import { StockDiscrepancyBadge } from '../../../components/warehouse/StockDiscrepancyDetail';
 import { ItemCodeGroup, ItemReceiptModal, receiptCounts } from '../../../components/warehouse';
 import { formatVariantName } from '../../../constants/warehouseLabels';
 import { codeAndName } from '../shared/slipHelpers';

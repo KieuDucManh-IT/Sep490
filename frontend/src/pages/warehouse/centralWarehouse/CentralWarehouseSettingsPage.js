@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Col, Form, Row } from 'react-bootstrap';
-import { KpiCards, PageHeader } from '../../components/warehouse';
-import inventoryLocationService from '../../services/warehouse/inventoryLocationService';
-import WarehousePageLayout from './shared/WarehousePageLayout';
+import { KpiCards, PageHeader } from '../../../components/warehouse';
+import inventoryLocationService from '../../../services/warehouse/inventoryLocationService';
+import WarehousePageLayout from '../shared/WarehousePageLayout';
 
 const toForm = (warehouse) => ({
   name: warehouse?.name || '',

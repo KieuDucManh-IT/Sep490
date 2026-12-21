@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import BranchSidebar from '../../components/BranchSidebar';
-import InventorySerialsModal from '../../components/InventorySerialsModal';
+import InventorySerialsModal from '../../components/warehouse/InventorySerialsModal';
 import { ConfirmModal, KpiCards, PageHeader, Pagination } from '../../components/warehouse';
 import branchReturnService from '../../services/warehouse/branchReturnService';
 import inventoryReportService from '../../services/warehouse/inventoryReportService';

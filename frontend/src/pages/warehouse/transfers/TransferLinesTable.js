@@ -1,5 +1,5 @@
 import React from 'react';
-import { StockDiscrepancyBadge } from '../../../components/StockDiscrepancyDetail';
+import { StockDiscrepancyBadge } from '../../../components/warehouse/StockDiscrepancyDetail';
 import { ItemCodeGroup, VariantCell } from '../../../components/warehouse';
 import { itemCodeOf } from './transferHelpers';
 

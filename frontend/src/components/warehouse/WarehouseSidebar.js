@@ -20,14 +20,14 @@ import {
   Warehouse,
   Wrench,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import NotificationBell from './common/NotificationBell';
-import stockDiscrepancyService, { DISCREPANCY_CHANGED_EVENT } from '../services/warehouse/stockDiscrepancyService';
-import { DISPATCH_CHANGED_EVENT, getDispatchQueueApi } from '../services/orderApi';
-import '../styles/ShopDashboard.css';
-import '../styles/WarehouseManager.css';
-import '../styles/WarehouseUx.css';
-import '../styles/WarehouseShared.css';
+import { useAuth } from '../../context/AuthContext';
+import NotificationBell from '../common/NotificationBell';
+import stockDiscrepancyService, { DISCREPANCY_CHANGED_EVENT } from '../../services/warehouse/stockDiscrepancyService';
+import { DISPATCH_CHANGED_EVENT, getDispatchQueueApi } from '../../services/orderApi';
+import '../../styles/ShopDashboard.css';
+import '../../styles/WarehouseManager.css';
+import '../../styles/WarehouseUx.css';
+import '../../styles/WarehouseShared.css';
 
 const COLLAPSED_KEY = 'vestora_warehouse_sidebar_collapsed';
 const DISCREPANCY_PATH = '/warehousemanager/discrepancies';

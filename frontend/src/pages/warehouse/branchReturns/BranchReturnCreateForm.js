@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Badge, Button, Spinner } from 'react-bootstrap';
 import { PackageOpen } from 'lucide-react';
-import WarehouseItemChecklist from '../../../components/WarehouseItemChecklist';
+import WarehouseItemChecklist from '../../../components/warehouse/WarehouseItemChecklist';
 import { ProductVariantPicker } from '../../../components/warehouse';
 import inventoryReportService from '../../../services/warehouse/inventoryReportService';
 import SlipCreateModal, { SlipCreateEmpty, VariantTitle } from '../shared/SlipCreateModal';

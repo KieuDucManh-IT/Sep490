@@ -485,11 +485,13 @@ export default function LoginPage() {
             <span>Hoặc đăng nhập bằng</span>
           </div>
 
-          {submitting ? (
+          {submitting && (
             <p className="google-login-status" role="status">
               Đang xử lý đăng nhập...
             </p>
-          ) : (
+          )}
+
+          <div style={submitting ? { display: "none" } : undefined}>
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={handleGoogleError}
@@ -499,8 +501,9 @@ export default function LoginPage() {
               shape="pill"
               locale="vi"
               auto_select={false}
+              use_fedcm_for_button={true}
             />
-          )}
+          </div>
         </div>
 
         <div className="login-footer">

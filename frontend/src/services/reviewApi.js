@@ -16,6 +16,10 @@ export const getOrderReviews = async (orderId) => {
   return apiClient.get(`/reviews/order/${orderId}`);
 };
 
+export const getMyOrderReviews = async () => {
+  return apiClient.get('/reviews/my-orders');
+};
+
 export const checkReviewEligibility = async (productId) => {
   return apiClient.get(`/reviews/check-eligibility/${productId}`);
 };

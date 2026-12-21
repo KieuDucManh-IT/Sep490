@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
+import WarehouseWorkflowProgress from '../../../components/warehouse/WarehouseWorkflowProgress';
 import { StatusBadge } from '../../../components/warehouse';
-import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
+import { WarehouseCancelledNote } from '../../../components/warehouse/WarehouseCancelSlipModal';
 import { INBOUND_STATUS_LABELS, formatVariantName, labelOf } from '../../../constants/warehouseLabels';
 import stockTransferService from '../../../services/warehouse/stockTransferService';
 import { INBOUND_PREFILL_PATH } from '../inboundReceipts/inboundHelpers';

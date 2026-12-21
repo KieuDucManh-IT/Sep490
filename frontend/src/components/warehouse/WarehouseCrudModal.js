@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import MultiSelect from './MultiSelect';
-import productService from '../services/masterdata/productService';
-import { categoryOptions } from '../utils/categoryOptions';
+import MultiSelect from '../MultiSelect';
+import productService from '../../services/masterdata/productService';
+import { categoryOptions } from '../../utils/categoryOptions';
 import {
   changeImageColor, colorKey, ensureOnePrimary, imageGroups, moveImageInGroup, setPrimary, sortByDisplayOrder, toImagePayload,
-} from '../utils/productImageGroups';
-import '../styles/WarehouseManager.css';
+} from '../../utils/productImageGroups';
+import '../../styles/WarehouseManager.css';
 
 const getInitialValues = (config, record) => Object.fromEntries(config.fields.map(([key]) => {
   const value = record?.[key];

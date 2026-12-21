@@ -91,7 +91,8 @@ export function getNextShipperActions(shipment = {}) {
       : ['returned', 'partially_returned'].includes(parentOrderStatus));
   const blockedByParentOrder = blockedByCancelledOrder || blockedByClosedOrder;
 
-  if (isSimulated) {
+  const isDemoFallback = isSimulated && /^GHN-SIM-/i.test(String(trackingCode || '').trim());
+  if (isSimulated && !isDemoFallback) {
     const allowedSet = new Set(VALID_LEGACY_TRANSITIONS[shipmentStatus] || []);
     return LEGACY_BUTTONS.map((btn) => {
       const allowed = allowedSet.has(btn.targetStatus);

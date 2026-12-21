@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import inventoryReportService from '../services/warehouse/inventoryReportService';
-import { HIDDEN_ITEM_STATUSES, ITEM_STATUS_LABELS, labelOf } from '../constants/warehouseLabels';
-import '../styles/WarehouseManager.css';
+import inventoryReportService from '../../services/warehouse/inventoryReportService';
+import { HIDDEN_ITEM_STATUSES, ITEM_STATUS_LABELS, labelOf } from '../../constants/warehouseLabels';
+import '../../styles/WarehouseManager.css';
 
 const NO_RECEIPT_KEY = 'no-receipt';
 const receiptKeyOf = (serial) => String(serial.inboundReceiptDetail?._id || NO_RECEIPT_KEY);

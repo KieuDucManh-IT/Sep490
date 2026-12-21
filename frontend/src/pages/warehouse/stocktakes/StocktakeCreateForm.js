@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from 'react-bootstrap';
-import StocktakeScopeSelector from '../../../components/StocktakeScopeSelector';
+import StocktakeScopeSelector from './StocktakeScopeSelector';
 import { codeAndName, idOf } from '../shared/slipHelpers';
 import StocktakePreviewTable from './StocktakePreviewTable';
 

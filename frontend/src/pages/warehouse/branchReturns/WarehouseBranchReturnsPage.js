@@ -7,7 +7,7 @@ import {
 } from '../../../components/warehouse';
 import { BRANCH_RETURN_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
-import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
+import WarehouseCancelSlipModal from '../../../components/warehouse/WarehouseCancelSlipModal';
 import SlipListToolbar, { statusOptionsFrom } from '../shared/SlipListToolbar';
 import { codeAndName, formatDateTime } from '../shared/slipHelpers';
 import BranchReturnCreateForm from './BranchReturnCreateForm';
@@ -87,7 +87,7 @@ function ReturnListTable({ rows, loading, emptyTitle, onOpen }) {
  * `branch` (quản lý chi nhánh tạo / gửi / hủy phiếu), `warehouse` (chủ kho duyệt),
  * `staff` (nhân viên kho nhận hàng và xếp kệ).
  */
-export default function BranchReturnsPage({ mode = 'branch' }) {
+export default function WarehouseBranchReturnsPage({ mode = 'branch' }) {
   useWarehouseScope();
   const returns = useBranchReturns(mode);
   const { role, list, selected, form, act } = returns;

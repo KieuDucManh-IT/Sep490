@@ -227,9 +227,9 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/branch/stock-requests" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']}><WarehouseTransfersPage mode="branch" /></ProtectedRoute>} />
-        <Route path="/branch/stock-returns" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']}><WarehouseBranchReturnsPage mode="branch" /></ProtectedRoute>} />
-        <Route path="/branch/inventory" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']}><BranchInventoryPage /></ProtectedRoute>} />
+        <Route path="/branch/stock-requests" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}><WarehouseTransfersPage mode="branch" /></ProtectedRoute>} />
+        <Route path="/branch/stock-returns" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}><WarehouseBranchReturnsPage mode="branch" /></ProtectedRoute>} />
+        <Route path="/branch/inventory" element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER']} allowAdmin={false}><BranchInventoryPage /></ProtectedRoute>} />
         <Route
           path="/branch/showroom"
           element={

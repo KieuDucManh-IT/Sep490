@@ -250,8 +250,8 @@ export const listShopApplications = async ({
   const queryBuilder = Shop.find(filter);
   if (typeof queryBuilder.populate === 'function') {
     queryBuilder
-      .populate('ownerId', 'FullName Email Role Status Information fullName email createdAt updatedAt')
-      .populate('managerId', 'FullName Email Role Status Information Avatar phone');
+      .populate('ownerId', 'FullName Email Role Status fullName email createdAt updatedAt')
+      .populate('managerId', 'FullName Email Role Status Avatar phone');
   }
   queryBuilder.sort({ createdAt: 1, _id: 1 });
   if (!filterByAvailability) {
@@ -416,8 +416,8 @@ export const getShopDetails = async (shopId, currentUser = null) => {
   let query = Shop.findOne({ _id: shopId, isDeleted: { $ne: true } });
   if (typeof query.populate === 'function') {
     query = query
-      .populate('ownerId', 'FullName Email Role Status Information fullName email phone createdAt updatedAt')
-      .populate('managerId', 'FullName Email Role Status Information Avatar phone');
+      .populate('ownerId', 'FullName Email Role Status fullName email phone createdAt updatedAt')
+      .populate('managerId', 'FullName Email Role Status Avatar phone');
   }
   const shop = await query.lean();
 

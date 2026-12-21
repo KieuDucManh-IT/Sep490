@@ -1,9 +1,9 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   cancelStockRelocation, completeStockRelocation, createStockRelocation,
   getStockRelocation, listStockRelocations, listStockRelocationStaff, startStockRelocation,
-} from '../controllers/warehouse/stockRelocationController.js';
+} from '../../controllers/warehouse/stockRelocationController.js';
 
 const router = express.Router();
 router.use(authMiddleware);

@@ -1,10 +1,10 @@
 import express from 'express';
-import { categoryController } from '../controllers/masterdata/categoryController.js';
-import { productController } from '../controllers/masterdata/productController.js';
-import { productVariantController } from '../controllers/masterdata/productVariantController.js';
-import { receiveProductImage, uploadProductImageHandler } from '../controllers/masterdata/productImageController.js';
-import { supplierController } from '../controllers/masterdata/supplierController.js';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { categoryController } from '../../controllers/masterdata/categoryController.js';
+import { productController } from '../../controllers/masterdata/productController.js';
+import { productVariantController } from '../../controllers/masterdata/productVariantController.js';
+import { receiveProductImage, uploadProductImageHandler } from '../../controllers/masterdata/productImageController.js';
+import { supplierController } from '../../controllers/masterdata/supplierController.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 const router = express.Router();
 // Đọc: mọi nhân viên nội bộ; ghi: chỉ quản lý kho (admin luôn được qua requireRoles).
 const canRead = requireRoles('warehouse_manager', 'warehouse_staff', 'branch_manager', 'shop_owner', 'owner');

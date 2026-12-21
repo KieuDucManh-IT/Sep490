@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   approveStocktake,
   cancelStocktake,
@@ -11,7 +11,7 @@ import {
   previewStocktake,
   startStocktake,
   submitStocktake,
-} from '../controllers/warehouse/stocktakeController.js';
+} from '../../controllers/warehouse/stocktakeController.js';
 const router = express.Router();
 router.use(authMiddleware);
 router.get('/staff', requireRoles('warehouse_manager'), listStocktakeStaff);

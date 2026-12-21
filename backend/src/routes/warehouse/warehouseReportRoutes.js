@@ -2,13 +2,13 @@ import express from 'express';
 import {
   inventoryReport,
   inventoryReportDetails,
-} from '../controllers/warehouse/inventoryReportController.js';
+} from '../../controllers/warehouse/inventoryReportController.js';
 import {
   branchAvailability,
   branchInventoryReport,
   branchInventoryReportDetails,
-} from '../controllers/warehouse/branchInventoryReportController.js';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+} from '../../controllers/warehouse/branchInventoryReportController.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 
 const router = express.Router();
 router.use(authMiddleware);

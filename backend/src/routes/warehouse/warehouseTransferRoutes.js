@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   createTransferRequest,
   decideTransferRequest,
@@ -14,7 +14,7 @@ import {
   receiveTransfer,
   shipTransfer,
   cancelTransfer,
-} from '../controllers/warehouse/stockTransferController.js';
+} from '../../controllers/warehouse/stockTransferController.js';
 
 const router = express.Router();
 router.use(authMiddleware);

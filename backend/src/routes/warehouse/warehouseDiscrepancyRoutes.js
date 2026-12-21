@@ -1,8 +1,8 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   countDiscrepancies, getDiscrepancy, listDiscrepancies, resolveDiscrepancy,
-} from '../controllers/warehouse/stockDiscrepancyController.js';
+} from '../../controllers/warehouse/stockDiscrepancyController.js';
 
 const router = express.Router();
 router.use(authMiddleware);

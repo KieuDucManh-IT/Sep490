@@ -3,9 +3,9 @@ import {
   getProducts,
   getProductById,
   getFilterMeta,
-} from '../controllers/masterdata/productController.js';
-import { updateProductPricing, getOwnerPricingProducts } from '../controllers/masterdata/pricingController.js';
-import { authMiddleware, requireShopOwnerOnly } from '../middlewares/errorMiddleware.js';
+} from '../../controllers/masterdata/productController.js';
+import { updateProductPricing, getOwnerPricingProducts } from '../../controllers/masterdata/pricingController.js';
+import { authMiddleware, requireShopOwnerOnly } from '../../middlewares/errorMiddleware.js';
 
 const router = express.Router();
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   createBranchReturn,
   cancelBranchReturn,
@@ -12,7 +12,7 @@ import {
   markItemNeedsService,
   putawayBranchReturn,
   submitBranchReturnReceipt,
-} from '../controllers/warehouse/branchReturnController.js';
+} from '../../controllers/warehouse/branchReturnController.js';
 
 const router = express.Router();
 router.use(authMiddleware);

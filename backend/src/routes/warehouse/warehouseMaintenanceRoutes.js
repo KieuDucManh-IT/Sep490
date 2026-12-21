@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   cancelMaintenanceRow, completeMaintenanceRow, createDisposalRow, createMaintenanceRow, decideDisposalRow,
   getMaintenanceRow,
@@ -8,7 +8,7 @@ import {
   listMaintenanceRows,
   listMaintenanceStaffRows,
   startMaintenanceRow,
-} from '../controllers/maintenance/maintenanceController.js';
+} from '../../controllers/maintenance/maintenanceController.js';
 
 // Mount tại /api/warehouse/maintenance
 export const maintenanceRouter = express.Router();

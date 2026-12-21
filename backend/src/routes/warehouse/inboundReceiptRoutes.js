@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   cancelReceipt,
   checkReceipt,
@@ -9,7 +9,7 @@ import {
   listReceipts,
   listWarehouseStaff,
   putawayReceiptItems,
-} from '../controllers/warehouse/inboundReceiptController.js';
+} from '../../controllers/warehouse/inboundReceiptController.js';
 
 const router = express.Router();
 router.use(authMiddleware);

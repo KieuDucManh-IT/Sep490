@@ -1,11 +1,11 @@
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   applyAdjustment,
   decideAdjustment,
   getAdjustment,
   listAdjustments,
-} from '../controllers/warehouse/stockAdjustmentController.js';
+} from '../../controllers/warehouse/stockAdjustmentController.js';
 const router = express.Router();
 router.use(authMiddleware);
 router.get('/', requireRoles('warehouse_manager'), listAdjustments);

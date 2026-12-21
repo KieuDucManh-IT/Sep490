@@ -1,10 +1,10 @@
 // Chỉ đọc: lịch sử một mã hàng (di chuyển, giặt / sửa, thuê) và sức chứa kho tổng.
 // Gắn middleware theo từng route (không router.use) vì router được mount chung tiền tố '/warehouse'.
 import express from 'express';
-import { authMiddleware, requireRoles } from '../middlewares/errorMiddleware.js';
+import { authMiddleware, requireRoles } from '../../middlewares/errorMiddleware.js';
 import {
   centralCapacity, itemHistory, itemPerformanceDetail,
-} from '../controllers/warehouse/inventoryInsightController.js';
+} from '../../controllers/warehouse/inventoryInsightController.js';
 
 const router = express.Router();
 const warehouseRoles = requireRoles('warehouse_manager', 'warehouse_staff');

@@ -359,6 +359,12 @@ const GHN_CREATE_ERRORS = [
     fallbackStatus: 400,
   },
   {
+    match: (msg, code) => code === 'RETURN_ADDRESS_CONFLICT' || msg.includes('return address conflict'),
+    code: 'RETURN_ADDRESS_CONFLICT',
+    message: 'Địa chỉ hoàn hàng bị xung đột trên GHN (Return address conflict): vui lòng kiểm tra lại địa chỉ cửa hàng nhận hoàn và Phường/Xã tương ứng.',
+    fallbackStatus: 400,
+  },
+  {
     match: (msg, code) =>
       code === 'SEND_WARD_IS_INVALID' || msg.includes('phường/xã người gửi mới không tồn tại'),
     code: 'SEND_WARD_IS_INVALID',
@@ -875,6 +881,13 @@ export const createGHNOrder = async (orderPayload) => {
     // Địa chỉ trả hàng khi giao không thành công (chiều đi hoàn về shop, chiều thu hồi hoàn về shop nhận)
     return_phone: returnPhone || (returnUseReceiver && toPhone ? toPhone : fromPhone),
     return_address: returnAddress || (returnUseReceiver && deliveryToAddress ? deliveryToAddress : pickupFromAddress),
+    ...(returnTargetIsV3
+      ? {
+          return_province_name: String(returnUseReceiver ? toProvinceName : fromProvinceName),
+          return_ward_name: String(returnUseReceiver ? toWardName : fromWardName),
+          is_new_return_address: true,
+        }
+      : {}),
     ...(Number.isFinite(Number(effReturnDistrict)) && Number(effReturnDistrict) > 0
       ? { return_district_id: Number(effReturnDistrict) }
       : {}),
@@ -921,6 +934,9 @@ export const createGHNOrder = async (orderPayload) => {
           delete v2Payload.to_province_name;
           delete v2Payload.to_ward_name;
           delete v2Payload.is_new_to_address;
+          delete v2Payload.return_province_name;
+          delete v2Payload.return_ward_name;
+          delete v2Payload.is_new_return_address;
 
           Object.assign(v2Payload, {
             from_district_id: v2From.districtId,

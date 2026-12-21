@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
+import WarehouseWorkflowProgress from '../../../components/warehouse/WarehouseWorkflowProgress';
 import { StatusBadge, VariantCell } from '../../../components/warehouse';
 import {
   ADJUSTMENT_ACTION_LABELS, ADJUSTMENT_STATUS_LABELS, ITEM_STATUS_LABELS, labelOf,

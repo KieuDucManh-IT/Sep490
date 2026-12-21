@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { useLocation, useNavigate } from 'react-router-dom';
-import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
+import WarehouseCancelSlipModal from '../../../components/warehouse/WarehouseCancelSlipModal';
 import {
   ConfirmModal, EmptyState, PageHeader, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
 } from '../../../components/warehouse';

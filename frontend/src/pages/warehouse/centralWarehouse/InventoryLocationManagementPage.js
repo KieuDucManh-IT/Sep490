@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../../context/AuthContext';
 import CentralWarehouseSettingsPage from './CentralWarehouseSettingsPage';
 
 const roleOf = (user) => String(user?.roleName || user?.Role || user?.role || '');

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from 'react-bootstrap';
 import { useAuth } from '../../../context/AuthContext';
 import stocktakeService from '../../../services/warehouse/stocktakeService';
-import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
+import WarehouseCancelSlipModal from '../../../components/warehouse/WarehouseCancelSlipModal';
 import { PageHeader } from '../../../components/warehouse';
 import WarehousePageLayout from '../shared/WarehousePageLayout';
 import usePagedList from '../shared/usePagedList';

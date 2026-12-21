@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
-import WarehouseSidebar from '../../components/WarehouseSidebar';
 import {
   DISPOSAL_METHOD_LABELS as METHOD_LABELS,
   DISPOSAL_STATUS_LABELS,
@@ -8,17 +7,13 @@ import {
   MAINTENANCE_RESULT_LABELS as RESULT_LABELS,
   MAINTENANCE_STATUS_LABELS as RECORD_STATUS_LABELS,
   MAINTENANCE_TYPE_LABELS as TYPE_LABELS,
-} from '../../constants/warehouseLabels';
-import maintenanceService from '../../services/warehouse/maintenanceService';
-import inventoryLocationService from '../../services/warehouse/inventoryLocationService';
-import storageLocationService from '../../services/warehouse/storageLocationService';
-import '../../styles/ShopDashboard.css';
-import '../../styles/WarehouseManager.css';
-import '../../styles/WarehouseShared.css';
-import '../../styles/WarehouseUx.css';
-import useWarehouseScope from './shared/useWarehouseScope';
-import useShelfRemaining, { shelfIsFull, shelfOptionText } from './shared/useShelfRemaining';
-import { PageHeader, StatusBadge, TableLoadingRows } from '../../components/warehouse';
+} from '../../../constants/warehouseLabels';
+import maintenanceService from '../../../services/warehouse/maintenanceService';
+import inventoryLocationService from '../../../services/warehouse/inventoryLocationService';
+import storageLocationService from '../../../services/warehouse/storageLocationService';
+import WarehousePageLayout from '../shared/WarehousePageLayout';
+import useShelfRemaining, { shelfIsFull, shelfOptionText } from '../shared/useShelfRemaining';
+import { PageHeader, StatusBadge, TableLoadingRows } from '../../../components/warehouse';
 
 
 const idOf = (value) => String(value?._id || value || '');
@@ -334,7 +329,6 @@ function DetailModal({ record, onHide }) {
 }
 
 export default function WarehouseMaintenancePage({ mode = 'manager' }) {
-  useWarehouseScope();
   const manager = mode === 'manager';
   const [tab, setTab] = useState(manager ? 'candidates' : 'records');
   const [candidates, setCandidates] = useState([]);
@@ -478,9 +472,7 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
 
   const close = () => setDialog(null);
 
-  return <div className="shop-dashboard-layout wh-layout">
-    <WarehouseSidebar mode={mode} />
-    <main className="shop-main-content wh-main wh-scope">
+  return <WarehousePageLayout mode={mode}>
       <PageHeader
         eyebrow="KHO TỔNG / GIẶT SỬA"
         title={manager ? 'Giặt / sửa / thanh lý' : 'Giặt / sửa được giao'}
@@ -525,6 +517,5 @@ export default function WarehouseMaintenancePage({ mode = 'manager' }) {
         onHide={close}
         onConfirm={async (reason) => { try { await cancelRecord(dialog.row, reason); } catch (e) { if (e?.status === 409) load(); throw e; } }}
       />}
-    </main>
-  </div>;
+  </WarehousePageLayout>;
 }

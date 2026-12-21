@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
-import WarehouseItemChecklist from '../../../components/WarehouseItemChecklist';
+import WarehouseItemChecklist from '../../../components/warehouse/WarehouseItemChecklist';
 import { ItemCodeGroup, fillItemIds } from '../../../components/warehouse';
-import { unresolvedItems, discrepancyVariantLabel } from '../../../components/StockDiscrepancyDetail';
+import { unresolvedItems, discrepancyVariantLabel } from '../../../components/warehouse/StockDiscrepancyDetail';
 import { RESPONSIBLE_PARTY_LABELS } from '../../../constants/warehouseLabels';
 import { codeAndName, idOf } from '../shared/slipHelpers';
 import {

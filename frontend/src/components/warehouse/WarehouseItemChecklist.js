@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { ITEM_STATUS_LABELS, labelOf } from '../constants/warehouseLabels';
+import { ITEM_STATUS_LABELS, labelOf } from '../../constants/warehouseLabels';
 
 const idOf = (item) => String(item?._id || item || '');
 

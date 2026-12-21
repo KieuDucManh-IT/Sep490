@@ -42,24 +42,23 @@ import BranchSettingsPage from './pages/branch/BranchSettingsPage';
 import BranchInventoryPage from './pages/branch/BranchInventoryPage.js';
 
 // 4. Role Warehouse Manager (UC-15..UC-28)
-import WarehouseManagerPage from './pages/warehouse/WarehouseManagerPage';
-import WarehousePlaceholderPage from './pages/warehouse/WarehousePlaceholderPage';
+import StorageLocationPage from './pages/warehouse/storageLocations/StorageLocationPage';
 import ForceChangePasswordModal from './components/ForceChangePasswordModal';
 import CartDrawer from './components/customer/cart/CartDrawer';
 import InboundReceiptsPage from './pages/warehouse/inboundReceipts/InboundReceiptsPage';
-import InventoryReportPage from './pages/warehouse/InventoryReportPage';
+import InventoryReportPage from './pages/warehouse/inventory/InventoryReportPage';
 import WarehouseStocktakePage from './pages/warehouse/stocktakes/WarehouseStocktakePage';
 import WarehouseAdjustmentPage from './pages/warehouse/adjustments/WarehouseAdjustmentPage';
 import WarehouseTransfersPage from './pages/warehouse/transfers/WarehouseTransfersPage';
 import ConsolidationDispatchPage from './pages/warehouse/consolidation/ConsolidationDispatchPage';
-import WarehouseBranchReturnsPage from './pages/warehouse/branchReturns/BranchReturnsPage';
+import WarehouseBranchReturnsPage from './pages/warehouse/branchReturns/WarehouseBranchReturnsPage';
 import WarehouseRelocationsPage from './pages/warehouse/relocations/WarehouseRelocationsPage';
 import WarehouseDiscrepanciesPage from './pages/warehouse/discrepancies/WarehouseDiscrepanciesPage';
-import WarehouseMaintenancePage from './pages/warehouse/WarehouseMaintenancePage';
-import CategoryManagementPage from './pages/warehouse/CategoryManagementPage';
-import ProductManagementPage from './pages/warehouse/ProductManagementPage';
-import SupplierManagementPage from './pages/warehouse/SupplierManagementPage';
-import InventoryLocationManagementPage from './pages/warehouse/InventoryLocationManagementPage';
+import WarehouseMaintenancePage from './pages/warehouse/maintenance/WarehouseMaintenancePage';
+import CategoryManagementPage from './pages/warehouse/masterdata/CategoryManagementPage';
+import ProductManagementPage from './pages/warehouse/masterdata/ProductManagementPage';
+import SupplierManagementPage from './pages/warehouse/masterdata/SupplierManagementPage';
+import InventoryLocationManagementPage from './pages/warehouse/centralWarehouse/InventoryLocationManagementPage';
 
 // 5. Role Shop Owner / CEO (UC-12, UC-13, UC-14, UC-56..UC-64)
 import OwnerDashboardPage from './pages/owner/OwnerDashboardPage';
@@ -278,26 +277,18 @@ function App() {
           <Route path="/warehousemanager/suppliers" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN']}><SupplierManagementPage /></ProtectedRoute>} />
           <Route path="/warehousemanager/inventory-locations" element={<ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF']}><InventoryLocationManagementPage /></ProtectedRoute>} />
           <Route
-            path="/warehousemanager/:resource"
+            path="/warehousemanager/storage-locations"
             element={
               <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN', 'BRANCH_MANAGER', 'SHOP_OWNER']}>
-                <WarehouseManagerPage />
+                <StorageLocationPage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/warehousemanager/slips/:kind"
+            path="/warehousemanager/*"
             element={
-              <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN']}>
-                <WarehousePlaceholderPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/warehousemanager/reports/:kind"
-            element={
-              <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN']}>
-                <WarehousePlaceholderPage />
+              <ProtectedRoute allowedRoles={['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'ADMIN', 'BRANCH_MANAGER', 'SHOP_OWNER']}>
+                <Navigate to="/warehousemanager/inventory-locations" replace />
               </ProtectedRoute>
             }
           />

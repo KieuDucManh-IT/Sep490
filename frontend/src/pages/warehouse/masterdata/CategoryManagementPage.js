@@ -1,12 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import WarehouseSidebar from '../../components/WarehouseSidebar';
-import WarehouseCrudModal from '../../components/WarehouseCrudModal';
-import categoryService from '../../services/masterdata/categoryService';
-import '../../styles/ShopDashboard.css';
-import '../../styles/WarehouseManager.css';
-import '../../styles/WarehouseShared.css';
-import useWarehouseScope from './shared/useWarehouseScope';
-import { ConfirmModal, PageHeader, TableLoadingRows } from '../../components/warehouse';
+import WarehouseCrudModal from '../../../components/warehouse/WarehouseCrudModal';
+import categoryService from '../../../services/masterdata/categoryService';
+import WarehousePageLayout from '../shared/WarehousePageLayout';
+import { ConfirmModal, PageHeader, TableLoadingRows } from '../../../components/warehouse';
 
 // Danh mục phẳng: mỗi loại một dòng, sản phẩm gắn được nhiều loại bất kỳ
 const config = { service: 'categories', title: 'Loại sản phẩm', defaults: { status: 'active' }, fields: [
@@ -16,7 +12,6 @@ const config = { service: 'categories', title: 'Loại sản phẩm', defaults: 
 ] };
 
 export default function CategoryManagementPage() {
-  useWarehouseScope();
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
@@ -55,7 +50,7 @@ export default function CategoryManagementPage() {
     await load();
   };
 
-  return <div className="shop-dashboard-layout wh-layout"><WarehouseSidebar /><main className="shop-main-content wh-main wh-scope">
+  return <WarehousePageLayout>
     <PageHeader
       eyebrow="KHO TỔNG / DANH MỤC"
       title="Loại sản phẩm"
@@ -95,5 +90,5 @@ export default function CategoryManagementPage() {
       record={modal.record} choices={{ categories: rows }} onClose={() => setModal(null)} onSave={save} />}
     {confirmRemove && <ConfirmModal title="Xóa loại sản phẩm" body={`Xóa “${confirmRemove.name}”?`} confirmText="Xóa"
       variant="danger" onHide={() => setConfirmRemove(null)} onConfirm={remove} />}
-  </main></div>;
+  </WarehousePageLayout>;
 }

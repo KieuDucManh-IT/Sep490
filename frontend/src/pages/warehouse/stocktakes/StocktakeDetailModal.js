@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Modal } from 'react-bootstrap';
-import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
-import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
+import WarehouseWorkflowProgress from '../../../components/warehouse/WarehouseWorkflowProgress';
+import { WarehouseCancelledNote } from '../../../components/warehouse/WarehouseCancelSlipModal';
 import { KpiCards, StatusBadge } from '../../../components/warehouse';
 import { STOCKTAKE_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import { codeAndName, idOf } from '../shared/slipHelpers';

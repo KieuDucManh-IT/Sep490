@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from 'react-bootstrap';
-import InventorySerialsModal from '../../components/InventorySerialsModal';
-import { KpiCards, PageHeader, Pagination } from '../../components/warehouse';
-import inventoryReportService from '../../services/warehouse/inventoryReportService';
-import { useAuth } from '../../context/AuthContext';
-import WarehousePageLayout from './shared/WarehousePageLayout';
-import CentralCapacityPanel from './inventory/CentralCapacityPanel';
-import ItemHistoryOffcanvas from './inventory/ItemHistoryOffcanvas';
+import InventorySerialsModal from '../../../components/warehouse/InventorySerialsModal';
+import { KpiCards, PageHeader, Pagination } from '../../../components/warehouse';
+import inventoryReportService from '../../../services/warehouse/inventoryReportService';
+import { useAuth } from '../../../context/AuthContext';
+import WarehousePageLayout from '../shared/WarehousePageLayout';
+import CentralCapacityPanel from './CentralCapacityPanel';
+import ItemHistoryOffcanvas from './ItemHistoryOffcanvas';
 import {
   StockLegend, StorageProductTable, groupByProductAtStorage, rowMatches, summaryCards, totalsOf,
-} from './inventory/InventoryReportTable';
+} from './InventoryReportTable';
 
 // Báo cáo luôn lấy mọi kho, theo kệ và biến thể; lọc và gom nhóm làm ngay trên trình duyệt
 const REPORT_QUERY = { locationId: '', storageLevel: 'shelf', itemLevel: 'variant' };

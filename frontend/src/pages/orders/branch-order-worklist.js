@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CalendarCheck, Clock, Package, PackageCheck, RotateCcw, Truck, ClipboardList } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, Clock, Package, PackageCheck, RotateCcw, Truck } from 'lucide-react';
 import { formatCurrency, formatDate, resolveOrderDisplayStatus, DEPOSIT_STATUS_MAP, PAYMENT_STATUS_MAP } from './orderUtils';
 import '../../styles/branch-order-worklist.css';
 
@@ -62,8 +62,8 @@ function stockText(row) {
   return 'Đã giữ đủ';
 }
 
-export function BranchOverview({ rental, worklist, activeTab, changeTab, openOrderDetail }) {
-  const { counts, totals, urgent = [] } = worklist || {};
+export function BranchOverview({ rental, worklist, activeTab, changeTab }) {
+  const { counts, totals } = worklist || {};
   return <section className="bm-work" aria-label="Công việc chi nhánh">
     <div className="bm-work__cards">
       {(rental ? rentalCards : saleCards).map(([key, label, Icon, color]) => {
@@ -82,19 +82,6 @@ export function BranchOverview({ rental, worklist, activeTab, changeTab, openOrd
         <span>Cọc đang giữ: <strong>{formatCurrency(totals.deposit)}</strong></span></>
         : <span>Doanh thu đơn hoàn tất: <strong>{formatCurrency(totals.revenue)}</strong></span>}
     </div>}
-    {urgent.length > 0 && <details className="bm-work__urgent" open>
-      <summary>Cần xử lý ngay ({counts.attention})</summary>
-      <ul>{urgent.map(row => <li key={row._id}>
-        <span className={critical.has(row.alert) ? 'bm-work__critical' : 'bm-work__notice'}>
-          {critical.has(row.alert) ? <AlertTriangle size={16} /> : <ClipboardList size={16} />}
-          {critical.has(row.alert) ? 'Khẩn cấp' : 'Cần xử lý'}
-        </span>
-        <strong>{row.orderCode}</strong>
-        <span>{warningText(row)}{stockText(row) && ` · ${stockText(row)}`}</span>
-        <button type="button" aria-label={`${action(row)} ${row.orderCode}`} onClick={() => openOrderDetail(row._id)}>{action(row)}</button>
-      </li>)}</ul>
-      {counts.attention > urgent.length && <button type="button" onClick={() => changeTab('attention')}>Xem tất cả {counts.attention} đơn cần xử lý</button>}
-    </details>}
   </section>;
 }
 

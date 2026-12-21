@@ -25,13 +25,8 @@
 .bm-orders :is(button, select, summary):focus-visible { outline: 2px solid var(--bm-ink); outline-offset: 2px; }
 .bm-work__totals { display: flex; gap: 5px 24px; flex-wrap: wrap; padding: 12px 2px 16px; color: var(--bm-soft); font-size: 13px; }
 .bm-work__totals strong { color: var(--bm-ink); }
-.bm-work__urgent { padding: 0 18px; border: 1px solid var(--bm-line); border-left: 3px solid var(--bm-gold); background: var(--bm-paper); border-radius: 10px; margin-bottom: 16px; }
-.bm-work__urgent summary { cursor: pointer; padding-block: 12px; font: 600 20px 'Newsreader', Georgia, serif; }
-.bm-work__urgent ul { margin: 0; padding: 0; }
-.bm-work__urgent li { display: grid; grid-template-columns: 100px minmax(145px, 1fr) 2fr auto; gap: 12px; align-items: center; padding: 8px 0; list-style: none; border-top: 1px solid var(--bm-line); font-size: 13px; overflow-wrap: anywhere; }
-.bm-work__urgent button, .bm-orders .order-action-btn { background: white; color: var(--bm-ink); padding: 6px 10px; border: 1px solid var(--bm-line); border-radius: 6px; min-height: 36px; font-size: 13px; font-weight: 600; }
-.bm-work__urgent > button { margin: 5px 0 12px; }
-.bm-work__urgent button:hover, .bm-orders .order-action-btn:hover { border-color: var(--bm-gold); }
+.bm-orders .order-action-btn { background: white; color: var(--bm-ink); padding: 6px 10px; border: 1px solid var(--bm-line); border-radius: 6px; min-height: 36px; font-size: 13px; font-weight: 600; }
+.bm-orders .order-action-btn:hover { border-color: var(--bm-gold); }
 .bm-work__critical, .bm-work__notice { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; font-size: 12px; color: #785318; }
 .bm-work__critical { color: var(--bm-red); }
 .bm-work__notice svg, .bm-work__critical svg { flex: none; }
@@ -61,8 +56,6 @@
   .bm-work__card span { font-size: 13px; }
   .bm-work__card:last-child { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; }
   .bm-work__card:last-child strong { grid-column: 3; }
-  .bm-work__urgent li { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
-  .bm-work__urgent li strong { grid-row: 1; }
   .bm-work__filters, .bm-work__filters label { width: 100%; }
   .bm-work__filters select { margin-left: auto; max-width: 65%; }
   .bm-orders .unified-branches-taskbar { padding: 12px; }
@@ -81,5 +74,4 @@
   .bm-layout .owner-topbar-breadcrumb, .bm-layout .owner-topbar-status-pill { display: none; }
   .bm-layout .owner-branch-switcher-pill { max-width: 54vw; overflow: hidden; }
   .bm-layout .admin-page-title { font-size: 20px; }
-  .bm-work__urgent { padding: 0 12px; }
 }

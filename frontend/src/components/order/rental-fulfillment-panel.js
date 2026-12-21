@@ -194,7 +194,7 @@ export default function OrderFulfillmentPanel({ order, items = [], readOnly = fa
             : '“Cho thuê tại CN” là số còn trống trong kỳ thuê. “Có thể đáp ứng” gồm cả nguồn từ nơi khác.'}</p>
         </details>
       </details>}
-      {data.decisionContext && <DecisionContext context={data.decisionContext} history={data.decisionHistory} label={label} fingerprint={assessmentFingerprint} />}
+      {data.decisionContext && <DecisionContext context={data.decisionContext} label={label} />}
       {!data.decisionContext && assessment.waitingOrders?.length > 0 && <div className="rf-panel__warning" role="note"><strong><AlertTriangle size={16} /> Đơn chờ trùng sản phẩm / kỳ thuê</strong>
         <p>{assessment.waitingOrders.map(row => row.orderCode).join(', ')}. Các đơn này chưa giữ hàng.</p></div>}
       {data.dependencies?.length > 0 && <div className="rf-panel__warning"><p><AlertTriangle size={16} /> Đơn này cần hàng từ lượt thuê trả trước ngày nhận chưa đầy 5 ngày:</p>

@@ -1,10 +1,6 @@
 import React from 'react';
 import { formatCurrencyVND } from '../../services/cart/cartCalculations';
 
-const warnings = {
-  shortage: 'Thiếu toàn hệ thống', collection: 'Cần gom thêm', competition: 'Có đơn cùng cần mặt hàng này',
-  dependency: 'Phụ thuộc lịch trả', deferred: 'Chưa khóa đủ hàng', lockShortfall: 'Thiếu khi khóa hàng',
-};
 const states = { available: 'Mã chưa gán', reserved: 'Mã đã giữ', renting: 'Đang cho thuê', in_transit: 'Đang vận chuyển',
   maintenance: 'Vệ sinh / bảo trì', unavailable: 'Chưa đạt', lost: 'Mất' };
 const payments = { paid: 'Đã thu', unpaid: 'Chưa thu', partially_refunded: 'Đã hoàn một phần', partial: 'Thu một phần' };
@@ -113,7 +109,7 @@ function RelatedOrders({ orders, name, pending }) {
   </details>;
 }
 
-export default function DecisionContext({ context, history, label, fingerprint }) {
+export default function DecisionContext({ context, label }) {
   // BM xem từng đơn cạnh tranh trong chi nhánh mình. Nhu cầu của nơi khác chỉ hiện số tổng theo biến thể.
   const { pending, deferred, projectedAccept: { lines }, sameBranchOrders, otherBranchAggregate } = context;
   const names = new Map(lines.map((line, index) => [line.variantId, label(line, index)]));
@@ -128,13 +124,5 @@ export default function DecisionContext({ context, history, label, fingerprint }
     {otherBranchAggregate.length > 0 && <details><summary>Tổng hợp nhu cầu nơi khác</summary>
       {otherBranchAggregate.map(row => <p key={row.variantId}>{name(row.variantId)}: cần {row.requestedQuantity}, chờ duyệt {row.pendingQuantity}, đã giữ {row.heldQuantity}, cam kết {row.commitment}, đang về {row.inTransit}, chưa có nguồn {row.uncovered}.</p>)}
     </details>}
-    {history == null ? <p role="alert">Chưa lưu hoặc tải được lịch sử xem. Vui lòng kiểm tra lại.</p> :
-      <details className="rf-panel__view-history"><summary>Lịch sử xem đánh giá ({history.length} lượt gần nhất)</summary>
-        <ol>{history.map((row, index) => <li key={`${row.viewedAt}-${index}`}>
-          {row.viewerName} · {new Date(row.viewedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-          {row.assessmentFingerprint === fingerprint ? ' · Cùng phiên bản' : ' · Phiên bản trước'}
-          <p>{(row.warnings || []).map(code => warnings[code]).filter(Boolean).join(' · ') || 'Không có cảnh báo'}</p>
-        </li>)}</ol>
-      </details>}
   </section>;
 }

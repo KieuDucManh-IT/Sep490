@@ -200,7 +200,7 @@ export default function OrdersMonitoringView({ type = 'rental', isBranch = false
             {/* Clean KPI Cards */}
             {type === 'rental' && !isBranch && <RentalPriorityAudit />}
             {isBranch ? <BranchOverview rental={rental} worklist={worklist} activeTab={activeTab}
-              changeTab={changeTab} openOrderDetail={openOrderDetail} /> : <OrderKpiCards
+              changeTab={changeTab} /> : <OrderKpiCards
               type={type}
               metrics={metrics}
               isChainScope={isChainScope}

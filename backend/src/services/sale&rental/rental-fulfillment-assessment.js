@@ -53,6 +53,7 @@ export async function assessFulfillmentStock(order, session = null, now = new Da
     const atBranch = afterDeadline
       ? line.lockedQuantity + (balance ? availableOf(balance) : 0)
       : Math.max(line.branchAvailable, line.heldAtBranch || 0);
+    // Ví dụ chi nhánh thiếu 5 bộ, đã có 3 bộ đang về thì chỉ gom thêm 2. Cả 3 bộ vẫn chưa được tính là đã nhận.
     line.outstandingInbound = inbound.byVariant.get(line.variantId) || 0;
     line.branchMissing = Math.max(0, line.quantity - (!dispatch && (!autoLock || afterDeadline) ? line.lockedQuantity : atBranch));
     line.collectQuantity = Math.max(0, line.branchMissing - line.outstandingInbound);
@@ -61,7 +62,7 @@ export async function assessFulfillmentStock(order, session = null, now = new Da
   return assessment;
 }
 
-/** Read-only assessment; pending orders never consume inventory.
+/** Chỉ mô phỏng khả năng đáp ứng. Đơn đang chờ BM duyệt chưa chiếm hàng.
  * @ears docs/rental-fulfillment/SPEC.md#REQ-RF-010
  */
 export async function assessRentalRequest({ locationId, groups, customerPosition, excludeOrderId, includeOwnTransferHolds = true,
@@ -78,6 +79,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
   const context = await loadDateAvailabilityContext({ locationIds, variantIds }, session);
   if (!context.ready) throw orderError(503, 'Chưa thể kiểm tra tồn kho.', 'ERR_ASSESSMENT_UNAVAILABLE');
   const allBookings = new Map(context.bookingsByPair);
+  // Khi đánh giá lại, bỏ lịch của chính đơn này để không tính nhu cầu hai lần. Giữ bản gốc để đối chiếu lượng đã khóa.
   if (excludeOrderId) {
     for (const [key, bookings] of context.bookingsByPair) {
       context.bookingsByPair.set(key, bookings.filter(booking => idOf(booking.orderId) !== idOf(excludeOrderId)));
@@ -111,10 +113,12 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
       const peak = maxConcurrentQuantity(intervals, { startDay: today, endDay: Infinity });
       const free = quantity - (holds.get(variantId) || 0) + owned;
       const afterCommitments = (context.poolByPair.get(key) || 0) + owned - peak;
+      // Chỉ cho chuyển phần vừa trống tại nguồn, vừa không làm thiếu hàng cho các kỳ thuê đã cam kết sau này.
       transferable.set(key, Math.max(0, Math.min(free, afterCommitments)));
     }
   }
   const assessAt = target => {
+    // Mỗi nơi nhận là một phương án độc lập. Trong cùng phương án, các nhóm phải chia sẻ nguồn hàng còn lại.
     const extra = new Map();
     const remainingTransfers = new Map(transferable);
     return groups.map(group => {
@@ -125,6 +129,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
         const local = assessPeriod({ pool: context.poolByPair.get(key) || 0,
           bookings: [...(context.bookingsByPair.get(key) || []), ...(extra.get(key) || [])],
           quantity: item.quantity, startDate: group.startDate, dueDate: group.dueDate });
+        const periodAvailable = local.available;
         if (requirePhysical && target === deliveryId) {
           const own = (allBookings.get(key) || []).filter(row => row.status === 'active' && idOf(row.orderId) === idOf(excludeOrderId))
             .reduce((sum, row) => sum + row.quantity, 0);
@@ -162,11 +167,13 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
           remainingStock = { branch, system: branch + otherAvailable, held };
         }
         return { variantId, quantity: item.quantity, branchAvailable: local.available, systemAvailable, inTransit,
+          ...(requirePhysical && target === deliveryId && { periodAvailable }),
           ...(remainingStock && { remainingStock }),
           readyAtBranch: Math.min(item.quantity, Math.max(0, (physical?.onHand || 0) - (physical?.unavailable || 0))),
           branchMissing: Math.max(0, item.quantity - local.available), missing: Math.max(0, item.quantity - systemAvailable),
           dependencies: local.dependencies, sources };
       });
+      // Đủ toàn hệ thống vẫn có thể phải gom. Cảnh báo giao trễ dựa vào phần thiếu tại chi nhánh và ngày nhận.
       const branchEnough = lines.every(line => line.branchMissing === 0);
       const days = calendarDaysFromToday(group.startDate);
       return { startDate: group.startDate, dueDate: group.dueDate, lines, branchEnough,
@@ -177,6 +184,7 @@ export async function assessRentalRequest({ locationId, groups, customerPosition
   const suggestions = [];
   if (!dispatch && (includeAlternatives || result.some(group => !group.branchEnough))) {
     for (const location of locations.filter(location => location.type === 'store' && idOf(location) !== deliveryId)) {
+      // Chỉ gợi ý chi nhánh đáp ứng được tất cả kỳ đã chọn, không yêu cầu khách tách đơn theo chi nhánh.
       if (!assessAt(idOf(location)).every(group => group.branchEnough)) continue;
       const distanceKm = customerPosition ? calculateDistanceKm(customerPosition.latitude, customerPosition.longitude,
         location.shopId?.latitude, location.shopId?.longitude) : null;

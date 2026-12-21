@@ -1,5 +1,6 @@
 import { activeApproval, readCoverage, readyPhase } from '../sale&rental/order-readiness.js';
 import mongoose from 'mongoose';
+import { branchWorklist } from './branch-order-worklist.js';
 import { operationalRentalFilter } from '../../utils/rentalStatus.js';
 import { RentalOrder } from '../../models/sale&rental/RentalOrder.js';
 import { RentalOrderDetail } from '../../models/sale&rental/RentalOrderDetail.js';
@@ -354,6 +355,17 @@ export const resolveLocationScope = async (
   throw fail('Bạn không có quyền truy cập tính năng giám sát đơn hàng.', 403);
 };
 
+/** @ears docs/rental-fulfillment/requirements.md#REQ-RF-046 */
+async function readBranchWorklist(user, scope, filter, query, rental, page, limit) {
+  if (normalizeRole(user?.Role || user?.role) !== 'branchmanager' || !scope.locationFilter) {
+    throw fail('Chỉ quản lý chi nhánh được xem danh sách công việc.', 403);
+  }
+  const search = await buildMonitoringSearchOr(query.search);
+  if (search) filter.$or = search;
+  const result = await branchWorklist({ rental, filter, query, page, limit });
+  return { ...result, scope: { isChainScope: false, shop: scope.shop, location: scope.storeLocation } };
+}
+
 /**
  * Get Paginated List of Rental Orders with dynamic scoping
  */
@@ -371,6 +383,7 @@ export const getRentalOrders = async (user, query = {}) => {
     filter.locationId = scope.locationFilter;
   }
 
+  if (query.worklist === '1') return readBranchWorklist(user, scope, filter, query, true, page, limit);
   const orGroups = [];
   const selected = status || rentalStatus || '';
   const selectedList = String(selected).split(',').map(value => value.trim()).filter(value => monitoringStatuses.includes(value));
@@ -642,6 +655,7 @@ export const getSalesOrders = async (user, query = {}) => {
     filter.locationId = scope.locationFilter;
   }
 
+  if (query.worklist === '1') return readBranchWorklist(user, scope, filter, query, false, page, limit);
   const activeStatus = (status || orderStatus || '').trim();
   if (activeStatus && activeStatus !== 'all') {
     if (activeStatus === 'confirmed') {

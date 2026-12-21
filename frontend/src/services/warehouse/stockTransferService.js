@@ -1,6 +1,6 @@
 import api from '../api';
 
-export default {
+const stockTransferService = {
   getBranchContext: async () => {
     const branchId = localStorage.getItem('vestora_active_branch_id') || '';
     return (await api.get('/warehouse/transfers/branch-context', { params: branchId ? { branchId } : {} })).data;
@@ -32,3 +32,5 @@ export default {
   receive: async (id, payload) => (await api.post(`/warehouse/transfers/${id}/receive`, payload)).data,
   cancel: async (id, reason) => (await api.post(`/warehouse/transfers/${id}/cancel`, { reason })).data,
 };
+
+export default stockTransferService;

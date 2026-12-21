@@ -1,35 +1,22 @@
 import { quoteCheckout, groupCheckoutItems, rentalAssessmentGroups, submitCheckoutGroups, checkoutFingerprint, buildRequestPayload, pendingCheckout, retryPendingGroup, recoverPendingCheckout } from '../../services/cart/checkoutFlow';
 import CheckoutBranchPicker from '../../components/customer/cart/CheckoutBranchPicker';
 /**
- * Checkout Page — Rental-only checkout flow
- * Haute Couture design tokens, zero native dialogs, zero emoji, zero axios.
+ * Đơn thuê: chọn các dòng, kiểm tra theo kỳ và chi nhánh rồi mới xác nhận thanh toán qua ví.
+ * Mỗi kỳ thuê có thể trả về một mã yêu cầu riêng.
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  MapPin,
-  FileText,
-  ShieldCheck,
-  AlertTriangle,
-  CheckCircle2,
-  Package,
-  Calendar,
-  Loader2,
-  Square,
-  CheckSquare,
-} from 'lucide-react';
-import Navbar from '../../components/Navbar';
-import Footer from '../../components/Footer';
+import { AlertTriangle, CheckCircle2, Package } from 'lucide-react';
+import CheckoutLayout, { CheckoutAction, CheckoutError, CheckoutSummary, CheckoutSwitchBanner } from '../../components/customer/checkout/CheckoutLayout';
+import CheckoutProductList from '../../components/customer/checkout/CheckoutProductList';
+import CheckoutShippingAddress, { CheckoutBranchSection } from '../../components/customer/checkout/CheckoutShippingAddress';
 import { useAuth } from '../../context/AuthContext';
 import { useCartStore } from '../../stores/useCartStore';
 import { ORDER_TYPES } from '../../services/cart/cartTypes';
-import { calculateCartSubtotals, calculateRentalLineTotals, formatCurrencyVND, validateRentalDates } from '../../services/cart/cartCalculations';
+import { calculateCartSubtotals, formatCurrencyVND, validateRentalDates } from '../../services/cart/cartCalculations';
 import { createRentalRequestApi, checkRentalRequestApi, getRentalRequestByKeyApi } from '../../services/rentalRequestApi';
-import GhnAddressSelector from '../../components/common/GhnAddressSelector';
 import { getUserLocation } from '../../utils/userLocation';
-import '../../styles/Cart.css';
 import '../../styles/rental-checkout.css';
 
 const formatSuccessAmount = (amount) => new Intl.NumberFormat('vi-VN').format(Number(amount) || 0);
@@ -64,16 +51,15 @@ export default function CheckoutPage() {
     () => (items || []).filter((it) => it.orderType === ORDER_TYPES.SALE),
     [items]
   );
-  const hasSaleItems = saleItems.length > 0;
 
-  // Khi giỏ hàng chỉ có sản phẩm mua đứt -> tự động chuyển sang trang thanh toán mua hàng
+  // Nếu vừa gửi xong phần thuê, giữ màn kết quả dù giỏ chỉ còn hàng mua.
   useEffect(() => {
     if (!submissionLock.current && createdOrders.length === 0 && rentalItems.length === 0 && saleItems.length > 0) {
       navigate('/checkout/sale', { replace: true });
     }
   }, [rentalItems.length, saleItems.length, navigate, createdOrders.length]);
 
-  // ── Selection state (using unselectedIds to prevent infinite render loops) ──
+  // Chỉ lưu các dòng bị bỏ chọn để không xóa chúng khỏi giỏ khi gửi những dòng khác.
   const [unselectedIds, setUnselectedIds] = useState(() => new Set());
 
   const toggleItem = useCallback((cartItemId) => {
@@ -135,11 +121,11 @@ export default function CheckoutPage() {
   const [validationError, setValidationError] = useState('');
   const [successModal, setSuccessModal] = useState(false);
   const [confirmedOrderId, setConfirmedOrderId] = useState(null);
-  const [recoveryVersion, setRecoveryVersion] = useState(0);
+  const [, setRecoveryVersion] = useState(0);
   const [review, setReview] = useState(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [deliveryRiskAccepted, setDeliveryRiskAccepted] = useState(false);
-  const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems, recoveryVersion]);
+  const pendingAttempt = useMemo(() => pendingCheckout(rentalItems), [rentalItems]);
   const sendRequestGroup = group => {
     if (!profileOwnerId || activeOwnerIdRef.current !== profileOwnerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
     return createRentalRequestApi(buildRequestPayload(group, group.requestKey));
@@ -277,6 +263,7 @@ export default function CheckoutPage() {
     () => checkoutFingerprint(selectedItems, { locationId: selectedBranch?.locationId || '' }),
     [selectedItems, selectedBranch?.locationId]
   );
+  // Xác nhận chỉ có giá trị cho đúng người đặt, danh sách món, chi nhánh và thông tin giao hàng đã xem.
   const reviewKey = JSON.stringify([
     selectedItems.map(item => [item.cartItemId, item.variantId, item.quantity, item.orderType, item.startDate, item.dueDate]),
     selectedBranch?.locationId || null, shippingAddress, note, profileOwnerId,
@@ -293,7 +280,7 @@ export default function CheckoutPage() {
     quoteRequestSequence.current += 1;
   }, [itemsQuoteKey, shippingAddress.phone]);
 
-  // Validate dates
+  // Kiểm tra lại lịch của các dòng đã chọn, kể cả khi giỏ được lưu từ ngày trước.
   const validateDates = useCallback(() => {
     for (const item of selectedItems) {
       if (!item.startDate || !item.dueDate) {
@@ -357,7 +344,7 @@ export default function CheckoutPage() {
       setValidationError('Vui lòng nhập họ và tên người nhận trang phục.');
       return;
     }
-    // /bắt đầu regex js/ ^start (03|05|07|09)[0-9]{8}$
+    // Kiểm đúng 10 chữ số sau khi bỏ khoảng trắng ở hai đầu; không lọc theo đầu số.
     if (!/^[0-9]{10}$/.test(shippingAddress.phone.trim())) {
       setValidationError('Số điện thoại người nhận phải gồm đúng 10 chữ số.');
       return;
@@ -384,6 +371,7 @@ export default function CheckoutPage() {
     try {
       const branchId = String(selectedBranch.locationId);
       const snapshot = selectedItems;
+      // Báo giá trả về có thể thuộc giỏ hoặc chi nhánh cũ. So lại trước khi áp giá vào giỏ.
       const fingerprint = checkoutFingerprint(snapshot, { locationId: branchId });
       const quote = await quoteCheckout(snapshot, { locationId: branchId });
       if (seq !== quoteRequestSequence.current) return;
@@ -415,6 +403,7 @@ export default function CheckoutPage() {
         throw new Error('Chưa thể kiểm tra khả năng đáp ứng. Vui lòng thử lại.');
       }
       const deliveryRisk = assessment.data.groups.some(group => group.deliveryRisk);
+      // Ngay cả khi khách bấm thanh toán, cảnh báo giao trễ thay đổi thì phải quay lại bước xác nhận.
       if (stage !== 'pay' || !review || review.key !== reviewKey || review.deliveryRisk !== deliveryRisk) {
         setReview({ key: reviewKey, ...assessment.data, deliveryRisk });
         setPaymentConfirmed(false);
@@ -428,6 +417,7 @@ export default function CheckoutPage() {
       setQuoting(false);
       setSubmitting(true);
       paymentStarted = true;
+      // Mỗi yêu cầu chỉ mang tổng phí và cọc của kỳ đó, không gửi tổng cả giỏ cho từng kỳ.
       const groups = groupCheckoutItems(snapshot, true, { locationId: branchId }).map(group => {
         const expectedTotalAmount = group.items.reduce((sum, item) => {
           const price = quote.rows.find(row => row.cartItemId === item.cartItemId)?.authoritative;
@@ -466,842 +456,91 @@ export default function CheckoutPage() {
     0
   );
 
-  // ── Styles ─────────────────────────────────────────────────────────────────
-  const styles = {
-    pageContainer: {
-      backgroundColor: '#faf9f6',
-      minHeight: '100vh',
-      fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-      color: '#27272a',
-      paddingBottom: 80,
-    },
-    headerHero: {
-      maxWidth: 1320,
-      margin: '0 auto',
-      padding: '32px 32px 16px 32px',
-    },
-    backLink: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 6,
-      color: '#71717A',
-      fontSize: '13px',
-      textDecoration: 'none',
-      fontWeight: 500,
-    },
-    titleRow: {
-      display: 'flex',
-      alignItems: 'baseline',
-      gap: 12,
-      marginTop: 12,
-    },
-    mainTitle: {
-      fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif",
-      fontSize: 38,
-      fontWeight: 600,
-      color: '#18181b',
-      margin: 0,
-      letterSpacing: '-0.4px',
-    },
-    mainGrid: {
-      maxWidth: 1320,
-      margin: '16px auto 0 auto',
-      padding: '0 32px',
-      display: 'grid',
-      gridTemplateColumns: '1.45fr 0.85fr',
-      gap: 36,
-      alignItems: 'start',
-    },
-    card: {
-      background: '#FFFFFF',
-      borderRadius: 16,
-      border: '1px solid #E5E0D8',
-      padding: 24,
-    },
-    stickyCard: {
-      background: '#FFFFFF',
-      borderRadius: 12,
-      border: '1px solid #E5E0D8',
-      padding: 24,
-      position: 'sticky',
-      top: 100,
-    },
-    sectionTitle: {
-      fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif",
-      fontSize: 20,
-      fontWeight: 600,
-      color: '#171717',
-      margin: '0 0 18px 0',
-      paddingBottom: 14,
-      borderBottom: '1px solid #E5E0D8',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 10,
-    },
-    selectAllBar: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 10,
-      padding: '10px 0 14px 0',
-      borderBottom: '1px solid #F4F4F5',
-      marginBottom: 4,
-      cursor: 'pointer',
-      userSelect: 'none',
-    },
-    selectAllLabel: {
-      fontSize: 13,
-      fontWeight: 600,
-      color: '#3F3F46',
-      flex: 1,
-    },
-    selectCountBadge: {
-      fontSize: 12,
-      color: '#71717A',
-    },
-    itemRow: {
-      display: 'flex',
-      gap: 14,
-      padding: '14px 0',
-      borderBottom: '1px solid #F4F4F5',
-      alignItems: 'center',
-      cursor: 'pointer',
-      transition: 'background 0.15s ease',
-    },
-    itemImage: {
-      width: 64,
-      height: 76,
-      borderRadius: 10,
-      objectFit: 'cover',
-      background: '#F4F4F5',
-      flexShrink: 0,
-    },
-    itemDetails: {
-      flex: 1,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 3,
-    },
-    itemName: {
-      fontSize: 14,
-      fontWeight: 600,
-      color: '#18181b',
-      margin: 0,
-    },
-    itemMeta: {
-      fontSize: 12,
-      color: '#71717A',
-    },
-    itemPrice: {
-      textAlign: 'right',
-      flexShrink: 0,
-    },
-    warningBanner: {
-      background: '#FFFBEB',
-      border: '1px solid #FDE68A',
-      borderRadius: 10,
-      padding: '14px 18px',
-      fontSize: 13,
-      color: '#92400E',
-      lineHeight: 1.6,
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: 10,
-      marginBottom: 18,
-    },
-    noSelectionBanner: {
-      background: '#FFF7ED',
-      border: '1px solid #FDBA74',
-      borderRadius: 10,
-      padding: '12px 16px',
-      fontSize: 13,
-      color: '#9A3412',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 14,
-    },
-    errorBox: {
-      background: '#FEF2F2',
-      border: '1px solid #FECACA',
-      borderRadius: 10,
-      padding: '14px 18px',
-      fontSize: 13,
-      color: '#991B1B',
-      lineHeight: 1.6,
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: 10,
-      marginTop: 14,
-    },
-    label: {
-      fontSize: 13,
-      fontWeight: 600,
-      color: '#3F3F46',
-      marginBottom: 8,
-      display: 'flex',
-      alignItems: 'center',
-      gap: 6,
-    },
-    input: {
-      width: '100%',
-      padding: '10px 14px',
-      borderRadius: '8px',
-      border: '1px solid #D4D4D8',
-      fontSize: '13.5px',
-      color: '#18181b',
-      outline: 'none',
-      background: '#FFFFFF',
-      boxSizing: 'border-box',
-    },
-    textarea: {
-      width: '100%',
-      minHeight: 80,
-      border: '1px solid #E5E0D8',
-      borderRadius: 10,
-      padding: '10px 12px',
-      fontSize: 13,
-      fontFamily: 'inherit',
-      color: '#27272a',
-      outline: 'none',
-      resize: 'vertical',
-      background: '#FFFFFF',
-      boxSizing: 'border-box',
-    },
-    paymentBadge: {
-      background: '#F0FDF4',
-      border: '1px solid #BBF7D0',
-      borderRadius: 8,
-      padding: '10px 14px',
-      fontSize: 13,
-      fontWeight: 600,
-      color: '#15803D',
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 8,
-    },
-    summaryRow: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      fontSize: 13.5,
-      color: '#3F3F46',
-      padding: '6px 0',
-    },
-    summaryTotal: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      borderTop: '1.5px dashed #E5E0D8',
-      paddingTop: 14,
-      marginTop: 10,
-    },
-    totalLabel: {
-      fontSize: 14,
-      fontWeight: 600,
-      color: '#171717',
-    },
-    totalAmount: {
-      fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif",
-      fontSize: 24,
-      fontWeight: 700,
-      color: '#171717',
-      letterSpacing: '-0.5px',
-    },
-    submitButton: {
-      width: '100%',
-      height: 50,
-      background: '#171717',
-      color: '#F8F7F4',
-      border: 'none',
-      borderRadius: 12,
-      fontSize: 14.5,
-      fontWeight: 700,
-      cursor: 'pointer',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 10,
-      marginTop: 18,
-      transition: 'all 0.2s ease',
-      boxShadow: '0 4px 14px rgba(23, 23, 23, 0.18)',
-    },
-    submitButtonDisabled: {
-      opacity: 0.5,
-      cursor: 'not-allowed',
-    },
-    trustLine: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      marginTop: 12,
-      fontSize: 11,
-      color: '#9CA3AF',
-    },
-  };
+  const summary = (
+    <CheckoutSummary
+      title="Thông tin đặt thuê"
+      label="Thông tin thanh toán đơn thuê"
+      intro="Kiểm tra khả năng đáp ứng trước khi xác nhận thanh toán qua ví."
+      rows={[
+        { name: selectedCount < rentalItems.length ? `Phí thuê trang phục (${selectedCount} sản phẩm)` : 'Phí thuê trang phục', value: formatCurrencyVND(rentalFeeSubtotal) },
+        { name: 'Tiền cọc bảo đảm', value: <span className="checkout__accent">{formatCurrencyVND(depositSubtotal)}</span> },
+      ]}
+      totalLabel="Tổng dự tính"
+      total={rentalTotal}
+      policy="Chỉ giữ hàng sau khi cửa hàng duyệt. Nếu không đáp ứng, hoàn 100% tiền thuê và cọc về ví."
+    >
+      <CheckoutError message={hasTotalsError && totalsErrorMessage} />
+      <CheckoutError message={validationError} />
+      <CheckoutError message={submitError} />
+      {pendingAttempt && <div className="cart-checkout-progress" role="status">
+        <p>Chưa xác định được kết quả lần gửi trước. Không gửi yêu cầu mới cho các sản phẩm này.</p>
+        <button type="button" onClick={retryRequest} disabled={submitting || authLoading || Boolean(authError)}>Thử lại yêu cầu cũ</button>
+        <button type="button" onClick={recoverRequest} disabled={submitting || authLoading || Boolean(authError)}>Tra kết quả theo mã yêu cầu</button>
+        <Link to="/rental-orders?status=pending">Kiểm tra lịch sử yêu cầu</Link>
+        <p>Sau khi tải lại trang, dùng tra kết quả để khôi phục. Địa chỉ không được lưu trong trình duyệt.</p>
+      </div>}
+      {review && <section className="rental-checkout__review" aria-label="Kết quả kiểm tra yêu cầu">
+        <div className="rental-checkout__assessment" role="status">
+          {review.groups.every(group => group.branchEnough) ? <CheckCircle2 size={18} /> : <Package size={18} />}
+          <div><strong>{review.groups.every(group => group.branchEnough) ? 'Chi nhánh có thể đáp ứng' :
+            `Chi nhánh ${selectedBranch?.name || 'đã chọn'} hiện chưa đủ số lượng`}</strong>
+            <p>{review.groups.every(group => group.branchEnough) ? 'Đủ theo kỳ thuê tại thời điểm kiểm tra. Chưa giữ hàng.' : review.groups.every(group => group.systemEnough)
+              ? 'Một số mẫu cần được chuyển từ Kho tổng hoặc chi nhánh khác. Chưa giữ hàng.'
+              : 'Nguồn hàng toàn hệ thống hiện chưa đủ cho kỳ thuê này. Bạn có thể chỉnh sửa đơn hoặc gửi yêu cầu để cửa hàng kiểm tra thêm; chưa bảo đảm đáp ứng và chưa giữ hàng.'}</p>
+          </div>
+        </div>
+        {review.suggestions?.length > 0 && <div className="rental-checkout__suggestions"><strong>Đổi sang chi nhánh đủ hàng</strong><p>{review.suggestions[0].distanceKm != null ? 'Chi nhánh đủ hàng gần bạn nhất được xếp đầu tiên.' : 'Các chi nhánh sau đủ theo kỳ thuê; chưa có GPS để xác định nơi gần nhất.'} Chọn để kiểm tra lại trước khi thanh toán.</p>
+          {review.suggestions.map(branch => <button key={branch.locationId} type="button" disabled={submitting || Boolean(pendingAttempt)} onClick={() => {
+            handleBranchChange({ locationId: branch.locationId, name: branch.name, distanceKm: branch.distanceKm }); setReview(null); setPaymentConfirmed(false); setDeliveryRiskAccepted(false);
+          }}><span>Chuyển sang {branch.name}</span><small>{branch.distanceKm != null ? `Khoảng ${branch.distanceKm} km đường chim bay${branch.estimatedMinutes != null ? ` · ${branch.estimatedMinutes} phút di chuyển (ước tính)` : ''}` : 'Chưa xác định khoảng cách'}</small></button>)}
+        </div>}
+        {review.deliveryRisk && <div className="rental-checkout__risk">
+          <p className="rental-checkout__risk-title"><AlertTriangle size={16} />Nếu giữ chi nhánh hiện tại</p>
+          <p>Ngày nhận hàng đã gần, đơn có thể giao trễ 1–2 ngày để chờ gom. Nếu cửa hàng không thể đáp ứng, bạn được hoàn 100% tiền thuê và cọc về Ví.</p>
+          <label className="rental-checkout__consent"><input type="checkbox" checked={deliveryRiskAccepted} disabled={submitting} onChange={event => setDeliveryRiskAccepted(event.target.checked)} /><span>Tôi chấp nhận rủi ro giao trễ 1–2 ngày</span></label>
+        </div>}
+        <button className="rental-checkout__text-button" type="button" disabled={submitting || Boolean(pendingAttempt)} onClick={() => navigate('/cart')}>Chỉnh sửa lại đơn hàng</button>
+        <label className="rental-checkout__consent rental-checkout__consent--payment"><input type="checkbox" checked={paymentConfirmed} disabled={submitting} onChange={event => setPaymentConfirmed(event.target.checked)} /><span>Tôi xác nhận thanh toán <strong>{formatCurrencyVND(subtotalCheck.grandTotal)}</strong> gồm tiền thuê và cọc qua ví</span></label>
+        <CheckoutAction loading={submitting} onClick={() => handleSubmit('pay')}
+          disabled={isSubmitDisabled || !paymentConfirmed || (review.deliveryRisk && !deliveryRiskAccepted)}>
+          Xác nhận thanh toán và gửi yêu cầu
+        </CheckoutAction>
+      </section>}
+      {!review && (
+        <CheckoutAction label="Kiểm tra yêu cầu" disabled={isSubmitDisabled} loading={submitting} onClick={() => handleSubmit('check')}>
+          <CheckCircle2 size={18} />
+          <span>Kiểm tra yêu cầu{hasSelectedItems && selectedCount < rentalItems.length ? ` (${selectedCount})` : ''}</span>
+        </CheckoutAction>
+      )}
+    </CheckoutSummary>
+  );
+
+  const success = successModal && (
+    <div className="checkout__overlay" role="dialog" aria-modal="true" aria-labelledby="rental-success-title">
+      <div className="checkout__success checkout__card">
+        <CheckCircle2 size={20} className="checkout__accent" />
+        <h2 id="rental-success-title">Gửi Yêu Cầu Thành Công</h2>
+        <p>Yêu cầu thuê đã được gửi thành công. Chúng tôi sẽ liên hệ lại để xác nhận khả năng đáp ứng trong tối đa 24 giờ. Mã yêu cầu: {successOrderCodes || confirmedOrderId || '—'}. Tổng tiền thuê và cọc: {formatSuccessAmount(successTotalAmount)} đồng. Chưa giữ hàng.</p>
+        <button type="button" className="checkout__button" onClick={() => navigate('/rental-orders?status=pending')}>Xem Lịch Sử Đơn Thuê</button>
+        <button type="button" className="checkout__button checkout__button--secondary" onClick={() => navigate('/catalog')}>Tiếp Tục Khám Phá Bộ Sưu Tập</button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="rental-checkout" style={styles.pageContainer}>
-      <Navbar />
-      {createdOrders.length > 0 && <p className="cart-checkout-progress" role="status">Đã tạo thành công: {createdOrders.map(order => order.requestCode || order._id).join(', ')}. Các sản phẩm tương ứng đã được bỏ khỏi giỏ.</p>}
-
-      {/* Page Header */}
-      <div className="rental-checkout__header">
-        <div style={{ marginBottom: 12 }}>
-          <Link to="/cart" className="rental-checkout__back" style={styles.backLink}>
-            <ArrowLeft size={16} />
-            <span>Quay lại giỏ hàng</span>
-          </Link>
-        </div>
-        <div style={styles.titleRow}>
-          <h1 className="rental-checkout__title">Xác nhận đơn thuê</h1>
-        </div>
-      </div>
-
-      {/* Main Grid */}
-      <div className="rental-checkout__layout">
-        {/* LEFT COLUMN */}
-        <div className="rental-checkout__details">
-          {/* Sale items banner */}
-          {hasSaleItems && (
-            <div style={styles.warningBanner}>
-              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1, color: '#D97706' }} />
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <span>
-                  Giỏ hàng của bạn có <strong>{saleItems.length} sản phẩm mua đứt</strong>.
-                </span>
-                <Link
-                  to="/checkout/sale"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 12px',
-                    backgroundColor: '#FAF5EE',
-                    color: '#96723D',
-                    border: '1px solid #C5A880',
-                    borderRadius: 6,
-                    fontWeight: 600,
-                    fontSize: 12.5,
-                    textDecoration: 'none',
-                  }}
-                >
-                  <span>Chuyển sang thanh toán đơn mua</span>
-                  <ArrowLeft size={14} style={{ transform: 'rotate(180deg)' }} />
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* Rental Items List */}
-          <div style={styles.card}>
-            <h3 style={styles.sectionTitle}>
-              <Package size={18} style={{ color: '#C5A880' }} />
-              Trang phục thuê ({rentalItems.length} sản phẩm)
-            </h3>
-
-            {rentalItems.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '32px 16px' }}>
-                <Package size={36} color="#A1A1AA" style={{ margin: '0 auto 12px auto' }} />
-                <p style={{ fontSize: 14, color: '#71717A', margin: '0 0 16px 0' }}>
-                  Giỏ hàng hiện không có sản phẩm thuê nào.
-                </p>
-                {hasSaleItems && (
-                  <Link
-                    to="/checkout/sale"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '10px 20px',
-                      background: '#171717',
-                      color: '#F8F7F4',
-                      borderRadius: 8,
-                      fontWeight: 600,
-                      fontSize: 13.5,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <span>Thanh toán {saleItems.length} sản phẩm mua ngay</span>
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <>
-                {/* Select-all bar */}
-                <div style={styles.selectAllBar} onClick={toggleAll}>
-                  {allSelected ? (
-                    <CheckSquare size={18} color="#C5A880" />
-                  ) : someSelected ? (
-                    <CheckSquare size={18} color="#D4B896" />
-                  ) : (
-                    <Square size={18} color="#A1A1AA" />
-                  )}
-                  <span style={styles.selectAllLabel}>Chọn tất cả</span>
-                  <span style={styles.selectCountBadge}>
-                    Đã chọn {selectedCount}/{rentalItems.length}
-                  </span>
-                </div>
-
-                {/* Item rows */}
-                {rentalItems.map((item, idx) => {
-                  const isSelected = !unselectedIds.has(item.cartItemId);
-                  return (
-                    <div
-                      key={item.cartItemId || idx}
-                      className="rental-checkout__item"
-                      style={{
-                        ...styles.itemRow,
-                        ...(idx === rentalItems.length - 1 ? { borderBottom: 'none' } : {}),
-                        background: isSelected ? '#FDFCFB' : 'transparent',
-                        opacity: isSelected ? 1 : 0.45,
-                      }}
-                      onClick={() => toggleItem(item.cartItemId)}
-                    >
-                      {/* Checkbox */}
-                      <div style={{ flexShrink: 0 }}>
-                        {isSelected ? (
-                          <CheckSquare size={18} color="#C5A880" />
-                        ) : (
-                          <Square size={18} color="#A1A1AA" />
-                        )}
-                      </div>
-
-                      {/* Thumbnail */}
-                      {item.thumbnailImage ? (
-                        <img src={item.thumbnailImage} alt={item.name} style={styles.itemImage} />
-                      ) : (
-                        <div
-                          style={{
-                            ...styles.itemImage,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Package size={24} color="#D4D4D8" />
-                        </div>
-                      )}
-
-                      {/* Details */}
-                      <div className="rental-checkout__item-details" style={styles.itemDetails}>
-                        <p style={styles.itemName}>{item.name}</p>
-                        <span style={styles.itemMeta}>
-                          {[item.size, item.color].filter(Boolean).join(' / ')}
-                          {item.quantity > 1 ? ` — SL: ${item.quantity}` : ''}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11.5,
-                            color: '#52525B',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            marginTop: 2,
-                          }}
-                        >
-                          <Calendar size={12} />
-                          {item.startDate
-                            ? new Date(item.startDate).toLocaleDateString('vi-VN')
-                            : '—'}{' '}
-                          →{' '}
-                          {item.dueDate
-                            ? new Date(item.dueDate).toLocaleDateString('vi-VN')
-                            : '—'}
-                          {item.rentalDays ? ` (${item.rentalDays} ngày)` : ''}
-                        </span>
-                      </div>
-
-                      {/* Price */}
-                      <div className="rental-checkout__item-price" style={styles.itemPrice}>
-                        {(() => {
-                          const rowCalc = calculateRentalLineTotals(
-                            item.rentalPricePerDay ?? 0,
-                            item.depositAmount ?? 0,
-                            item.rentalDays || 1,
-                            item.quantity
-                          );
-                          const displayFee = rowCalc.ok ? (item.lineRentalFee ?? rowCalc.lineRentalFee) : null;
-                          const displayDeposit = rowCalc.ok ? (item.lineDeposit ?? item.depositAmount ?? rowCalc.lineDeposit) : null;
-                          return (
-                            <>
-                              <div style={{ fontSize: 14, fontWeight: 700, color: '#18181b' }}>
-                                {formatCurrencyVND(displayFee)}
-                              </div>
-                              <div style={{ fontSize: 11, color: '#71717A' }}>
-                                {formatCurrencyVND(item.rentalPricePerDay ?? 0)}/ngày
-                              </div>
-                              {(!rowCalc.ok || (displayDeposit !== null && displayDeposit > 0)) ? (
-                                <div style={{ fontSize: 11, color: 'var(--checkout-accent)', fontWeight: 600, marginTop: 2 }}>
-                                  Cọc: {formatCurrencyVND(displayDeposit)}
-                                </div>
-                              ) : null}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* No item selected warning */}
-                {!hasSelectedItems && (
-                  <div style={styles.noSelectionBanner}>
-                    <AlertTriangle size={16} style={{ flexShrink: 0, color: '#EA580C' }} />
-                    <span>Vui lòng chọn ít nhất một sản phẩm để tiến hành đặt thuê.</span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Shipping Address Form */}
-          <div style={styles.card}>
-            <h3 style={styles.sectionTitle}>
-              <MapPin size={18} style={{ color: '#C5A880' }} />
-              Địa chỉ nhận trang phục
-            </h3>
-            <p style={{ fontSize: 13, color: '#71717A', margin: '-8px 0 16px 0' }}>
-              Vestora sẽ giao trang phục đến tận nơi theo địa chỉ này trước ngày bắt đầu thuê.
-            </p>
-
-            {authLoading && (
-              <div role="status" style={{ fontSize: 13, color: '#71717A', marginBottom: 12 }}>
-                Đang tải thông tin người nhận từ hồ sơ...
-              </div>
-            )}
-
-            {authError && (
-              <div role="alert" style={styles.errorBox}>
-                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div className="rental-checkout__contact-fields">
-                <div>
-                  <label style={styles.label} htmlFor="rental-checkout-name">Họ và tên người nhận *</label>
-                  <input
-                    id="rental-checkout-name"
-                    type="text"
-                    required
-                    value={shippingAddress.receiverName}
-                    onChange={(e) => handleAddressChange('receiverName', e.target.value)}
-                    placeholder="Ví dụ: Nguyễn Văn A"
-                    style={styles.input}
-                  />
-                </div>
-                <div>
-                  <label style={styles.label} htmlFor="rental-checkout-phone">Số điện thoại liên hệ *</label>
-                  <input
-                    id="rental-checkout-phone"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    required
-                    value={shippingAddress.phone}
-                    onChange={(e) => handleAddressChange('phone', e.target.value)}
-                    placeholder="Ví dụ: 0912 345 678"
-                    style={styles.input}
-                  />
-                </div>
-              </div>
-
-              <GhnAddressSelector
-                provinceId={shippingAddress.provinceId}
-                districtId={shippingAddress.districtId}
-                wardCode={shippingAddress.wardCode}
-                onChange={handleDivisionsChange}
-                required
-              />
-
-              <div>
-                <label className="rental-checkout__street-label" htmlFor="rental-checkout-street">
-                  Số nhà, tên đường chi tiết <span style={{ fontWeight: 400, color: '#6b7280' }}>(không nhập lại Phường/Quận/Tỉnh)</span> *
-                </label>
-                <input
-                  id="rental-checkout-street"
-                  type="text"
-                  required
-                  value={shippingAddress.street}
-                  onChange={(e) => handleAddressChange('street', e.target.value)}
-                  placeholder="Chỉ nhập số nhà, ngõ, tên đường — không nhập lại Phường/Quận/Tỉnh"
-                  style={styles.input}
-                />
-              </div>
-            </div>
-          </div>
-          <div style={styles.card}>
-            <h3 style={styles.sectionTitle}>
-              <MapPin size={18} className="rental-checkout__accent" />
-              Chi nhánh tiếp nhận đơn thuê
-            </h3>
-            {hasSelectedItems ? (
-              <CheckoutBranchPicker
-                key={itemsQuoteKey}
-                items={selectedItems}
-                selectedBranch={selectedBranch}
-                onBranchChange={handleBranchChange}
-                disabled={submitting}
-              />
-            ) : <p className="rental-checkout__muted">Chọn sản phẩm để chọn chi nhánh nhận đơn.</p>}
-
-            {/* Note */}
-            <div className="rental-checkout__note">
-              <label style={styles.label} htmlFor="rental-checkout-note">
-                <FileText size={14} className="rental-checkout__accent" />
-                Ghi chú (tuỳ chọn)
-              </label>
-              <textarea
-                id="rental-checkout-note"
-                style={styles.textarea}
-                placeholder="Ghi chú thêm cho đơn thuê..."
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={500}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN */}
-        <aside className="rental-checkout__summary" aria-label="Thông tin thanh toán đơn thuê">
-          <div className="rental-checkout__summary-card">
-            <h3 style={styles.sectionTitle}>Thông tin đặt thuê</h3>
-            <p className="rental-checkout__intro">Kiểm tra khả năng đáp ứng trước khi xác nhận thanh toán qua ví.</p>
-
-            {/* Price Summary */}
-            <div style={styles.summaryRow}>
-              <span>
-                Phí thuê trang phục
-                {selectedCount < rentalItems.length && rentalItems.length > 0 && (
-                  <span style={{ fontSize: 11, color: '#A1A1AA', marginLeft: 4 }}>
-                    ({selectedCount} sản phẩm)
-                  </span>
-                )}
-              </span>
-              <strong style={{ color: '#18181b' }}>{formatCurrencyVND(rentalFeeSubtotal)}</strong>
-            </div>
-            <div style={styles.summaryRow}>
-              <span>Tiền cọc bảo đảm</span>
-              <strong style={{ color: 'var(--checkout-accent)' }}>{formatCurrencyVND(depositSubtotal)}</strong>
-            </div>
-            <div style={styles.summaryTotal}>
-              <span style={styles.totalLabel}>Tổng dự tính</span>
-              <span style={styles.totalAmount}>{formatCurrencyVND(rentalTotal)}</span>
-            </div>
-
-            {hasTotalsError && totalsErrorMessage && (
-              <div role="alert" style={styles.errorBox}>
-                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
-                <span>{totalsErrorMessage}</span>
-              </div>
-            )}
-
-            {/* Validation Error */}
-            {validationError && (
-              <div style={styles.errorBox}>
-                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
-                <span>{validationError}</span>
-              </div>
-            )}
-
-            {/* Submit Error */}
-            {submitError && (
-              <div style={styles.errorBox}>
-                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#DC2626' }} />
-                <span>{submitError}</span>
-              </div>
-            )}
-
-            {pendingAttempt && <div className="cart-checkout-progress" role="status">
-              <p>Chưa xác định được kết quả lần gửi trước. Không gửi yêu cầu mới cho các sản phẩm này.</p>
-              <button type="button" onClick={retryRequest} disabled={submitting || authLoading || Boolean(authError)}>Thử lại yêu cầu cũ</button>
-              <button type="button" onClick={recoverRequest} disabled={submitting || authLoading || Boolean(authError)}>Tra kết quả theo mã yêu cầu</button>
-              <Link to="/rental-orders?status=pending">Kiểm tra lịch sử yêu cầu</Link>
-              <p>Sau khi tải lại trang, dùng tra kết quả để khôi phục. Địa chỉ không được lưu trong trình duyệt.</p>
-            </div>}
-            {review && <section className="cart-checkout-review" aria-label="Kết quả kiểm tra yêu cầu">
-              <div className="rental-checkout__assessment" role="status">
-                {review.groups.every(group => group.branchEnough) ? <CheckCircle2 size={18} /> : <Package size={18} />}
-                <div><strong>{review.groups.every(group => group.branchEnough) ? 'Chi nhánh có thể đáp ứng' :
-                  `Chi nhánh ${selectedBranch?.name || 'đã chọn'} hiện chưa đủ số lượng`}</strong>
-                  <p>{review.groups.every(group => group.branchEnough) ? 'Đủ theo kỳ thuê tại thời điểm kiểm tra. Chưa giữ hàng.' : review.groups.every(group => group.systemEnough)
-                    ? 'Một số mẫu cần được chuyển từ Kho tổng hoặc chi nhánh khác. Chưa giữ hàng.'
-                    : 'Nguồn hàng toàn hệ thống hiện chưa đủ cho kỳ thuê này. Bạn có thể chỉnh sửa đơn hoặc gửi yêu cầu để cửa hàng kiểm tra thêm; chưa bảo đảm đáp ứng và chưa giữ hàng.'}</p>
-                </div>
-              </div>
-              {review.suggestions?.length > 0 && <div className="rental-checkout__suggestions"><strong>Đổi sang chi nhánh đủ hàng</strong><p>{review.suggestions[0].distanceKm != null ? 'Chi nhánh đủ hàng gần bạn nhất được xếp đầu tiên.' : 'Các chi nhánh sau đủ theo kỳ thuê; chưa có GPS để xác định nơi gần nhất.'} Chọn để kiểm tra lại trước khi thanh toán.</p>
-                {review.suggestions.map(branch => <button key={branch.locationId} type="button" disabled={submitting || Boolean(pendingAttempt)} onClick={() => {
-                  handleBranchChange({ locationId: branch.locationId, name: branch.name, distanceKm: branch.distanceKm }); setReview(null); setPaymentConfirmed(false); setDeliveryRiskAccepted(false);
-                }}><span>Chuyển sang {branch.name}</span><small>{branch.distanceKm != null ? `Khoảng ${branch.distanceKm} km đường chim bay${branch.estimatedMinutes != null ? ` · ${branch.estimatedMinutes} phút di chuyển (ước tính)` : ''}` : 'Chưa xác định khoảng cách'}</small></button>)}
-              </div>}
-              {review.deliveryRisk && <div className="rental-checkout__risk">
-                <p className="rental-checkout__risk-title"><AlertTriangle size={16} />Nếu giữ chi nhánh hiện tại</p>
-                <p>Ngày nhận hàng đã gần, đơn có thể giao trễ 1–2 ngày để chờ gom. Nếu cửa hàng không thể đáp ứng, bạn được hoàn 100% tiền thuê và cọc về Ví.</p>
-                <label className="rental-checkout__consent"><input type="checkbox" checked={deliveryRiskAccepted} disabled={submitting} onChange={event => setDeliveryRiskAccepted(event.target.checked)} /><span>Tôi chấp nhận rủi ro giao trễ 1–2 ngày</span></label>
-              </div>}
-              <button className="rental-checkout__text-button" type="button" disabled={submitting || Boolean(pendingAttempt)} onClick={() => navigate('/cart')}>Chỉnh sửa lại đơn hàng</button>
-              <label className="rental-checkout__consent rental-checkout__consent--payment"><input type="checkbox" checked={paymentConfirmed} disabled={submitting} onChange={event => setPaymentConfirmed(event.target.checked)} /><span>Tôi xác nhận thanh toán <strong>{formatCurrencyVND(subtotalCheck.grandTotal)}</strong> gồm tiền thuê và cọc qua ví</span></label>
-              <button type="button" className="rental-checkout__button cart-checkout-review__pay" disabled={isSubmitDisabled || !paymentConfirmed || (review.deliveryRisk && !deliveryRiskAccepted)} onClick={() => handleSubmit('pay')}>
-                {submitting ? <><Loader2 size={18} className="rental-checkout__spinner" />Đang xử lý...</> : 'Xác nhận thanh toán và gửi yêu cầu'}
-              </button>
-            </section>}
-            {/* Submit Button */}
-            {!review && <button
-              type="button"
-              className="rental-checkout__button"
-              disabled={isSubmitDisabled}
-              onClick={() => handleSubmit('check')}
-              aria-label="Kiểm tra yêu cầu"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 size={18} className="rental-checkout__spinner" />
-                  <span>Đang xử lý...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={18} />
-                  <span>
-                    Kiểm tra yêu cầu
-                    {hasSelectedItems && selectedCount < rentalItems.length
-                      ? ` (${selectedCount})`
-                      : ''}
-                  </span>
-                </>
-              )}
-            </button>}
-
-            {/* Trust line */}
-            <div className="rental-checkout__trust">
-              <ShieldCheck size={18} />
-              <p>Chỉ giữ hàng sau khi cửa hàng duyệt. Nếu không đáp ứng, hoàn 100% tiền thuê và cọc về ví.</p>
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      {/* Success Modal */}
-      {successModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            backgroundColor: 'rgba(23, 23, 23, 0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
-            style={{
-              background: '#FFFFFF',
-              borderRadius: 16,
-              border: '1px solid #E5E0D8',
-              padding: '36px 32px',
-              maxWidth: 480,
-              width: '100%',
-              textAlign: 'center',
-              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.18)',
-            }}
-          >
-            <div
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: '50%',
-                background: '#FDF8F0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 20px auto',
-              }}
-            >
-              <CheckCircle2 size={36} color="#C5A880" />
-            </div>
-
-            <h3
-              style={{
-                fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif",
-                fontSize: 24,
-                fontWeight: 600,
-                color: '#171717',
-                margin: '0 0 10px 0',
-              }}
-            >
-              Gửi Yêu Cầu Thành Công
-            </h3>
-
-            <p
-              style={{
-                fontSize: 14,
-                color: '#57534E',
-                lineHeight: 1.6,
-                margin: '0 0 24px 0',
-              }}
-            >
-              Yêu cầu thuê đã được gửi thành công. Chúng tôi sẽ liên hệ lại để xác nhận khả năng đáp ứng trong tối đa 24 giờ. Mã yêu cầu: {successOrderCodes || confirmedOrderId || '—'}. Tổng tiền thuê và cọc: {formatSuccessAmount(successTotalAmount)} đồng. Chưa giữ hàng.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => navigate('/rental-orders?status=pending')}
-                style={{
-                  width: '100%',
-                  padding: '12px 20px',
-                  background: '#171717',
-                  color: '#F8F7F4',
-                  border: 'none',
-                  borderRadius: 10,
-                  fontSize: 14,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'background 0.15s ease',
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#C5A880'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = '#171717'; }}
-              >
-                Xem Lịch Sử Đơn Thuê
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/catalog')}
-                style={{
-                  width: '100%',
-                  padding: '12px 20px',
-                  background: 'transparent',
-                  color: '#57534E',
-                  border: '1px solid #E5E0D8',
-                  borderRadius: 10,
-                  fontSize: 14,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = '#171717';
-                  e.currentTarget.style.color = '#171717';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = '#E5E0D8';
-                  e.currentTarget.style.color = '#57534E';
-                }}
-              >
-                Tiếp Tục Khám Phá Bộ Sưu Tập
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <Footer />
-    </div>
+    <CheckoutLayout title="Xác nhận đơn thuê" orderCodes={createdOrders.map(order => order.requestCode || order._id)}
+      summary={summary} modals={success}>
+      <CheckoutSwitchBanner targetType={ORDER_TYPES.SALE} count={saleItems.length} />
+      <CheckoutProductList items={rentalItems}
+        selection={{ unselectedIds, toggleItem, toggleAll, selectedCount, allSelected, someSelected }} />
+      <CheckoutShippingAddress rental address={shippingAddress} onChange={handleAddressChange}
+        onDivisionsChange={handleDivisionsChange} loading={authLoading} error={authError} />
+      <CheckoutBranchSection rental note={note} onNoteChange={setNote}>
+        {hasSelectedItems ? (
+          <CheckoutBranchPicker key={itemsQuoteKey} items={selectedItems} selectedBranch={selectedBranch}
+            onBranchChange={handleBranchChange} disabled={submitting} />
+        ) : <p className="checkout__muted">Chọn sản phẩm để chọn chi nhánh nhận đơn.</p>}
+      </CheckoutBranchSection>
+    </CheckoutLayout>
   );
 }

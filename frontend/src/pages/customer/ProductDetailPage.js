@@ -7,13 +7,13 @@ import {
   selectionImages,
 } from '../../services/cart/productSelection';
 import {
-  formatLocalDate,
+  addCalendarDays,
   parseDateOnly,
-  calculateRentalDays,
   validateRentalDates,
   calculateRentalLineTotals,
   calculateSaleLineTotals,
 } from '../../services/cart/cartCalculations';
+import RentalDatePicker, { useRentalDateLimits } from '../../components/customer/cart/rental-date-picker';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
@@ -53,8 +53,7 @@ import { ORDER_TYPES, MAX_SALE_UNITS, SALE_LIMIT_MESSAGE, MAX_RENTAL_UNITS, RENT
 import { getUserLocation } from '../../utils/userLocation';
 import { calculateHaversineDistanceKm } from '../../utils/geoUtils';
 import { PROVINCE_DEFAULT_COORDS } from '../owner/branches/utils/branchConstants';
-import { getProductReviews, checkReviewEligibility } from '../../services/reviewApi';
-import ProductReviewModal from '../../components/customer/ProductReviewModal';
+import { getProductReviews } from '../../services/reviewApi';
 import { isJewelry } from '../../components/stylist/stylistUtils';
 import '../../styles/ProductDetail.css';
 
@@ -84,7 +83,7 @@ export default function ProductDetailPage() {
   const [errorMsg, setErrorMsg] = useState(null);
   const [similarProducts, setSimilarProducts] = useState([]);
 
-  // Date-aware availability synchronization (Rule 2: never show stale stock while checking)
+  // Mỗi lần đổi lịch tạo một lượt tra tồn mới; kết quả của lịch cũ không được ghi đè lịch đang chọn.
   const [loadedProductId, setLoadedProductId] = useState('');
   const [loadedScheduleKey, setLoadedScheduleKey] = useState('');
   const [availabilityError, setAvailabilityError] = useState(null);
@@ -99,17 +98,9 @@ export default function ProductDetailPage() {
   const [quantityDraft, setQuantityDraft] = useState('1');
   const [quantityError, setQuantityError] = useState('');
   useEffect(() => { if (Number.isSafeInteger(quantity)) setQuantityDraft(String(quantity)); }, [quantity]);
-  const [rentalDuration, setRentalDuration] = useState(1);
-  const [startDate, setStartDate] = useState(() => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return formatLocalDate(tomorrow);
-  });
-  const [dueDate, setDueDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 2);
-    return formatLocalDate(d);
-  });
+  const dateLimits = useRentalDateLimits();
+  const [startDate, setStartDate] = useState(dateLimits.minStart);
+  const [dueDate, setDueDate] = useState(() => addCalendarDays(dateLimits.minStart, 1));
 
   // UI toggles
   const [showBufferHelp, setShowBufferHelp] = useState(false);
@@ -136,9 +127,6 @@ export default function ProductDetailPage() {
   const [reviewsError, setReviewsError] = useState(false);
   const [selectedStarFilter, setSelectedStarFilter] = useState(0);
   const [isReviewsLoading, setIsReviewsLoading] = useState(false);
-  const [eligibleReviewOrders, setEligibleReviewOrders] = useState([]);
-  const [isDetailReviewModalOpen, setIsDetailReviewModalOpen] = useState(false);
-  const reviewProducts = useMemo(() => product ? [product] : [], [product]);
 
   const fetchReviewsData = useCallback(async () => {
     const request = ++reviewRequestRef.current;
@@ -169,25 +157,6 @@ export default function ProductDetailPage() {
     fetchReviewsData();
     return () => { reviewRequestRef.current += 1; };
   }, [fetchReviewsData]);
-
-  useEffect(() => {
-    let active = true;
-    setEligibleReviewOrders([]);
-    setIsDetailReviewModalOpen(false);
-    if (user && reviewProductId) {
-      checkReviewEligibility(reviewProductId)
-        .then((res) => {
-          if (!active) return;
-          if (res?.canReview && res?.eligibleOrders?.length > 0) {
-            setEligibleReviewOrders(res.eligibleOrders);
-          } else {
-            setEligibleReviewOrders([]);
-          }
-        })
-        .catch(() => { if (active) setEligibleReviewOrders([]); });
-    }
-    return () => { active = false; };
-  }, [user, reviewProductId]);
   const favorites = useWishlistStore((state) => state.wishlistedIds);
 
   useEffect(() => {
@@ -389,11 +358,11 @@ export default function ProductDetailPage() {
 
   const isRental = selectedMode === 'rental';
 
-  // Rental date validation & schedule key
-  const dateRangeStatus = useMemo(() => {
-    if (!isRental) return { isValid: true, rentalDays: 0 };
-    return validateRentalDates(startDate, dueDate);
-  }, [isRental, startDate, dueDate]);
+  // Số ngày và tiền thuê cùng dựa trên khoảng ngày hợp lệ. Xóa ngày trả phải xóa cả tạm tính cũ.
+  const dateRangeStatus = isRental
+    ? validateRentalDates(startDate, dueDate, dateLimits)
+    : { isValid: true, rentalDays: 0 };
+  const rentalDuration = dateRangeStatus.isValid ? dateRangeStatus.rentalDays : 0;
 
   const currentScheduleKey = id
     ? isRental
@@ -530,19 +499,7 @@ export default function ProductDetailPage() {
     !isJewelry(product)
   );
 
-  // Date boundaries (today .. +60 days)
-  const todayStr = useMemo(() => formatLocalDate(new Date()), []);
-  const tomorrowStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return formatLocalDate(d);
-  }, []);
-  const maxDateStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 60);
-    return formatLocalDate(d);
-  }, []);
-
+  const threeDaysAhead = addCalendarDays(dateLimits.minStart, 2);
   const startDateFormatted = useMemo(() => {
     const date = parseDateOnly(startDate);
     if (!date) return '';
@@ -556,50 +513,17 @@ export default function ProductDetailPage() {
   }, [dueDate]);
 
   const handleStartDateChange = (newStart) => {
-    if (isRental && newStart !== startDate) {
-      setAvailabilityError(null);
-    }
+    if (newStart === startDate) return;
+    setAvailabilityError(null);
     setStartDate(newStart);
-    if (newStart) {
-      const d = parseDateOnly(newStart);
-      if (d) {
-        d.setDate(d.getDate() + (rentalDuration || 1));
-        setDueDate(formatLocalDate(d));
-      }
-    }
+    // Nhận và trả cùng ngày tính phí một ngày nhưng hai mốc cách nhau 0 ngày khi dời lịch.
+    const days = startDate === dueDate && rentalDuration === 1 ? 0 : rentalDuration || 1;
+    setDueDate(addCalendarDays(newStart, days));
   };
 
   const handleDueDateChange = (newDue) => {
-    if (isRental && newDue !== dueDate) {
-      setAvailabilityError(null);
-    }
+    if (newDue !== dueDate) setAvailabilityError(null);
     setDueDate(newDue);
-    if (startDate && newDue) {
-      const diffDays = calculateRentalDays(startDate, newDue);
-      if (diffDays > 0) setRentalDuration(diffDays);
-    }
-  };
-
-  const handleSelectDuration = (days) => {
-    setRentalDuration(days);
-    if (startDate) {
-      const d = parseDateOnly(startDate);
-      if (d) {
-        d.setDate(d.getDate() + days);
-        const nextDue = formatLocalDate(d);
-        if (isRental && nextDue !== dueDate) {
-          setAvailabilityError(null);
-        }
-        setDueDate(nextDue);
-      }
-    }
-  };
-
-  const setQuickStartDate = (daysAhead) => {
-    const d = new Date();
-    d.setDate(d.getDate() + daysAhead);
-    const newStart = formatLocalDate(d);
-    handleStartDateChange(newStart);
   };
 
   // Sorted branches by distance (excluding central warehouses)
@@ -680,7 +604,7 @@ export default function ProductDetailPage() {
     });
   }, [product?.branches, userLoc]);
 
-  // Chat may suggest a nearby store, but this is never a checkout preference.
+  // Chi nhánh gần nhất chỉ dùng để gợi ý nơi chat. Khách vẫn tự chọn nơi nhận đơn ở checkout.
   const currentSelectedBranch = sortedBranches[0] || null;
 
   // Color & Size options (chỉ hiển thị màu sắc và kích thước còn hàng)
@@ -715,7 +639,7 @@ export default function ProductDetailPage() {
     }
   }, [product, sizeOptions, selectedSize]);
 
-  // Rule 1: Keep selectedSize when changing color if possible; never silently switch to a different size
+  // Khi đổi màu, giữ size cũ nếu còn trong danh sách; hiệu ứng phía trên chọn lại nếu không còn.
   const handleSelectColor = (color) => {
     setSelectedColor(color);
     setSelectedImgIndex(0);
@@ -726,12 +650,13 @@ export default function ProductDetailPage() {
     setSelectedImgIndex(0);
   };
 
-  // Rule 5: Authoritative line totals multiplied by quantity using matched variant pricing
+  // Giá theo biến thể chỉ để khách xem trước. Checkout lấy lại giá và cọc từ máy chủ.
   const rentalTotals = useMemo(() => {
     if (!matchedVariant || !hasValidPrice) {
       return { lineRentalFee: null, lineDeposit: null, lineTotal: null, ok: false, errorMessage: 'Vui lòng chọn biến thể có giá hợp lệ.' };
     }
     if (!isRental) return { lineRentalFee: 0, lineDeposit: 0, lineTotal: 0, ok: true };
+    if (!rentalDuration) return { ok: false, errorMessage: '' };
     return calculateRentalLineTotals(rentalPricePerDay, depositAmount, rentalDuration, quantity);
   }, [isRental, matchedVariant, hasValidPrice, rentalPricePerDay, depositAmount, rentalDuration, quantity]);
 
@@ -770,15 +695,6 @@ export default function ProductDetailPage() {
 
       const qtyToAdd = quantity;
       const isRentalItem = Boolean(isRental);
-      let calculatedDueDate = '';
-      if (isRentalItem && startDate) {
-        const d = parseDateOnly(startDate);
-        if (d) {
-          d.setDate(d.getDate() + (rentalDuration || 1));
-          calculatedDueDate = formatLocalDate(d);
-        }
-      }
-
       const resolvedVariantId = String(matchedVariant._id);
       const resolvedSku = matchedVariant?.sku || product.productCode || product.sku || '';
 
@@ -795,8 +711,8 @@ export default function ProductDetailPage() {
         rentalPricePerDay: isRentalItem ? rentalPricePerDay : 0,
         depositAmount: isRentalItem ? depositAmount : 0,
         startDate: isRentalItem ? startDate : '',
-        dueDate: isRentalItem ? dueDate || calculatedDueDate : '',
-        rentalDays: isRentalItem ? rentalDuration || 1 : 0,
+        dueDate: isRentalItem ? dueDate : '',
+        rentalDays: isRentalItem ? rentalDuration : 0,
         salePrice: !isRentalItem ? currentPrice : 0,
       };
 
@@ -1276,63 +1192,22 @@ export default function ProductDetailPage() {
                   <Calendar size={15} color="#C5A880" />
                   <span>Thời gian thuê trang phục</span>
                 </div>
-                <span className="pdetail-rental-dates-badge">{rentalDuration} ngày thuê</span>
+                {dateRangeStatus.isValid && <span className="pdetail-rental-dates-badge">{rentalDuration} ngày thuê</span>}
               </div>
 
-              {/* Start Date & Return Date (always visible side-by-side) */}
-              <div className="pdetail-dates-grid">
-                <div>
-                  <label htmlFor="pdetail-start-date">Ngày nhận trang phục</label>
-                  <input
-                    id="pdetail-start-date"
-                    type="date"
-                    className="pdetail-date-picker-input"
-                    value={startDate}
-                    min={todayStr}
-                    max={maxDateStr}
-                    onChange={(e) => handleStartDateChange(e.target.value)}
-                  />
-                </div>
+              <RentalDatePicker prefix="pdetail" startDate={startDate} dueDate={dueDate}
+                limits={dateLimits} validation={dateRangeStatus}
+                onStartChange={handleStartDateChange} onDueChange={handleDueDateChange} />
 
-                <div>
-                  <label htmlFor="pdetail-due-date" className="pdetail-due-label">
-                    Ngày trả trang phục
-                  </label>
-                  <input
-                    id="pdetail-due-date"
-                    type="date"
-                    className="pdetail-date-picker-input pdetail-due-input"
-                    value={dueDate}
-                    min={startDate || todayStr}
-                    onChange={(e) => handleDueDateChange(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Quick pickup date links */}
               <div className="pdetail-quick-date-chips">
                 <span className="pdetail-quick-date-label">Nhận nhanh:</span>
-                <button
-                  type="button"
-                  onClick={() => setQuickStartDate(0)}
-                  className={`pdetail-quick-date-btn ${startDate === todayStr ? 'active' : ''}`}
-                >
-                  Hôm nay
-                </button>
-                <span className="pdetail-quick-date-dot">•</span>
-                <button
-                  type="button"
-                  onClick={() => setQuickStartDate(1)}
-                  className={`pdetail-quick-date-btn ${startDate === tomorrowStr ? 'active' : ''}`}
-                >
+                <button type="button" onClick={() => handleStartDateChange(dateLimits.minStart)}
+                  className={`pdetail-quick-date-btn ${startDate === dateLimits.minStart ? 'active' : ''}`}>
                   Ngày mai
                 </button>
                 <span className="pdetail-quick-date-dot">•</span>
-                <button
-                  type="button"
-                  onClick={() => setQuickStartDate(3)}
-                  className={`pdetail-quick-date-btn`}
-                >
+                <button type="button" onClick={() => handleStartDateChange(threeDaysAhead)}
+                  className={`pdetail-quick-date-btn ${startDate === threeDaysAhead ? 'active' : ''}`}>
                   3 ngày tới
                 </button>
               </div>
@@ -1344,7 +1219,8 @@ export default function ProductDetailPage() {
                   <button
                     key={opt.days}
                     type="button"
-                    onClick={() => handleSelectDuration(opt.days)}
+                    disabled={dateRangeStatus.field === 'startDate'}
+                    onClick={() => handleDueDateChange(addCalendarDays(startDate, opt.days))}
                     className={`pdetail-duration-chip ${rentalDuration === opt.days ? 'active' : ''}`}
                   >
                     {opt.label}
@@ -1352,23 +1228,12 @@ export default function ProductDetailPage() {
                 ))}
               </div>
 
-              {/* Clean selected date range summary */}
-              <div className="pdetail-rental-summary-line">
-                <span className="pdetail-rental-summary-dates">
-                  Nhận <strong>{startDateFormatted || '—'}</strong>
-                </span>
-                <ArrowRight size={13} className="pdetail-rental-summary-arrow" />
-                <span className="pdetail-return-date-pill">
-                  Trả <strong>{endDateFormatted || '—'}</strong>
-                </span>
-                <span className="pdetail-rental-summary-duration">{rentalDuration} ngày thuê</span>
-              </div>
-
-              {/* Date validation error */}
-              {!dateRangeStatus.isValid && (
-                <div className="pdetail-availability-warning" role="alert" style={{ marginTop: 10 }}>
-                  <AlertTriangle size={15} />
-                  <span>{dateRangeStatus.errorMessage}</span>
+              {dateRangeStatus.isValid && (
+                <div className="pdetail-rental-summary-line">
+                  <span className="pdetail-rental-summary-dates">Nhận <strong>{startDateFormatted}</strong></span>
+                  <ArrowRight size={14} className="pdetail-rental-summary-arrow" />
+                  <span className="pdetail-return-date-pill">Trả <strong>{endDateFormatted}</strong></span>
+                  <span className="pdetail-rental-summary-duration">{rentalDuration} ngày thuê</span>
                 </div>
               )}
 
@@ -1470,7 +1335,9 @@ export default function ProductDetailPage() {
 
           {/* Step 5: Clear Summary & Action Buttons */}
           <div className="pdetail-order-summary">
-            {!matchedVariant ? (
+            {!dateRangeStatus.isValid ? (
+              <span className="pdetail-order-summary-label">Chọn ngày thuê hợp lệ để xem tạm tính.</span>
+            ) : !matchedVariant ? (
               <div className="pdetail-order-summary-row">
                 <span className="pdetail-order-summary-label">
                   Vui lòng chọn màu sắc và kích thước khả dụng để xem tạm tính.
@@ -1718,30 +1585,6 @@ export default function ProductDetailPage() {
                     </div>
                   </div>
                 </div>
-
-                {/* Nút viết đánh giá nếu khách hàng đã từng mua hoặc thuê sản phẩm này */}
-                {eligibleReviewOrders.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsDetailReviewModalOpen(true)}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      background: '#0f172a',
-                      color: '#ffffff',
-                      border: 'none',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <Star size={14} fill="#f59e0b" color="#f59e0b" />
-                    <span>Đánh giá từ đơn hàng của bạn</span>
-                  </button>
-                )}
               </div>
 
               {/* Bộ lọc theo số sao */}
@@ -1795,18 +1638,6 @@ export default function ProductDetailPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#18181b' }}>{custName}</span>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 600,
-                                color: '#059669',
-                                background: '#ecfdf5',
-                                padding: '2px 7px',
-                                borderRadius: '4px',
-                              }}
-                            >
-                              ✓ {rev.orderType === 'rental' ? 'Đã thuê trang phục' : 'Đã mua hàng'}
-                            </span>
                           </div>
                           <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{dateStr}</span>
                         </div>
@@ -1861,21 +1692,6 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Modal đánh giá tại trang chi tiết sản phẩm nếu khách có đơn đủ điều kiện */}
-              {isDetailReviewModalOpen && eligibleReviewOrders.length > 0 && (
-                <ProductReviewModal
-                  isOpen={isDetailReviewModalOpen}
-                  onClose={() => setIsDetailReviewModalOpen(false)}
-                  order={{ _id: eligibleReviewOrders[0].orderId, orderCode: eligibleReviewOrders[0].orderCode }}
-                  orderType={eligibleReviewOrders[0].orderType}
-                  initialProduct={product}
-                  allProducts={reviewProducts}
-                  onSuccess={() => {
-                    fetchReviewsData();
-                    setEligibleReviewOrders((prev) => prev.slice(1));
-                  }}
-                />
-              )}
             </div>
           )}
 
@@ -2083,12 +1899,12 @@ export default function ProductDetailPage() {
       >
         <div className="pdetail-mobile-bottom-price">
           <span className="pdetail-mobile-bottom-price-main">
-            {matchedVariant
+            {!dateRangeStatus.isValid ? 'Chọn lại ngày thuê' : matchedVariant
                 ? formatVND(subtotalAmount)
                 : 'Chọn kích thước'}
           </span>
           <span className="pdetail-mobile-bottom-price-sub">
-            {isRental ? `${rentalDuration} ngày × ${quantity} bộ` : `${quantity} bộ`}
+            {isRental && dateRangeStatus.isValid ? `${rentalDuration} ngày × ${quantity} bộ` : `${quantity} bộ`}
           </span>
         </div>
 

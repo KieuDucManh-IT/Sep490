@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from 'react-bootstrap';
-import StorageLocationCrudModal from '../../../components/StorageLocationCrudModal';
+import StorageLocationCrudModal from './StorageLocationCrudModal';
 import { ConfirmModal, EmptyState, PageHeader, Pagination } from '../../../components/warehouse';
 import { STORAGE_TYPE_LABELS, labelOf } from '../../../constants/warehouseLabels';
 import inventoryLocationService from '../../../services/warehouse/inventoryLocationService';

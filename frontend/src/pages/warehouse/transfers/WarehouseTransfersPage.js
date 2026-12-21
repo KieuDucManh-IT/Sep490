@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import BranchSidebar from '../../../components/BranchSidebar';
-import WarehouseSidebar from '../../../components/WarehouseSidebar';
-import WarehouseCancelSlipModal from '../../../components/WarehouseCancelSlipModal';
+import WarehouseSidebar from '../../../components/warehouse/WarehouseSidebar';
+import WarehouseCancelSlipModal from '../../../components/warehouse/WarehouseCancelSlipModal';
 import { PageHeader } from '../../../components/warehouse';
 import useTransfers from './useTransfers';
 import TransferListTable from './TransferListTable';

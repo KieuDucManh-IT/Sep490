@@ -41,6 +41,7 @@ export const loadRentalSelectionBranches = async (items) => {
   const firstProductId = items.find(item => isRentalItem(item) && item?.productId)?.productId;
   const branches = await loadRentalCheckoutBranches(firstProductId);
   if (!branches.length) return branches;
+  // Dùng chi nhánh đầu để hỏi khả năng đáp ứng và lấy gợi ý, không tự chọn thay khách.
   const locationId = branches[0].locationId;
   try {
     const groups = rentalAssessmentGroups(groupCheckoutItems(items.filter(isRentalItem), true, { locationId }));
@@ -81,7 +82,7 @@ function branchHint(first, sale) {
     : 'Chưa có chi nhánh nào đủ toàn bộ đơn trong kỳ thuê. Bạn vẫn có thể chọn nơi tiếp nhận.';
 }
 
-/** Branch changes always require explicit customer selection; never repair a variant silently. */
+/** Chỉ ghi nhận chi nhánh khi khách chọn. Thứ tự gợi ý không làm đổi chi nhánh hoặc biến thể. */
 export default function CheckoutBranchPicker({ items = EMPTY_ITEMS, disabled = false, onBranchChange, selectedBranch = null, saleArea }) {
   const [selection, setSelection] = useState(null);
   const [error, setError] = useState('');

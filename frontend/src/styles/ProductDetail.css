@@ -966,59 +966,6 @@
   border-radius: 12px;
 }
 
-/* Date inputs grid */
-.pdetail-dates-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-@media (max-width: 480px) {
-  .pdetail-dates-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.pdetail-dates-grid label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #64748B;
-  margin-bottom: 5px;
-}
-
-.pdetail-dates-grid label.pdetail-due-label {
-  font-weight: 700;
-  color: #C5A880;
-}
-
-.pdetail-date-picker-input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1E293B;
-  background: #FFFFFF;
-  outline: none;
-  box-sizing: border-box;
-  font-family: inherit;
-}
-
-.pdetail-date-picker-input:focus {
-  border-color: #C5A880;
-  box-shadow: 0 0 0 2px rgba(197, 168, 128, 0.15);
-}
-
-.pdetail-date-picker-input.pdetail-due-input {
-  border: 1.5px solid #C5A880;
-  font-weight: 700;
-  color: #171717;
-  box-shadow: 0 1px 3px rgba(197, 168, 128, 0.2);
-}
-
 /* Duration Chips */
 .pdetail-duration-chips {
   display: flex;

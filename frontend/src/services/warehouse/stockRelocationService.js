@@ -1,6 +1,6 @@
 import api from '../api';
 const unwrap = (promise) => promise.then((response) => response.data?.data ?? response.data);
-export default {
+const stockRelocationService = {
   list: (operationType = '') => unwrap(api.get('/warehouse/relocations', { params: operationType ? { operationType } : {} })),
   /** Danh sách phân trang: params gồm page, limit, status, search, operationType → { items, total, page, limit }. */
   listPage: (params = {}) => unwrap(api.get('/warehouse/relocations', { params })),
@@ -11,3 +11,5 @@ export default {
   complete: (id, payload) => unwrap(api.post(`/warehouse/relocations/${id}/complete`, payload)),
   cancel: (id) => unwrap(api.post(`/warehouse/relocations/${id}/cancel`)),
 };
+
+export default stockRelocationService;

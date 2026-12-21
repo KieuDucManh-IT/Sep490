@@ -182,7 +182,7 @@ export function createSaleCheckoutPayload(cartState = {}) {
 }
 
 /**
- * Đóng gói payload gửi POST /api/rental-requests theo contract 4.0.0.
+ * Đóng gói một kỳ thuê. Xác nhận thanh toán và chấp nhận nguy cơ giao trễ là hai quyết định riêng.
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-023
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-028
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-032

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { STORAGE_TYPE_LABELS as typeLabel } from '../constants/warehouseLabels';
-import '../styles/WarehouseManager.css';
+import { STORAGE_TYPE_LABELS as typeLabel } from '../../../constants/warehouseLabels';
+import '../../../styles/WarehouseManager.css';
 
 const idOf = (value) => (value && typeof value === 'object' ? value._id : value) || '';
 const capacityOf = (value) => Number.isInteger(Number(value)) && value !== null && value !== '' ? Number(value) : 0;

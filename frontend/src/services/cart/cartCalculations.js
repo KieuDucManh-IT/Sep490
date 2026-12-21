@@ -6,6 +6,7 @@
  */
 
 import {
+  MAX_RENTAL_ADVANCE_DAYS,
   MAX_RENTAL_DAYS,
   MIN_RENTAL_DAYS,
   ORDER_TYPES,
@@ -54,60 +55,48 @@ export function calculateRentalDays(startDate, dueDate) {
   return Math.max(MIN_RENTAL_DAYS, diffDays);
 }
 
-/**
- * Xác thực khoảng ngày thuê hợp lệ
- * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-005
- */
-export function validateRentalDates(startDate, dueDate) {
+const vietnamCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+export const rentalToday = () => vietnamCalendar.format(new Date());
+
+export function addCalendarDays(value, days) {
+  const date = parseDateOnly(value);
+  if (!date) return '';
+  date.setDate(date.getDate() + days);
+  return formatLocalDate(date);
+}
+
+// Mốc 60 ngày chỉ giới hạn ngày nhận trên giao diện. Hạn trả tính từ ngày nhận, có thể vượt mốc này.
+export function rentalDateLimits(today = rentalToday()) {
+  return {
+    minStart: addCalendarDays(today, 1),
+    maxStart: addCalendarDays(today, MAX_RENTAL_ADVANCE_DAYS),
+  };
+}
+
+/** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-022 */
+export function validateRentalDates(startDate, dueDate, limits = rentalDateLimits()) {
   const start = parseDateOnly(startDate);
   const due = parseDateOnly(dueDate);
-  const today = parseDateOnly(new Date());
-
-  if (!start || !due) {
-    return {
-      isValid: false,
-      errorCode: CART_ERROR_CODES.ERR_INVALID_DATES,
-      errorMessage: 'Vui lòng chọn ngày nhận và ngày trả trang phục.',
-      rentalDays: 0,
-    };
+  const invalid = (field, errorMessage) => ({
+    isValid: false, field, errorMessage, errorCode: CART_ERROR_CODES.ERR_INVALID_DATES, rentalDays: 0,
+  });
+  if (!start) return invalid('startDate', 'Vui lòng chọn ngày nhận trang phục hợp lệ.');
+  if (formatLocalDate(start) < limits.minStart) return invalid('startDate', 'Vui lòng chọn ngày nhận từ ngày mai.');
+  if (formatLocalDate(start) > limits.maxStart) {
+    return invalid('startDate', `Chỉ có thể đặt trước tối đa ${MAX_RENTAL_ADVANCE_DAYS} ngày.`);
   }
-
-  // Ngày nhận không được trong quá khứ
-  if (start < today) {
-    return {
-      isValid: false,
-      errorCode: CART_ERROR_CODES.ERR_INVALID_DATES,
-      errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_DATES],
-      rentalDays: 0,
-    };
-  }
-
-  // Ngày trả phải lớn hơn hoặc bằng ngày nhận
-  if (due < start) {
-    return {
-      isValid: false,
-      errorCode: CART_ERROR_CODES.ERR_INVALID_DATES,
-      errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_DATES],
-      rentalDays: 0,
-    };
-  }
+  if (!due) return invalid('dueDate', 'Vui lòng chọn ngày trả trang phục hợp lệ.');
+  if (due < start) return invalid('dueDate', 'Ngày trả không được trước ngày nhận.');
 
   const rentalDays = calculateRentalDays(start, due);
-
-  // Không vượt quá 30 ngày
   if (rentalDays > MAX_RENTAL_DAYS) {
     return {
-      isValid: false,
+      isValid: false, field: 'dueDate', rentalDays,
       errorCode: CART_ERROR_CODES.ERR_RENTAL_TOO_LONG,
       errorMessage: CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_RENTAL_TOO_LONG],
-      rentalDays,
     };
   }
-
-  return {
-    isValid: true,
-    rentalDays,
-  };
+  return { isValid: true, rentalDays };
 }
 
 const isSafeNonNegativeInteger = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -131,6 +120,7 @@ export function calculateRentalLineTotals(rentalPricePerDay = 0, depositAmount =
     return calculationFailure(lineFields, CART_ERROR_CODES.ERR_INVALID_DATES, CART_ERROR_MESSAGES[CART_ERROR_CODES.ERR_INVALID_DATES]);
   }
   if (!isSafeNonNegativeInteger(rentalPricePerDay) || !isSafeNonNegativeInteger(depositAmount)) return invalidAmount(lineFields);
+  // Phí thuê nhân cả số ngày và số bộ; tiền cọc chỉ nhân số bộ và được cộng riêng khi thanh toán.
   const periodFee = rentalPricePerDay * rentalDays;
   if (!isSafeNonNegativeInteger(periodFee)) return unsafeTotal(lineFields);
   const lineRentalFee = periodFee * quantity;

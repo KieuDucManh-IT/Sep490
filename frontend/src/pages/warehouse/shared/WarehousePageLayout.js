@@ -1,5 +1,5 @@
 import React from 'react';
-import WarehouseSidebar from '../../../components/WarehouseSidebar';
+import WarehouseSidebar from '../../../components/warehouse/WarehouseSidebar';
 import '../../../styles/ShopDashboard.css';
 import '../../../styles/WarehouseManager.css';
 import '../../../styles/WarehouseUx.css';

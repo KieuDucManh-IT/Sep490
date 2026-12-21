@@ -428,7 +428,8 @@
   background: #211a26;
 }
 
-.vto-video-stage video {
+.vto-video-stage video,
+.vto-video-stage img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -437,7 +438,8 @@
   opacity: 0;
 }
 
-.vto-video-stage--playing video {
+.vto-video-stage--playing video,
+.vto-video-stage--playing img {
   opacity: 1;
 }
 

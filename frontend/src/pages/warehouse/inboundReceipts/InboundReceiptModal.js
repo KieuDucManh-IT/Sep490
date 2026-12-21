@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from 'react-bootstrap';
-import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
-import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
+import WarehouseWorkflowProgress from '../../../components/warehouse/WarehouseWorkflowProgress';
+import { WarehouseCancelledNote } from '../../../components/warehouse/WarehouseCancelSlipModal';
 import InboundCreateForm from './InboundCreateForm';
 import InboundDetailView from './InboundDetailView';
 import InboundPutawayForm from './InboundPutawayForm';

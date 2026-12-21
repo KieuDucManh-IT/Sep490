@@ -7,10 +7,12 @@
  */
 
 export const MAX_CART_ITEMS = 50;
-export const MAX_SALE_UNITS = 1000;
+// Giới hạn theo tổng số món từng loại, khác với giới hạn số dòng trong giỏ.
+export const MAX_SALE_UNITS = 500;
 export const SALE_LIMIT_MESSAGE = `Số lượng mua tối đa ${MAX_SALE_UNITS} sản phẩm cho một đơn.`;
 export const MAX_RENTAL_UNITS = 1000;
 export const RENTAL_LIMIT_MESSAGE = `Số lượng thuê tối đa ${MAX_RENTAL_UNITS} sản phẩm cho một đơn.`;
+export const MAX_RENTAL_ADVANCE_DAYS = 60;
 export const MAX_RENTAL_DAYS = 30;
 export const MIN_RENTAL_DAYS = 1;
 export const CART_STORAGE_KEY = 'vestora_cart_state';
@@ -37,7 +39,7 @@ export const CART_ERROR_CODES = {
 
 export const CART_ERROR_MESSAGES = {
   [CART_ERROR_CODES.ERR_CART_CAPACITY]: 'Giỏ hàng của quý khách đã đạt giới hạn tối đa 50 món đồ.',
-  [CART_ERROR_CODES.ERR_INVALID_DATES]: 'Khoảng thời gian thuê không hợp lệ. Vui lòng chọn ngày nhận từ hôm nay và ngày trả sau ngày nhận.',
+  [CART_ERROR_CODES.ERR_INVALID_DATES]: 'Khoảng thời gian thuê không hợp lệ. Vui lòng kiểm tra ngày nhận và ngày trả.',
   [CART_ERROR_CODES.ERR_RENTAL_TOO_LONG]: 'Vestora hiện hỗ trợ thuê trực tuyến tối đa 30 ngày. Quý khách vui lòng liên hệ tư vấn viên cho nhu cầu thuê dài hạn.',
   [CART_ERROR_CODES.ERR_INVALID_QUANTITY]: 'Số lượng sản phẩm không hợp lệ (tối thiểu là 1).',
   [CART_ERROR_CODES.ERR_INVALID_AMOUNT]: 'Giá hoặc số tiền không hợp lệ.',
@@ -52,6 +54,7 @@ const isSafePosInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-026 */
 export function getCartMergeKey(item) {
   if (!item || !item.variantId) return '';
+  // Cùng biến thể nhưng khác kỳ thuê phải tách dòng. Đơn mua gộp theo biến thể, không theo chi nhánh cũ.
   if (item.orderType === ORDER_TYPES.RENTAL) {
     return `${ORDER_TYPES.RENTAL}:${String(item.variantId)}:${String(item.startDate || '')}:${String(item.dueDate || '')}`;
   }

@@ -8,6 +8,7 @@ export async function runRentalFulfillmentJob(now = new Date()) {
     .sort({ 'fulfillment.lockDeadline': 1, createdAt: 1, _id: 1 }).lean().cursor({ batchSize: 50 });
   for await (const order of cursor) {
     try {
+      // Đơn chờ duyệt được kiểm hạn phản hồi. Đơn đã cam kết thì thử khóa khi đến hạn, sau đó mới rà lại cảnh báo.
       if (order.rentalStatus === 'requested') await processFulfillmentSla(order._id, now);
       if (order.fulfillment?.lockPhase === 'deferred' && order.fulfillment.lockDeadline <= now) await lockDueCommitments(order._id, now);
       await refreshFulfillmentAvailability(order._id, now);

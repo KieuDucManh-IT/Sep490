@@ -326,6 +326,14 @@ export const createBatchOrderReviews = async (req, res) => {
       await updateProductRatingStats(pId);
     }
 
+    if (createdReviews.length === 0 && errors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: errors[0].message || 'Bạn đã đánh giá sản phẩm trong đơn hàng này rồi.',
+        errors,
+      });
+    }
+
     return res.status(201).json({
       success: true,
       message: `Đã lưu thành công ${createdReviews.length} đánh giá.`,
@@ -427,6 +435,28 @@ export const getOrderReviews = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getOrderReviews:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * 4b. GET /api/reviews/my-orders
+ * Protected: Get all reviews submitted by current user across orders
+ */
+export const getMyOrderReviews = async (req, res) => {
+  try {
+    const customerId = req.user?._id;
+    const reviews = await Review.find({ customerId })
+      .select('orderId orderType productId rating comment createdAt reply')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: reviews,
+    });
+  } catch (error) {
+    console.error('Error in getMyOrderReviews:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };

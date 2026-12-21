@@ -52,6 +52,7 @@ export const createOrder = async (req, res, next) => {
   const service = req?.deps?.salesOrderService || salesOrderService;
   try {
     if (!ensureCustomer(req, res)) return;
+    // Chủ đơn là người đăng nhập. Khách gửi tổng đã xác nhận, còn đơn giá từng dòng do dịch vụ tính lại.
     const customerId = req.user._id;
     const {
       requestKey,
@@ -192,6 +193,11 @@ export const getSalesFulfillment = async (req, res, next) => {
 
 export const approveSalesOrder = async (req, res, next) => {
   try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.approveSalesOrder(req.params.id, { ...req.body, user: req.user }) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
+};
+
+export const cancelApprovedSalesOrder = async (req, res, next) => {
+  try { const service = req?.deps?.salesOrderService || salesOrderService; return res.status(200).json({ success: true, data: await service.cancelApprovedSalesOrder(req.params.id, { reason: req.body?.reason, user: req.user }) }); }
   catch (error) { if (error.status) return res.status(error.status).json({ success: false, code: error.code, message: error.message }); return next(error); }
 };
 

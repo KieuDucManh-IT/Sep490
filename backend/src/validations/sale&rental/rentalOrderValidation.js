@@ -22,11 +22,17 @@ export const computeCalendarRentalDays = (startDate, dueDate) => {
   if (!start || !due || due < start) return 0;
   return Math.max(1, Math.round((Date.UTC(due.getFullYear(), due.getMonth(), due.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000));
 };
+const vietnamCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-022 */
-export const validateCalendarRentalRange = (startDate, dueDate) => {
+export const validateCalendarRentalRange = (startDate, dueDate, { allowToday = false } = {}) => {
   const start = parseCalendarDate(startDate); const due = parseCalendarDate(dueDate);
-  const today = parseCalendarDate(formatLocalDateString(new Date()));
-  if (!start || start < today) return { valid: false, code: 'ERR_INVALID_DATES', field: 'startDate', message: 'Ngày nhận không hợp lệ hoặc đã qua.' };
+  // Đơn mới nhận sớm nhất từ ngày mai theo giờ Việt Nam. Mốc đặt trước 60 ngày chỉ áp dụng trên giao diện.
+  const today = parseCalendarDate(vietnamCalendar.format(new Date()));
+  if (!start || (allowToday ? start < today : start <= today)) {
+    return { valid: false, code: 'ERR_INVALID_DATES', field: 'startDate',
+      message: allowToday ? 'Ngày nhận không hợp lệ hoặc đã qua.' : 'Vui lòng chọn ngày nhận từ ngày mai.' };
+  }
   if (!due || due < start) return { valid: false, code: 'ERR_INVALID_DATES', field: 'dueDate', message: 'Ngày trả phải sau hoặc bằng ngày nhận.' };
   const rentalDays = computeCalendarRentalDays(startDate, dueDate);
   if (rentalDays > 30) return { valid: false, code: 'ERR_RENTAL_TOO_LONG', field: 'dueDate', message: 'Thời gian thuê tối đa 30 ngày.' };

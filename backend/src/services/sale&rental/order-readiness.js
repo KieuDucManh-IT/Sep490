@@ -22,12 +22,13 @@ export function destinationCoverage(order, details, holds, balances, now = new D
   const required = new Map();
   for (const row of details) {
     const variant = id(row.variantId);
-    // cutDetail already stores the adjusted demand in quantity.
+    // Sau khi khách đồng ý nhận một phần, quantity đã là số cần giao mới. Không trừ phần thiếu lần nữa.
     const quantity = row.quantity;
     if (!variant || !Number.isSafeInteger(quantity) || quantity < 0) return { ready: false, lines: [] };
     if (quantity) required.set(variant, (required.get(variant) || 0) + quantity);
   }
   const held = new Map();
+  // Không cộng hàng ở nguồn, hàng đang chuyển hay cam kết thuê chưa khóa vào lượng đã giữ tại đích.
   for (const row of holds) {
     if (row.status !== 'active' || id(row.orderId) !== id(order) || id(row.locationId) !== id(order.locationId)
         || row.orderType !== (rental ? 'rental' : 'sale') || (rental && row.holdMode !== 'physical')) continue;
@@ -44,6 +45,7 @@ export function destinationCoverage(order, details, holds, balances, now = new D
         const item = byId.get(id(itemId));
         if (!item || item.status !== 'reserved' || item.storageId || id(item.locationId) !== id(order.locationId)
             || id(item.variantId) !== variant || item.heldBy?.type !== 'sale' || id(item.heldBy.id) !== id(order)) continue;
+        // Mỗi hiện vật chỉ được tính một lần, kể cả khi mã bị lặp ở nhiều dòng đơn.
         byId.delete(id(itemId));
         held.set(variant, (held.get(variant) || 0) + 1);
       }
@@ -54,12 +56,14 @@ export function destinationCoverage(order, details, holds, balances, now = new D
   const lines = [...required].map(([variantId, quantity]) => {
     const row = stock.get(variantId);
     const heldAtBranch = held.get(variantId) || 0;
+    // Sổ giữ của đơn phải được bảo đảm bằng tồn thực tế. Nếu tổng đang giữ vượt số dùng được, không cho chuẩn bị.
     const usable = row && row.quantityOnHand - (row.quantityUnavailable || 0) >= row.quantityReserved
       ? Math.min(heldAtBranch, row.quantityReserved) : 0;
     return { variantId, quantity, heldAtBranch, branchMissing: Math.max(0, quantity - usable) };
   });
   const deadline = order.fulfillment?.lockDeadline;
   const due = !rental || !order.fulfillment?.lockPhase || (order.fulfillment.lockPhase === 'locked' && deadline && now >= new Date(deadline));
+  // Phải đủ đúng từng biến thể tại chi nhánh giao. Dư size S không bù được thiếu size M.
   const ready = Boolean(activeApproval(order) && due && lines.length && held.size === lines.length
     && lines.every(line => line.heldAtBranch === line.quantity && line.branchMissing === 0));
   return { ready, lines };
@@ -101,6 +105,7 @@ export async function refreshOrderReadiness(order, session, now = new Date()) {
 /** @ears .sdd/features/rental-orders/SPEC.md#REQ-RENT-007
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-024 */
 export async function assertPreparationReady(order, session = null) {
+  // Kiểm lại ngay trước khi chuẩn bị vì sau lần cập nhật trạng thái, chi nhánh có thể đã sửa số nhận đạt.
   const coverage = activeApproval(order) ? await readCoverage(order, session) : null;
   if (order?.fulfillmentPhase !== readyPhase || !coverage?.ready) {
     throw orderError(409, 'Chưa khóa đủ hàng tại chi nhánh. Hãy kiểm tra lại từng biến thể.',

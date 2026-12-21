@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { computeCalendarRentalDays, formatLocalDateString, parseCalendarDate } from './rentalOrderValidation.js';
+import { parseCalendarDate, validateCalendarRentalRange } from './rentalOrderValidation.js';
 
 const objectIdSchema = z.string().trim().regex(/^[0-9a-fA-F]{24}$/, 'Mã không hợp lệ');
 const safeNonNegativeInteger = z.number().refine(
@@ -48,22 +48,15 @@ const rentalRequestShape = {
   note: z.string().max(500).nullish(),
 };
 
+// Tách kiểm tra cấu trúc khỏi kiểm tra ngày để tra được đơn đã ghi, kể cả khi ngày nhận đã qua.
 export const createRentalRequestStructureSchema = z.object(rentalRequestShape).strict();
 
-export const createRentalRequestSchema = createRentalRequestStructureSchema.superRefine((payload, ctx) => {
-  const start = parseCalendarDate(payload.startDate);
-  const due = parseCalendarDate(payload.dueDate);
-  const today = parseCalendarDate(formatLocalDateString(new Date()));
-  if (start && today && start < today) {
-    ctx.addIssue({ code: 'custom', path: ['startDate'], message: 'Ngày nhận không được ở quá khứ' });
-  }
-  if (start && due && due < start) {
-    ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Ngày trả phải sau hoặc bằng ngày nhận' });
-  }
-  if (start && due && due >= start && computeCalendarRentalDays(payload.startDate, payload.dueDate) > 30) {
-    ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Thời gian thuê tối đa 30 ngày' });
-  }
-});
+function checkDates({ startDate, dueDate }, ctx, path = []) {
+  const range = validateCalendarRentalRange(startDate, dueDate);
+  if (!range.valid) ctx.addIssue({ code: 'custom', path: [...path, range.field], message: range.message });
+}
+
+export const createRentalRequestSchema = createRentalRequestStructureSchema.superRefine(checkDates);
 
 export const createRentalRequestInputSchema = createRentalRequestSchema;
 export const rentalRequestItemInputSchema = rentalRequestItemSchema;
@@ -83,10 +76,6 @@ export const checkRentalRequestSchema = z.object({
   }).strict().optional(),
 }).strict().superRefine((payload, ctx) => {
   for (const [index, group] of payload.groups.entries()) {
-    const start = parseCalendarDate(group.startDate);
-    const due = parseCalendarDate(group.dueDate);
-    if (start && due && (due < start || computeCalendarRentalDays(group.startDate, group.dueDate) > 30)) {
-      ctx.addIssue({ code: 'custom', path: ['groups', index, 'dueDate'], message: 'Kỳ thuê phải theo thứ tự ngày và tối đa 30 ngày' });
-    }
+    checkDates(group, ctx, ['groups', index]);
   }
 });

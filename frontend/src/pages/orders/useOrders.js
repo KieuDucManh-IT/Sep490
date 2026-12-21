@@ -36,6 +36,8 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   const ordersAbortRef = useRef(null);
   const metricsAbortRef = useRef(null);
   const [orders, setOrders] = useState([]);
+  const [worklist, setWorklist] = useState(null);
+  const [filters, setFilters] = useState({ period: 'all', warning: 'all', sort: 'priority' });
   const [metrics, setMetrics] = useState(null);
   const [scopeInfo, setScopeInfo] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalItems: 0 });
@@ -112,12 +114,12 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   }, [searchQuery]);
 
   // 2. Tải danh sách đơn hàng & metrics
-  const fetchOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async (background = false) => {
     ordersAbortRef.current?.abort();
     const controller = new AbortController();
     ordersAbortRef.current = controller;
 
-    setLoading(true);
+    if (!background) setLoading(true);
     setError('');
     try {
       const params = {
@@ -125,7 +127,10 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         limit: pagination.limit,
       };
 
-      if (type === 'rental') {
+      if (isBranchMode) {
+        // BM lấy danh sách và số liệu theo cùng bộ lọc từ máy chủ, không tính tổng chỉ dựa trên trang đang xem.
+        Object.assign(params, { worklist: '1', status: activeTab, ...filters });
+      } else if (type === 'rental') {
         if (activeTab !== 'all') params.rentalStatus = activeTab;
       } else {
         if (activeTab !== 'all') params.orderStatus = activeTab;
@@ -145,10 +150,12 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
           ? res.data.orders
           : [];
         setOrders(orderList);
+        if (isBranchMode) setWorklist(res.worklist || null);
 
         if (res.pagination) {
           setPagination((prev) => ({
             ...prev,
+            page: res.pagination.page || prev.page,
             totalPages: res.pagination.totalPages || 1,
             totalItems: res.pagination.totalItems ?? orderList.length,
           }));
@@ -168,10 +175,11 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         setLoading(false);
       }
     }
-  }, [type, pagination.page, pagination.limit, activeTab, debouncedSearch, selectedBranchId]);
+  }, [type, pagination.page, pagination.limit, activeTab, debouncedSearch, selectedBranchId, filters, isBranchMode]);
 
   // Tải riêng metrics khi cần
   const fetchMetrics = useCallback(async () => {
+    if (isBranchMode) return;
     metricsAbortRef.current?.abort();
     const controller = new AbortController();
     metricsAbortRef.current = controller;
@@ -183,7 +191,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
         setMetrics(type === 'rental' ? res.data.rentalMetrics : res.data.salesMetrics);
       }
     } catch {}
-  }, [type, selectedBranchId]);
+  }, [type, selectedBranchId, isBranchMode]);
 
   useEffect(() => {
     return () => {
@@ -199,6 +207,18 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   useEffect(() => {
     fetchMetrics();
   }, [fetchMetrics]);
+
+  useEffect(() => {
+    // Tạm ngừng làm mới nền khi BM đang xem chi tiết để không thay danh sách trong lúc ra quyết định.
+    if (!isBranchMode || loading || isModalOpen) return undefined;
+    const refresh = () => { if (!document.hidden) fetchOrders(true); };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [isBranchMode, loading, isModalOpen, fetchOrders]);
 
   // 3. Danh sách chi nhánh & chi nhánh đang chọn
   const branchesList = useMemo(() => {
@@ -222,6 +242,10 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     const handleSyncFromHeader = (e) => {
       const incomingId = e.detail?.branchId || e.detail?.branch?._id;
       if (incomingId !== undefined) {
+        if (String(selectedBranchId || '') !== String(incomingId || '')) {
+          setSelectedOrderId(null);
+          setIsModalOpen(false);
+        }
         setSelectedBranchId((currentId) => {
           if (String(currentId || '') !== String(incomingId || '')) {
             return String(incomingId || '');
@@ -244,7 +268,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     return () => {
       window.removeEventListener('vestora_branch_changed', handleSyncFromHeader);
     };
-  }, [isBranchMode]);
+  }, [isBranchMode, selectedBranchId]);
 
   // 5. Tương tác bộ lọc (Đổi tab, đổi chi nhánh, đổi trang)
   const changeTab = useCallback((tabKey) => {
@@ -252,6 +276,15 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
     setPagination((prev) => ({ ...prev, page: 1 }));
   }, []);
 
+  const updateFilter = (key, value) => {
+    setFilters(previous => ({ ...previous, [key]: value }));
+    changeTab(key === 'sort' ? activeTab : 'all');
+  };
+  const resetFilters = () => {
+    setSearchQuery('');
+    changeTab('all');
+    setFilters({ period: 'all', warning: 'all', sort: 'priority' });
+  };
   const changeBranch = useCallback((branchId) => {
     if (isBranchMode && !branchId) return;
     setSelectedBranchId(branchId);
@@ -312,7 +345,9 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   }, [fetchOrders, fetchMetrics]);
 
   return {
-    orders,
+    orders: isBranchMode && (error || loading) ? [] : orders,
+    worklist: isBranchMode && (error || loading) ? null : worklist,
+    filters, updateFilter, resetFilters,
     metrics,
     scopeInfo,
     pagination,

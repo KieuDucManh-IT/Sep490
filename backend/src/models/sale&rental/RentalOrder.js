@@ -19,6 +19,7 @@ const rentalOrderSchema = new mongoose.Schema({
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   rentalStatus: { type: String, default: 'draft', enum: ['draft', 'requested', 'awaiting_stock', 'confirmed', 'renting', 'partially_returned', 'returned', 'cancelled', 'overdue'] },
+  // Quyết định duyệt và khả năng chuẩn bị hàng tách biệt: đơn đã duyệt vẫn có thể đang chờ gom.
   approvalDecision: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
   fulfillmentPhase: { type: String, enum: ['assessment_pending', 'awaiting_consolidation', 'ready_for_handover'], default: 'assessment_pending' },
   requestKey: { type: String, default: null },
@@ -29,10 +30,12 @@ const rentalOrderSchema = new mongoose.Schema({
     confirmedAt: { type: Date },
   },
   fulfillment: {
+    // Với đơn khóa theo hạn, deferred là cam kết theo lịch; locked là đã chuyển đủ sang giữ thực tế.
     lockPhase: { type: String, enum: ['deferred', 'locked'] },
     lockDeadline: Date,
     autoLockShortfall: Boolean,
     autoLockNotifiedAt: Date,
+    // Mỗi đợt gom có mã riêng và lưu lượng thiếu lúc gửi, không ghi đè đợt trước khi cần gom tiếp.
     consolidationRequests: { type: [{
       requestKey: { type: String, required: true },
       requestStatus: { type: String, enum: ['requested', 'dispatched', 'cancelled'], required: true },
@@ -66,14 +69,13 @@ const rentalOrderSchema = new mongoose.Schema({
   consolidation: {
     required: { type: Boolean, default: false },
     shortage: { type: Boolean, default: false },
-    shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
     shortageCustomerConsent: {
       confirmed: { type: Boolean, default: false },
       confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       confirmedAt: { type: Date, default: null },
       note: { type: String, trim: true, maxlength: 500, default: null },
-      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: { type: Number, min: 0 } }],
+      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, originalQuantity: { type: Number, min: 0 }, quantity: { type: Number, min: 0 } }],
     },
     shortageResolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     shortageResolvedAt: { type: Date, default: null },

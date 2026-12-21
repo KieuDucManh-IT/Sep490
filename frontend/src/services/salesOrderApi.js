@@ -79,6 +79,7 @@ export async function salesRequest(path = '', options = {}) {
 export const getSalesFulfillment = id => salesRequest(`/${encodeURIComponent(id)}/fulfillment`);
 export const approveSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
 export const rejectSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/reject`, { method: 'POST', body });
+export const cancelApprovedSalesOrder = (id, body) => salesRequest(`/${encodeURIComponent(id)}/cancel-approved`, { method: 'POST', body });
 
 /**
  * Tạo đơn mua sản phẩm mới
@@ -97,6 +98,7 @@ export async function getSalesOrderByRequestKey(requestKey) {
   return salesRequest(`/by-request-key?${new URLSearchParams({ requestKey })}`, { method: 'GET' });
 }
 
+// Danh sách chỉ để gợi ý. Bước xem trước kiểm tra đúng chi nhánh khách chọn, chưa tạo đơn hoặc giữ hàng.
 export const getSaleCheckoutBranches = body => salesRequest('/branches', { method: 'POST', body });
 export const previewSaleCheckout = body => salesRequest('/preview', { method: 'POST', body });
 

@@ -1,6 +1,6 @@
-﻿import api from '../api';
+import api from '../api';
 const unwrap = (promise) => promise.then((response) => response.data?.data ?? response.data);
-export default {
+const stocktakeService = {
   list: (params = {}) => unwrap(api.get('/warehouse/stocktakes', { params })),
   get: (id) => unwrap(api.get(`/warehouse/stocktakes/${id}`)),
   listStaff: () => unwrap(api.get('/warehouse/stocktakes/staff')),
@@ -13,3 +13,5 @@ export default {
   approve: (id) => unwrap(api.post(`/warehouse/stocktakes/${id}/approve`)),
   cancel: (id, reason) => unwrap(api.post(`/warehouse/stocktakes/${id}/cancel`, { reason })),
 };
+
+export default stocktakeService;

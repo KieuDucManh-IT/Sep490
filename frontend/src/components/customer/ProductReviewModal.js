@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { Star, X, Loader2, CheckCircle, Package } from 'lucide-react';
 import { submitReview, submitBatchReviews } from '../../services/reviewApi';
 import '../../styles/ProductReviewModal.css';
@@ -49,7 +49,7 @@ export default function ProductReviewModal({
     );
   };
 
-  const getProductKey = (prod, idx = 0) => {
+  const getProductKey = useCallback((prod, idx = 0) => {
     if (!prod) return String(idx);
     return (
       prod._id ||
@@ -58,7 +58,7 @@ export default function ProductReviewModal({
       getProductId(prod) ||
       String(idx)
     );
-  };
+  }, []);
 
   const getProductImage = (prod) => {
     if (!prod) return '';
@@ -113,7 +113,7 @@ export default function ProductReviewModal({
       setErrorMessage('');
       setSuccessMessage('');
     }
-  }, [isOpen, initialProduct, productsToReview]);
+  }, [isOpen, initialProduct, productsToReview, getProductKey]);
 
   if (!isOpen || productsToReview.length === 0) return null;
 

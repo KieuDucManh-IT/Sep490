@@ -92,6 +92,7 @@ export async function assertSalesInventoryReady(order, session = null) {
 export async function selectSalesInventory(user, order, assignments, session) {
   if (!session) throw new Error('Chọn hiện vật phải chạy trong transaction.');
   await assertSalesInventoryManager(user, order, session);
+  // Chỉ chọn mã hiện vật sau khi đã giữ đủ số lượng từng biến thể cho đơn tại chi nhánh giao.
   await assertPreparationReady(order, session);
   if (!['draft', 'confirmed', 'processing'].includes(order.orderStatus) || order.outboundCreationPending) {
     throw orderError(409, 'Chỉ chọn hiện vật khi đơn đang chuẩn bị và chưa xử lý vận đơn.');

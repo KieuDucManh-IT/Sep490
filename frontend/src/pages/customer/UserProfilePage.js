@@ -5,7 +5,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  User,
   Edit3,
   Lock,
   Wallet,
@@ -15,7 +14,6 @@ import {
   ClipboardList,
   LogOut,
   ChevronRight,
-  ChevronDown,
 } from "lucide-react";
 
 import Navbar from "../../components/Navbar";

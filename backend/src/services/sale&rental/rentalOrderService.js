@@ -59,6 +59,7 @@ import { enrichRentalOrdersPartialProgress, resolvePrimaryShipment } from '../or
 import { normalizeHistoryPagination, selectCustomerHistoryPage } from '../order/customerOrderHistoryService.js';
 import { createNotification, notifyRoles } from '../system/notificationService.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
+import { validateActiveStoreLocation } from '../warehouse/productInventoryHelper.js';
 import { Shop } from '../../models/shop/Shop.js';
 import User from '../../models/system/User.js';
 import { cancelRequestedRental } from './rental-fulfillment-service.js';
@@ -565,6 +566,8 @@ export const createRentalOrder = async ({
     // TASK-010 + R3-03: giữ chỗ NGUYÊN TỬ theo lịch thuê trên (locationId, storageId: null, variantId), không upsert.
     // Không đủ trong kỳ [startDate, dueDate + turnaround] (kể cả hai request giành món cuối) → 409 ERR_OUT_OF_STOCK, rollback.
     // Kiểm tồn trong transaction; chi nhánh giao không đủ trong kỳ thuê thì lập kế hoạch gom hàng
+    const branch = await validateActiveStoreLocation(locationId, session);
+    if (!branch.valid) throw new ServiceError(409, branch.message, branch.code);
     const { plan, localLines, locations } = await planOrderStock(
       { locationId, lines: itemsToCheck, startDate, dueDate, acceptConsolidation },
       session
@@ -803,6 +806,7 @@ export const assignPhysicalItems = async ({
     if (!['confirmed', 'draft'].includes(order.rentalStatus)) {
       throw new ServiceError(422, `Không thể gán hiện vật khi đơn thuê đang ở trạng thái [${order.rentalStatus}]`);
     }
+    // Đơn thuê đã xác nhận có thể chỉ mới cam kết theo lịch. Phải đủ hàng khóa tại đích trước khi gán mã từng bộ.
     await assertPreparationReady(order, session);
     await RentalOrder.updateOne({ _id: order._id }, { $inc: { returnFlowVersion: 1 } }, { session });
     const assignedResults = [];

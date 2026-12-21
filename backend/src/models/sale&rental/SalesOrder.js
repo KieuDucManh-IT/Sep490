@@ -49,6 +49,7 @@ const salesOrderSchema = new mongoose.Schema({
   requestFingerprint: { type: String, select: false },
   approvalDecision: { type: String, enum: ['pending', 'accepted', 'rejected'] },
   fulfillmentPhase: { type: String, enum: ['assessment_pending', 'awaiting_consolidation', 'ready_for_handover'] },
+  // waitLevel là mức chờ được đánh giá khi đặt; waitConsent là mức khách đã đồng ý chờ.
   waitConsent: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
   waitLevel: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
   waitAcceptedAt: Date,
@@ -59,6 +60,8 @@ const salesOrderSchema = new mongoose.Schema({
   rejectedAt: { type: Date, default: null },
   rejectionReason: { type: String, trim: true, maxlength: 500, default: null },
   availabilityFingerprint: { type: String, trim: true, default: null },
+  approvalRemindedAt: { type: Date, default: null },
+  approvalEscalatedAt: { type: Date, default: null },
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLocation', required: true },
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -67,22 +70,25 @@ const salesOrderSchema = new mongoose.Schema({
   consolidation: {
     required: { type: Boolean, default: false },
     shortage: { type: Boolean, default: false },
-    shortageResolvedAt: { type: Date, default: null },
     shortageResolution: { type: String, enum: ['partial', 'cancel', null], default: null },
     shortageCustomerConsent: {
       confirmed: { type: Boolean, default: false },
       confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       confirmedAt: { type: Date, default: null },
       note: { type: String, trim: true, maxlength: 500, default: null },
-      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: { type: Number, min: 0 } }],
+      agreedQuantities: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, originalQuantity: { type: Number, min: 0 }, quantity: { type: Number, min: 0 } }],
+      originalTotalAmount: { type: Number, min: 0, default: null },
+      adjustedTotalAmount: { type: Number, min: 0, default: null },
+      refundAmount: { type: Number, min: 0, default: 0 },
+      refundedAmount: { type: Number, min: 0, default: 0 },
     },
     shortageResolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     shortageResolvedAt: { type: Date, default: null },
     // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay
     dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
-    // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
+    // Lượng từng biến thể cần gom ngoài chi nhánh giao, tính khi duyệt đối với đơn trực tuyến.
     needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
-    // Gợi ý nơi lấy đang giữ hàng, sau khi xác nhận là số quản lý kho đã chọn
+    // Kế hoạch nguồn hàng không thay thế bản ghi giữ hàng thực tế tại chi nhánh giao.
     plan: {
       type: [{
         _id: false,
@@ -127,6 +133,7 @@ const salesOrderSchema = new mongoose.Schema({
   confirmedAt: { type: Date, default: null },
   shippedAt: { type: Date, default: null },
   completedAt: { type: Date, default: null },
+  cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   cancelledAt: { type: Date, default: null },
   cancelReason: { type: String, trim: true, default: null },
   ghnCreateAttempts: { type: Number, default: 0, min: 0 },

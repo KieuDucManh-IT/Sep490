@@ -15,6 +15,7 @@ import { normalizeRole } from '../warehouse/shared/roles.js';
 import { orderError } from '../warehouse/orderStockService.js';
 import { adjustOrderReservation } from '../warehouse/itemStateService.js';
 import { refreshOrderReadiness } from './order-readiness.js';
+import { decisionSnapshot, recordDecisionView } from './decision-context.js';
 import { releaseOrderHolds } from '../warehouse/orderConsolidationService.js';
 import { createRentalSourceTransfer, rentalRedispatchReasons } from '../warehouse/consolidationDispatchService.js';
 import { rentalDispatchLink } from '../warehouse/dispatchSources.js';
@@ -65,6 +66,7 @@ async function inTransaction(callback) {
       notifications = [];
       result = await callback(session, notifications);
     });
+    // Chỉ phát thông báo sau khi ghi thành công để người nhận không thấy quyết định đã bị hoàn tác.
     emitCommittedNotifications(notifications);
     return result;
   } finally { await session.endSession(); }
@@ -81,6 +83,7 @@ async function branchScope(order, user, { owner = false, session = null } = {}) 
   const location = await InventoryLocation.findById(order.locationId).session(session).lean();
   const shop = location?.shopId ? await Shop.findById(location.shopId).session(session).lean() : null;
   const role = normalizeRole(user);
+  // Xác định quyền từ cửa hàng của đơn, không dựa vào chi nhánh đang chọn trên giao diện.
   const managerAllowed = role === 'branchmanager' && shop && idOf(shop.managerId) === idOf(user);
   const ownerAllowed = owner && ['shopowner', 'owner'].includes(role) && shop && idOf(shop.ownerId) === idOf(user);
   if (!managerAllowed && !ownerAllowed) fail(403, 'ERR_FORBIDDEN', 'Bạn không có quyền xử lý đơn tại chi nhánh này.');
@@ -129,7 +132,16 @@ export async function getFulfillment(orderId, user) {
   const order = await loadOrder(orderId);
   await branchScope(order, user, { owner: true });
   const assessment = await assessFulfillmentStock(order);
-  const assessmentFingerprint = fulfillmentAssessmentFingerprint(assessment);
+  const isManager = normalizeRole(user) === 'branchmanager';
+  const stockVersion = fulfillmentAssessmentFingerprint(assessment);
+  const { context: decisionContext, fingerprint: assessmentFingerprint } = isManager
+    ? await decisionSnapshot(order, assessment, stockVersion) : { fingerprint: stockVersion };
+  // Khả dụng theo lịch là dữ liệu trung gian để giải thích quyết định cho BM, không phải số bộ đã khóa.
+  for (const line of assessment.lines) delete line.periodAvailable;
+  const decisionHistory = isManager ? await recordDecisionView({ order, user, assessmentFingerprint, context: decisionContext }).catch(error => {
+    console.warn('[RentalFulfillment] Không ghi được lịch sử xem:', error.message);
+    return null;
+  }) : undefined;
   const dependencies = assessment.lines.flatMap(line => line.dependencies.map(row => ({ ...row, variantId: line.variantId })));
 
   const dependencyOrders = await RentalOrder.find({ _id: { $in: dependencies.map(row => row.orderId).filter(Boolean) } })
@@ -141,7 +153,7 @@ export async function getFulfillment(orderId, user) {
     dependencies: dependencies.map(row => ({ ...row, orderCode: dependencyOrders.find(order => idOf(order) === idOf(row.orderId))?.orderCode })),
     workingMinutes: workingMinutesBetween(order.createdAt),
     fulfillment: order.fulfillment, approvedByName: approver?.FullName || null,
-    assessmentFingerprint, approvalDecision: order.approvalDecision || 'pending',
+    assessmentFingerprint, decisionContext, decisionHistory, approvalDecision: order.approvalDecision || 'pending',
     fulfillmentPhase: order.fulfillmentPhase || (order.rentalStatus === 'requested' ? 'assessment_pending' : null),
     lockDeadline: order.fulfillment?.lockDeadline || rentalLockDeadline(order.startDate) };
 }
@@ -155,7 +167,7 @@ export async function lockDueCommitments(orderId, now = new Date()) {
   });
 }
 
-/** Preserve existing holds and reserve only additional quantities when stock arrives.
+/** Trừ lượng đã giữ cho đơn trước khi giữ thêm, tránh giữ trùng khi đánh giá lại.
  * @ears docs/rental-fulfillment/SPEC.md#REQ-RF-012
  */
 async function holdAvailableStock(order, assessment, shop, session) {
@@ -224,11 +236,11 @@ export async function approveFulfillment(orderId, input, user) {
     if (order.rentalStatus !== 'requested' || order.paymentStatus !== 'paid' || !order.requestConfirmation?.paymentConfirmed) {
       fail(409, 'ERR_REQUEST_STATE', 'Chỉ duyệt đơn chờ đã thanh toán.');
     }
-    // Serialize concurrent approvals within the branch.
+    // Hai lượt duyệt cùng chi nhánh phải ghi chung phiên bản hàng đợi để phát hiện xung đột trước khi giữ hàng.
     await InventoryLocation.updateOne({ _id: location._id }, { $inc: { rentalQueueVersion: 1 } }, { session });
     await lockRentalSchedule(order, session);
     const assessment = await assessPendingOrder(order, session);
-    const currentFingerprint = fulfillmentAssessmentFingerprint(assessment);
+    const { fingerprint: currentFingerprint } = await decisionSnapshot(order, assessment, fulfillmentAssessmentFingerprint(assessment), session);
     if (input.assessmentFingerprint && input.assessmentFingerprint !== currentFingerprint) {
       fail(409, 'ERR_ASSESSMENT_STALE', 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại trước khi quyết định.');
     }
@@ -236,6 +248,7 @@ export async function approveFulfillment(orderId, input, user) {
     validateApproval({ ...input, dependencies });
     const now = new Date();
     const lockDeadline = rentalLockDeadline(order.startDate);
+    // Đơn xa hạn chỉ cam kết theo kỳ. Khi đã tới hạn khóa, phải giữ lượng có thể cấp ngay tại chi nhánh.
     const deferred = now < lockDeadline;
     // BM chỉ giữ phần tại đích. Nguồn ngoài chỉ được Kho xác nhận trong bước dispatch.
     const sources = [];
@@ -252,6 +265,7 @@ export async function approveFulfillment(orderId, input, user) {
       ...(deferred ? { lockPhase: 'deferred', lockDeadline } : {}),
       dependencies, ...(dependencies.length ? { riskAcceptedAt: now } : {}),
       availabilityFingerprint: currentFingerprint, sources };
+    // BM đã nhận xử lý đơn không đồng nghĩa đủ hàng. Bước kiểm tra tại đích quyết định có thể chuẩn bị hay chưa.
     order.approvalDecision = 'accepted';
     order.rentalStatus = deferred || assessment.branchEnough ? 'confirmed' : 'awaiting_stock';
     order.consolidation.required = !assessment.branchEnough;
@@ -274,11 +288,13 @@ export async function sendConsolidationRequest(orderId, user, requestKey) {
       if (typeof requestKey !== 'string' || !requestKey.trim() || requestKey.length > 128)
         fail(409, 'ERR_REQUEST_KEY', 'Cần mã riêng cho đợt gom.');
       const previous = order.fulfillment.consolidationRequests || [];
+      // Gửi lại cùng mã thì trả đợt gom cũ. Không mở đợt khác trong khi Kho chưa xử lý đợt đang chờ.
       const existing = previous.find(row => row.requestKey === requestKey);
       if (existing) return { ...order.toObject(), consolidationRequest: existing };
       if (previous.some(row => row.requestStatus === 'requested')) fail(409, 'ERR_REQUEST_STATE', 'Đang có đợt gom chờ Kho duyệt.');
       if (!['confirmed', 'awaiting_stock'].includes(order.rentalStatus)) fail(409, 'ERR_REQUEST_STATE', 'Đơn đã đóng.');
       const assessment = await assessFulfillmentStock(order, session);
+      // Chốt phần cần gom theo từng biến thể ở thời điểm gửi, sau khi trừ phần đang về.
       const shortageSnapshot = assessment.lines.filter(line => line.collectQuantity > 0)
         .map(line => ({ variantId: line.variantId, quantity: line.collectQuantity }));
       if (!shortageSnapshot.length) fail(409, 'ERR_REQUEST_STATE', 'Nguồn tại chi nhánh và hàng đang về đã đủ.');
@@ -306,7 +322,7 @@ async function refundRequested(order, reason, source, userId, session, notificat
     userId: order.customerId, transactionType: { $in: ['rental_payment', 'rental_deposit'] }, status: 'success' }).session(session).lean();
   const refund = paidRequestRefund(transactions);
   if (refund.total !== order.paidAmount) fail(409, 'ERR_PAYMENT_LEDGER', 'Số tiền thực thu không khớp. Cần đối soát ví trước khi hoàn.');
-  // Competing approval/cancellation writes this same order in its transaction.
+  // Duyệt và hủy cùng ghi vào đơn này để một yêu cầu không thể vừa được chấp nhận vừa được hoàn ví.
   order.rentalStatus = 'cancelled';
   order.paymentStatus = 'refunded';
   order.depositStatus = 'refunded';
@@ -338,7 +354,8 @@ export async function rejectFulfillment(orderId, reason, user, assessmentFingerp
     await branchScope(order, user, { session });
     if (order.rentalStatus === 'cancelled' && order.fulfillment?.cancellationSource) return order;
     if (order.rentalStatus !== 'requested' || !order.requestConfirmation?.paymentConfirmed) fail(409, 'ERR_REQUEST_STATE', 'Đơn không còn chờ duyệt.');
-    const currentFingerprint = fulfillmentAssessmentFingerprint(await assessPendingOrder(order, session));
+    const assessment = await assessPendingOrder(order, session);
+    const { fingerprint: currentFingerprint } = await decisionSnapshot(order, assessment, fulfillmentAssessmentFingerprint(assessment), session);
     if (assessmentFingerprint !== currentFingerprint) fail(409, 'ERR_ASSESSMENT_STALE', 'Khả năng đáp ứng đã thay đổi. Vui lòng tải lại trước khi quyết định.');
     order.approvalDecision = 'rejected';
     order.fulfillment.availabilityFingerprint = currentFingerprint;
@@ -555,6 +572,7 @@ export async function processFulfillmentSla(orderId, now = new Date()) {
   return inTransaction(async (session, notifications) => {
     const order = await RentalOrder.findOne({ _id: orderId, ...pending }).session(session);
     if (!order) return null;
+    // Hạn xử lý nội bộ tính theo phút làm việc; đơn đã rời hàng chờ không thuộc diện tự hủy tại đây.
     const minutes = workingMinutesBetween(order.createdAt, now);
     const location = await InventoryLocation.findById(order.locationId).populate('shopId', 'managerId ownerId').session(session).lean();
     if (minutes >= 180) {
@@ -596,7 +614,7 @@ export async function refreshFulfillmentAvailability(orderId, now = new Date()) 
       'requestConfirmation.paymentConfirmed': true }).session(session);
     if (!order) return null;
     const deadlineLock = Boolean(order.fulfillment?.lockPhase);
-    // SLA warnings describe the rental calendar, not the amount already locked.
+    // Phân biệt khả năng đáp ứng theo kỳ với lượng đã khóa thực tế, đặc biệt khi đơn chưa tới hạn khóa.
     const assessment = deadlineLock ? await assessFulfillmentStock(order, session, now) : await assessPendingOrder(order, session);
     const lockDeadline = order.fulfillment?.lockDeadline || rentalLockDeadline(order.startDate);
     const warnShortage = Boolean(order.fulfillment?.approvedAt) && !assessment.branchEnough;

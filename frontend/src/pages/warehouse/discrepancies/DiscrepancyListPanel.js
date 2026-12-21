@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from 'react-bootstrap';
-import { discrepancyVariantLabel } from '../../../components/StockDiscrepancyDetail';
+import { discrepancyVariantLabel } from '../../../components/warehouse/StockDiscrepancyDetail';
 import {
   EmptyState, Pagination, StatusBadge, TableLoadingRows, clickableRow, stopRowClick,
 } from '../../../components/warehouse';

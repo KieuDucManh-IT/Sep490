@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import WarehouseSidebar from '../../../components/WarehouseSidebar';
+import WarehouseSidebar from '../../../components/warehouse/WarehouseSidebar';
 import { dispatchConsolidationRequestApi } from '../../../services/rental-fulfillment-api';
 import {
   EmptyState, PageHeader, Pagination, TableLoadingRows, clickableRow, stopRowClick,

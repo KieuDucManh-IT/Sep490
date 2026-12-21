@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import Replicate from 'replicate';
 import cloudinary, { uploadToCloudinary } from '../config/cloudinary.js';
@@ -5,6 +6,79 @@ import { Product } from '../models/masterdata/Product.js';
 import ProductImage from '../models/masterdata/ProductImages.js';
 import { pickRepresentativeImage, imageUrlForColor } from './masterdata/productImageHelper.js';
 import { isCustomerVisibleProduct } from './masterdata/productPricing.js';
+
+const SILHOUETTE_LENGTH_DICT = [
+  [/maxi|chạm gót|cham got|dài thướt tha|floor-length|dạ hội|da hoi|evening gown|gown/, 'floor-length'],
+  [/midi|qua gối|qua goi|dáng dài|dang dai|đầm dài|dam dai|váy dài|vay dai/, 'midi-length'],
+  [/ngắn|ngan|mini|dáng lửng|dang lung|cropped|croptop/, 'short mini length'],
+  [/xòe|xoe|chữ a|chu a|a-line|công chúa|cong chua/, 'flared A-line silhouette'],
+  [/ôm|om|body|bút chì|but chi|pencil|fitted/, 'fitted silhouette'],
+  [/suông|suong|oversize|rộng|rong|babydoll|loose/, 'relaxed loose silhouette'],
+  [/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/, 'sharp pleated'],
+  [/xẻ tà|xe ta|slit/, 'side slit'],
+  [/cạp cao|cap cao|high-waisted/, 'high-waisted'],
+  [/ống rộng|ong rong|ống suông|ong suong|culottes|wide-leg/, 'wide-leg'],
+];
+
+const DETAILS_DICT = [
+  [/cổ vuông|co vuong|square neck/, 'square neckline'],
+  [/cổ chữ v|co chu v|\bcổ v\b|\bv-neck/, 'V-neckline'],
+  [/cổ tròn|co tron|crew neck/, 'round neckline'],
+  [/cổ trụ|co tru|cổ tàu|co tau|mandarin collar/, 'mandarin collar'],
+  [/cổ đức|co duc|cổ sơ mi|shirt collar/, 'pointed shirt collar'],
+  [/cổ yếm|co yem|halter/, 'halter neckline'],
+  [/trễ vai|tre vai|off-shoulder/, 'off-shoulder'],
+  [/hai dây|hai day|spaghetti strap/, 'spaghetti straps'],
+  [/cúp ngực|cup nguc|strapless/, 'strapless sweetheart neckline'],
+  [/tay dài|tay dai|dài tay|dai tay|long sleeve/, 'long sleeves'],
+  [/tay lỡ|tay lo|three-quarter/, 'three-quarter sleeves'],
+  [/tay ngắn|tay ngan|cộc tay|coc tay|short sleeve/, 'short sleeves'],
+  [/tay bồng|tay bong|tay phồng|tay phong|puff sleeve/, 'puff sleeves'],
+  [/sát nách|sat nach|không tay|khong tay|sleeveless/, 'sleeveless'],
+  [/cúc ngọc|đính cúc|dinh cuc|button/, 'buttoned front'],
+  [/thắt eo|that eo|chiết eo|chiet eo|belted|cinched/, 'cinched waist'],
+  [/nơ|bow/, 'bow detail'],
+  [/bèo nhún|beo nhun|ruffle/, 'ruffle trim'],
+];
+
+const MATERIAL_DICT = [
+  [/nhung|velvet/, 'velvet fabric'],
+  [/lụa|lua|satin|silk/, 'silk satin fabric'],
+  [/ren|lace/, 'lace fabric'],
+  [/tweed|dạ|da\b/, 'tweed wool fabric'],
+  [/voan|chiffon/, 'sheer chiffon fabric'],
+  [/linen|đũi|dui/, 'linen fabric'],
+  [/cotton|thun/, 'soft cotton fabric'],
+  [/jean|jeans|denim|bò/, 'denim fabric'],
+  [/kaki|khaki|twill/, 'structured twill khaki fabric'],
+  [/len|dệt kim|det kim|knit/, 'knitted fabric'],
+  [/da\b|leather/, 'leather fabric'],
+];
+
+const PATTERN_DICT = [
+  [/hoa nhí|hoa văn|hoa van|floral/, 'floral print'],
+  [/kẻ sọc|ke soc|sọc|striped/, 'striped pattern'],
+  [/caro|plaid|checkered/, 'plaid checkered pattern'],
+  [/chấm bi|cham bi|polka/, 'polka dot pattern'],
+  [/trơn|tron|solid/, 'solid color'],
+];
+
+const COLOR_DICT = [
+  [/trắng|white/, 'white'],
+  [/đen|black/, 'black'],
+  [/be|beige|kem|cream/, 'beige cream'],
+  [/xanh navy|navy/, 'navy blue'],
+  [/xanh rêu|olive|xanh lá|green/, 'green'],
+  [/xanh|blue/, 'blue'],
+  [/đỏ đô|rượu vang|burgundy|wine/, 'burgundy'],
+  [/đỏ|red/, 'red'],
+  [/hồng|pink/, 'pink'],
+  [/vàng|gold|yellow/, 'gold yellow'],
+  [/nâu|brown/, 'brown'],
+  [/tím|purple/, 'purple'],
+  [/xám|ghi|grey|gray/, 'grey'],
+];
+
 
 let replicateClient = null;
 
@@ -105,9 +179,17 @@ export function detectGarmentSubType(rawName = '', categoryStr = '') {
   }
 
   // Kiểm tra Đầm/Váy liền trước khi bắt "combo/set" (vd: "Combo đầm dạ hội" vẫn là đầm)
+  // if (
+  //   !/chân váy|chan vay/.test(combined) &&
+  //   /đầm|dam|váy liền|vay lien|váy ngắn|vay ngan|váy mini|vay mini|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
+  //     combined
+  //   )
+  // ) {
+  //   return 'full_dress';
+  // }
   if (
     !/chân váy|chan vay/.test(combined) &&
-    /đầm|dam|váy liền|vay lien|váy ngắn|vay ngan|váy mini|vay mini|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
+    /đầm|dam|váy liền|vay lien|dạ hội|da hoi|evening gown|gown|maxi|midi|mini dress|dress|váy xòe|vay xoe|váy suông|vay suong|váy body|váy cưới|vay cuoi|sườn xám|suon xam|cheongsam|babydoll/.test(
       combined
     )
   ) {
@@ -166,77 +248,6 @@ function buildProductPromptSource(product, selectedColor = '', existingDescripti
   return combined;
 }
 
-const SILHOUETTE_LENGTH_DICT = [
-  [/maxi|chạm gót|cham got|dài thướt tha|floor-length|dạ hội|da hoi|evening gown|gown/, 'floor-length'],
-  [/midi|qua gối|qua goi|dáng dài|dang dai|đầm dài|dam dai|váy dài|vay dai/, 'midi-length'],
-  [/ngắn|ngan|mini|dáng lửng|dang lung|cropped|croptop/, 'short mini length'],
-  [/xòe|xoe|chữ a|chu a|a-line|công chúa|cong chua/, 'flared A-line silhouette'],
-  [/ôm|om|body|bút chì|but chi|pencil|fitted/, 'fitted silhouette'],
-  [/suông|suong|oversize|rộng|rong|babydoll|loose/, 'relaxed loose silhouette'],
-  [/xếp ly|xếp li|dập ly|dap ly|ly xếp|pleat|pleated/, 'sharp pleated'],
-  [/xẻ tà|xe ta|slit/, 'side slit'],
-  [/cạp cao|cap cao|high-waisted/, 'high-waisted'],
-  [/ống rộng|ong rong|ống suông|ong suong|culottes|wide-leg/, 'wide-leg'],
-];
-
-const DETAILS_DICT = [
-  [/cổ vuông|co vuong|square neck/, 'square neckline'],
-  [/cổ chữ v|co chu v|\bcổ v\b|\bv-neck/, 'V-neckline'],
-  [/cổ tròn|co tron|crew neck/, 'round neckline'],
-  [/cổ trụ|co tru|cổ tàu|co tau|mandarin collar/, 'mandarin collar'],
-  [/cổ đức|co duc|cổ sơ mi|shirt collar/, 'pointed shirt collar'],
-  [/cổ yếm|co yem|halter/, 'halter neckline'],
-  [/trễ vai|tre vai|off-shoulder/, 'off-shoulder'],
-  [/hai dây|hai day|spaghetti strap/, 'spaghetti straps'],
-  [/cúp ngực|cup nguc|strapless/, 'strapless sweetheart neckline'],
-  [/tay dài|tay dai|dài tay|dai tay|long sleeve/, 'long sleeves'],
-  [/tay lỡ|tay lo|three-quarter/, 'three-quarter sleeves'],
-  [/tay ngắn|tay ngan|cộc tay|coc tay|short sleeve/, 'short sleeves'],
-  [/tay bồng|tay bong|tay phồng|tay phong|puff sleeve/, 'puff sleeves'],
-  [/sát nách|sat nach|không tay|khong tay|sleeveless/, 'sleeveless'],
-  [/cúc ngọc|đính cúc|dinh cuc|button/, 'buttoned front'],
-  [/thắt eo|that eo|chiết eo|chiet eo|belted|cinched/, 'cinched waist'],
-  [/nơ|bow/, 'bow detail'],
-  [/bèo nhún|beo nhun|ruffle/, 'ruffle trim'],
-];
-
-const MATERIAL_DICT = [
-  [/nhung|velvet/, 'velvet fabric'],
-  [/lụa|lua|satin|silk/, 'silk satin fabric'],
-  [/ren|lace/, 'lace fabric'],
-  [/tweed|dạ|da\b/, 'tweed wool fabric'],
-  [/voan|chiffon/, 'sheer chiffon fabric'],
-  [/linen|đũi|dui/, 'linen fabric'],
-  [/cotton|thun/, 'soft cotton fabric'],
-  [/jean|jeans|denim|bò/, 'denim fabric'],
-  [/kaki|khaki|twill/, 'structured twill khaki fabric'],
-  [/len|dệt kim|det kim|knit/, 'knitted fabric'],
-  [/da\b|leather/, 'leather fabric'],
-];
-
-const PATTERN_DICT = [
-  [/hoa nhí|hoa văn|hoa van|floral/, 'floral print'],
-  [/kẻ sọc|ke soc|sọc|striped/, 'striped pattern'],
-  [/caro|plaid|checkered/, 'plaid checkered pattern'],
-  [/chấm bi|cham bi|polka/, 'polka dot pattern'],
-  [/trơn|tron|solid/, 'solid color'],
-];
-
-const COLOR_DICT = [
-  [/trắng|white/, 'white'],
-  [/đen|black/, 'black'],
-  [/be|beige|kem|cream/, 'beige cream'],
-  [/xanh navy|navy/, 'navy blue'],
-  [/xanh rêu|olive|xanh lá|green/, 'green'],
-  [/xanh|blue/, 'blue'],
-  [/đỏ đô|rượu vang|burgundy|wine/, 'burgundy'],
-  [/đỏ|red/, 'red'],
-  [/hồng|pink/, 'pink'],
-  [/vàng|gold|yellow/, 'gold yellow'],
-  [/nâu|brown/, 'brown'],
-  [/tím|purple/, 'purple'],
-  [/xám|ghi|grey|gray/, 'grey'],
-];
 
 /**
  * Bộ từ điển 4 trục chuyển đổi mô tả sản phẩm sang prompt tiếng Anh chuẩn thời trang:
@@ -660,6 +671,40 @@ export const SAMPLE_MODELS = [
 const DEFAULT_GARMENT_FALLBACK =
   'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80';
 
+const WEBCAM_PROVIDERS = ['decart', 'ikawn'];
+const IKAWN_API_BASE = 'https://api.ikawn.com/v1';
+const IKAWN_SESSION_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function sanitizeProviderSecret(text, secret) {
+  const safeText = String(text || 'Không có thông tin lỗi');
+  const trimmedSecret = typeof secret === 'string' ? secret.trim() : '';
+  return trimmedSecret ? safeText.split(trimmedSecret).join('[HIDDEN]') : safeText;
+}
+
+function getConfiguredWebcamProviders() {
+  const configured = [];
+  if (process.env.DECART_API_KEY?.trim()) configured.push('decart');
+  if (process.env.IKAWN_API_KEY?.trim()) configured.push('ikawn');
+  return configured;
+}
+
+export function getWebcamProviderStatus() {
+  const configured = getConfiguredWebcamProviders();
+  const envDefault = (process.env.WEBCAM_TRYON_PROVIDER || 'auto').trim().toLowerCase();
+  const primary =
+    envDefault === 'ikawn' && configured.includes('ikawn')
+      ? 'ikawn'
+      : configured[0] || null;
+
+  return {
+    primary,
+    configured,
+    decartConfigured: configured.includes('decart'),
+    ikawnConfigured: configured.includes('ikawn'),
+    photoFallbackConfigured: Boolean(process.env.REPLICATE_API_TOKEN?.trim()),
+  };
+}
+
 /**
  * Tạo ephemeral token cho phiên Decart Video Try-On
  */
@@ -668,6 +713,7 @@ export async function createDecartToken() {
   if (!apiKey) {
     const err = new Error('Backend chưa có DECART_API_KEY.');
     err.status = 503;
+    err.code = 'DECART_NOT_CONFIGURED';
     throw err;
   }
 
@@ -681,32 +727,249 @@ export async function createDecartToken() {
       "Chưa cài đặt thư viện '@decartai/sdk' trong backend. Vui lòng chạy 'npm install' trong thư mục backend."
     );
     err.status = 503;
+    err.code = 'DECART_SDK_MISSING';
     throw err;
   }
 
   if (!createDecartClient) {
     const err = new Error('Không khởi tạo được Decart client từ thư viện @decartai/sdk.');
     err.status = 503;
+    err.code = 'DECART_CLIENT_UNAVAILABLE';
     throw err;
   }
 
-  const client = createDecartClient({ apiKey });
-  const token = await client.tokens.create({
-    expiresIn: 120,
-    allowedModels: ['lucy-vton-3.6'],
-    allowedOrigins: (process.env.DECART_ALLOWED_ORIGINS || 'http://localhost:3000')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean),
-    constraints: {
-      realtime: { maxSessionDuration: 30 },
-    },
-  });
+  try {
+    const client = createDecartClient({ apiKey });
+    const token = await client.tokens.create({
+      expiresIn: 120,
+      allowedModels: ['lucy-vton-3.6'],
+      allowedOrigins: (process.env.DECART_ALLOWED_ORIGINS || 'http://localhost:3000')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean),
+      constraints: {
+        realtime: { maxSessionDuration: 30 },
+      },
+    });
+
+    return {
+      apiKey: token.apiKey,
+      expiresAt: token.expiresAt,
+    };
+  } catch (error) {
+    const status = Number(error?.data?.status ?? error?.status) || 502;
+    const safeMsg = sanitizeProviderSecret(error?.message, apiKey);
+    const wrapped = new Error(`Decart từ chối tạo phiên (${status}): ${safeMsg.slice(0, 300)}`);
+    wrapped.status = status;
+    wrapped.code = error?.code || 'DECART_TOKEN_ERROR';
+    throw wrapped;
+  }
+}
+
+/**
+ * Tạo phiên thử đồ AI thời gian thực qua iKawn Mirror (Backup cho Decart AI)
+ */
+export async function createIkawnSession({
+  capability = 'tryon',
+  queue = true,
+  idempotencyKey,
+} = {}) {
+  const apiKey = process.env.IKAWN_API_KEY?.trim();
+  if (!apiKey) {
+    const err = new Error('Backend chưa có IKAWN_API_KEY.');
+    err.status = 503;
+    err.code = 'IKAWN_NOT_CONFIGURED';
+    throw err;
+  }
+
+  const safeCapability = ['tryon', 'video_edit'].includes(capability) ? capability : 'tryon';
+  const safeIdempotencyKey =
+    typeof idempotencyKey === 'string' && idempotencyKey.trim().length > 0
+      ? idempotencyKey.trim().slice(0, 128)
+      : randomUUID();
+  const model = process.env.IKAWN_MODEL?.trim() || 'mirror-1';
+  const resolution = process.env.IKAWN_RESOLUTION?.trim() || '720p';
+
+  let response;
+  try {
+    response = await fetch(`${IKAWN_API_BASE}/sessions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': safeIdempotencyKey,
+      },
+      body: JSON.stringify({
+        capability: safeCapability,
+        model,
+        resolution,
+        queue: Boolean(queue),
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (networkErr) {
+    const safeMsg = sanitizeProviderSecret(networkErr?.message, apiKey);
+    const err = new Error(`Không kết nối được tới iKawn Mirror: ${safeMsg.slice(0, 250)}`);
+    err.status = networkErr?.name === 'TimeoutError' ? 504 : 502;
+    err.code = 'IKAWN_NETWORK_ERROR';
+    throw err;
+  }
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    const rawDetail =
+      payload?.error?.message ||
+      payload?.message ||
+      `HTTP ${response.status}`;
+    const safeDetail = sanitizeProviderSecret(rawDetail, apiKey);
+    let friendly = `Không tạo được phiên iKawn Mirror (${response.status}): ${safeDetail}`;
+    if (response.status === 401 || response.status === 403) {
+      friendly = 'IKAWN_API_KEY không hợp lệ hoặc đã bị thu hồi.';
+    } else if (response.status === 402) {
+      friendly = 'Tài khoản iKawn Mirror đã hết credit hoặc không đủ tối thiểu 20 giây.';
+    } else if (response.status === 429) {
+      friendly = 'iKawn Mirror đang quá tải hoặc hàng đợi đã đầy.';
+    }
+
+    const err = new Error(friendly);
+    err.status = response.status >= 400 ? response.status : 502;
+    err.code = payload?.error?.code || `IKAWN_HTTP_${response.status}`;
+    throw err;
+  }
 
   return {
-    apiKey: token.apiKey,
-    expiresAt: token.expiresAt,
+    httpStatus: response.status,
+    session: payload,
+    model,
+    resolution,
   };
+}
+
+/**
+ * Chủ động kết thúc phiên iKawn Mirror để tránh phát sinh thời lượng chờ
+ */
+export async function endIkawnSession(sessionId) {
+  if (typeof sessionId !== 'string' || !IKAWN_SESSION_ID_REGEX.test(sessionId.trim())) {
+    const err = new Error('Mã phiên iKawn không hợp lệ.');
+    err.status = 400;
+    throw err;
+  }
+
+  const apiKey = process.env.IKAWN_API_KEY?.trim();
+  if (!apiKey) {
+    return { ended: false, reason: 'IKAWN_NOT_CONFIGURED' };
+  }
+
+  try {
+    const res = await fetch(
+      `${IKAWN_API_BASE}/sessions/${encodeURIComponent(sessionId.trim())}/end`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    return { ended: res.ok, status: res.status };
+  } catch (err) {
+    console.warn('[TryOnService] Không thể đóng phiên iKawn trên server:', err.message);
+    return { ended: false, reason: 'NETWORK_ERROR' };
+  }
+}
+
+/**
+ * Khởi tạo phiên thử đồ webcam với cơ chế tự động chuyển sang dịch vụ dự phòng
+ * (Decart AI -> iKawn Mirror) khi dịch vụ chính lỗi, thiếu key hoặc hết token/credit.
+ */
+export async function createWebcamTryOnSession({
+  preferredProvider,
+  excludeProviders = [],
+  capability = 'tryon',
+  queue = true,
+  idempotencyKey,
+} = {}) {
+  const configured = getConfiguredWebcamProviders();
+  const excluded = new Set(
+    (Array.isArray(excludeProviders) ? excludeProviders : [])
+      .map((p) => String(p || '').trim().toLowerCase())
+      .filter((p) => WEBCAM_PROVIDERS.includes(p))
+  );
+
+  const envPrimary = (process.env.WEBCAM_TRYON_PROVIDER || 'auto').trim().toLowerCase();
+  const requested = typeof preferredProvider === 'string' ? preferredProvider.trim().toLowerCase() : 'auto';
+
+  let orderedProviders;
+  if (WEBCAM_PROVIDERS.includes(requested)) {
+    orderedProviders = [requested, ...WEBCAM_PROVIDERS.filter((p) => p !== requested)];
+  } else if (envPrimary === 'ikawn') {
+    orderedProviders = ['ikawn', 'decart'];
+  } else {
+    orderedProviders = ['decart', 'ikawn'];
+  }
+
+  const candidates = orderedProviders.filter((p) => !excluded.has(p));
+  const failedProviders = [];
+
+  for (const provider of candidates) {
+    try {
+      if (provider === 'decart') {
+        const token = await createDecartToken();
+        const remainingBackup = configured.filter((p) => p !== 'decart' && !excluded.has(p));
+        return {
+          provider: 'decart',
+          httpStatus: 200,
+          session: token,
+          fallbackUsed: failedProviders.length > 0,
+          failedProviders,
+          availableProviders: remainingBackup,
+          fallbackAvailable: remainingBackup.length > 0,
+        };
+      }
+
+      if (provider === 'ikawn') {
+        const ikawn = await createIkawnSession({ capability, queue, idempotencyKey });
+        const remainingBackup = configured.filter((p) => p !== 'ikawn' && !excluded.has(p));
+        return {
+          provider: 'ikawn',
+          httpStatus: ikawn.httpStatus,
+          session: ikawn.session,
+          model: ikawn.model,
+          resolution: ikawn.resolution,
+          fallbackUsed: failedProviders.length > 0,
+          failedProviders,
+          availableProviders: remainingBackup,
+          fallbackAvailable: remainingBackup.length > 0,
+        };
+      }
+    } catch (err) {
+      const failure = {
+        provider,
+        status: err.status || 502,
+        code: err.code || null,
+        message: err.message || 'Lỗi khởi tạo phiên thử đồ',
+      };
+      failedProviders.push(failure);
+      console.warn(
+        `[TryOnService] Webcam provider "${provider}" thất bại (${failure.status}): ${failure.message}`
+      );
+    }
+  }
+
+  const allUnconfigured =
+    candidates.length === 0 ||
+    failedProviders.every((f) => f.code === 'DECART_NOT_CONFIGURED' || f.code === 'IKAWN_NOT_CONFIGURED');
+
+  const lastFailure = failedProviders[failedProviders.length - 1];
+  const err = new Error(
+    allUnconfigured
+      ? 'Chưa có dịch vụ thử đồ webcam AI nào khả dụng (DECART_API_KEY / IKAWN_API_KEY). Bạn vẫn có thể dùng chế độ chụp khung hình để thử đồ bằng Replicate AI.'
+      : `Không thể kết nối dịch vụ thử đồ webcam (${failedProviders.map((f) => f.provider).join(', ')}): ${lastFailure?.message || 'Vui lòng thử lại sau.'}`
+  );
+  err.status = allUnconfigured ? 503 : lastFailure?.status || 502;
+  err.code = 'WEBCAM_TRYON_UNAVAILABLE';
+  err.failedProviders = failedProviders;
+  throw err;
 }
 
 /**

@@ -54,6 +54,7 @@ export const createSalesOrderSchema = legacySalesOrderSchema.extend({
   requestKey: salesRequestKeySchema,
   expectedTotalAmount: z.number().int().positive().refine(Number.isSafeInteger),
   locationId: onlineId,
+  // Giới hạn số dòng và tổng số món độc lập: nhiều dòng cùng biến thể vẫn phải cộng hết số lượng.
   items: z.array(salesOrderItemInputSchema.extend({
     variantId: onlineId,
     note: z.string().trim().max(500).optional(),

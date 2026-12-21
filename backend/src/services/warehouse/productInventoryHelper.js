@@ -24,7 +24,7 @@ export const formatLocationAddress = (loc) => {
 const idOf = (value) => String(value?._id || value || '');
 /** TASK-011: nhận diện kho tổng chỉ theo `type` (bỏ đoán theo tên "kho tổng"/"kho trung tâm"). */
 export const isWarehouseLocation = (loc) => String(loc?.type || '').toLowerCase() === 'warehouse';
-/** Màn khách chỉ tính chi nhánh: InventoryLocation `type: 'store'`, `status: 'active'`, shop (nếu có) còn hoạt động. */
+/** Danh sách nơi khách có thể chọn nhận đơn chỉ gồm cửa hàng hoạt động, không gồm kho tổng. */
 export const isActiveStoreLocation = (loc) => Boolean(loc && loc.type === 'store' && loc.status === 'active' && !loc.isDeleted &&
   (!loc.shopId || !loc.shopId._id ||
     (!loc.shopId.isDeleted && (!loc.shopId.status || String(loc.shopId.status).toLowerCase() === 'active'))));
@@ -50,7 +50,7 @@ export const validateActiveStoreLocation = async (locationId, session = null) =>
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-025
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021
- * Customer snapshot: Balance ưu tiên, Item fallback chỉ khi thiếu Balance; chỉ chi nhánh `store` + `active`.
+ * Nguồn hàng có thể gồm kho tổng và cửa hàng. Có kỳ thuê thì xét theo lịch, không dùng số trống hôm nay.
  * Trả thêm `variantAvailability: { [variantId]: { total, byLocation } }`; giữ nguyên các field cũ cho giao diện. */
 export const enrichProductsWithInventory = async (products = [], variants = [], { startDate = null, dueDate = null, stores: suppliedStores = null, summary = false, compact = false } = {}) => {
   if (!products.length) return [];
@@ -69,6 +69,7 @@ export const enrichProductsWithInventory = async (products = [], variants = [], 
   const bookingsPromise = !hasDateRange && stores.length && variantIds.length && canQueryRentalSchedule()
     ? loadRentalBookingsByPair({ locationIds: storeIds, variantIds }) : null;
   const [balances, bookingsData] = await Promise.all([balancesPromise, bookingsPromise]);
+  // Khi xét hàng có thể bán, trừ cả phần sắp phải khóa cho đơn thuê. Truy vấn theo kỳ đã tính cam kết qua lịch.
   const protection = !hasDateRange && variants.length
     ? await loadCommittedRentalProtection({ locationIds: storeIds, variantIds }, null)
     : new Map();
@@ -172,7 +173,8 @@ export const checkRentalAvailability = async (variantId, locationId, requestedQt
   }
   const normStart = startDate instanceof Date ? formatLocalDateString(startDate) : String(startDate);
   const normDue = dueDate instanceof Date ? formatLocalDateString(dueDate) : String(dueDate);
-  const range = validateCalendarRentalRange(normStart, normDue);
+  // Kho vẫn cần kiểm tra hàng cho đơn đến ngày giao. Điều kiện nhận từ ngày mai chỉ dành cho đơn mới.
+  const range = validateCalendarRentalRange(normStart, normDue, { allowToday: true });
   if (!range.valid) {
     return { available: false, availableQty: 0, code: range.code, message: range.message };
   }

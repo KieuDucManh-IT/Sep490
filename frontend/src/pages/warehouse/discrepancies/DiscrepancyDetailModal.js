@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import { StockDiscrepancyDetailBody, discrepancyVariantLabel } from '../../../components/StockDiscrepancyDetail';
+import { StockDiscrepancyDetailBody, discrepancyVariantLabel } from '../../../components/warehouse/StockDiscrepancyDetail';
 import { StatusBadge } from '../../../components/warehouse';
 import {
   DISCREPANCY_STATUS_CLASS, DISCREPANCY_STATUS_LABELS, TRANSFER_DIRECTION_LABELS, labelOf,

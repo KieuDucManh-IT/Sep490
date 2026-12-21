@@ -436,34 +436,6 @@ input.vestora-cart-stepper-value {
    Date Picker Modal Input Group
    ========================================================================== */
 
-.vestora-date-input-group {
-  margin-bottom: 16px;
-}
-
-.vestora-date-input-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--vestora-black);
-  margin-bottom: 6px;
-}
-
-.vestora-date-input {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--vestora-border);
-  border-radius: 6px;
-  background: #FFFFFF;
-  font-size: 14px;
-  color: var(--vestora-black);
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.vestora-date-input:focus {
-  border-color: var(--vestora-gold);
-}
-
 .vestora-date-summary-box {
   background: #FAF8F5;
   border: 1px solid var(--vestora-border);

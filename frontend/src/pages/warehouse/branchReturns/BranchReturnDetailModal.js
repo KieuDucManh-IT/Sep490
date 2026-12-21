@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Modal } from 'react-bootstrap';
-import WarehouseWorkflowProgress from '../../../components/WarehouseWorkflowProgress';
-import { WarehouseCancelledNote } from '../../../components/WarehouseCancelSlipModal';
+import WarehouseWorkflowProgress from '../../../components/warehouse/WarehouseWorkflowProgress';
+import { WarehouseCancelledNote } from '../../../components/warehouse/WarehouseCancelSlipModal';
 import { ItemCodeGroup, StatusBadge, VariantCell } from '../../../components/warehouse';
 import { BRANCH_RETURN_STATUS_LABELS, ITEM_STATUS_LABELS } from '../../../constants/warehouseLabels';
 import { idOf } from '../shared/slipHelpers';

@@ -72,7 +72,6 @@ Thanh lý                           requested → completed | rejected
 5. Sức chứa chỉ đọc `quantityOnHand` từ balance, cộng dồn từ kệ lên Dãy, Khu và toàn kho.
 
 ## 4. Trạng thái món → balance
-
 | Trạng thái món | onHand | unavailable | reserved | renting | Ghi chú |
 |---|:-:|:-:|:-:|:-:|---|
 | `available` | +1 | | | | Khả dụng |

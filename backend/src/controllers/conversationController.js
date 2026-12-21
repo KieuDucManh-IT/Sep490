@@ -1,5 +1,7 @@
 import * as conversationService from '../services/conversationService.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
+import { getIO } from '../socket/index.js';
+import { emitNewMessageEvents } from '../socket/chatHandler.js';
 
 /**
  * POST /api/conversations
@@ -132,6 +134,8 @@ export const sendMessageHttp = async (req, res, next) => {
       productCard,
     });
 
+    await emitNewMessageEvents(getIO(), conversationId, message).catch(() => {});
+
     return res.status(201).json({
       success: true,
       message,
@@ -154,6 +158,19 @@ export const markAsReadHttp = async (req, res, next) => {
       conversationId,
       userId,
     });
+
+    const io = getIO();
+    if (io) {
+      io.to(`conversation:${conversationId}`).emit('message:read:update', {
+        conversationId,
+        readByUserId: String(userId),
+        readAt: result.readAt,
+      });
+      io.to(`user:${String(userId)}`).emit('unread:update', {
+        conversationId,
+        readByUserId: String(userId),
+      });
+    }
 
     return res.status(200).json(result);
   } catch (error) {

@@ -1,6 +1,40 @@
 import * as conversationService from '../services/conversationService.js';
 import Conversation from '../models/chat/Conversation.js';
 
+/**
+ * Phát sự kiện tin nhắn mới tới phòng hội thoại và danh sách hội thoại của các bên tham gia.
+ */
+export async function emitNewMessageEvents(io, conversationId, message) {
+  if (!io || !conversationId || !message) return;
+
+  io.to(`conversation:${conversationId}`).emit('message:new', {
+    message,
+    conversationId,
+  });
+
+  const conv = await Conversation.findById(conversationId)
+    .select('participants shopId customerId')
+    .populate('shopId', 'ownerId managerId')
+    .lean();
+
+  if (conv) {
+    const recipientIds = new Set();
+    if (conv.customerId) recipientIds.add(String(conv.customerId));
+    if (conv.shopId?.ownerId) recipientIds.add(String(conv.shopId.ownerId));
+    if (conv.shopId?.managerId) recipientIds.add(String(conv.shopId.managerId));
+    if (Array.isArray(conv.participants)) {
+      conv.participants.forEach((p) => recipientIds.add(String(p)));
+    }
+
+    recipientIds.forEach((pId) => {
+      io.to(`user:${pId}`).emit('conversation:updated', {
+        conversationId,
+        lastMessage: message,
+      });
+    });
+  }
+}
+
 export default function registerChatHandlers(io, socket) {
   const userId = String(socket.user._id);
   const userName = socket.user.FullName || socket.user.fullName || 'Người dùng';
@@ -76,34 +110,8 @@ export default function registerChatHandlers(io, socket) {
         callback?.({ success: true, message, clientMessageId });
         socket.emit('message:sent', { success: true, message, clientMessageId });
 
-        // 2. Phát tin nhắn đến phòng chat của cuộc trò chuyện
-        io.to(`conversation:${conversationId}`).emit('message:new', {
-          message,
-          conversationId,
-        });
-
-        // 3. Cập nhật danh sách hội thoại cho tất cả các bên tham gia (kể cả khi chưa mở phòng chat)
-        const conv = await Conversation.findById(conversationId)
-          .select('participants shopId customerId')
-          .populate('shopId', 'ownerId managerId')
-          .lean();
-
-        if (conv) {
-          const recipientIds = new Set();
-          if (conv.customerId) recipientIds.add(String(conv.customerId));
-          if (conv.shopId?.ownerId) recipientIds.add(String(conv.shopId.ownerId));
-          if (conv.shopId?.managerId) recipientIds.add(String(conv.shopId.managerId));
-          if (Array.isArray(conv.participants)) {
-            conv.participants.forEach((p) => recipientIds.add(String(p)));
-          }
-
-          recipientIds.forEach((pId) => {
-            io.to(`user:${pId}`).emit('conversation:updated', {
-              conversationId,
-              lastMessage: message,
-            });
-          });
-        }
+        // 2. Phát tin nhắn đến phòng chat và cập nhật danh sách hội thoại cho các bên tham gia
+        await emitNewMessageEvents(io, conversationId, message);
       } catch (err) {
         console.error('Lỗi khi gửi tin nhắn qua Socket:', err.message);
         callback?.({ error: err.message || 'Không thể gửi tin nhắn' });

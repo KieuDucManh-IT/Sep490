@@ -142,12 +142,26 @@ export default function ChatWindow({
       }
     };
 
+    const handleConversationUpdated = ({ conversationId: updatedConvId, lastMessage }) => {
+      if (lastMessage && String(updatedConvId) === String(conversationId)) {
+        handleNewMessage({ message: lastMessage, conversationId: updatedConvId });
+      }
+    };
+
+    const handleSocketConnect = () => {
+      socketService.joinConversationRoom(conversationId);
+    };
+
+    socket.on('connect', handleSocketConnect);
     socket.on('message:new', handleNewMessage);
+    socket.on('conversation:updated', handleConversationUpdated);
     socket.on('message:read:update', handleReadUpdate);
     socket.on('typing:update', handleTypingUpdate);
 
     return () => {
+      socket.off('connect', handleSocketConnect);
       socket.off('message:new', handleNewMessage);
+      socket.off('conversation:updated', handleConversationUpdated);
       socket.off('message:read:update', handleReadUpdate);
       socket.off('typing:update', handleTypingUpdate);
       socketService.leaveConversationRoom(conversationId);

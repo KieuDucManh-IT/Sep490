@@ -6,6 +6,15 @@ const SOCKET_URL = rawBase.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 let socket = null;
 let activeConversationId = null;
 
+const readStoredAuthToken = () => {
+  try {
+    const token = localStorage.getItem('token');
+    return token ? `Bearer ${token}` : '';
+  } catch (_) {
+    return '';
+  }
+};
+
 /**
  * Khởi tạo hoặc lấy kết nối Socket.IO
  */
@@ -15,21 +24,16 @@ export const getSocket = () => {
   }
 
   if (!socket) {
-    let token = null;
-    try {
-      token = localStorage.getItem('token');
-    } catch (_) { }
-
     socket = io(SOCKET_URL, {
       withCredentials: true,
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       auth: {
-        token: token ? `Bearer ${token}` : '',
+        token: readStoredAuthToken(),
       },
     });
 
@@ -49,6 +53,7 @@ export const getSocket = () => {
       console.log(' Socket.IO đã ngắt kết nối:', reason);
     });
   } else if (!socket.connected) {
+    socket.auth = { token: readStoredAuthToken() };
     socket.connect();
   }
 

@@ -132,6 +132,7 @@ const cutDetail = async (detail, quantity, unitTotal, session) => {
 };
 
 /** Derive the offer from order prices and actual shortage, not client amounts.
+/** Xác định đề xuất dựa trên giá đơn hàng và tình trạng thiếu hụt thực tế, thay vì dựa trên số lượng do khách hàng đưa ra.
  * @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-006 */
 export function shortageOffer(order, details, short) {
   const original = new Map();
@@ -139,8 +140,10 @@ export function shortageOffer(order, details, short) {
     const variant = idOf(detail.variantId);
     original.set(variant, (original.get(variant) || 0) + detail.quantity);
   }
-  const agreedQuantities = [...original].map(([variantId, originalQuantity]) => ({ variantId, originalQuantity,
-    quantity: originalQuantity - (short.get(variantId) || 0) }));
+  const agreedQuantities = [...original].map(([variantId, originalQuantity]) => ({
+    variantId, originalQuantity,
+    quantity: originalQuantity - (short.get(variantId) || 0)
+  }));
   const rows = splitShortage(details, short);
   if (rows.reduce((n, row) => n + row.quantity, 0) !== [...short.values()].reduce((n, qty) => n + qty, 0)) {
     throw fail(409, 'Lượng đã gán không khớp số lượng có thể giao.', 'ERR_SHORTAGE_CHANGED');
@@ -159,14 +162,18 @@ export function shortageOffer(order, details, short) {
   if (![gross, reduction, adjustedTotalAmount].every(n => Number.isSafeInteger(n) && n >= 0)) {
     throw fail(409, 'Cần đối soát số tiền điều chỉnh.', 'PAYMENT_STATE_CONFLICT');
   }
-  return { rows, gross, offer: { agreedQuantities, originalTotalAmount: order.totalAmount, adjustedTotalAmount,
-    paymentMethod: order.paymentMethod, refundAmount: order.paymentMethod === 'wallet' ? reduction : 0 } };
+  return {
+    rows, gross, offer: {
+      agreedQuantities, originalTotalAmount: order.totalAmount, adjustedTotalAmount,
+      paymentMethod: order.paymentMethod, refundAmount: order.paymentMethod === 'wallet' ? reduction : 0
+    }
+  };
 }
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-007 */
 async function settleSalePartial(order, rows, offer, gross, session) {
   if (order.approvalDecision !== 'accepted' || order.cancelledAt || order.outboundCreationPending ||
-      await OrderShipment.exists({ orderId: order._id, orderType: 'sale', shipmentType: 'outbound' }).session(session)) {
+    await OrderShipment.exists({ orderId: order._id, orderType: 'sale', shipmentType: 'outbound' }).session(session)) {
     throw fail(409, 'Đơn không còn đủ điều kiện điều chỉnh.', 'ORDER_CHANGED');
   }
   const { wallet } = await salePaymentBalance(order, session);
@@ -182,8 +189,10 @@ async function settleSalePartial(order, rows, offer, gross, session) {
     await cutDetail(detail, quantity, unitTotal, session);
   }
   if (wallet && offer.refundAmount) {
-    await refundToWallet({ order, verifiedWallet: wallet, referenceType: 'SalesOrder', key: 'sales-shortage',
-      balanceDelta: offer.refundAmount, lockedDelta: 0, phase: 'sales_order_refund' }, session);
+    await refundToWallet({
+      order, verifiedWallet: wallet, referenceType: 'SalesOrder', key: 'sales-shortage',
+      balanceDelta: offer.refundAmount, lockedDelta: 0, phase: 'sales_order_refund'
+    }, session);
     order.refundedAmount += offer.refundAmount;
     order.paymentStatus = 'partially_refunded';
   }
@@ -279,15 +288,19 @@ export const settleConsolidationShortage = async ({ orderType, orderId, decision
         const { rows, offer, gross } = shortageOffer(order, details, short);
         if (!offer.agreedQuantities.some(line => line.quantity > 0)) throw fail(409, 'Không còn hàng nào để giao.', 'NOTHING_TO_DELIVER');
         if (agreed.size !== offer.agreedQuantities.length || offer.agreedQuantities.some(line => agreed.get(line.variantId) !== line.quantity)
-            || (orderType === 'sale' && expectedTotalAmount !== offer.adjustedTotalAmount)) {
+          || (orderType === 'sale' && expectedTotalAmount !== offer.adjustedTotalAmount)) {
           throw fail(409, 'Số lượng hoặc tổng tiền đã thay đổi. Vui lòng xác nhận lại với khách.', 'ERR_SHORTAGE_CHANGED');
         }
         refund = orderType === 'sale' ? await settleSalePartial(order, rows, offer, gross, session)
           : await settleRentalPartial(order, rows, session);
-        order.consolidation.shortageCustomerConsent = { confirmed: true, confirmedBy: user._id,
+        order.consolidation.shortageCustomerConsent = {
+          confirmed: true, confirmedBy: user._id,
           confirmedAt: new Date(), note: agreementNote.trim(), agreedQuantities: offer.agreedQuantities,
-          ...(orderType === 'sale' && { originalTotalAmount: offer.originalTotalAmount, adjustedTotalAmount: offer.adjustedTotalAmount,
-            refundAmount: offer.refundAmount, refundedAmount: order.refundedAmount }) };
+          ...(orderType === 'sale' && {
+            originalTotalAmount: offer.originalTotalAmount, adjustedTotalAmount: offer.adjustedTotalAmount,
+            refundAmount: offer.refundAmount, refundedAmount: order.refundedAmount
+          })
+        };
       } else {
         refund = await cancelRentalByStore(order, session);
         if (orderType === 'rental') {
@@ -325,8 +338,8 @@ const notifyCustomer = async (order, decision, refund) => {
       message: order.orderStatus && order.paymentMethod === 'cod'
         ? 'Đơn ' + order.orderCode + ' đã điều chỉnh. COD còn ' + order.totalAmount.toLocaleString('vi-VN') + ' đ.'
         : decision === 'partial'
-        ? `Đơn ${order.orderCode} không gom đủ hàng, cửa hàng giao phần đang có và hoàn ${money}.`
-        : `Đơn ${order.orderCode} không gom đủ hàng nên đã bị hủy, cửa hàng hoàn ${money}.`,
+          ? `Đơn ${order.orderCode} không gom đủ hàng, cửa hàng giao phần đang có và hoàn ${money}.`
+          : `Đơn ${order.orderCode} không gom đủ hàng nên đã bị hủy, cửa hàng hoàn ${money}.`,
       link: order.rentalStatus ? '/rental-orders' : '/rental-orders?tab=sale',
       referenceType: order.rentalStatus ? 'RentalOrder' : 'SalesOrder',
       referenceId: order._id,

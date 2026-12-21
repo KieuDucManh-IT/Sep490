@@ -102,6 +102,7 @@ export const truncateText = (val, maxLength = 24) => {
 };
 
 export function canPrepareOrder(order) {
+  // Đã duyệt chưa chắc đã đủ hàng. Chỉ mở thao tác chuẩn bị khi máy chủ xác nhận đủ và không còn chờ khóa.
   return order.approvalDecision === 'accepted' && order.fulfillmentPhase === 'ready_for_handover'
     && order.fulfillment?.lockPhase !== 'deferred' && order.canPrepare !== false
     && ['confirmed', 'processing'].includes(order.orderStatus || order.rentalStatus);
@@ -195,7 +196,7 @@ export const resolveOrderDisplayStatus = (order, type = 'rental', isBranch = fal
     return { text: 'Đã hủy', chipClass: 'cancelled' };
   }
 
-  // Approval and stock collection precede the delivery lifecycle.
+  // Xét quyết định duyệt và tiến độ gom trước trạng thái vận đơn để không báo sẵn sàng quá sớm.
   if (currentStatus === 'requested') {
     return isBranch
       ? RENTAL_STATUS_MAP.requested

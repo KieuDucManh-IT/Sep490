@@ -10,6 +10,7 @@ import { loadCommittedRentalProtection, sellableQuantity } from './rental-commit
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-020 */
 export function normalizeSaleItems(items) {
   const lines = new Map();
+  // Chỉ gộp khi trùng cả biến thể lẫn ghi chú để không làm mất yêu cầu riêng của từng dòng.
   for (const { variantId, quantity, note } of items) {
     const key = JSON.stringify([variantId, note || '']);
     if (!lines.has(key)) lines.set(key, { variantId, quantity: 0, note: note || '' });
@@ -39,6 +40,7 @@ async function activeStores(locationId, session) {
 
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-011 */
 function waitLevel({ plan, stock }, locationId) {
+  // Thiếu trên toàn hệ thống thì chờ bổ sung. Nếu chỉ chi nhánh nhận đơn thiếu thì chờ gom.
   if (plan.shortage.length) return 'replenishment';
   return plan.lines.some(line => (stock[line.variantId]?.[locationId] || 0) < line.quantity) ? 'consolidation' : 'none';
 }
@@ -63,6 +65,7 @@ export function rankSaleBranches(stores, levels, area = {}) {
     distanceKm: calculateDistanceKm(area.latitude, area.longitude, store.latitude, store.longitude),
     rank: areaRank(store, area),
   }));
+  // Ưu tiên nơi đủ cả đơn. Chỉ so khoảng cách khi mọi nơi đều có tọa độ; nếu không thì so khu vực.
   const useDistance = rows.every(row => Number.isFinite(row.distanceKm));
   return rows.sort((a, b) => Number(b.waitLevel === 'none') - Number(a.waitLevel === 'none')
     || (useDistance ? a.distanceKm - b.distanceKm : a.rank - b.rank)
@@ -73,7 +76,7 @@ export function rankSaleBranches(stores, levels, area = {}) {
 export async function listSaleBranches({ items, area }) {
   const stores = await activeStores(null, null);
   if (!stores.length) return { branches: [] };
-  // Source stores use balances only. A destination may also use individual items if no balance exists.
+  // Chi nhánh cấp hàng dùng sổ tồn. Tại nơi nhận đơn, nếu thiếu sổ mới đếm theo hiện vật.
   const locationIds = stores.map(store => store.locationId);
   const variantIds = [...new Set(items.map(item => item.variantId))];
   const [assessment, localRows, protection, anchorRows] = await Promise.all([
@@ -121,6 +124,7 @@ export async function resolveSaleCheckout(payload, session, { preview = false } 
   const level = waitLevel(assessment, locationId);
   const result = { locationId, name: branch.name, waitLevel: level };
   if (preview) return result;
+  // Khách đồng ý chờ gom chưa chắc đồng ý chờ bổ sung. Nếu phải chờ nhiều hơn, yêu cầu xác nhận lại.
   if ((level === 'replenishment' && waitConsent !== level) || (level === 'consolidation' && waitConsent === 'none')) {
     throw orderError(409, 'Vui lòng xác nhận lại chi nhánh và thời gian chờ trước khi đặt.', 'ERR_NEEDS_CONSOLIDATION', result);
   }

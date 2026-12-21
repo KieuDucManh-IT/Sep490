@@ -12,7 +12,7 @@ export async function createRequest(req, res) {
   try {
     const customerId = customer(req);
     const service = req.deps?.rentalRequestService || rentalRequestService;
-    // Reject client identity rather than allowing it to override authenticated identity.
+    // Chủ đơn lấy từ phiên đăng nhập. Không cho khách gửi customerId để đặt hoặc trừ ví của tài khoản khác.
     if (Object.hasOwn(req.body || {}, 'customerId')) throw Object.assign(new Error('Payload không hợp lệ.'), { status: 400, code: 'ERR_VALIDATION_FAILED' });
     const data = await service.createRentalRequest({ ...req.body, customerId });
     return res.status(201).json({ success: true, data });

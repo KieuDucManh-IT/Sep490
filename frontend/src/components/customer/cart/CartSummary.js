@@ -42,6 +42,7 @@ export default function CartSummary({ showViewCartLink = true, onAfterCheckoutCl
   const hasRentalItems = (items || []).some((it) => it.orderType === ORDER_TYPES.RENTAL);
   const saleItems = (items || []).filter(it => it.orderType === ORDER_TYPES.SALE);
   const hasSaleItems = saleItems.length > 0;
+  // Giỏ vượt hạn mức không được đặt mua mới, nhưng vẫn phải cho tra kết quả lần gửi trước.
   const saleOverLimit = saleUnitCount(saleItems) > MAX_SALE_UNITS && !pendingCheckout(saleItems);
 
   const navigateToCheckout = (targetUrl) => {

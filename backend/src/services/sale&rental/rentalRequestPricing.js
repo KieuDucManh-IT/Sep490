@@ -1,4 +1,4 @@
-import { computeCalendarRentalDays, parseCalendarDate, formatLocalDateString } from '../../validations/sale&rental/rentalOrderValidation.js';
+import { validateCalendarRentalRange } from '../../validations/sale&rental/rentalOrderValidation.js';
 import { isActiveProduct, isActiveVariant } from '../masterdata/productPricing.js';
 
 const invalid = (code, message, status = 400) => Object.assign(new Error(message), { code, status });
@@ -18,6 +18,7 @@ export function assertSafeQuantity(quantity) {
 }
 
 function authoritativeValue(variantValue, productValue, fallback = 0) {
+  // Ưu tiên giá biến thể. Cọc bằng 0 là cấu hình hợp lệ, chỉ dùng giá sản phẩm khi biến thể chưa khai báo.
   const configured = variantValue !== undefined && variantValue !== null
     ? variantValue
     : productValue !== undefined && productValue !== null
@@ -62,18 +63,12 @@ export function resolveRentalRequestPricing(product = {}, variant = {}) {
 /** @ears .sdd/features/customer-rental-requests/SPEC.md#REQ-CRR-001 */
 export function calculateRentalRequestPricing({ product, variant, quantity, startDate, dueDate }) {
   assertSafeQuantity(quantity);
-  const start = parseCalendarDate(startDate);
-  const due = parseCalendarDate(dueDate);
-  const today = parseCalendarDate(formatLocalDateString(new Date()));
-  if (!start || !today || start < today || !due || due < start) {
-    throw invalid('ERR_INVALID_DATES', 'Kỳ thuê không hợp lệ');
-  }
-  const rentalDays = computeCalendarRentalDays(startDate, dueDate);
-  if (!Number.isInteger(rentalDays) || rentalDays < 1 || rentalDays > 30) {
-    throw invalid('ERR_INVALID_DATES', 'Kỳ thuê phải từ 1 đến 30 ngày');
-  }
+  const range = validateCalendarRentalRange(startDate, dueDate);
+  if (!range.valid) throw invalid('ERR_INVALID_DATES', range.message);
+  const { rentalDays } = range;
 
   const pricing = resolveRentalRequestPricing(product, variant);
+  // Tiền thuê phụ thuộc kỳ thuê, còn cọc tính một lần cho mỗi bộ. Kiểm tra từng phép nhân trước khi cộng.
   const dailyRentalAmount = assertSafeMoney(pricing.rentalPricePerDay * rentalDays, 'Phí thuê ngày');
   const lineRentalFee = assertSafeMoney(dailyRentalAmount * quantity, 'Phí thuê dòng');
   const lineDeposit = assertSafeMoney(pricing.depositPerUnit * quantity, 'Cọc dòng');

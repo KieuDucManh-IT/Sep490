@@ -6,6 +6,7 @@ const approvalSchema = z.object({
   priorityReason: z.enum(['vip', 'high_value', 'owner_commitment', 'other']).optional(),
   priorityNote: z.string().trim().max(500).optional(),
   riskAccepted: z.boolean().optional(),
+  // BM gửi lại mã của bản đánh giá đã xem để dịch vụ phát hiện thay đổi trước khi duyệt.
   assessmentFingerprint: z.string().trim().regex(/^[a-f0-9]{64}$/i),
 }).strict();
 

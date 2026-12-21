@@ -21,8 +21,8 @@ export const variantStock = (branch, variantId) => {
   return typeof qty === 'number' && Number.isFinite(qty) && qty >= 0 ? qty : null;
 };
 /**
- * TASK-011: khả dụng của biến thể từ `product.variantAvailability` (API đọc InventoryBalance, chỉ chi nhánh).
- * Có `locationId` → số của chi nhánh đó; không có → tổng mọi chi nhánh. API cũ chưa có field → null (chưa xác định).
+ * Đọc số khả dụng theo đúng biến thể, không lấy tổng sản phẩm để suy ra tồn của một size.
+ * Có locationId thì xét riêng địa điểm đó. Thiếu cả bảng tồn là chưa biết; thiếu dòng trong bảng là 0.
  */
 export const variantAvailableQty = (product, variantId, locationId = '') => {
   const availability = product?.variantAvailability;

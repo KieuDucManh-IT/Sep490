@@ -1192,6 +1192,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
       ) {
         throw appError('Cần xác nhận đầy đủ các dòng hàng trong phiếu.');
       }
+      // Đối chiếu phần đã giữ cho đơn trước khi ghi số nhận mới, phòng trường hợp sửa giảm số món đạt.
       if (transfer.sourceOrderId) await reconcileReceiptHolds(transfer, details, receipt, session);
       for (const line of receipt.items) {
         const detail = detailById.get(line.detailId);
@@ -1206,6 +1207,7 @@ export const receiveTransfer = async (transferId, payload, user) => {
       if (receipt.note) transfer.note = appendNote(transfer.note, 'Nhận hàng', receipt.note);
       await transfer.save({ session });
       if (transfer.sourceOrderId) {
+        // Chuyển kết quả từng lần nhận cho đơn gốc trong cùng giao dịch, không đợi đóng toàn bộ phiếu.
         const received = await StockTransferDetail.find({ transferId }).session(session);
         consolidation = await onOrderTransferCompleted({ transfer, details: received, session });
       }

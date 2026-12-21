@@ -26,6 +26,7 @@ function deadlineOf({ lockDeadline, startDate }) {
 /** @ears .sdd/features/sales-orders/SPEC.md#REQ-SO-008 */
 export function isProtectedCommitment(row, { now = new Date(), days = commitmentProtectionDays() } = {}) {
   const deadline = deadlineOf(row);
+  // Không xác định được hạn khóa thì vẫn bảo vệ cam kết, tránh bán nhầm hàng đã hứa cho khách thuê.
   return !Number.isFinite(deadline) || deadline <= new Date(now).getTime() + days * 86400000;
 }
 
@@ -33,6 +34,7 @@ export function isProtectedCommitment(row, { now = new Date(), days = commitment
 export function sumCommittedRental(rows, { now = new Date(), days = commitmentProtectionDays() } = {}) {
   const totals = new Map();
   for (const row of rows) {
+    // Chỉ cộng cam kết gần hạn. Lượng đã khóa thực tế đã nằm trong số giữ của sổ tồn.
     if (row.orderType !== 'rental' || row.status !== 'committed' || !isProtectedCommitment(row, { now, days })) continue;
     const key = pairKey(row.variantId, row.locationId);
     totals.set(key, (totals.get(key) || 0) + row.quantity);

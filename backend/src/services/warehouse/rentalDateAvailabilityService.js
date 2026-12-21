@@ -22,8 +22,8 @@ const canQueryModel = (model) => Boolean(model?.db?.readyState === 1 || typeof m
 const withOptionalSession = (query, session) => (query && session && typeof query.session === 'function' ? query.session(session) : query);
 
 /**
- * Load active (`confirmed`) and in-flight (`renting` / `overdue` / `partially_returned`) rental bookings
- * grouped by `${variantId}:${locationId}`.
+ * Gom lịch theo từng cặp biến thể và địa điểm. Cam kết và giữ đang hiệu lực đều chiếm lịch.
+ * Dòng đã chuyển sang consumed chỉ còn chiếm lịch nếu đơn vẫn đang thuê, quá hạn hoặc mới trả một phần.
  */
 export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = [] } = {}, session = null) => {
   const byPair = new Map();
@@ -109,8 +109,8 @@ export const loadRentalBookingsByPair = async ({ locationIds = [], variantIds = 
 export const canQueryRentalSchedule = () => canQueryModel(InventoryReservation);
 
 /**
- * Load pool and booking schedule context once for `(locationIds, variantIds)` so callers
- * like `cartValidationService` or `shopBranchService` can evaluate multiple date windows with O(1) DB round-trips.
+ * Đọc chung nguồn hàng và lịch thuê để đánh giá nhiều kỳ trên cùng dữ liệu.
+ * Mỗi cặp biến thể và địa điểm được tính riêng, không bù thiếu size này bằng size khác.
  */
 export const loadDateAvailabilityContext = async (
   { locationIds = [], variantIds = [], turnaroundDays = RENTAL_TURNAROUND_DAYS, now = new Date() } = {},
@@ -196,6 +196,7 @@ export const loadDateAvailabilityContext = async (
           turnaroundDays,
           now,
         });
+        // Tách phần giữ ngoài thuê trước khi trừ lịch. Nếu trừ hết reserved rồi trừ lịch, một đơn thuê sẽ bị tính hai lần.
         const nonRentalReserved = Math.max(saleQty, Math.max(0, bal.reserved - currentRentalHold));
         const pool = Math.max(0, bal.onHand - bal.unavailable - nonRentalReserved + bal.renting);
         poolByPair.set(key, pool);
@@ -315,6 +316,7 @@ export const getRentalDateAvailability = async (
       const key = pairKey(variantId, locationId);
       const dbBookings = dbBookingsByPair.get(key) || [];
       const extraBookings = extraBookingsByPair.get(key) || [];
+      // Cộng cả nhu cầu đang mô phỏng để các nhóm trùng ngày không cùng dùng một lượng hàng trống.
       const allBookings = [...dbBookings, ...extraBookings];
       mergedBookingsByPair.set(key, allBookings);
 

@@ -49,6 +49,7 @@ const salesOrderSchema = new mongoose.Schema({
   requestFingerprint: { type: String, select: false },
   approvalDecision: { type: String, enum: ['pending', 'accepted', 'rejected'] },
   fulfillmentPhase: { type: String, enum: ['assessment_pending', 'awaiting_consolidation', 'ready_for_handover'] },
+  // waitLevel là mức chờ được đánh giá khi đặt; waitConsent là mức khách đã đồng ý chờ.
   waitConsent: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
   waitLevel: { type: String, enum: ['none', 'consolidation', 'replenishment'] },
   waitAcceptedAt: Date,
@@ -85,9 +86,9 @@ const salesOrderSchema = new mongoose.Schema({
     shortageResolvedAt: { type: Date, default: null },
     // Quản lý kho điều phối nơi lấy hàng, null là đơn cũ tạo phiếu ngay
     dispatchStatus: { type: String, enum: ['pending', 'confirmed', 'no_source', null], default: null },
-    // Số mỗi mẫu phải lấy từ nơi khác, tính lúc đặt đơn
+    // Lượng từng biến thể cần gom ngoài chi nhánh giao, tính khi duyệt đối với đơn trực tuyến.
     needed: { type: [{ _id: false, variantId: mongoose.Schema.Types.ObjectId, quantity: Number }], default: [] },
-    // Gợi ý nơi lấy đang giữ hàng, sau khi xác nhận là số quản lý kho đã chọn
+    // Kế hoạch nguồn hàng không thay thế bản ghi giữ hàng thực tế tại chi nhánh giao.
     plan: {
       type: [{
         _id: false,

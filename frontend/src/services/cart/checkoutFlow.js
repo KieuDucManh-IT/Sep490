@@ -34,6 +34,7 @@ const extractErrorCode = error => error?.data?.error_code || error?.data?.code |
 const isPriceChangedError = error => Number(error?.status) === 409 && extractErrorCode(error) === ERR_PRICE_CHANGED;
 const isRentalGroup = group => group?.orderType === ORDER_TYPES.RENTAL || (Array.isArray(group?.items) && group.items.length > 0 && group.items.every(item => item.orderType === ORDER_TYPES.RENTAL));
 const isRentalRequestGroup = group => isRentalGroup(group) && group.expectedTotalAmount !== undefined;
+// Mất kết nối chưa chứng minh đơn thất bại. Chỉ bỏ dấu đang gửi khi biết máy chủ chưa ghi đơn.
 const isDefiniteNoWriteError = (error, group) => {
   const status = Number(error?.status), code = extractErrorCode(error);
   if (error?.data?.noWrite === true || isPriceChangedError(error)) return true;
@@ -64,7 +65,7 @@ export const buildSalePayload = (group, requestKey = group.requestKey) => ({
 const retryPayloadForAttempt = (group, key) => group.orderType === ORDER_TYPES.SALE
   ? buildSalePayload(group, key) : buildRequestPayload(group, key);
 
-/** Group rental periods under their common branch; route all purchases together after quoting. */
+/** Khi đặt thuê, mỗi kỳ tại chi nhánh đã chọn tạo một nhóm riêng. Các dòng mua đi chung một đơn. */
 export function groupCheckoutItems(items, includeDates = true, options = {}) {
   const commonLocationId = options?.locationId ? String(options.locationId).trim() : null;
   if (saleUnitCount(items || []) > MAX_SALE_UNITS) throw new Error(SALE_LIMIT_MESSAGE);
@@ -195,6 +196,7 @@ export async function submitCheckoutGroups(groups, createOrder, onCreated, optio
     if (!options.retryPending || groups.length !== 1 || !original || groups[0].requestKey !== pending.requestKey) throw new Error(uncertainMessage);
   } else if (options.retryPending) throw new Error(uncertainMessage);
   const orders = [];
+  // Gửi lần lượt để mỗi nhóm thành công được trừ khỏi giỏ ngay, kể cả khi nhóm sau gặp lỗi.
   for (const rawGroup of groups) {
     const group = cloneValue(rawGroup);
     if (isRentalRequestGroup(group) && !isSafeNonNegativeInt(group.expectedTotalAmount)) throw new Error('Tổng tiền dự kiến của yêu cầu thuê không hợp lệ hoặc vượt giới hạn an toàn.');
@@ -202,11 +204,13 @@ export async function submitCheckoutGroups(groups, createOrder, onCreated, optio
     if (invalidatedRequestKeys.has(requestKey)) throw new Error('Báo giá cho mã yêu cầu này đã hết hiệu lực. Vui lòng lấy báo giá mới và xác nhận lại.');
     const attemptId = group.attemptId || requestKey;
     if (inFlightAttempts.has(attemptId)) throw new Error('Yêu cầu này đang được gửi. Vui lòng không gửi lặp lại.');
+    // Giữ nguyên nội dung và tài khoản cho lần thử lại. Không ghép giỏ vừa sửa với mã yêu cầu cũ.
     const frozenGroup = freezeValue({ ...group, requestKey }), frozenPayload = retryPayloadForAttempt(frozenGroup, requestKey), existingMem = inMemoryAttempts.get(attemptId);
     if (existingMem && JSON.stringify(existingMem.payload) !== JSON.stringify(frozenPayload)) throw new Error('Payload đã được đóng băng cho lần gửi này; vui lòng tạo requestKey mới sau khi xác nhận lại.');
     if (existingMem && Object.hasOwn(options, 'ownerId') && existingMem.ownerId !== options.ownerId) throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại tài khoản đã xác nhận yêu cầu.');
     if (!existingMem) inMemoryAttempts.set(attemptId, { group: frozenGroup, payload: freezeValue(cloneValue(frozenPayload)), ownerId: options.ownerId });
     const groupToSend = inMemoryAttempts.get(attemptId);
+    // Chỉ lưu thông tin đối chiếu vào trình duyệt. Địa chỉ và liên hệ của lần gửi nằm trong bộ nhớ.
     const attempt = { attemptId, requestKey, orderType: group.orderType, locationId: groupToSend.group.locationId || null, startDate: groupToSend.group.startDate || null, dueDate: groupToSend.group.dueDate || null, expectedTotalAmount: isRentalRequestGroup(groupToSend.group) ? groupToSend.group.expectedTotalAmount : null, cartItemIds: groupToSend.group.items.map(item => item.cartItemId), quantities: groupToSend.group.items.map(item => ({ cartItemId: item.cartItemId, variantId: item.variantId, quantity: item.quantity, startDate: item.startDate, dueDate: item.dueDate })), startedAt: new Date().toISOString() };
     const clearAttempt = () => {
       const rows = readAttempts();
@@ -237,7 +241,7 @@ export async function submitCheckoutGroups(groups, createOrder, onCreated, optio
   return orders;
 }
 
-/** Resolve a committed attempt after reload without persisting contact details. */
+/** Sau khi tải lại trang, tra đơn theo requestKey trước khi trừ số lượng; không cần nhập lại địa chỉ. */
 export async function recoverPendingCheckout(items, lookup, onCreated) {
   const marker = pendingCheckout(items);
   if (!marker || marker.unknown) throw new Error(uncertainMessage);

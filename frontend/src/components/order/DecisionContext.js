@@ -35,6 +35,7 @@ function stockExplanation(line, pending) {
 function SupplyLine({ line, title, pending, deferred }) {
   const { balance, externalAvailable, itemStates, projectedShortageAfterAccept, missingSystemWide } = line;
   const reason = stockExplanation(line, pending);
+  // Trước duyệt, xem toàn hệ thống có đáp ứng được không. Sau duyệt, theo dõi số còn thiếu tại nơi giao.
   const gap = pending ? missingSystemWide : projectedShortageAfterAccept;
   return <li>
     <strong className="rf-panel__item-name">{title}</strong>
@@ -113,6 +114,7 @@ function RelatedOrders({ orders, name, pending }) {
 }
 
 export default function DecisionContext({ context, history, label, fingerprint }) {
+  // BM xem từng đơn cạnh tranh trong chi nhánh mình. Nhu cầu của nơi khác chỉ hiện số tổng theo biến thể.
   const { pending, deferred, projectedAccept: { lines }, sameBranchOrders, otherBranchAggregate } = context;
   const names = new Map(lines.map((line, index) => [line.variantId, label(line, index)]));
   const name = id => names.get(id) || 'Biến thể liên quan';

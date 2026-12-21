@@ -102,6 +102,7 @@ const safeItemTotals = (items) => {
 
 /** @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-030 */
 const decrementSnapshotItems = (items, snapshotItems) => {
+  // Chỉ trừ lượng đã gửi, không xóa cả dòng: trong lúc chờ phản hồi, tab khác có thể thêm cùng biến thể.
   const submitted = new Map();
   for (const row of snapshotItems || []) {
     const target = items.find(item => matchesCartItemId(item, row.cartItemId));
@@ -188,8 +189,8 @@ const syncCartFromStorageEvent = (event, set, get) => {
     });
     set({
       items: merged,
-      // Receipts describe the quantities in this exact saved snapshot. Keeping
-      // local receipts on a newer remote cart would skip its pending decrement.
+      // Danh sách mã đã trừ phải đi cùng đúng bản giỏ được lưu.
+      // Dùng mã của tab này cho giỏ mới từ tab khác có thể làm bỏ sót lần trừ hàng.
       appliedRequestKeys: parsed.appliedRequestKeys,
       ...refreshed.subtotals,
       cartError: parsed.ok ? null : parsed.errorMessage,
@@ -369,7 +370,6 @@ export const useCartStore = create(
 
         const state = get();
         const currentItems = [...state.items];
-        if (isRental && (!inputItem.startDate || !inputItem.dueDate)) return invalidQuantityResult();
         // Nếu là đồ thuê: Validate ngày thuê trước
         let rentalDays = 1;
         if (isRental) {
@@ -474,7 +474,7 @@ export const useCartStore = create(
 
         const target = state.items[itemIndex];
         if (!itemQuantityIsValid(qty)) return invalidQuantityResult();
-        // A legacy cart over the limit must remain reducible, even in several steps.
+        // Giỏ cũ vượt giới hạn vẫn được giảm dần; chỉ chặn thao tác làm số lượng tăng thêm.
         if (target.orderType === ORDER_TYPES.RENTAL && qty > target.quantity &&
             rentalUnitCount(state.items) - target.quantity + qty > MAX_RENTAL_UNITS) return rentalLimitFailure();
         if (target.orderType === ORDER_TYPES.SALE && qty > target.quantity &&
@@ -560,7 +560,7 @@ export const useCartStore = create(
         return { success: false, errorCode: 'ERR_INVALID_LOCATION', errorMessage: 'Chi nhánh tiếp nhận được xác định khi kiểm tra đơn mua.' };
       },
 
-      // A storage event may still be queued when another tab finishes checkout.
+      // Đọc lại giỏ trước khi chốt mua vì sự kiện đồng bộ từ tab khác có thể chưa tới.
       refreshSaleSnapshot: () => {
         const raw = localStorage.getItem(CART_STORAGE_KEY);
         syncCartFromStorageEvent({ key: CART_STORAGE_KEY, newValue: raw }, set, get);
@@ -569,7 +569,7 @@ export const useCartStore = create(
         return state.items.filter(item => item.orderType === ORDER_TYPES.SALE);
       },
 
-      // Only apply authoritative quote fields; never change variant/branch identity.
+      // Chỉ nhận giá, cọc và số ngày do máy chủ tính cho đúng dòng và biến thể, không thay lựa chọn của khách.
       applyQuote: (rows) => {
         const storageFailure = corruptStorageFailure(get());
         if (storageFailure) return storageFailure;
@@ -615,8 +615,8 @@ export const useCartStore = create(
         };
         if (requestKey) {
           if (get().appliedRequestKeys?.includes(requestKey)) {
-            // Retry persistence of the in-memory decrement before reading an
-            // older saved cart; applying the subtraction again would lose items.
+            // Nếu đã trừ trong bộ nhớ nhưng ghi giỏ thất bại, thử lưu lại kết quả đó.
+            // Không trừ lần nữa khi nhận lại phản hồi có cùng requestKey.
             set({ storageError: null });
             return verifySavedRequest();
           }
@@ -730,7 +730,7 @@ export const useCartStore = create(
     {
       name: CART_STORAGE_KEY,
       storage: createJSONStorage(() => safeCartStorage),
-      // Chỉ lưu trữ items vào LocalStorage; isOpen là UI state tạm thời
+      // Lưu các dòng hàng cùng mã yêu cầu đã trừ; trạng thái mở ngăn giỏ chỉ thuộc phiên giao diện.
       partialize: (state) => ({ items: state.items, ...(state.appliedRequestKeys?.length ? { appliedRequestKeys: state.appliedRequestKeys } : {}) }),
       onRehydrateStorage: () => (state, error) => {
         if (pendingCorruptPayload !== null) {

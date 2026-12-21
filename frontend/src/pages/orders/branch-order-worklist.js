@@ -52,6 +52,7 @@ function action(row) {
 
 function stockText(row) {
   const stock = row.stock;
+  // Ưu tiên cảnh báo số giữ cần đối soát. Không kết luận đủ hàng chỉ vì số thiếu đang bằng 0.
   if (stock?.legacyHeld) return `Giữ theo lịch cũ: ${stock.legacyHeld} món · Cần đối soát`;
   if (stock?.reconcile) return 'Cần đối soát giữ hàng';
   if (!stock?.required) return '';

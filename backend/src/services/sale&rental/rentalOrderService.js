@@ -806,6 +806,7 @@ export const assignPhysicalItems = async ({
     if (!['confirmed', 'draft'].includes(order.rentalStatus)) {
       throw new ServiceError(422, `Không thể gán hiện vật khi đơn thuê đang ở trạng thái [${order.rentalStatus}]`);
     }
+    // Đơn thuê đã xác nhận có thể chỉ mới cam kết theo lịch. Phải đủ hàng khóa tại đích trước khi gán mã từng bộ.
     await assertPreparationReady(order, session);
     await RentalOrder.updateOne({ _id: order._id }, { $inc: { returnFlowVersion: 1 } }, { session });
     const assignedResults = [];

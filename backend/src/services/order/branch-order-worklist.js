@@ -29,6 +29,7 @@ const group = (rows, key) => {
 };
 
 function collectionStage(order, transfers) {
+  // Phân biệt BM chưa gửi yêu cầu, Kho đang xử lý và chi nhánh đã nhận một phần để chỉ đúng bước tiếp theo.
   const sent = transfers.filter(t => t.status === 'shipped');
   if (sent.some(t => t.received > 0)) return 'partialReceipt';
   if (order.consolidation?.shortage || order.consolidation?.dispatchStatus === 'no_source') return 'noSource';
@@ -90,6 +91,7 @@ export function describeWork(order, { stock, transfers = [], outbound, assigned 
   if (stage === 'send' || stage === 'noSource') warnings.push(stage);
   if ((beforeDelivery && (stock?.reconcile || stage === 'reconcile')) || (activeHold && (closed || delivered || pending))) warnings.push('reconcile');
   if (stage === 'ready' || stage === 'handover') warnings.push('prepare');
+  // Một đơn có thể có nhiều cảnh báo. Dùng cảnh báo ưu tiên nhất để xếp hàng, vẫn giữ các cảnh báo khác để lọc.
   const alert = priority.find(key => warnings.includes(key)) || null;
   let tab = status === 'draft' ? 'confirmed' : status;
   if (overdue) tab = 'overdue';
@@ -133,6 +135,7 @@ export function summarizeWork(rows, { page = 1, limit = 10, status = 'all', warn
   const keys = ['all', 'attention', 'requested', 'awaiting_stock', 'confirmed', 'cancelled', 'receipt', 'ready',
     ...(rental ? ['deliveryToday', 'returnToday', 'overdue', 'renting', 'returned', 'partially_returned'] : ['processing', 'shipped', 'completed'])];
   if (!keys.includes(status)) throw appError('Trạng thái công việc không hợp lệ.', 400);
+  // Đếm trên toàn bộ kết quả theo thời gian và cảnh báo trước khi lọc tab, phân trang để các tab không mất số liệu.
   const counts = Object.fromEntries(keys.map(key => [key, base.filter(row => matches(row, key)).length]));
   const sum = key => base.reduce((n, row) => n + row.metrics[key], 0);
   const totals = rental ? { fee: sum('fee'), deposit: sum('deposit') } : { revenue: sum('revenue') };
@@ -185,6 +188,7 @@ async function describeBatch(orders, rental, now) {
     const required = coverage.lines.reduce((n, line) => n + line.quantity, 0);
     const missing = coverage.lines.reduce((n, line) => n + line.branchMissing, 0);
     const legacyHeld = rental ? ledger.filter(h => h.holdMode !== 'physical').reduce((n, h) => n + h.quantity, 0) : 0;
+    // Nếu số giữ không khớp nhu cầu hoặc xuất hiện trên đơn còn chờ duyệt, báo đối soát thay vì báo đủ.
     const reconcile = !required || legacyHeld > 0 || (ledger.length > 0 && (order.rentalStatus || order.orderStatus) === 'requested') ||
       coverage.lines.some(l => l.heldAtBranch > l.quantity || l.heldAtBranch + l.branchMissing > l.quantity);
     const stock = { required, held: required - missing, missing, reconcile, legacyHeld, ready: coverage.ready && order.fulfillmentPhase === readyPhase };

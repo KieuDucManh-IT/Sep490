@@ -98,6 +98,7 @@ export async function getSalesOrderByRequestKey(requestKey) {
   return salesRequest(`/by-request-key?${new URLSearchParams({ requestKey })}`, { method: 'GET' });
 }
 
+// Danh sách chỉ để gợi ý. Bước xem trước kiểm tra đúng chi nhánh khách chọn, chưa tạo đơn hoặc giữ hàng.
 export const getSaleCheckoutBranches = body => salesRequest('/branches', { method: 'POST', body });
 export const previewSaleCheckout = body => salesRequest('/preview', { method: 'POST', body });
 

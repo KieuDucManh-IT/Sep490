@@ -128,6 +128,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
       };
 
       if (isBranchMode) {
+        // BM lấy danh sách và số liệu theo cùng bộ lọc từ máy chủ, không tính tổng chỉ dựa trên trang đang xem.
         Object.assign(params, { worklist: '1', status: activeTab, ...filters });
       } else if (type === 'rental') {
         if (activeTab !== 'all') params.rentalStatus = activeTab;
@@ -208,6 +209,7 @@ export function useOrders(type = 'rental', initialBranchId = '', isBranchProp) {
   }, [fetchMetrics]);
 
   useEffect(() => {
+    // Tạm ngừng làm mới nền khi BM đang xem chi tiết để không thay danh sách trong lúc ra quyết định.
     if (!isBranchMode || loading || isModalOpen) return undefined;
     const refresh = () => { if (!document.hidden) fetchOrders(true); };
     const timer = setInterval(refresh, 60000);

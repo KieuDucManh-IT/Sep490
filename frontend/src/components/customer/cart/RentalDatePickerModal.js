@@ -5,14 +5,14 @@
  * Custom Haute Couture Modal for Modifying Rental Dates (Zero-Native Dialogs)
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Calendar, AlertCircle, X, Check } from 'lucide-react';
 import {
-  calculateRentalDays,
   validateRentalDates,
   calculateRentalLineTotals,
   formatCurrencyVND,
 } from '../../../services/cart/cartCalculations';
+import RentalDatePicker, { useRentalDateLimits } from './rental-date-picker';
 import './CartComponents.css';
 
 export default function RentalDatePickerModal({
@@ -21,60 +21,29 @@ export default function RentalDatePickerModal({
   onSave,
   onCancel,
 }) {
-  const [startDate, setStartDate] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [validationError, setValidationError] = useState('');
-
-  // Lấy ngày hôm nay định dạng YYYY-MM-DD làm min date
-  const todayStr = new Date().toISOString().split('T')[0];
-
-  useEffect(() => {
-    if (item) {
-      setStartDate(item.startDate ? item.startDate.split('T')[0] : todayStr);
-      setDueDate(item.dueDate ? item.dueDate.split('T')[0] : todayStr);
-      setValidationError('');
-    }
-  }, [item, isOpen, todayStr]);
-
   if (!isOpen || !item) return null;
+  return <RentalDateForm key={item.cartItemId} item={item} onSave={onSave} onCancel={onCancel} />;
+}
 
-  // Tính toán trước thông số với ngày được chọn
-  const validation = validateRentalDates(startDate, dueDate);
-  const rentalDays = validation.isValid ? validation.rentalDays : calculateRentalDays(startDate, dueDate);
-  const lineTotals = calculateRentalLineTotals(
-    item.rentalPricePerDay,
-    item.depositAmount,
-    rentalDays,
-    item.quantity
-  );
+function RentalDateForm({ item, onSave, onCancel }) {
+  const limits = useRentalDateLimits();
+  // Giữ nguyên ngày cũ để khách thấy và sửa lịch đã hết hạn, không tự dời đơn sang ngày mai.
+  const [startDate, setStartDate] = useState(item.startDate?.split('T')[0] || limits.minStart);
+  const [dueDate, setDueDate] = useState(item.dueDate?.split('T')[0] || startDate);
 
-  const handleStartDateChange = (e) => {
-    const newStart = e.target.value;
+  const validation = validateRentalDates(startDate, dueDate, limits);
+  const lineTotals = validation.isValid
+    ? calculateRentalLineTotals(item.rentalPricePerDay, item.depositAmount, validation.rentalDays, item.quantity)
+    : null;
+
+  const handleStartDateChange = (newStart) => {
     setStartDate(newStart);
-    setValidationError('');
-    // Nếu dueDate nhỏ hơn startDate mới, tự động đẩy dueDate bằng startDate
-    if (dueDate && newStart > dueDate) {
-      setDueDate(newStart);
-    }
-  };
-
-  const handleDueDateChange = (e) => {
-    setDueDate(e.target.value);
-    setValidationError('');
+    if (newStart > dueDate) setDueDate(newStart);
   };
 
   const handleSave = () => {
-    const val = validateRentalDates(startDate, dueDate);
-    if (!val.isValid) {
-      setValidationError(val.errorMessage);
-      return;
-    }
-
-    if (!lineTotals.ok) {
-      setValidationError(lineTotals.errorMessage);
-      return;
-    }
-    onSave(startDate, dueDate);
+    // Kiểm lại theo ngày hiện tại vì khách có thể mở hộp thoại từ trước nửa đêm.
+    if (lineTotals?.ok && validateRentalDates(startDate, dueDate).isValid) onSave(startDate, dueDate);
   };
 
   return (
@@ -111,45 +80,19 @@ export default function RentalDatePickerModal({
             {item.name}
           </div>
 
-          <div className="vestora-date-input-group">
-            <label className="vestora-date-input-label" htmlFor="cart-rental-start-date">
-              Ngày nhận trang phục
-            </label>
-            <input
-              id="cart-rental-start-date"
-              type="date"
-              className="vestora-date-input"
-              min={todayStr}
-              value={startDate}
-              onChange={handleStartDateChange}
-            />
-          </div>
-
-          <div className="vestora-date-input-group">
-            <label className="vestora-date-input-label" htmlFor="cart-rental-due-date">
-              Ngày trả trang phục
-            </label>
-            <input
-              id="cart-rental-due-date"
-              type="date"
-              className="vestora-date-input"
-              min={startDate || todayStr}
-              value={dueDate}
-              onChange={handleDueDateChange}
-            />
-          </div>
-
-          {(validationError || !lineTotals.ok) && (
+          <RentalDatePicker prefix="cart-rental" startDate={startDate} dueDate={dueDate}
+            limits={limits} validation={validation} onStartChange={handleStartDateChange} onDueChange={setDueDate} />
+          {lineTotals && !lineTotals.ok && (
             <div className="vestora-date-error-msg">
               <AlertCircle size={14} />
-              <span role="alert">{validationError || lineTotals.errorMessage}</span>
+              <span role="alert">{lineTotals.errorMessage}</span>
             </div>
           )}
 
           <div className="vestora-date-summary-box">
             <div className="vestora-date-summary-row">
               <span>Thời gian thuê tính toán:</span>
-              <strong>{lineTotals.ok ? rentalDays : 'Không hợp lệ'}</strong>
+              <strong>{lineTotals?.ok ? validation.rentalDays : 'Không hợp lệ'}</strong>
             </div>
             <div className="vestora-date-summary-row">
               <span>Đơn giá thuê:</span>
@@ -157,11 +100,11 @@ export default function RentalDatePickerModal({
             </div>
             <div className="vestora-date-summary-row">
               <span>Thành tiền thuê ({item.quantity} sản phẩm):</span>
-              <strong>{formatCurrencyVND(lineTotals.lineRentalFee)}</strong>
+              <strong>{formatCurrencyVND(lineTotals?.lineRentalFee ?? null)}</strong>
             </div>
             <div className="vestora-date-summary-row">
               <span>Tiền cọc bảo hiểm (hoàn lại):</span>
-              <span style={{ color: '#96723D' }}>{formatCurrencyVND(lineTotals.lineDeposit)}</span>
+              <span style={{ color: '#96723D' }}>{formatCurrencyVND(lineTotals?.lineDeposit ?? null)}</span>
             </div>
           </div>
         </div>
@@ -178,7 +121,7 @@ export default function RentalDatePickerModal({
             type="button"
             className="vestora-cart-btn-primary"
             onClick={handleSave}
-            disabled={!validation.isValid || !lineTotals.ok}
+            disabled={!lineTotals?.ok}
           >
             <Check size={16} />
             Cập nhật ngày thuê

@@ -14,6 +14,7 @@ export async function assessSaleStock({ locationId, items }, session = null) {
     locationIds: [locationId], variantIds,
   }, session);
   const plan = buildConsolidationPlan({ lines: items, deliveryLocationId: locationId, stock, locations });
+  // Kế hoạch có thể gồm nhiều nguồn, nhưng khi duyệt chỉ giữ được phần hiện có tại chi nhánh giao.
   const localLines = plan.lines.map(({ variantId, quantity }) => ({
     variantId, quantity: Math.min(quantity, stock[variantId][String(locationId)] || 0),
   })).filter(line => line.quantity > 0);
@@ -58,6 +59,7 @@ export function saleAssessmentFingerprint({ locationId, plan, stock }) {
 export async function reserveProtectedSaleStock({ locationId, lines, protectedQuantityByVariant }, session) {
   for (const line of lines) {
     const protectedQuantity = protectedQuantityByVariant.get(String(line.variantId)) || 0;
+    // Kiểm tra và tăng số giữ trong cùng một lệnh. Sau khi giữ cho đơn mua vẫn phải đủ phần bảo vệ cho đơn thuê.
     const row = await InventoryBalance.findOneAndUpdate({
       locationId,
       storageId: null,

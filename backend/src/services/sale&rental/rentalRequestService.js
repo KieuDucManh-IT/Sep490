@@ -147,6 +147,7 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
     throw failure(400, 'ERR_VALIDATION_FAILED', 'Thông tin yêu cầu thuê không hợp lệ.');
   }
   const payload = structure.data;
+  // Tra mã gửi trước khi kiểm ngày và giá hiện tại. Nếu lần trước đã thành công, trả đơn cũ thay vì thu lại.
   const fingerprint = requestFingerprint(payload);
   const existing = await readCommittedRequest(customerId, payload.requestKey);
   if (existing) {
@@ -176,8 +177,8 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
     })), records);
     validateRentalRequestPriceConfirmation(validPayload.expectedTotalAmount, totals.expectedTotalAmount);
 
-    // Fulfillment owns availability and delivery warnings. Never infer readiness
-    // or charge a new request when that dependency cannot assess it.
+    // Kiểm lại khả năng đáp ứng trước khi thu tiền. Thiếu hàng khác với không lấy được kết quả đánh giá:
+    // trường hợp đầu có thể cần khách chấp nhận giao trễ, trường hợp sau phải dừng.
     const assessment = await checkRentalRequest({ customerId, locationId: validPayload.locationId,
       groups: [{ startDate: validPayload.startDate, dueDate: validPayload.dueDate, items: validPayload.items }] }, deps);
     if (assessment.groups.some(group => group.deliveryRisk) && !validPayload.deliveryRiskAccepted) {
@@ -201,8 +202,8 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
     let notifications = [];
     await session.withTransaction(async () => {
       notifications = [];
-      // The driver may retry this callback after a wallet write conflict. A
-      // competing attempt can have committed our key since the initial read.
+      // Khi giao dịch ví bị xung đột, trình điều khiển có thể chạy lại khối này.
+      // Một lần gửi khác có thể đã ghi cùng mã trong lúc chờ, nên phải tra lại trong giao dịch.
       const committed = await readCommittedRequest(customerId, validPayload.requestKey, session);
       if (committed) {
         assertSameFingerprint(committed, fingerprint);
@@ -229,6 +230,7 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
       }
       const orderId = new mongoose.Types.ObjectId();
       let depositHoldTransactionId = null;
+      // Phí thuê trừ khỏi số dư; cọc chuyển sang phần bị khóa. Cả hai phải được ghi cùng đơn hoặc cùng hoàn tác.
       for (const entry of [
         { type: 'rental_payment', amount: currentTotals.rentalFee, balance: -currentTotals.rentalFee, locked: 0 },
         { type: 'rental_deposit', amount: currentTotals.depositAmount, balance: 0, locked: currentTotals.depositAmount },
@@ -243,6 +245,7 @@ export async function createRentalRequest({ customerId, ...input }, deps = {}) {
         await transaction.save({ session });
         if (entry.type === 'rental_deposit') depositHoldTransactionId = transaction._id;
       }
+      // Đã thanh toán không có nghĩa là đã giữ trang phục. Đơn vẫn chờ quản lý chi nhánh duyệt.
       const [order] = await RentalOrder.create([{
         _id: orderId, orderCode, customerId, createdBy: customerId, locationId: validPayload.locationId,
         requestKey: validPayload.requestKey, requestFingerprint: fingerprint, rentalStatus: REQUEST_STATUS,
@@ -357,7 +360,7 @@ export async function checkRentalRequest({ customerId, ...input }, deps = {}) {
       result.groups.some(group => typeof group.branchEnough !== 'boolean' || typeof group.systemEnough !== 'boolean' || typeof group.deliveryRisk !== 'boolean')) {
     throw failure(503, 'ERR_ASSESSMENT_UNAVAILABLE', 'Chưa thể kiểm tra khả năng đáp ứng.');
   }
-  // Never expose the manager's stock detail through the customer boundary.
+  // Khách chỉ cần biết khả năng đáp ứng và nguy cơ giao trễ. Không trả số tồn chi tiết dành cho BM.
   return { groups: result.groups.map(({ branchEnough, systemEnough, deliveryRisk }) => ({ branchEnough, systemEnough, deliveryRisk })),
     suggestions: (result.suggestions || []).map(({ locationId, name, distanceKm, estimatedMinutes }) => ({ locationId, name,
       distanceKm: parsed.data.customerPosition ? distanceKm ?? null : null,

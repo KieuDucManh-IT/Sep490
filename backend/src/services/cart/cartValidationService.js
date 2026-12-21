@@ -9,7 +9,7 @@ import { loadCommittedRentalProtection, sellableQuantity } from '../sale&rental/
 const idOf = (v) => String(v?._id || v || '');
 const isSafeNonNegativeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
-/** Read-only quote; no reservations or business data writes.
+/** Báo giá theo dữ liệu hiện tại, không tạo đơn, trừ tiền hoặc giữ hàng.
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-019
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-020
  * @ears .sdd/features/shopping-cart/SPEC.md#REQ-CART-021
@@ -26,7 +26,7 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
   const selected = locations.find(loc => idOf(loc) === String(locationId));
   const location = locationId ? { locationId: String(locationId), name: selected?.name || '', address: formatLocationAddress(selected), type: selected?.type || '', active: isActiveStoreLocation(selected) } : null;
   const ids = [...new Set(saleItems.map(item => String(item.variantId)))];
-  // Shared customer snapshot, scoped to active stores; Balance existence wins even at zero.
+  // Chỉ xét cửa hàng hoạt động ở bước báo giá. Có bản ghi tồn bằng 0 vẫn khác với chưa có dữ liệu.
   const balances = saleItems.length ? await getCustomerStock({ locationIds: activeLocations.map(loc => loc._id), variantIds: ids }) : [];
   const protection = saleItems.length
     ? await loadCommittedRentalProtection({ locationIds: activeLocations.map(loc => loc._id), variantIds: ids })
@@ -36,9 +36,10 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
     protection, vid, lid,
   );
 
+  // Gộp nhu cầu mua theo biến thể để các dòng trùng không cùng tính trên một lượng hàng trống.
   const saleTotals = new Map();
   for (const row of saleItems) saleTotals.set(String(row.variantId), (saleTotals.get(String(row.variantId)) || 0) + row.quantity);
-  // Quote the chosen branch without reserving stock or assigning another store.
+  // Mức chờ ở đây là dự kiến. Khi đặt mua, máy chủ đánh giá lại nguồn hàng tại chi nhánh khách đã chọn.
   const waitLevels = new Map();
   for (const [variantId, quantity] of saleTotals) {
     const network = activeLocations.reduce((sum, loc) => sum + stock(variantId, idOf(loc)), 0);
@@ -119,6 +120,7 @@ export const validateCartState = async ({ locationId = null, rentalItems = [], s
       ...(!isRental && location?.active && !errors.length ? { waitLevel: waitLevels.get(String(it.variantId)) } : {}),
       errors, warnings, authoritative, alternativeBranches: [], alternativeVariants: [] };
   });
+  // Một phép tính vượt miền số nguyên an toàn làm mất độ tin cậy của cả báo giá, không trả tổng thiếu dòng.
   if (summaryOverflow) {
     summary.rentalFeeSubtotal = null;
     summary.depositSubtotal = null;

@@ -453,10 +453,6 @@
   font-weight: 600;
 }
 
-.ba-action-cell {
-  white-space: nowrap;
-}
-
 /* === Buttons === */
 .ba-btn {
   display: inline-flex;

@@ -106,10 +106,6 @@ export default function BranchReportOperationsTab({
                 Danh sách đơn thuê sắp đến hạn trả để chuẩn bị tiếp nhận và kiểm định hoàn cọc
               </p>
             </div>
-            <Link to="/branch/returns" className="ba-link-action">
-              <span>Mở màn hình Kiểm Định Nhận Trả</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
           </div>
 
           {upcomingReturns.length === 0 ? (
@@ -127,7 +123,6 @@ export default function BranchReportOperationsTab({
                     <th>Trang phục chính</th>
                     <th>Hạn trả</th>
                     <th>Tiền cọc giữ</th>
-                    <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -168,12 +163,6 @@ export default function BranchReportOperationsTab({
                       </td>
                       <td className="ba-deposit-cell">
                         <strong className="ba-deposit-val">{formatVnd(item.depositAmount)}</strong>
-                      </td>
-                      <td className="ba-action-cell">
-                        <Link to="/branch/returns" className="ba-link-action">
-                          <span>Nhận trả</span>
-                          <ArrowRight size={13} aria-hidden="true" />
-                        </Link>
                       </td>
                     </tr>
                   ))}

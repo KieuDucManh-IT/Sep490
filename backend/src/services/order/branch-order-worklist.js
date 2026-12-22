@@ -12,8 +12,8 @@ import { StockTransferDetail } from '../../models/warehouse/transfer/StockTransf
 import { destinationCoverage, readyPhase } from '../sale&rental/order-readiness.js';
 import { workingMinutesBetween } from '../sale&rental/rental-fulfillment-rules.js';
 import { appError } from '../warehouse/shared/errors.js';
+import { vietnamDayIndex as day } from '../../utils/vietnam-calendar.js';
 
-const day = date => date ? Math.floor((new Date(date).getTime() + 7 * 3600000) / 86400000) : NaN;
 const id = value => String(value?._id ?? value);
 const priority = ['missed', 'lateDelivery', 'overdue', 'expired', 'deadline', 'reminder', 'shortToday',
   'deliveryToday', 'receipt', 'review', 'noSource', 'send', 'reconcile', 'returnToday', 'tomorrow', 'prepare'];

@@ -11,7 +11,7 @@ import authRoutes from "./src/routes/authRoutes.js";
 import shopRoutes from "./src/routes/shopRoutes.js";
 import userRoutes from "./src/routes/userRoutes.js";
 import apiRoutes from "./src/routes/apiRoutes.js";
-import productRoutes from "./src/routes/productRoutes.js";
+import productRoutes from "./src/routes/warehouse/productRoutes.js";
 import chatRoutes from "./src/routes/chatRoutes.js";
 import conversationRoutes from "./src/routes/conversationRoutes.js";
 import tryOnRoutes from "./src/routes/tryOnRoutes.js";

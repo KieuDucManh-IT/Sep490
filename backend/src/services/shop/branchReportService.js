@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { startOfVietnamDay, vietnamDayIndex } from '../../utils/vietnam-calendar.js';
 import { OPERATIONAL_STATUSES, REVENUE_STATUSES } from '../../utils/rentalStatus.js';
 import { Shop } from '../../models/shop/Shop.js';
 import { InventoryLocation } from '../../models/warehouse/location/InventoryLocation.js';
@@ -468,7 +469,16 @@ export async function getBranchPerformanceReportData({
   }
 
   const locationIds = locations.map((loc) => loc._id);
+  const today = vietnamDayIndex(now);
+  const todayStart = startOfVietnamDay(now);
   const dueHorizon = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  const overdueFilter = {
+    locationId: { $in: locationIds },
+    $or: [
+      { rentalStatus: 'overdue' },
+      { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: todayStart } },
+    ],
+  };
 
   // 1. Truy vấn đơn hàng, doanh thu kỳ hiện tại + kỳ trước, tiền cọc và bộ đếm vận hành song song
   const [
@@ -558,13 +568,7 @@ export async function getBranchPerformanceReportData({
       locationId: { $in: locationIds },
       rentalStatus: { $in: ['renting', 'partially_returned'] },
     }),
-    RentalOrder.countDocuments({
-      locationId: { $in: locationIds },
-      $or: [
-        { rentalStatus: 'overdue' },
-        { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: now } },
-      ],
-    }),
+    RentalOrder.countDocuments(overdueFilter),
     RentalOrder.find({ locationId: { $in: locationIds }, rentalStatus: { $in: [...OPERATIONAL_STATUSES] } }).select('_id').lean(),
     RentalOrder.countDocuments({
       locationId: { $in: locationIds },
@@ -586,19 +590,13 @@ export async function getBranchPerformanceReportData({
     RentalOrder.find({
       locationId: { $in: locationIds },
       rentalStatus: { $in: ['renting', 'partially_returned'] },
-      dueDate: { $gte: now, $lte: dueHorizon },
+      dueDate: { $gte: todayStart, $lte: dueHorizon },
     })
       .sort({ dueDate: 1 })
       .limit(10)
       .populate('customerId', 'FullName Email Information')
       .lean(),
-    RentalOrder.find({
-      locationId: { $in: locationIds },
-      $or: [
-        { rentalStatus: 'overdue' },
-        { rentalStatus: { $in: ['renting', 'partially_returned'] }, dueDate: { $lt: now } },
-      ],
-    })
+    RentalOrder.find(overdueFilter)
       .sort({ dueDate: 1 })
       .limit(10)
       .populate('customerId', 'FullName Email Information')
@@ -869,10 +867,7 @@ export async function getBranchPerformanceReportData({
     const productName =
       orderDetails.length > 1 ? `${primaryName} (+${orderDetails.length - 1} món)` : primaryName;
     const dueObj = new Date(ord.dueDate);
-    const isDueToday =
-      dueObj.getFullYear() === now.getFullYear() &&
-      dueObj.getMonth() === now.getMonth() &&
-      dueObj.getDate() === now.getDate();
+    const isDueToday = vietnamDayIndex(dueObj) === today;
     const hoursRemaining = Math.max(0, Math.round((dueObj.getTime() - now.getTime()) / (60 * 60 * 1000)));
 
     return {
@@ -899,8 +894,8 @@ export async function getBranchPerformanceReportData({
   };
 
   const overdueIssues = overdueOrders.map((ord) => {
-    const diffMs = Math.max(0, now.getTime() - new Date(ord.dueDate).getTime());
-    const overdueDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+    const dueDay = vietnamDayIndex(ord.dueDate);
+    const overdueDays = dueDay < today ? today - dueDay : 0;
     return {
       id: `issue_od_${ord._id}`,
       type: 'OVERDUE',
@@ -908,7 +903,7 @@ export async function getBranchPerformanceReportData({
       customerName: extractCustomerName(ord.customerId, ord.shippingAddress),
       customerPhone: extractCustomerPhone(ord.customerId, ord.shippingAddress),
       overdueDays,
-      detail: `Trễ hạn trả ${overdueDays} ngày — cần liên hệ đôn đốc hoàn trả`,
+      detail: overdueDays ? `Trễ hạn trả ${overdueDays} ngày — cần liên hệ đôn đốc hoàn trả` : 'Quá hạn trả',
       severity: overdueDays >= 3 ? 'HIGH' : 'MEDIUM',
       actionPath: '/branch/rental-orders',
     };
